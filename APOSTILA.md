@@ -9858,3 +9858,218 @@ Faça o quiz do capítulo 3.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Change the model, effort, and thinking settings (central de ajuda do Claude)](https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings): os botões do Claude.ai.
 - [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/model`, `/effort` e `/usage`.
 - [Visão geral dos modelos](https://platform.claude.com/docs/en/about-claude/models/overview): tamanhos de janela e esforço padrão.
+
+
+## 3.8 Preço por token
+
+### Por que isso importa
+
+APIs cobram por token, e o curso tem um teto: no máximo US$ 20 por mês (a meta é US$ 10). Quem sabe calcular o custo **antes** de rodar nunca leva susto na fatura e escolhe o modelo certo para cada tarefa. A conta é simples: duas multiplicações e uma soma. Neste capítulo você monta a calculadora à mão e numa planilha, usando os preços oficiais de 18/12/2026.
+
+### Analogia
+
+> [!TIP]
+> Pense numa conta de táxi com bandeirada e taxímetro, só que o taxímetro mede **palavras lidas** (entrada) e **palavras escritas** (saída), e escrever custa 5 vezes mais que ler. Quem calcula a corrida antes de entrar no carro escolhe a rota e o carro. E há descontos: quem volta sempre à mesma rua paga menos pela parte repetida (cache), e quem aceita esperar até o fim do dia paga metade (batch).
+
+### Conceito
+
+**Os preços (platform.claude.com/docs/en/about-claude/pricing, 18/12/2026).** Por milhão de tokens (MTok), em dólares:
+
+| Modelo | Entrada | Saída | Leitura de cache | Escrita de cache (5 min) |
+| --- | --- | --- | --- | --- |
+| Haiku 5.5 (prompts até 100 mil tokens) | 0,10 | 0,50 | 0,01 | 0,125 |
+| Haiku 5.5 (prompts acima de 100 mil tokens) | 0,50 | 2,50 | 0,05 | 0,625 |
+| Sonnet 5.5 | 2 | 10 | 0,10 | 2,50 |
+| Opus 5.5 | 4 | 20 | 0,20 | 5 |
+| Fable 5.2 | 8 | 40 | 0,20 | 10 |
+
+**A fórmula.** O custo de uma requisição é:
+
+$$
+C = \frac{T_{ent} \times P_{ent} + T_{sai} \times P_{sai}}{1.000.000}
+$$
+
+Cada variável: $`C`$ é o custo em dólares; $`T_{ent}`$ são os tokens de entrada (prompt de sistema, mensagens, documentos, ferramentas); $`P_{ent}`$ é o preço da entrada por milhão; $`T_{sai}`$ são os tokens de saída **incluindo o pensamento** (capítulo 3.7); $`P_{sai}`$ é o preço da saída por milhão. Dividir por 1.000.000 converte "por milhão" em "por token". Para $`N`$ requisições iguais, o total é $`N \times C`$.
+
+**O degrau do Haiku 5.5.** O Haiku 5.5 cobra mais quando o **prompt** passa de 100 mil tokens: US$ 0,50 de entrada e US$ 2,50 de saída, cinco vezes o preço da faixa de baixo. A página de preços esclarece três pontos: o tamanho do prompt conta **todos** os tokens de entrada, inclusive leituras e escritas de cache; **cada requisição é cobrada sozinha**, então uma requisição acima de 100 mil paga a faixa alta mesmo que parte do prompt venha do cache; e os outros modelos 4.6 em diante incluem a janela inteira de 1 milhão ao preço normal. Moral: com Haiku, **prefira várias requisições abaixo de 100 mil a uma gigante**.
+
+**Batch: 50% de desconto (prévia do capítulo 6.10).** Na Batch API, você envia muitas requisições de uma vez, aceita esperar o processamento (não é imediato) e paga metade na entrada e na saída. Ex.: no Haiku 5.5 batch, entrada a US$ 0,05 e saída a US$ 0,25 por MTok. Serve para tarefas que não precisam de resposta na hora, como classificar 5.000 trechos de atas.
+
+**Cache de prompt (prévia do capítulo 6.9).** Se o começo do seu prompt se repete (por exemplo, instruções longas mais uma ata), você paga uma vez para **escrever** esse trecho no cache (1,25 vez o preço de entrada, na janela de 5 minutos) e, nas próximas vezes, **lê** do cache a um décimo do preço de entrada (Haiku: US$ 0,01 contra US$ 0,10).
+
+**Pensamento e ferramentas contam.** O pensamento (3.7) é cobrado como saída. Ferramentas, definições e resultados que entram no contexto contam como entrada em cada volta de um agente (módulo 7). E o novo tokenizador dos modelos recentes gera de 1x a 1,35x os tokens dos modelos antigos para o mesmo texto: sua estimativa de tokens (3.2) pode estar baixa.
+
+**Assinatura e API são contas diferentes.** O Claude.ai e o Claude Code **no plano** (o que você usa agora) cobram uma mensalidade com limites de uso; não há fatura por token. A API (a partir do módulo 6) cobra por token. O comando `/usage` do Claude Code mostra o uso da sessão e dos limites do plano.
+
+**Orçamento do curso.**
+
+| Item | Valor |
+| --- | --- |
+| Teto mensal de API | US$ 20 |
+| Meta do curso | US$ 10 por mês |
+| Modelo padrão dos exercícios | Haiku 5.5 |
+
+### Exemplo numérico
+
+**Tarefa:** resumir uma ata do Copom. Estimativa de entrada: 3.500 palavras em português, cerca de 5.145 tokens pelo fator do capítulo 3.2, mais o prompt; arredondamos para **8.000 tokens de entrada** (ata e instruções) e **600 de saída** (resumo de 400 palavras, mais ou menos).
+
+**Passo 1: custo por requisição em cada modelo.**
+
+| Modelo | Entrada | Saída | Total |
+| --- | --- | --- | --- |
+| Haiku 5.5 | 8.000 × 0,10 / 1.000.000 = US$ 0,0008 | 600 × 0,50 / 1.000.000 = US$ 0,0003 | **US$ 0,0011** |
+| Sonnet 5.5 | 8.000 × 2 / 1.000.000 = US$ 0,016 | 600 × 10 / 1.000.000 = US$ 0,006 | **US$ 0,022** |
+| Opus 5.5 | 8.000 × 4 / 1.000.000 = US$ 0,032 | 600 × 20 / 1.000.000 = US$ 0,012 | **US$ 0,044** |
+| Fable 5.2 | 8.000 × 8 / 1.000.000 = US$ 0,064 | 600 × 40 / 1.000.000 = US$ 0,024 | **US$ 0,088** |
+
+**Passo 2: 100 atas.** Haiku: 100 × 0,0011 = **US$ 0,11**. Sonnet: US$ 2,20. Opus: US$ 4,40. Fable: US$ 8,80.
+
+**Passo 3: batch.** Haiku 5.5 em batch: 0,11 × 0,5 = **US$ 0,055**. Sonnet em batch: US$ 1,10.
+
+**Passo 4: o degrau.** Um prompt de 150.000 tokens (uma pilha de atas) com 1.000 tokens de saída, numa única requisição no Haiku 5.5. Acima de 100 mil, valem US$ 0,50 e US$ 2,50:
+
+- Entrada: 150.000 × 0,50 / 1.000.000 = US$ 0,075
+- Saída: 1.000 × 2,50 / 1.000.000 = US$ 0,0025
+- Total: **US$ 0,0775**
+
+Dividida em **duas requisições** de 75.000 tokens e 500 de saída cada, na faixa baixa:
+
+- Entrada de cada: 75.000 × 0,10 / 1.000.000 = US$ 0,0075
+- Saída de cada: 500 × 0,50 / 1.000.000 = US$ 0,00025
+- Total das duas: 2 × 0,00775 = **US$ 0,0155**
+
+A divisão custa **5 vezes menos**, porque as duas ficaram abaixo do degrau. A análise de 150 mil tokens num prompt único só vale se o modelo precisar ver tudo ao mesmo tempo.
+
+**Passo 5: pensamento.** Se as 100 atas do passo 2 gerassem, no Haiku, 2.000 tokens de pensamento por requisição, a saída por requisição subiria para 2.600 tokens: 2.600 × 0,50 / 1.000.000 = US$ 0,0013, e o total para (0,0008 + 0,0013) × 100 = **US$ 0,21**, quase o dobro.
+
+**Passo 6: cache (prévia).** Um prefixo de 20.000 tokens (instruções e um glossário) reutilizado em 50 requisições no Haiku 5.5:
+
+- Sem cache: 50 × 20.000 × 0,10 / 1.000.000 = US$ 0,1000
+- Com cache: 1 escrita (20.000 × 0,125 / 1.000.000 = US$ 0,0025) mais 49 leituras (49 × 20.000 × 0,01 / 1.000.000 = US$ 0,0098) = **US$ 0,0123**
+
+Economia de cerca de 88% na parte repetida.
+
+**Passo 7: orçamento do mês.** Com a meta de US$ 10, e usando só Sonnet a US$ 0,022 por ata, cabem 10 / 0,022 ≈ **454 atas**. Com Haiku, 10 / 0,0011 ≈ **9.090 atas**.
+
+### Mão na massa
+
+Nenhum exercício aqui chama a API: tudo é conta.
+
+1. **À mão.** No papel ou na calculadora do Windows (`calc`), refaça a linha do Sonnet 5.5 do passo 1. Escreva a fórmula antes de substituir os números.
+
+**O que você deve ver:** 0,016 + 0,006 = 0,022 dólar por requisição.
+
+2. **No PowerShell.** Abra o PowerShell e vá à pasta dos exercícios:
+
+```powershell
+cd C:\Users\gusta\cursos\curso-ia\exercicios\m03
+.\calculadora-custo.ps1 -Modelo haiku -Entrada 8000 -Saida 600 -Requisicoes 100
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...`: entra na pasta com os arquivos do módulo.
+> - `.\calculadora-custo.ps1`: roda o script da pasta atual (o `.\` é obrigatório; capítulo 1.5).
+> - `-Modelo haiku`: escolhe o modelo (`haiku`, `sonnet`, `opus` ou `fable`).
+> - `-Entrada 8000 -Saida 600`: tokens de entrada e de saída por requisição.
+> - `-Requisicoes 100`: quantas vezes a tarefa se repete.
+
+**O que você deve ver:**
+
+```text
+Modelo: haiku
+Tokens de entrada por requisicao: 8000 (US$ 0.1 por milhao)
+Tokens de saida por requisicao: 600 (US$ 0.5 por milhao)
+Requisicoes: 100   Batch: False
+Custo por requisicao (US$): 0.001100
+Custo total (US$): 0.110000
+```
+
+(O script usa ponto decimal, de propósito, para a saída ser igual em qualquer Windows.)
+
+3. **Batch e Sonnet.** Rode os dois comandos:
+
+```powershell
+.\calculadora-custo.ps1 -Modelo haiku -Entrada 8000 -Saida 600 -Requisicoes 100 -Batch
+.\calculadora-custo.ps1 -Modelo sonnet -Entrada 8000 -Saida 600 -Requisicoes 100
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Batch`: chave sem valor que liga o desconto de 50% no cálculo.
+> - Segundo comando: troca o modelo para `sonnet`; os outros argumentos ficam iguais.
+
+**O que você deve ver:** `Custo total (US$): 0.055000` no primeiro comando e `Custo total (US$): 2.200000` no segundo (as outras linhas seguem o formato do passo 2).
+
+4. **O degrau.** Compare uma requisição grande com duas menores:
+
+```powershell
+.\calculadora-custo.ps1 -Modelo haiku -Entrada 150000 -Saida 1000
+.\calculadora-custo.ps1 -Modelo haiku -Entrada 75000 -Saida 500 -Requisicoes 2
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Primeiro comando: entrada acima de 100.000 aciona a faixa alta do Haiku dentro do script.
+> - Segundo comando: duas requisições abaixo de 100.000, na faixa baixa.
+
+**O que você deve ver:** `Custo total (US$): 0.077500` e `Custo total (US$): 0.015500`.
+
+5. **Na planilha.** Abra `calculadora-m03.xlsx` (Excel, ou Google Planilhas: Arquivo, Importar). Na aba `custo`, as células amarelas são as entradas: modelo, tokens de entrada, tokens de saída, número de requisições, desconto do batch e câmbio. Troque o modelo por `Sonnet 5.5`, o número de requisições por 100 e confira a tabela de comparação logo abaixo. As células de preço (aba `precos`) vêm da tabela deste capítulo.
+
+> [!NOTE]
+> **Lendo o código**
+> - A fórmula de custo por requisição é `=(B9+B10)*(1-B5)`: soma entrada e saída e aplica o desconto do batch.
+> - O preço de entrada usa `SE`, `ÍNDICE` e `CORRESP` (`IF`, `INDEX`, `MATCH` em inglês) para pegar a linha do modelo e trocar de faixa quando a entrada passa de 100.000 tokens.
+> - O câmbio na célula amarela é um valor que **você** preenche com a cotação do dia (o curso não traz uma cotação fixa).
+
+**O que você deve ver:** com os valores iniciais (Haiku 5.5, 8.000, 600, 100), `Custo por requisicao` mostra 0,0011 e `Custo total` mostra 0,11. Na tabela de comparação: 0,0011; 0,022; 0,044; 0,088 por requisição.
+
+6. **Teste o cache.** Na parte "Cache" da aba `custo` (linhas 23 a 28), deixe 20.000 tokens e 50 requisições.
+
+**O que você deve ver:** sem cache 0,1; com cache 0,0123; economia 0,0877.
+
+7. **Planeje um projeto seu.** Escolha uma tarefa do curso (por exemplo, o resumidor de atas do módulo 6): número de documentos, tokens por documento, modelo. Preencha a aba `custo`, compare com o teto de US$ 10 e escreva a conclusão numa linha.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Custo 1.000 vezes maior ou menor | Dividiu por 1.000 em vez de 1.000.000 | O preço é por **milhão** de tokens |
+| Esqueceu a saída | Contou só a entrada | Some `T_sai × P_sai`; saída é 5 vezes mais cara |
+| Esqueceu o pensamento | Pensamento é saída | Inclua o pensamento em `T_sai` |
+| Conta do Haiku muito acima do esperado | Prompt acima de 100 mil tokens | Divida em requisições menores |
+| Estimativa de tokens baixa | Tokenizador novo gera mais tokens; português gasta mais | Aplique o fator do capítulo 3.2; meça no 6.11 |
+| Planilha mostra `#NOME?` ou `#N/D` | Nome do modelo digitado diferente | Use exatamente `Haiku 5.5`, `Sonnet 5.5`, `Opus 5.5` ou `Fable 5.2` |
+| Script dá erro de execução | Política de execução | Capítulo 1.6: `RemoteSigned` no escopo `CurrentUser` |
+| Preço mudou desde este capítulo | Preços mudam | Confira a página oficial antes de gastar |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Calcule o custo de 1.000 requisições no Haiku 5.5 com 2.000 tokens de entrada e 300 de saída cada (como o exemplo da regra do curso).
+2. **Intermediário.** Você quer classificar 5.000 trechos de atas, com 800 tokens de entrada e 50 de saída por trecho. Calcule o custo no Haiku 5.5 e no Sonnet 5.5, com e sem batch. Qual cabe na meta de US$ 10?
+3. **Desafio.** Um prompt de 140.000 tokens (um conjunto de atas) precisa ser perguntado 20 vezes (perguntas diferentes), com 1.000 tokens de saída em cada. No Haiku 5.5: (a) calcule o custo enviando o prompt inteiro 20 vezes; (b) calcule o custo dividindo o prompt em duas metades de 70.000 tokens e fazendo as 20 perguntas em cada metade; (c) compare e discuta quando (b) perde qualidade; (d) refaça (a) sabendo que o cache cobra a escrita uma vez e a leitura nas outras (lembrando que o tamanho do prompt na régua do degrau inclui os tokens de cache).
+
+### Quiz
+
+Faça o quiz do capítulo 3.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Fórmula | $`C = (T_{ent} P_{ent} + T_{sai} P_{sai}) / 1.000.000`$ | Haiku, 8.000 e 600: US$ 0,0011 |
+| Saída é mais cara | Cerca de 5 vezes a entrada | Haiku: 0,10 contra 0,50 |
+| Pensamento | Cobrado como saída | 2.600 tokens em vez de 600 |
+| Degrau do Haiku | Acima de 100 mil tokens, 5 vezes mais caro | 0,0775 contra 0,0155 |
+| Batch | Metade do preço, resposta não imediata | 0,11 vira 0,055 |
+| Cache | Leitura a um décimo da entrada | 0,1000 vira 0,0123 |
+| Teto do curso | US$ 20 por mês, meta de US$ 10 | 9.090 atas no Haiku |
+
+### Para ir além
+
+- [Preços da Claude Platform](https://platform.claude.com/docs/en/about-claude/pricing): a tabela oficial, o degrau do Haiku 5.5, batch e cache.
+- [Visão geral dos modelos](https://platform.claude.com/docs/en/about-claude/models/overview): ID, preço e esforço padrão de cada modelo.
+- [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/usage` e `/cost`, para o uso no plano.
