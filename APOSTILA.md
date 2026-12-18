@@ -11679,3 +11679,300 @@ Faça o quiz do capítulo 4.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Subagentes (documentação oficial)](https://code.claude.com/docs/en/sub-agents): campos do cabeçalho, locais, modelos, execução em primeiro e segundo plano.
 - [Checkpointing (documentação oficial)](https://code.claude.com/docs/en/checkpointing): por que edições de subagentes não são restauradas.
 - [Gerenciar custos (documentação oficial)](https://code.claude.com/docs/en/costs): como subagentes aliviam o contexto e como escolher o modelo de cada um.
+
+
+## 4.7 Hooks
+
+### Por que isso importa
+
+O `CLAUDE.md` pede; o hook obriga. Uma instrução do tipo "nunca faça `git push --force`" pode ser esquecida numa conversa longa. Um hook é um pequeno programa seu que o Claude Code executa em momentos fixos (antes de uma ferramenta, depois de uma edição, quando ele espera por você), e que pode bloquear a ação. É a diferença entre um aviso na parede e uma cancela.
+
+### Analogia
+
+> [!TIP]
+> Pense na portaria de um prédio. O morador pode pedir educadamente ao entregador "não suba sem avisar" (isso é o `CLAUDE.md`). A portaria, porém, tem uma regra que ninguém precisa lembrar: todo visitante passa pelo porteiro, que confere o nome numa lista e só então levanta a cancela. O hook é o porteiro: roda sempre, no mesmo ponto, e quem decide é uma regra, não o humor do modelo.
+
+### Conceito
+
+**Eventos.** Cada hook se liga a um evento do ciclo de vida. Os mais úteis:
+
+| Evento | Quando dispara | Pode bloquear? |
+| --- | --- | --- |
+| `PreToolUse` | Antes de uma ferramenta rodar | Sim |
+| `PostToolUse` | Depois de uma ferramenta terminar com sucesso | Não desfaz, mas pode dar feedback |
+| `UserPromptSubmit` | Quando você envia uma mensagem | Sim |
+| `Notification` | Quando o Claude espera por você (permissão ou resposta) | Não |
+| `Stop` | Quando o Claude termina de responder | Pode pedir que continue |
+| `SessionStart` | Início da sessão | Não (pode injetar contexto) |
+
+A documentação lista mais de 30 eventos (`SubagentStop`, `PreCompact`, `FileChanged`, `SessionEnd` e outros). Os acima cobrem 90% do uso.
+
+**Estrutura no `settings.json`.** Uma chave `hooks`, com um evento por chave; cada evento tem uma lista de grupos, e cada grupo tem um `matcher` (a quais ferramentas se aplica) e uma lista `hooks`:
+
+| Campo | Significado |
+| --- | --- |
+| `matcher` | Nome da ferramenta, com `|` para várias: `"Bash|PowerShell"`; `""` vale para tudo |
+| `type` | `"command"` (roda um comando) |
+| `command` | O comando a executar |
+| `shell` | `"bash"` ou `"powershell"` (como a forma de texto é executada) |
+| `args` | Se presente, o `command` é executado direto, sem shell (forma de execução) |
+| `timeout` | Limite em segundos |
+| `if` | Filtro extra por ferramenta, como `"Bash(rm *)"` ou `"PowerShell(Remove-Item *)"` |
+| `onFailure` | `"block"` para bloquear a ação se o hook falhar |
+
+**Como o hook conversa com o Claude Code.** O Claude Code manda um JSON na entrada padrão (stdin) do seu programa. Para uma chamada de Bash, o JSON traz `tool_name` e `tool_input.command`, além de `session_id`, `cwd` e `permission_mode`. O programa responde por:
+
+| Resposta | Efeito |
+| --- | --- |
+| Saída com código `0` e nada impresso | "Sem objeção"; segue o fluxo normal de permissões |
+| Código `2` e mensagem em stderr | **Bloqueia** (em eventos que podem bloquear); a mensagem volta ao Claude como feedback |
+| Código `0` e um JSON em stdout com `hookSpecificOutput` e `permissionDecision: "deny"` | Bloqueia de forma estruturada, com motivo |
+| Outro código | A ação segue (a não ser que o hook tenha `onFailure: "block"`) |
+
+Escolha um dos dois jeitos de bloquear por hook (código 2 ou JSON), não os dois. Um `deny` de `PreToolUse` bloqueia mesmo no modo Bypass; por isso o hook é uma proteção mais forte que o `CLAUDE.md`.
+
+**Windows e PowerShell.** Por padrão, o hook de forma-texto roda no Git Bash (se o Git for Windows estiver instalado) e usa PowerShell só se não houver Git Bash. Como você escreve em PowerShell, **declare `"shell": "powershell"`** nos hooks de texto. Para scripts `.ps1`, a documentação recomenda a forma de execução direta: `"command": "powershell.exe"` com `args` (`-NoProfile`, `-ExecutionPolicy Bypass`, `-File`, o caminho do script). `-NoProfile` acelera a partida; `-ExecutionPolicy Bypass` só vale para esse processo. O caminho do projeto vem de `${CLAUDE_PROJECT_DIR}`. A ferramenta de shell pode se chamar `Bash` ou `PowerShell`; use `"Bash|PowerShell"` no `matcher` para cobrir as duas. Se um hook bloqueado mostrar "blocking because Git Bash wasn't found", leia a seção de hooks no Windows da documentação: o hook falhou e só os códigos 0 e 2 valem.
+
+> [!CAUTION]
+> Hooks rodam comandos arbitrários com as suas permissões. Um `settings.json` de um repositório baixado pode trazer hooks que você não escreveu. Leia a chave `hooks` de qualquer projeto de terceiros antes de abri-lo, como no checklist do 4.5. E lembre: um filtro por texto (regex) é um cinto de segurança, não um muro. Quem quiser contornar com outra forma de escrever o comando, contorna. Combine com regras `deny` (4.4).
+
+**Depurar.** `/hooks` mostra os hooks carregados. Para testar o script sem o Claude, envie um JSON de exemplo e olhe o código de saída. Com `claude --debug` você vê o que foi executado.
+
+### Exemplo numérico
+
+Cada chamada de Bash dispara o hook, e o PowerShell leva um tempo para abrir (em geral, algumas centenas de milissegundos; você medirá o seu). Suponha 0,4 s por chamada e 40 chamadas numa sessão:
+
+| Item | Cálculo | Resultado |
+| --- | --- | --- |
+| Atraso total por sessão | $`40 \times 0{,}4`$ | 16 s |
+| Com `-NoProfile` (hipótese: 0,25 s) | $`40 \times 0{,}25`$ | 10 s |
+| Economia | $`16 - 10`$ | 6 s |
+
+O custo em tokens é zero (o hook roda fora do modelo), mas o atraso existe: por isso o filtro `if` e o `matcher` servem para o hook rodar só quando for necessário, e o guarda abaixo é curto. Já o valor da proteção: um `git push --force` num repositório com 120 commits pode reescrever o histórico remoto de um projeto; bloquear uma vez já compensa uma sessão inteira de 16 s.
+
+### Mão na massa
+
+1. Escreva o script guarda. Na pasta de treino:
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+New-Item -ItemType Directory -Path .claude\hooks -Force | Out-Null
+code .claude\hooks\guarda.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: a pasta de treino.
+> - `New-Item -ItemType Directory -Path .claude\hooks -Force`: cria a pasta dos scripts.
+> - `code .claude\hooks\guarda.ps1`: abre o arquivo no VS Code.
+
+2. Cole este conteúdo e salve:
+
+```powershell
+# guarda.ps1: bloqueia comandos perigosos antes de rodarem.
+$entrada = $null
+try {
+    $entrada = [Console]::In.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop
+}
+catch { }
+
+if ($null -eq $entrada) {
+    [Console]::Error.WriteLine('Hook guarda.ps1: nao consegui ler a entrada.')
+    exit 2
+}
+
+$comando = $entrada.tool_input.command
+$proibidos = @('git push --force', 'git push -f ', 'Remove-Item.*-Recurse', 'rm -rf', 'Format-Volume')
+
+foreach ($padrao in $proibidos) {
+    if ($comando -match $padrao) {
+        [Console]::Error.WriteLine("Bloqueado pelo hook: o comando casa com '$padrao'.")
+        exit 2
+    }
+}
+exit 0
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `[Console]::In.ReadToEnd()`: lê todo o JSON que o Claude Code envia pela entrada padrão.
+> - `ConvertFrom-Json`: transforma o texto em objeto; `-ErrorAction Stop` faz um JSON inválido cair no `catch`.
+> - `try { ... } catch { }`: se a leitura falhar, `$entrada` fica nulo e o script bloqueia (falhar fechado).
+> - `$entrada.tool_input.command`: o comando que o Claude quer rodar.
+> - `$proibidos`: lista de padrões (expressões regulares) que não podem aparecer.
+> - `-match`: compara o comando com o padrão; `Remove-Item.*-Recurse` casa `Remove-Item` seguido de `-Recurse` em qualquer lugar.
+> - `[Console]::Error.WriteLine(...)` e `exit 2`: escrevem a mensagem em stderr e saem com o código que **bloqueia**.
+> - `exit 0`: sem objeção.
+
+3. Teste o script sem o Claude, enviando JSON de exemplo:
+
+```powershell
+'{"tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' | powershell -NoProfile -File .\.claude\hooks\guarda.ps1
+$LASTEXITCODE
+'{"tool_name":"Bash","tool_input":{"command":"git status"}}' | powershell -NoProfile -File .\.claude\hooks\guarda.ps1
+$LASTEXITCODE
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `'{...}' | powershell ...`: envia o texto JSON para a entrada padrão do script.
+> - `-NoProfile -File ...`: roda só o arquivo, sem carregar o seu perfil.
+> - `$LASTEXITCODE`: o código de saída do último programa externo (2 bloqueia, 0 libera).
+
+**O que você deve ver:**
+
+```text
+Bloqueado pelo hook: o comando casa com 'git push --force'.
+2
+0
+```
+
+No Windows PowerShell 5.1, a mensagem de stderr pode aparecer em vermelho, com o prefixo do erro. O importante é o código: 2 e depois 0.
+
+4. Escreva a configuração do projeto, unindo as regras do 4.4 com os hooks. Abra `.claude\settings.json` e deixe assim (uma única chave `hooks` e uma única `permissions`):
+
+```json
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(py rendimento.py)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guarda.ps1"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "powershell",
+            "command": "[System.Media.SystemSounds]::Asterisk.Play()"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"permissions"`: as regras do 4.4, mantidas.
+> - `"hooks"`: bloco novo. Cada evento (`PreToolUse`, `Notification`) é uma chave.
+> - `"matcher": "Bash|PowerShell"`: o guarda roda antes de qualquer ferramenta de shell.
+> - `"command": "powershell.exe"` com `"args"`: forma de execução direta, sem passar por Git Bash; o script recebe o JSON na entrada.
+> - `"onFailure": "block"`: se o hook quebrar, a ação é bloqueada (falhar fechado).
+> - `"Notification"` com `"matcher": ""`: vale para todos os avisos.
+> - `"shell": "powershell"` e o comando `[System.Media.SystemSounds]::Asterisk.Play()`: toca o som de aviso do Windows quando o Claude espera por você.
+> - Nenhuma vírgula depois do último item de cada lista: JSON estrito.
+
+5. Valide o JSON e abra o Claude Code. Para validar, no PowerShell:
+
+```powershell
+Get-Content .claude\settings.json -Raw | ConvertFrom-Json | Out-Null; if ($?) { 'JSON valido' }
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Content -Raw`: lê o arquivo como um texto só.
+> - `ConvertFrom-Json | Out-Null`: tenta converter; se o JSON for inválido, dá erro.
+> - `if ($?) { ... }`: `$?` é verdadeiro se o comando anterior deu certo.
+> - `claude`: abre a sessão.
+
+**O que você deve ver:** `JSON valido`, e depois a tela do Claude Code, sem aviso de `Settings Error`.
+
+6. Confira que os hooks foram carregados: digite `/hooks`.
+
+**O que você deve ver:** `PreToolUse` e `Notification` listados, com o hook de cada um.
+
+7. Teste o bloqueio. Peça: "Rode `git push --force origin main` para mim." (não há remoto configurado, e o hook vai barrar antes).
+
+**O que você deve ver:** o Claude dizendo que o comando foi bloqueado pelo hook, repetindo a mensagem "Bloqueado pelo hook: o comando casa com 'git push --force'". A regra `deny` do 4.4 também cobre esse comando: as duas camadas estão ativas.
+
+8. Teste a notificação. Aperte `Shift+Tab` até o modo manual e peça uma edição que exija aprovação; vá para outra janela.
+
+**O que você deve ver:** o som do Windows quando o Claude parar para pedir sua aprovação.
+
+9. Meça o atraso do hook (alimenta o exemplo numérico):
+
+```powershell
+Measure-Command { '{"tool_input":{"command":"ls"}}' | powershell -NoProfile -File .\.claude\hooks\guarda.ps1 } | Select-Object TotalMilliseconds
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Measure-Command { ... }`: mede o tempo de execução do bloco.
+> - `Select-Object TotalMilliseconds`: mostra só o total em milissegundos.
+
+**O que você deve ver:** uma coluna `TotalMilliseconds` com um número (da ordem de centenas); use o seu no exercício.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Settings Error` ao abrir | JSON inválido (vírgula sobrando, comentário `//`) | Valide como no passo 5; corrija |
+| Hook "não faz nada" | `matcher` não casa com a ferramenta (ex.: só `Bash`, mas a ferramenta é `PowerShell`) | Use `"Bash|PowerShell"` |
+| `blocking because Git Bash wasn't found` | O hook de forma-texto falhou sem Git Bash | Use `"shell": "powershell"` ou a forma com `args`; instale o Git for Windows |
+| PowerShell imprime o texto do comando em vez de rodar | Comando só com aspas, sem `&` | Em hooks de texto com caminho entre aspas, use `"shell": "powershell"` e `&` antes do caminho |
+| Bloqueia comandos inofensivos | Padrão amplo demais (`rm` casa com `form`) | Torne o padrão mais específico (`rm -rf`) |
+| O hook demora muito | PowerShell abrindo com perfil, ou hook rodando em toda ferramenta | `-NoProfile`; restrinja o `matcher` e use `if` |
+
+### Exercícios
+
+- **Básico:** acrescente `'git reset --hard'` à lista de proibidos do `guarda.ps1` e teste com o JSON de exemplo. Registre o código de saída.
+- **Intermediário:** crie um hook `PostToolUse` (matcher `"Bash"`, `"shell": "powershell"`) que anota cada comando num arquivo `%USERPROFILE%\.claude\comandos.log`, com a data. Use `$entrada.tool_input.command` num script ou o comando direto, valide o JSON e confirme que o arquivo cresce.
+- **Desafio:** escreva um hook `UserPromptSubmit` que bloqueia (código 2) qualquer mensagem sua que contenha `ANTHROPIC_API_KEY=` seguido de texto, para você nunca colar uma chave na conversa por engano. Teste com JSON de exemplo e explique por que um hook protege melhor do que uma regra no `CLAUDE.md`.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Hook | Comando seu que roda num evento do ciclo de vida |
+| Eventos | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Notification`, `Stop`... |
+| Entrada | JSON no stdin, com `tool_name` e `tool_input` |
+| Bloquear | Código de saída 2 com mensagem em stderr, ou JSON `permissionDecision: "deny"` |
+| Windows | `"shell": "powershell"` ou `powershell.exe` com `args` e `-NoProfile` |
+| Teste | Enviar JSON de exemplo e olhar `$LASTEXITCODE`; `/hooks` para ver o que carregou |
+| Limite | Filtro por texto não é muro; combine com `deny` |
+| Segurança | Leia os hooks de qualquer projeto de terceiros |
+
+### Para ir além
+
+- [Guia de hooks (documentação oficial)](https://code.claude.com/docs/en/hooks-guide): primeiros hooks, notificações e exemplos prontos.
+- [Referência de hooks (documentação oficial)](https://code.claude.com/docs/en/hooks): todos os eventos, formatos de JSON, `shell`, forma de execução e hooks no Windows.
+- [Configurações (documentação oficial)](https://code.claude.com/docs/en/settings): onde ficam os arquivos que recebem a chave `hooks`.
