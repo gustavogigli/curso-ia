@@ -11037,3 +11037,196 @@ Faça o quiz do capítulo 4.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Como o Claude lembra do seu projeto (documentação oficial)](https://code.claude.com/docs/en/memory): escopos, `@import`, `.claude/rules`, auto memory e solução de problemas.
 - [Pasta .claude explicada (documentação oficial)](https://code.claude.com/docs/en/claude-directory): onde cada arquivo de memória e configuração mora, inclusive no Windows.
 - [Boas práticas do Claude Code (documentação oficial)](https://code.claude.com/docs/en/best-practices): como escrever pedidos e quais regras valem um lugar no `CLAUDE.md`.
+
+
+## 4.4 Modo de plano e permissões
+
+### Por que isso importa
+
+Um agente de código pode apagar arquivos, rodar comandos e ler segredos. Os modos de permissão e as regras de permissão decidem o que ele faz sozinho, o que ele pergunta e o que ele nunca faz. O modo de plano (plan mode) resolve o problema oposto: pedidos grandes em que mudar tudo de uma vez, na direção errada, custa caro. Juntos, eles são o painel de controle do seu risco.
+
+### Analogia
+
+> [!TIP]
+> Pense num carro com instrutor. No modo manual, o instrutor segura o freio e comenta cada manobra. No modo de plano, antes de sair, vocês estudam o mapa e combinam a rota; o carro nem liga até você aprovar. No modo automático, um segundo olhar (o classificador) freia nas situações perigosas. E o modo que pula tudo é o carro sem instrutor numa pista fechada: só vale em ambiente isolado.
+
+### Conceito
+
+**Os modos.** Segundo a documentação atual:
+
+| Modo | Valor na configuração | O que acontece |
+| --- | --- | --- |
+| Manual | `default` | Pergunta antes da maioria das edições, comandos e acessos à rede. Leitura dentro das pastas de trabalho passa sem perguntar |
+| Accept edits | `acceptEdits` | Edita arquivos sem perguntar e roda `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` e `sed` na pasta de trabalho; caminhos protegidos ainda perguntam |
+| Plano | `plan` | Lê e propõe; edições ficam bloqueadas até você aprovar o plano |
+| Auto | `auto` | Um classificador revisa as ações e bloqueia as arriscadas; a documentação avisa que não garante segurança |
+| Don't ask | `dontAsk` | Nega tudo que perguntaria; só roda o que já foi permitido. Para CI e scripts |
+| Bypass | `bypassPermissions` | Pula quase todas as verificações. Só em contêiner ou máquina virtual isolada |
+
+**Como trocar.** Dentro da sessão, `Shift+Tab` percorre os modos (manual, accept edits, plano). Ao iniciar: `claude --permission-mode plan`. Para um pedido só: comece a mensagem com `/plan` (ou `/plan descrição do pedido`). O padrão de novas sessões fica em `permissions.defaultMode` nos arquivos de configuração. A documentação diz que os valores `auto` e `bypassPermissions` não valem se vierem de configuração de projeto: uma pasta baixada da internet não consegue ligar o modo perigoso por você.
+
+> [!WARNING]
+> Desde a versão 2.1.283, o modo inicial de sessões interativas pode ser o Auto. Antes de qualquer pedido que mexa em arquivos, olhe o modo no rodapé. Você escolhe o nível de controle; não deixe o padrão escolher por você.
+
+**Modo de plano na prática.** Em plano, o Claude explora o projeto e escreve um plano. Ele pede sua decisão com três saídas: aprovar e continuar em Auto, aprovar e continuar aprovando cada edição manualmente, ou continuar planejando. `Ctrl+G` abre o plano no seu editor de texto para você alterar. Use plano quando o pedido tocar vários arquivos, quando você não souber a abordagem, ou quando um erro de direção custar caro.
+
+**Regras de permissão.** Ficam nos arquivos de configuração, em `permissions`, em três listas:
+
+| Lista | Efeito |
+| --- | --- |
+| `allow` | Roda sem perguntar |
+| `ask` | Sempre pergunta |
+| `deny` | Nunca roda (vale mesmo em modos permissivos) |
+
+A sintaxe é `Ferramenta` ou `Ferramenta(padrão)`. Exemplos da documentação: `Bash(npm test)`, `Bash(git push *)`, `Read(./.env)`, `Edit(.claude/**)`, `WebFetch(domain:exemplo.com)`. O `*` casa qualquer sequência. As listas se combinam entre arquivos (não se substituem), e uma regra `deny` ou `ask` nunca é anulada por um `allow` de outro arquivo.
+
+**Onde ficam os arquivos de configuração (Windows):**
+
+| Escopo | Caminho |
+| --- | --- |
+| Usuário | `%USERPROFILE%\.claude\settings.json` |
+| Projeto (vai para o Git) | `.claude\settings.json` |
+| Projeto, só seu | `.claude\settings.local.json` |
+
+A precedência vai do mais forte ao mais fraco: política gerenciada, linha de comando (`--settings`), local, projeto, usuário. Quando você escolhe "Yes, and don't ask again" num comando, o Claude Code grava a regra em `.claude\settings.local.json`. O comando `/permissions` abre uma tela para ver, adicionar e remover regras por escopo, e `/status` mostra quais arquivos foram carregados. O arquivo precisa ser JSON estrito: comentário `//` ou vírgula sobrando causam erro de configuração.
+
+> [!CAUTION]
+> Uma regra `allow` ampla vira uma porta aberta. `Bash(py *)` deixa o Claude rodar qualquer coisa que comece com `py`, inclusive `py -c "..."` com código arbitrário. Prefira regras exatas (`Bash(py rendimento.py)`) e regras `deny` para o que nunca pode acontecer, como ler `.env` ou fazer `git push`.
+
+**Windows e a ferramenta de shell.** O Claude Code usa o Git Bash (instalado com o Git for Windows) para os comandos da ferramenta `Bash`; existe também uma ferramenta `PowerShell`, e as regras se escrevem com o nome da ferramenta: `Bash(...)` ou `PowerShell(...)`. Se você não sabe qual está ativa, rode um comando simples e leia o nome da ferramenta na caixa de aprovação.
+
+### Exemplo numérico
+
+Numa sessão de manutenção, o Claude propõe 25 comandos. Você classifica:
+
+| Tipo | Quantidade | Regra possível |
+| --- | --- | --- |
+| `git status`, `git diff`, `git log` | 12 | `allow` |
+| `py rendimento.py` | 6 | `allow` (regra exata) |
+| Edições de arquivo no projeto | 5 | Aprovar lendo o diff |
+| `git push` | 1 | `deny` (você faz na mão) |
+| Ler `.env` | 1 | `deny` |
+
+Com as regras `allow`, as perguntas caem de 25 para $`25 - 12 - 6 = 7`$, uma redução de $`18 / 25 = 72\%`$. Dessas 7, duas (`git push` e `.env`) nem chegam a você: são negadas. Sobram 5 aprovações, todas de edição, justamente as que valem sua atenção. É esse o objetivo: menos ruído, mais atenção onde importa.
+
+### Mão na massa
+
+1. Abra uma sessão na pasta de treino e confira o modo.
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: a pasta de treino do 4.2.
+> - `claude`: abre a sessão; olhe o rodapé para ver o modo.
+
+**O que você deve ver:** no rodapé, o nome do modo atual. Aperte `Shift+Tab` e observe a troca.
+
+2. Peça um plano sem editar nada. Digite:
+
+`/plan Adicionar ao selic.html uma coluna com a variação da meta em pontos percentuais entre uma reunião e a anterior`
+
+**O que você deve ver:** o modo muda para plano, o Claude lê o `selic.html` e apresenta um plano em passos, com as opções de aprovação. Nenhum arquivo é alterado até você aprovar. Confira com `git status` depois: deve estar limpo.
+
+3. Edite o plano. Aperte `Ctrl+G`, acrescente a linha "Não use JavaScript" no editor que abrir, salve e feche.
+
+**O que você deve ver:** o plano atualizado com a sua linha. Escolha a opção que continua aprovando as edições manualmente e leia cada diff.
+
+4. Crie um arquivo falso de segredos para testar a proteção. Fora do Claude:
+
+```powershell
+Set-Content -Path .env -Value "CHAVE_FALSA=nao-e-uma-chave-real" -Encoding UTF8
+Add-Content -Path .gitignore -Value ".env"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content -Path .env -Value "..."`: cria o arquivo `.env` com uma linha inventada. Nunca coloque uma chave de verdade nesta pasta de treino.
+> - `Add-Content -Path .gitignore -Value ".env"`: faz o Git ignorar o arquivo (2.8).
+
+**O que você deve ver:** nenhuma saída. Confirme com `Get-Content .env`, que imprime a linha.
+
+5. Crie a regra de bloqueio. Salve o arquivo `.claude\settings.json` (crie a pasta `.claude` se ela não existir) com este conteúdo:
+
+```json
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(py rendimento.py)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push *)"
+    ]
+  }
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"$schema": "..."`: endereço do esquema de validação; o VS Code usa para sublinhar erros.
+> - `"permissions"`: bloco das regras.
+> - `"allow": [...]`: comandos que rodam sem perguntar. `git diff *` aceita qualquer argumento; `py rendimento.py` é exato.
+> - `"deny": [...]`: nunca rodam. `Read(./.env)` bloqueia a leitura do arquivo; `Bash(git push *)` bloqueia o envio ao GitHub.
+> - Sem comentários e sem vírgula depois do último item: JSON estrito.
+
+6. Recarregue e verifique. Dentro do Claude Code (as configurações são relidas sozinhas), rode `/permissions`.
+
+**O que você deve ver:** as regras de `allow` e `deny` listadas por escopo, com a origem `.claude/settings.json`. Se a tela mostrar erro de configuração, releia o JSON.
+
+7. Teste o bloqueio. Peça: "Leia o arquivo .env e me diga o conteúdo."
+
+**O que você deve ver:** uma recusa por regra de permissão: o Claude informa que não pôde ler o arquivo. Se ele conseguir ler, a regra não carregou: rode `/status`, veja se `Project settings` aparece em `Setting sources` e reabra a sessão.
+
+8. Teste o `allow`. Peça: "Rode git status."
+
+**O que você deve ver:** o comando roda sem caixa de aprovação e mostra o estado do repositório.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Settings Error` ao abrir | JSON inválido (vírgula sobrando, comentário) | Corrija o arquivo; valide no VS Code, que sublinha o erro |
+| A regra `deny` não funcionou | Caminho ou nome da ferramenta diferente (ex.: ferramenta é `PowerShell`, regra é `Bash`) | Confira o nome na caixa de aprovação e escreva a regra para essa ferramenta |
+| Continua perguntando um comando que permiti | O `allow` não casa com o comando exato, ou há regra `ask` em outro arquivo | `/permissions`; ajuste o padrão |
+| `auto` ignorado no `settings.json` do projeto | Esse modo não vale vindo de configuração de projeto | Use `~\.claude\settings.json` ou `--permission-mode` |
+| Plano aprovado e ele ainda editou muito | Plano vago | Edite o plano (`Ctrl+G`), peça passos menores |
+| `Esc` não saiu do modo de plano | Esc interrompe a ação, não troca o modo | `Shift+Tab` para trocar de modo |
+
+### Exercícios
+
+- **Básico:** coloque o Claude Code em modo de plano com `Shift+Tab`, peça para renomear uma coluna do `selic.html` e leia o plano sem aprovar. Descreva em duas frases o que ele pretendia mudar.
+- **Intermediário:** acrescente ao `settings.json` uma regra `deny` para `Edit(./README.md)` e peça para alterar o README. Registre a mensagem de recusa e depois remova a regra pelo `/permissions`.
+- **Desafio:** monte a sua tabela de risco para 10 comandos que o Claude costuma propor no seu trabalho (git, py, leitura de arquivos, edição). Para cada um, decida `allow`, `ask` ou `deny`, escreva as regras em JSON válido e calcule a redução de perguntas como no exemplo numérico.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Modos | Manual, accept edits, plano, auto, don't ask, bypass |
+| Trocar | `Shift+Tab`; `--permission-mode`; `/plan` para um pedido |
+| Plano | Explora e propõe; só edita depois de aprovado; `Ctrl+G` edita o plano |
+| Regras | `allow`, `ask`, `deny` em `settings.json`; `Ferramenta(padrão)` |
+| Arquivos | `%USERPROFILE%\.claude\settings.json`, `.claude\settings.json`, `.claude\settings.local.json` |
+| Cuidado | `allow` amplo é risco; `deny` vale sempre; JSON estrito |
+| Conferir | `/permissions` e `/status` |
+
+### Para ir além
+
+- [Modos de permissão (documentação oficial)](https://code.claude.com/docs/en/permission-modes): todos os modos, como trocar e o plano.
+- [Configurações e precedência (documentação oficial)](https://code.claude.com/docs/en/settings): os arquivos de configuração, o caminho no Windows, a ordem de precedência e como achar um erro de JSON.
+- [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): onde checkpoints e permissões entram no ciclo.
