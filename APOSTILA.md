@@ -24110,3 +24110,211 @@ Faça o quiz do capítulo 8.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Chroma: primeiros passos](https://docs.trychroma.com/docs/overview/getting-started)
 - [pgvector no GitHub](https://github.com/pgvector/pgvector)
 - [Documentação do LanceDB](https://docs.lancedb.com/)
+
+
+## 8.6 Busca híbrida: BM25 mais vetores
+
+### Por que isso importa
+
+A busca por embeddings entende que "juros altos" e "taxa básica elevada" são parentes, mas tropeça em coisas exatas: o código "IPCA-15", o número "13,75%", o nome de uma norma. A busca por palavras (BM25) é o oposto: acerta o termo exato e não entende sinônimos. Juntas, uma cobre o ponto cego da outra. É a melhoria de RAG com melhor custo-benefício, e a Anthropic a inclui no seu artigo de Contextual Retrieval.
+
+### Analogia
+
+> [!TIP]
+> Dois bibliotecários. A **Vera** conhece o assunto: se você disser "como o BC esfria a economia", ela entende e te leva à estante de política monetária, mesmo que nenhum livro use essas palavras. O **Bruno** usa o índice remissivo: se você disser "Resolução 4.966", ele te leva à página exata, mas não entende o que você quer dizer com "esfriar". Você pergunta aos dois e junta as listas. Se os dois apontam o mesmo livro, é quase certo que é ele.
+
+### Conceito
+
+**BM25 (Best Matching 25)** é uma fórmula de pontuação por palavras, usada em buscadores há décadas. Para uma pergunta com termos $`t`$ e um documento $`D`$:
+
+$$
+\text{BM25}(D, q) = \sum_{t \in q} \text{IDF}(t) \cdot \frac{f(t, D)\,(k_1 + 1)}{f(t, D) + k_1\left(1 - b + b\,\dfrac{|D|}{\text{avgdl}}\right)}
+$$
+
+$$
+\text{IDF}(t) = \ln\left(\frac{N - n_t + 0{,}5}{n_t + 0{,}5} + 1\right)
+$$
+
+| Símbolo | Significado |
+| --- | --- |
+| $`f(t, D)`$ | quantas vezes o termo $`t`$ aparece no documento $`D`$ |
+| $`\lvert D \rvert`$ | número de palavras do documento |
+| $`\text{avgdl}`$ | comprimento médio dos documentos da base |
+| $`N`$ | número de documentos da base |
+| $`n_t`$ | em quantos documentos o termo $`t`$ aparece |
+| $`k_1`$ | quanto repetir o termo ajuda (padrão 1,5; o ganho satura) |
+| $`b`$ | quanto penalizar documentos longos (padrão 0,75) |
+
+Três ideias dentro da fórmula:
+
+1. **IDF** (*inverse document frequency*, frequência inversa): palavra rara vale mais. "Selic" aparece em poucos trechos e pesa; "o" aparece em todos e quase não pesa. É o mesmo raciocínio de ponderar por inverso da frequência que você já viu em estatística.
+2. **Saturação**: a segunda ocorrência do termo ajuda menos que a primeira, e a décima quase nada. O $`k_1`$ controla isso.
+3. **Normalização por tamanho**: um termo num trecho curto vale mais do que o mesmo termo num trecho longo. O $`b`$ controla.
+
+**Variantes de IDF.** Existem versões ligeiramente diferentes. A acima (com o `+ 1` dentro do logaritmo) nunca fica negativa e é a usada no Lucene. A biblioteca `rank-bm25` usa a versão sem o `+ 1` e um piso para valores negativos, então os números **absolutos** diferem; o **ranking** costuma ser o mesmo.
+
+**Preparar o texto.** Antes de contar palavras: minúsculas, sem acentos ("inflação" e "inflacao" viram a mesma), separar em palavras. Em português, tirar *stopwords* (o, a, de) e fazer *stemming* (cortar sufixos) ajuda, mas o IDF já reduz o peso das palavras comuns.
+
+**Como juntar duas listas.** BM25 devolve notas como 3,18; o cosseno devolve 0,47. As escalas não são comparáveis. A solução mais simples e robusta é ignorar as notas e usar só as **posições**: a **Reciprocal Rank Fusion** (RRF, fusão por posição recíproca):
+
+$$
+\text{RRF}(d) = \sum_{r \in \text{rankings}} \frac{1}{k + \text{pos}_r(d)}
+$$
+
+| Símbolo | Significado |
+| --- | --- |
+| $`d`$ | um documento (chunk) |
+| $`r`$ | cada lista de resultados (a do BM25, a dos vetores) |
+| $`\text{pos}_r(d)`$ | a posição de $`d`$ na lista $`r`$ (1 é o primeiro) |
+| $`k`$ | constante que suaviza (padrão 60) |
+
+Um documento que não aparece numa lista simplesmente não ganha o termo dessa lista. Quem aparece bem em **ambas** vence. O $`k`$ = 60 evita que o primeiro lugar domine de forma absurda.
+
+**Quando cada busca ganha.**
+
+| Pergunta | Vetores | BM25 |
+| --- | --- | --- |
+| "O BC está esfriando a economia?" (sem palavras do texto) | acerta | erra |
+| "Selic 13,75%" (termo exato) | pode errar | acerta |
+| "Resolução CMN 4.966" (código) | erra | acerta |
+| "ancoragem das expectativas" (conceito) | acerta | acerta se a palavra for a mesma |
+
+### Exemplo numérico
+
+**BM25 à mão.** Base com $`N = 6`$ trechos; pergunta "Selic 15%", que o processamento transforma nos termos `selic` e `15`. O trecho 0 é "A Selic foi mantida em 15,00% ao ano." (9 palavras: a, selic, foi, mantida, em, 15, 00, ao, ano). Os 6 trechos têm 9, 6, 10, 11, 12 e 10 palavras, então $`\text{avgdl} = 58/6 \approx 9{,}667`$. Cada termo aparece em um só trecho ($`n_t = 1`$) e uma vez no trecho 0 ($`f = 1`$).
+
+1. IDF: $`\ln\left(\dfrac{6 - 1 + 0{,}5}{1 + 0{,}5} + 1\right) = \ln(3{,}667 + 1) = \ln(4{,}667) \approx 1{,}5404`$.
+2. Denominador, com $`k_1 = 1{,}5`$, $`b = 0{,}75`$: $`1 + 1{,}5 \times (1 - 0{,}75 + 0{,}75 \times 9/9{,}667) = 1 + 1{,}5 \times 0{,}9483 = 2{,}4224`$.
+3. Numerador: $`f(k_1 + 1) = 1 \times 2{,}5 = 2{,}5`$.
+4. Peso de cada termo: $`1{,}5404 \times 2{,}5 / 2{,}4224 \approx 1{,}5898`$.
+5. Dois termos: $`2 \times 1{,}5898 \approx 3{,}18`$.
+
+Os outros 5 trechos não têm nenhum dos dois termos: nota 0.
+
+**RRF à mão.** Quatro trechos, $`k = 60`$. O BM25 ordena A, B, C. Os vetores ordenam B, C, A.
+
+| Trecho | Posição no BM25 | Posição nos vetores | Conta | RRF |
+| --- | --- | --- | --- | --- |
+| A | 1 | 3 | 1/61 + 1/63 = 0,016393 + 0,015873 | 0,032266 |
+| B | 2 | 1 | 1/62 + 1/61 = 0,016129 + 0,016393 | 0,032522 |
+| C | 3 | 2 | 1/63 + 1/62 = 0,015873 + 0,016129 | 0,032002 |
+
+Ranking final: **B, A, C**. O B venceu porque ficou bem nas duas listas (2º e 1º), mesmo sem ser primeiro no BM25. Veja como as diferenças são pequenas (0,0003): o RRF só ordena, e o valor absoluto não significa nada.
+
+### Mão na massa
+
+Custo zero. Importante: o embedding falso (capítulo 8.3) também conta palavras, então aqui os dois rankings se parecem. O efeito real da busca híbrida só aparece com um modelo de verdade, no projeto do capítulo 8.11.
+
+1. Copie o arquivo e rode (precisa de `embedding_falso.py` na pasta, capítulo 8.3):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+pip install numpy rank-bm25
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.6\busca_hibrida.py .
+python busca_hibrida.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install numpy rank-bm25`: o `rank-bm25` é uma biblioteca pequena (licença Apache 2.0) usada aqui só para conferir a nossa conta. O programa funciona sem ela.
+> - `Copy-Item ... .`: copia o arquivo do capítulo para a pasta atual.
+
+**O que você deve ver:**
+
+```text
+pergunta: Selic 15%
+BM25:    [(0, 3.18), (1, 0.0), (2, 0.0)]
+vetores: [(0, 0.471), (2, 0.204), (1, 0.0)]
+RRF:     [(0, 0.0328), (1, 0.032), (2, 0.032)]
+rank-bm25: [2.682 0.    0.    0.    0.    0.   ]
+à mão:     [3.18 0.   0.   0.   0.   0.  ]
+```
+
+A nota à mão (3,18) é a que você calculou. A do `rank-bm25` (2,682) é menor por causa da variante de IDF, e o trecho 0 ganha nas duas.
+
+2. Leia as funções:
+
+```python
+def bm25(pergunta, docs, k1=1.5, b=0.75):
+    corpus = [palavras(d) for d in docs]
+    n = len(corpus)
+    comprimento_medio = sum(len(d) for d in corpus) / n
+    pontos = []
+    for doc in corpus:
+        total = 0.0
+        for termo in set(palavras(pergunta)):
+            n_t = sum(1 for d in corpus if termo in d)
+            if n_t == 0:
+                continue
+            idf = math.log((n - n_t + 0.5) / (n_t + 0.5) + 1)
+            f = doc.count(termo)
+            total += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * len(doc) / comprimento_medio))
+        pontos.append(total)
+    return pontos
+
+
+def rrf(rankings, k=60):
+    score = {}
+    for r in rankings:
+        for posicao, doc in enumerate(r, start=1):
+            score[doc] = score.get(doc, 0.0) + 1.0 / (k + posicao)
+    return sorted(score.items(), key=lambda par: par[1], reverse=True)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `corpus = [palavras(d) for d in docs]`: transforma cada documento numa lista de palavras (minúsculas, sem acento), com a função do 8.3.
+> - `comprimento_medio`: o $`\text{avgdl}`$ da fórmula. `sum(len(d) for d in corpus)` soma as palavras de todos os documentos.
+> - `for termo in set(palavras(pergunta))`: percorre os termos da pergunta; `set` tira repetidos.
+> - `n_t = sum(1 for d in corpus if termo in d)`: conta em quantos documentos o termo aparece (o $`n_t`$).
+> - `math.log(...)`: o logaritmo natural, o IDF da fórmula. `continue` pula o termo se ninguém o tem.
+> - `doc.count(termo)`: quantas vezes o termo aparece no documento (o $`f`$).
+> - `total += ...`: soma a contribuição do termo; é o $`\sum`$ da fórmula.
+> - `score.get(doc, 0.0) + 1.0 / (k + posicao)`: `get` devolve o valor atual do documento (ou 0.0 se ainda não existe) e soma o termo do RRF.
+> - `enumerate(r, start=1)`: dá a posição começando em 1 junto de cada item.
+> - `sorted(score.items(), key=lambda par: par[1], reverse=True)`: ordena os pares (documento, nota) pela nota, do maior para o menor. `lambda par: par[1]` é uma função de uma linha que escolhe o segundo item do par.
+
+3. Experimente. Troque a pergunta para `"inflação de serviços"` e veja qual trecho o BM25 coloca em primeiro. Depois mude `k1` para `0.5` e depois para `3.0` na chamada `bm25(pergunta, DOCS, k1=...)`: a nota do trecho 1 muda, a ordem provavelmente não.
+
+**O que você deve ver:** o trecho 1 ("A inflação de serviços segue pressionada.") em primeiro no BM25 para essa pergunta.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ZeroDivisionError` no BM25 | Base vazia ou todos os documentos sem palavras | Valide que há documentos com texto antes |
+| BM25 dá nota 0 para tudo | Acentos ou maiúsculas diferentes entre pergunta e texto | Normalize os dois com a mesma função (`normalizar`) |
+| Somar a nota do BM25 com o cosseno dá resultado ruim | Escalas diferentes | Use RRF (por posição) ou normalize as notas antes (min-max) |
+| O ranking híbrido é igual ao dos vetores | Poucos documentos, ou o BM25 devolve só zeros | Normal em bases minúsculas; teste com a base real (8.11) |
+| `rank-bm25` dá notas diferentes das suas | Variante de IDF diferente | Compare o ranking, não a nota absoluta |
+| Busca lenta com BM25 à mão numa base grande | Nossa versão recalcula tudo a cada pergunta | Use um índice invertido pronto (rank-bm25 pré-calcula; Lucene, Postgres `tsvector` e LanceDB têm busca textual embutida) |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão o RRF ($`k = 60`$) de três trechos: ranking A: X, Y, Z; ranking B: Z, X, Y. Quem vence?
+2. **Intermediário.** Refaça o BM25 do trecho 0 para a pergunta "Selic" (só um termo). Qual a nota? Confira no Python.
+3. **Desafio.** Implemente `hibrida_ponderada(pontos_bm25, similaridades, alfa)` que normaliza as duas notas para [0, 1] com min-max e devolve `alfa * bm25 + (1 - alfa) * vetor`. Compare o ranking com o do RRF para `alfa = 0.5`. Qual dos dois é mais sensível a uma nota discrepante?
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| BM25 | Pontuação por palavras: IDF × frequência saturada ÷ tamanho |
+| IDF | Palavra rara pesa mais |
+| Vetores | Entendem sinônimos; erram termos exatos |
+| Híbrida | Roda as duas buscas e funde as listas |
+| RRF | $`\sum 1/(k + \text{posição})`$, com $`k = 60`$; ignora a escala das notas |
+| Biblioteca | `rank-bm25` confere a conta; ranking igual, nota diferente |
+
+### Para ir além
+
+- [Contextual Retrieval, da Anthropic (usa BM25 junto com embeddings)](https://www.anthropic.com/news/contextual-retrieval)
+- [rank-bm25 no PyPI](https://pypi.org/project/rank-bm25/)
+- [pgvector: exemplos de busca híbrida](https://github.com/pgvector/pgvector)
