@@ -25502,3 +25502,219 @@ Faça o quiz do capítulo 8.11 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: C -->
 
 Construir um agente ou um RAG que funciona numa demonstração é a metade fácil. Este módulo cobre a outra metade: saber **quanto** o sistema acerta (evals, com a estatística que você já domina), registrar o que ele faz e quanto custa (observabilidade), protegê-lo de textos que tentam dar ordens (prompt injection e defesas), tratar dados pessoais com cuidado (LGPD), manter a conta sob controle e, por fim, colocar um app no ar com a chave guardada em segredo. Ao final, você terá um conjunto de testes versionado, um log de custos, um app público de resumo de ata do Copom e o projeto de portfólio de evals em finanças. Reserve de 14 a 20 horas; quase tudo roda sem chave ou custa centavos.
+
+
+## 9.1 Evals: a prova padronizada da IA
+
+### Por que isso importa
+
+Você mudou uma frase do prompt e a resposta "pareceu melhor". Pareceu para quem, em quantos casos, e com que margem de erro? Um **eval** (avaliação, a prova padronizada de um sistema de IA) troca a impressão por um número com intervalo de confiança. É o que separa um protótipo de algo que você ousa colocar em produção, e você já tem as ferramentas estatísticas para fazer isso direito.
+
+### Analogia
+
+> [!TIP]
+> Um eval é o **backtest** de um prompt. Ninguém aceita uma estratégia de investimento só porque "funcionou nas três vezes que olhei". Você roda a estratégia sobre uma série histórica, mede o retorno e pergunta se a diferença para o benchmark é maior que o ruído. Aqui, a série histórica é o conjunto de perguntas com respostas conhecidas; a estratégia é o par (modelo, prompt); o retorno é a taxa de acerto. E os riscos são os mesmos: ajustar o prompt olhando o conjunto de teste é **data snooping** (olhar os dados do teste até ele "dar certo"), e o resultado não vale fora da amostra.
+
+### Conceito
+
+**Peças de um eval.**
+
+| Peça | O que é | Exemplo (decisão do Copom) |
+| --- | --- | --- |
+| Conjunto de casos (dataset) | Entradas com a resposta esperada | 30 trechos de comunicados fictícios, cada um com o rótulo `alta`, `manutencao` ou `corte` |
+| Tarefa (task) | O que o sistema recebe e devolve | Prompt + modelo + parâmetros |
+| Avaliador (grader) | Quem dá a nota a cada resposta | Comparação exata de texto (9.2), código, outro LLM (9.2) ou humano |
+| Métrica | Como as notas viram um número | Taxa de acerto, F1, nota média de 1 a 5 |
+| Linha de base (baseline) | O piso de comparação | Um classificador de palavras-chave, ou o prompt atual |
+
+**Critérios de sucesso antes do teste.** A documentação da Anthropic pede critérios **específicos, mensuráveis, alcançáveis e relevantes**. "Boa classificação" não serve; "acerto de pelo menos 90% em 300 casos de um conjunto separado, com limite inferior do intervalo de confiança acima de 85%" serve. Escreva o critério antes de ver o resultado: é o equivalente a registrar a hipótese antes de rodar a regressão.
+
+**Princípios de desenho (da documentação da Anthropic).** O eval deve se parecer com o uso real, incluir casos de borda (entrada vazia, texto longo, ambíguo, até hostil) e ser automatizável. A própria documentação diz para priorizar volume sobre perfeição: muitas perguntas com nota automática, de sinal um pouco mais fraco, valem mais que poucas corrigidas à mão.
+
+**Desenvolvimento versus teste.** Separe os casos em dois grupos. No grupo de **desenvolvimento** você olha os erros e melhora o prompt. O grupo de **teste retido** (held-out) você só abre no fim, uma vez, para a nota que vale. É a mesma disciplina de treino e teste da econometria preditiva.
+
+**A estatística de um eval.** Cada pergunta é uma tentativa de Bernoulli: o modelo acerta (1) ou erra (0), com probabilidade desconhecida $`p`$. Com $`n`$ perguntas e $`k`$ acertos:
+
+$$
+\hat{p} = \frac{k}{n}, \qquad EP(\hat{p}) = \sqrt{\frac{\hat{p}\,(1-\hat{p})}{n}}
+$$
+
+$`\hat{p}`$ é a taxa de acerto observada; $`EP`$ é o erro padrão. O intervalo de confiança de Wald, com $`z = 1{,}96`$ para 95%, é $`\hat{p} \pm z \cdot EP`$. Ele falha perto de 0% e 100% e com $`n`$ pequeno (pode passar de 100%). O intervalo de **Wilson** não tem esse defeito:
+
+$$
+\frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+$$
+
+**Comparar dois modelos nas mesmas perguntas.** Como as perguntas são as mesmas, as notas são **pareadas**: uma pergunta difícil é difícil para os dois. O que informa é a tabela das discordâncias:
+
+| | B acerta | B erra |
+| --- | --- | --- |
+| **A acerta** | $`a`$ (ambos acertam) | $`b`$ (só A acerta) |
+| **A erra** | $`c`$ (só B acerta) | $`d`$ (ambos erram) |
+
+Só $`b`$ e $`c`$ importam. Sob a hipótese nula de que os dois modelos são equivalentes, cada pergunta discordante tem 50% de chance de cair em $`b`$ e 50% em $`c`$. O **teste de McNemar** usa isso:
+
+$$
+\chi^2 = \frac{(b - c)^2}{b + c}, \qquad \chi^2 \sim \chi^2_{1}
+$$
+
+Com poucas discordâncias, use a versão **exata**: $`b`$ segue uma binomial com $`b + c`$ tentativas e probabilidade 0,5, e o valor-p é duas vezes a cauda. A diferença de taxas é $`\hat{d} = (b - c)/n`$, com erro padrão pareado:
+
+$$
+EP(\hat{d}) = \frac{\sqrt{\,b + c - (b-c)^2/n\,}}{n}
+$$
+
+**Quantas perguntas eu preciso?** Para estimar uma taxa com margem de erro $`m`$:
+
+$$
+n = \frac{z^2\,p\,(1-p)}{m^2}
+$$
+
+Para detectar uma diferença $`\delta`$ entre dois modelos pelo teste de McNemar, com nível de significância $`\alpha`$, poder $`1-\beta`$ e proporção de perguntas discordantes $`\psi = (b+c)/n`$:
+
+$$
+n = \frac{\left( z_{\alpha/2}\sqrt{\psi} + z_{\beta}\sqrt{\psi - \delta^2} \right)^2}{\delta^2}
+$$
+
+($`z_{\alpha/2} = 1{,}96`$ para 5% bilateral e $`z_\beta = 0{,}84`$ para poder de 80%.)
+
+**Outras fontes de incerteza.**
+
+- **Variação da amostra** é a que as fórmulas acima medem. **Variação do modelo** é outra: rodando duas vezes a mesma pergunta, a resposta pode mudar (como o `temperature` não é mais seu para controlar, capítulo 3.4, repita o eval 2 a 3 vezes se o resultado estiver na margem).
+- **Comparações múltiplas.** Testar 20 variações de prompt e escolher a melhor é a mesma armadilha de testar 20 variáveis numa regressão. Use o grupo de teste retido só para a escolha final.
+- **Contaminação.** Casos públicos (provas, notícias famosas) podem ter sido vistos no treino. Prefira casos que você mesmo escreveu ou documentos novos.
+
+### Exemplo numérico
+
+Você compara o Modelo A e o Modelo B em 200 perguntas. A acerta 170 e B acerta 160.
+
+1. **Taxa e intervalo de A.** $`\hat{p} = 170/200 = 0{,}85`$. $`EP = \sqrt{0{,}85 \times 0{,}15 / 200} = \sqrt{0{,}0006375} = 0{,}0252`$. IC95% (Wald): $`0{,}85 \pm 1{,}96 \times 0{,}0252 = [80{,}1\%;\ 89{,}9\%]`$. Wilson dá $`[79{,}4\%;\ 89{,}3\%]`$.
+2. **Parece que A é 5 pontos melhor. É?** Os intervalos de A [80,1; 89,9] e de B [74,5; 85,5] se sobrepõem bastante, mas sobreposição não é o teste certo para dados pareados. Tabela de discordâncias: em 146 perguntas ambos acertam, em 16 ambos erram, em 24 só A acerta ($`b`$) e em 14 só B acerta ($`c`$). Conferência: $`146 + 24 = 170`$ e $`146 + 14 = 160`$.
+3. **McNemar.** $`\chi^2 = (24-14)^2/(24+14) = 100/38 = 2{,}63`$, valor-p $`= 0{,}105`$. O teste exato dá $`0{,}143`$.
+4. **Intervalo da diferença.** $`\hat{d} = 10/200 = 5{,}0\%`$. $`EP = \sqrt{38 - 100/200}/200 = \sqrt{37{,}5}/200 = 0{,}0306`$. IC95%: $`5{,}0\% \pm 1{,}96 \times 3{,}06\% = [-1{,}0\%;\ 11{,}0\%]`$. O zero está dentro: **com 200 perguntas, você não pode afirmar que A é melhor que B**.
+5. **Por que o pareamento ajuda.** Tratando as duas amostras como independentes, $`EP = \sqrt{0{,}85 \times 0{,}15/200 + 0{,}8 \times 0{,}2/200} = 0{,}0379`$, maior que os 0,0306 pareados. O pareamento remove a parte da variação que vem de perguntas fáceis ou difíceis para ambos.
+6. **Quantas perguntas para decidir?** Para saber a taxa de A com margem de 3 pontos: $`n = 1{,}96^2 \times 0{,}85 \times 0{,}15 / 0{,}03^2 = 545`$. Para detectar uma diferença real de 5 pontos com 19% de discordância ($`\psi = 0{,}19`$): $`\left(1{,}96\sqrt{0{,}19} + 0{,}84\sqrt{0{,}19 - 0{,}0025}\right)^2 / 0{,}0025 \approx 595`$ (usando $`z_\beta = 0{,}8416`$). Ou seja: para ver 5 pontos de diferença, quase **600 perguntas**, não 200.
+
+### Mão na massa
+
+Este capítulo não usa API: custo **US$ 0**. O script só usa a biblioteca padrão do Python, então não precisa de `pip install`.
+
+1. Crie a pasta e o ambiente do projeto (como no capítulo 6.4):
+
+```powershell
+mkdir ~\cursos\evals
+cd ~\cursos\evals
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir ~\cursos\evals` e `cd`: criam e entram na pasta do projeto, que servirá aos capítulos 9.1 a 9.5.
+> - `py -3.14 -m venv .venv`: cria o ambiente virtual com o Python 3.14.
+> - `.\.venv\Scripts\Activate.ps1`: liga o ambiente (o prompt ganha `(.venv)`).
+
+**O que você deve ver:** o prompt começando com `(.venv)` e terminando em `...\cursos\evals>`.
+
+2. Copie `estatistica_evals.py` e `resultados_exemplo.csv` da pasta `exercicios\m09\9.1` do curso para `~\cursos\evals`:
+
+```powershell
+Copy-Item ~\cursos\curso-ia\exercicios\m09\9.1\* .
+ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem destino`: copia arquivos. O `*` pega tudo da pasta de origem; o `.` final é "aqui".
+> - `ls`: lista a pasta para você conferir.
+
+**O que você deve ver:** `estatistica_evals.py` e `resultados_exemplo.csv` na lista (mais `.venv`, oculto).
+
+3. Rode a análise:
+
+```powershell
+python estatistica_evals.py resultados_exemplo.csv
+```
+
+**O que você deve ver:**
+
+```text
+Perguntas: 200
+Modelo A: 170/200 = 85.0%  EP = 0.0252  IC95 Wald [80.1%; 89.9%]  Wilson [79.4%; 89.3%]
+Modelo B: 160/200 = 80.0%  EP = 0.0283  IC95 Wald [74.5%; 85.5%]  Wilson [73.9%; 85.0%]
+Discordantes: b = 24 (só A acerta), c = 14 (só B acerta)
+Diferença A - B = 5.0%  EP pareado = 0.0306  IC95 [-1.0%; 11.0%]
+McNemar: qui2 = 2.63  p = 0.105  (exato: p = 0.143)
+Perguntas para margem de 3 pp com p = 85%: 545
+Perguntas para detectar 5 pp com 19% de discordância: 595
+```
+
+São exatamente as contas do exemplo numérico. (O script usa $`z = 1{,}95996`$ no lugar de 1,96, mas arredonda igual.)
+
+4. Abra o script no VS Code (`code estatistica_evals.py`) e leia as cinco funções. Cada uma é uma fórmula deste capítulo:
+
+```python
+def erro_padrao(p, n):
+    return math.sqrt(p * (1 - p) / n)
+
+
+def mcnemar(b, c):
+    # b: A acerta e B erra; c: A erra e B acerta
+    qui2 = (b - c) ** 2 / (b + c)
+    p_qui2 = math.erfc(math.sqrt(qui2 / 2))  # qui-quadrado com 1 grau de liberdade
+    n = b + c
+    k = max(b, c)
+    cauda = sum(math.comb(n, i) for i in range(k, n + 1)) / 2**n
+    p_exato = min(1.0, 2 * cauda)
+    return qui2, p_qui2, p_exato
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def erro_padrao(p, n):`: define uma **função**, um bloco com nome que recebe entradas (`p`, `n`) e devolve um resultado com `return`. O módulo 10 explica funções a fundo.
+> - `math.sqrt(...)`: raiz quadrada, da biblioteca `math` que já vem com o Python.
+> - `p * (1 - p) / n`: a fórmula do erro padrão, linha a linha igual à do texto.
+> - `math.erfc(math.sqrt(qui2 / 2))`: o valor-p de um qui-quadrado com 1 grau de liberdade (a cauda da normal, escrita de outra forma).
+> - `math.comb(n, i)`: "n escolhe i", o coeficiente binomial. A soma é a cauda da binomial com probabilidade 0,5, que dá o valor-p exato.
+> - `min(1.0, 2 * cauda)`: o teste é bilateral (duas caudas), mas o valor-p nunca passa de 1.
+
+5. Mude os dados: abra `resultados_exemplo.csv` no VS Code, troque algumas linhas `1,0` por `1,1` e rode de novo. Veja como $`b`$, $`c`$ e o valor-p reagem.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `FileNotFoundError: ... resultados_exemplo.csv` | Você rodou o script fora da pasta onde o CSV está | Entre na pasta (`cd ~\cursos\evals`) e confira com `ls` |
+| `ZeroDivisionError` em `mcnemar` | Nenhuma pergunta discordante ($`b + c = 0`$): os modelos acertaram e erraram exatamente as mesmas | Não há diferença para testar; aumente o conjunto ou aceite que são equivalentes |
+| IC de Wald passa de 100% | Acerto perto de 100% com $`n`$ pequeno | Use o intervalo de Wilson |
+| "A é melhor, os intervalos mal se tocam" | Comparou intervalos de duas amostras em vez de testar o pareado | Use McNemar e o intervalo da diferença pareada |
+| Nota ótima no desenvolvimento e ruim em produção | Ajustou o prompt olhando o conjunto de teste | Separe um conjunto retido e abra-o só no fim |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão (ou no Python) o erro padrão e o IC95% de Wald de um modelo que acertou 45 de 50 perguntas. Compare com o Wilson do script (`ic_wilson(45, 50)`). Qual é mais estreito, e por que o de Wald é menos confiável aqui?
+2. **Intermediário.** Em 100 perguntas, A acertou 88 e B acertou 80, com $`b = 12`$ e $`c = 4`$. Calcule $`\chi^2`$, o valor-p exato e o IC95% da diferença. A diferença de 8 pontos é estatisticamente distinta de zero? Escreva as contas.
+3. **Desafio.** Você quer comparar o Haiku 5.5 e o Sonnet 5.5 numa tarefa em que espera 85% de acerto no Haiku e 90% no Sonnet, com 12% de perguntas discordantes. Quantas perguntas são necessárias (5% de nível, 80% de poder)? Se cada pergunta custa US$ 0,0004 no Haiku e US$ 0,008 no Sonnet, quanto custa o eval inteiro? Dica: use a função `tamanho_amostra_pareado`.
+
+Soluções em `exercicios/m09/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 9.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| Taxa de acerto | $`\hat{p} = k/n`$ | Cada pergunta é uma Bernoulli |
+| Erro padrão | $`\sqrt{\hat{p}(1-\hat{p})/n}`$ | Cai com $`\sqrt{n}`$: dobrar a precisão custa 4 vezes mais perguntas |
+| IC95% | Wald $`\hat{p} \pm 1{,}96\,EP`$; Wilson perto de 0% e 100% | Sempre reporte o intervalo |
+| Dois modelos, mesmas perguntas | McNemar, usando só $`b`$ e $`c`$ | Pareado vale mais que independente |
+| Tamanho de amostra | $`n = z^2 p(1-p)/m^2`$ (taxa); fórmula pareada (diferença) | Detectar 5 pontos pede cerca de 600 perguntas |
+| Disciplina | Critério antes; desenvolvimento versus teste retido | Eval é backtest: cuidado com data snooping |
+
+### Para ir além
+
+- [Anthropic: definir critérios de sucesso e criar avaliações](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests): critérios SMART, princípios de desenho e métodos de correção (leia a página inteira; o início é o que usamos aqui).
+- [Wikipedia: intervalo de confiança para proporção binomial](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval): Wald, Wilson e outros, com as fórmulas.
+- [Wikipedia: teste de McNemar](https://en.wikipedia.org/wiki/McNemar%27s_test): a versão com e sem correção de continuidade.
