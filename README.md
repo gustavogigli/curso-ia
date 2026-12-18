@@ -4,18 +4,21 @@ Curso completo de Inteligência Artificial em português, escrito para quem nunc
 
 ## Como estudar
 
-1. Abra `site/index.html` com dois cliques. O site funciona sem internet e guarda o seu progresso no navegador.
-2. Leia um capítulo por vez, faça os exercícios no seu computador e o quiz no site.
-3. Ao fim de cada bloco, faça a prova no **Modo prova** e peça a correção ao subagente `corretor` no Claude Code.
+**Comece pelo hub:** [Curso de IA, hub de estudo](https://claude.ai/artifact/AegBaS1aZE1qsciKNXNeAM). Ele abre no computador e no celular, com a mesma conta do Claude, e guarda o progresso na conta.
 
-Depois do módulo 2, o site também fica publicado no GitHub Pages.
+1. Na tela **Trilha**, toque em **Começar** (depois, **Continuar**). O hub sempre mostra o próximo passo.
+2. Leia o capítulo, faça os exercícios no computador e o quiz no fim. Com 70% no quiz, o próximo capítulo abre.
+3. No fim de cada bloco, a prova abre. Com 70% na parte objetiva, o bloco seguinte abre. As partes discursiva e prática você entrega ao subagente `corretor` no Claude Code.
+4. Soluções, arquivos dos exercícios (para copiar ou baixar em .zip) e guias dos projetos ficam dentro do hub.
+
+Sem internet, abra `site/index.html` com dois cliques: é o mesmo hub, com o progresso guardado só naquele navegador.
 
 ## O que tem aqui
 
 | Caminho | O que é |
 | --- | --- |
 | [APOSTILA.md](APOSTILA.md) | A apostila completa, fonte de todo o texto |
-| `site/index.html` | O app de estudo: sumário, busca, progresso, quizzes, flashcards, modo prova, glossário |
+| `site/index.html` | O hub de estudo: trilha que abre uma etapa por vez, quizzes, provas, soluções, arquivos, projetos, flashcards, glossário |
 | [exercicios/](exercicios/) | Arquivos iniciais e soluções, por módulo |
 | [quizzes/](quizzes/) | Perguntas dos quizzes, em JSON |
 | [provas/](provas/) | Provas por bloco e prova final (gabaritos em `provas/gabaritos/`) |

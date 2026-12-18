@@ -143,7 +143,9 @@ def katex_css():
 
 def json_seguro(obj):
     texto = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    return texto.replace("<", "\\u003c")
+    # "<" não pode fechar o <script>; o caractere de substituição (U+FFFD), que a apostila usa
+    # para mostrar acento quebrado, vai escapado para o arquivo não parecer UTF-8 corrompido.
+    return texto.replace("<", "\\u003c").replace("\ufffd", "\\ufffd")
 
 
 def main():
