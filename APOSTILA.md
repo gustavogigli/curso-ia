@@ -23468,3 +23468,242 @@ Faça o quiz do capítulo 8.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Documentação do NumPy](https://numpy.org/doc/stable/)
 - [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
 - [Cosine similarity no scikit-learn](https://scikit-learn.org/stable/modules/metrics.html#cosine-similarity)
+
+
+## 8.3 Gerando embeddings: opções pagas e modelos abertos grátis
+
+### Por que isso importa
+
+O capítulo 8.2 mostrou o que é um embedding. Falta saber **quem o gera**. A Anthropic não tem modelo de embeddings próprio, então você escolhe entre um serviço pago de um parceiro e um modelo aberto que roda no seu computador, de graça. A escolha afeta custo, privacidade e qualidade em português. Neste capítulo você vê as duas opções lado a lado e aprende a testar todo o seu RAG sem gastar nada.
+
+### Analogia
+
+> [!TIP]
+> Um modelo de embeddings é um **tradutor de significado para coordenadas**. Há dois jeitos de contratar: o serviço pago é um escritório de tradução (você manda o texto pela internet, paga por palavra e recebe rápido, com qualidade alta e sem esforço). O modelo aberto é um tradutor que mora na sua casa (não cobra por palavra, seu texto nunca sai do computador, mas ocupa espaço e usa a sua máquina). Para 80 mil tokens de atas, qualquer um serve: a diferença aparece quando a base cresce ou quando o texto é confidencial.
+
+### Conceito
+
+**O que a Anthropic diz.** Na documentação oficial de embeddings (lida em 18/12/2026), a Anthropic afirma que não tem modelo de embeddings próprio e adota a **Voyage AI** (hoje parte da MongoDB) como exemplo de fornecedor, dizendo para avaliar também outros fornecedores. A mesma página traz os modelos e as dimensões:
+
+| Modelo (Voyage) | Dimensões | Contexto | Uso |
+| --- | --- | --- | --- |
+| `voyage-4-large` | 1024 (padrão), 256, 512, 2048 | 32 mil tokens | Melhor qualidade |
+| `voyage-4` | 1024 (padrão), 256, 512, 2048 | 32 mil tokens | Equilíbrio |
+| `voyage-4-lite` | 1024 (padrão), 256, 512, 2048 | 32 mil tokens | Mais barato |
+| `voyage-finance-2` | 1024 | 32 mil tokens | Domínio financeiro |
+
+**Preços** (página de cobrança da Voyage na documentação da MongoDB, 18/12/2026), por milhão de tokens:
+
+| Modelo | US$ por milhão de tokens | Camada grátis |
+| --- | --- | --- |
+| `voyage-4-lite` | 0,02 | 200 milhões de tokens |
+| `voyage-4` | 0,06 | 200 milhões de tokens |
+| `voyage-4-large` | 0,12 | 200 milhões de tokens |
+| `rerank-2.5` (reranker, capítulo 8.7) | 0,05 | nenhuma |
+
+Para comparar: o Haiku 5.5 cobra US$ 0,10 por milhão de entrada. Embedding é de 1,7 a 5 vezes mais barato do que ler o mesmo texto com um LLM, e você só paga **uma vez** por texto indexado (mais um pouco por pergunta).
+
+**Como se usa a API da Voyage.** Instale o pacote `voyageai` (mantido pela própria Voyage). Chave: no MongoDB Atlas, em **AI Model APIs**, **Create model API key**; a variável de ambiente é `VOYAGE_API_KEY`. Dois detalhes importantes do `embed`:
+
+- `input_type="document"` para os trechos que você indexa e `"query"` para a pergunta. O modelo trata cada um de forma ligeiramente diferente, e isso melhora a busca.
+- A resposta traz `embeddings` (lista de listas de números) e `total_tokens` (o que você pagou).
+
+**Modelos abertos.** Um modelo aberto é um arquivo de pesos que você baixa do Hugging Face e roda com a biblioteca **sentence-transformers** (versão 6.3.0 em 18/12/2026, mantida pela Hugging Face, depende do PyTorch). O modelo escolhido para o curso:
+
+| Campo | `intfloat/multilingual-e5-small` |
+| --- | --- |
+| Licença | MIT (uso livre, inclusive comercial) |
+| Tamanho | cerca de 0,1 bilhão de parâmetros (~0,5 GB em disco) |
+| Dimensões | 384 |
+| Limite de entrada | 512 tokens (o que passar é cortado) |
+| Idiomas | 100 idiomas da base XLM-RoBERTa, incluindo o português; a página avisa que idiomas com pouco dado podem ir pior |
+| Prefixos obrigatórios | `"query: "` na pergunta e `"passage: "` nos trechos |
+
+O prefixo é uma peculiaridade da família E5: o modelo foi treinado assim, e esquecê-lo piora a busca em silêncio. É o equivalente ao `input_type` da Voyage.
+
+**Pago versus aberto.**
+
+| Critério | Voyage (pago) | e5-small (aberto) |
+| --- | --- | --- |
+| Custo para 80 mil tokens | US$ 0,0016 no `voyage-4-lite` (ou zero, na camada grátis) | zero |
+| Privacidade | texto vai para a Voyage | texto fica no seu PC |
+| Qualidade | maior (modelos maiores, contexto de 32 mil tokens) | boa para começar, limite de 512 tokens |
+| Instalação | `pip install voyageai` (leve) | `pip install sentence-transformers` (puxa o PyTorch, grande) |
+| Velocidade | rede | CPU do seu PC: dezenas de trechos por segundo |
+
+**Regras de ouro.**
+
+1. **Mesmo modelo para tudo.** Pergunta e trechos precisam do mesmo modelo, senão as dimensões ou o "mapa" são diferentes (erro comum, ver tabela abaixo). Trocar de modelo exige **reindexar** tudo.
+2. **Tamanho do chunk cabe no limite.** No e5-small, 512 tokens são cerca de 350 palavras em português. Chunks maiores são cortados.
+3. **Comece barato.** O padrão do curso é o aberto no estudo e o `voyage-4-lite` se a qualidade pedir. Meça com o 8.10 antes de pagar mais.
+
+**Testar sem baixar nada.** Para testar chunking, banco e busca você não precisa de um modelo de verdade. O arquivo `embedding_falso.py` usa o **truque do hashing**: cada palavra vira uma posição num vetor de 256 posições (pelo resto da divisão do hash por 256), e o vetor conta quantas vezes cada posição apareceu. Ele **não entende significado**: só acha textos com palavras iguais. Serve para checar o encanamento do RAG, de graça e sem rede. Todo o código de teste do curso usa esse modelo falso, e o resultado final com modelo real você roda no Windows.
+
+### Exemplo numérico
+
+Tamanho do índice e custo para as 8 atas (80 mil tokens, ~300 tokens por chunk, logo ~270 chunks).
+
+**Espaço.** Cada número do vetor é um `float32` (4 bytes).
+
+$$
+\text{espaço} = \text{chunks} \times \text{dimensões} \times 4\ \text{bytes}
+$$
+
+| Modelo | Conta | Resultado |
+| --- | --- | --- |
+| e5-small (384) | 270 × 384 × 4 | 414.720 bytes, cerca de 0,4 MB |
+| voyage-4-lite (1024) | 270 × 1.024 × 4 | 1.105.920 bytes, cerca de 1,1 MB |
+
+**Custo de gerar.**
+
+| Modelo | Conta | Custo |
+| --- | --- | --- |
+| e5-small | roda no seu PC | US$ 0 |
+| `voyage-4-lite` | 80.000 × 0,02 / 1.000.000 | US$ 0,0016 (zero na camada grátis) |
+| `voyage-4` | 80.000 × 0,06 / 1.000.000 | US$ 0,0048 |
+| `voyage-4-large` | 80.000 × 0,12 / 1.000.000 | US$ 0,0096 |
+
+Mesmo o mais caro custa menos de um centavo de dólar. Para uma base de 100 milhões de tokens, o `voyage-4-lite` custaria 100 × 0,02 = US$ 2 (grátis, dentro dos 200 milhões), e o `voyage-4-large`, US$ 12. É nessa escala que a escolha começa a pesar.
+
+### Mão na massa
+
+1. Entre na pasta e ative o ambiente (como no 8.2), e copie os arquivos deste capítulo:
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.3\*.py .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd` e `Activate.ps1`: como nos capítulos 8.1 e 8.2.
+> - `Copy-Item ...\8.3\*.py .`: o `*` é curinga: copia todos os arquivos `.py` da pasta `8.3` para a pasta atual.
+
+**O que você deve ver:** nenhuma saída; `ls *.py` mostra `embedding_falso.py`, `embeddings_reais.py` e `custo_embeddings.py`.
+
+2. Rode o embedding falso (sem rede, sem custo):
+
+```powershell
+python embedding_falso.py
+```
+
+**O que você deve ver:**
+
+```text
+formato: (3, 256)
+cosseno 0x1: 0.8199
+cosseno 0x2: 0.3273
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `normalizar(texto)`: passa para minúsculas e tira acentos ("inflação" vira "inflacao") usando `unicodedata.normalize("NFKD", ...)`, que separa a letra do acento, e descarta os acentos soltos.
+> - `palavras(texto)`: `re.findall(r"[a-z0-9]+", ...)` extrai as sequências de letras e números (uma lista de palavras).
+> - `hashlib.md5(palavra.encode("utf-8")).hexdigest()`: calcula uma "impressão digital" da palavra, um número grande sempre igual para a mesma palavra. `int(..., 16)` converte de hexadecimal para inteiro.
+> - `h % DIMENSOES`: o resto da divisão por 256 escolhe a posição do vetor; `vetores[i, pos] += 1.0` soma 1 nessa posição.
+> - `np.zeros((len(textos), DIMENSOES))`: cria a matriz de zeros, um vetor por texto.
+> - `vetores / normas`: divide cada linha pela sua norma, deixando todos com comprimento 1 (então o cosseno é só `v[0] @ v[1]`).
+> - `if __name__ == "__main__":`: o bloco só roda quando você executa o arquivo, não quando outro arquivo o importa (como o 8.5 fará).
+
+O cosseno 0x2 não é zero porque as frases dividem palavras como "o" e "a". Isso mostra a limitação do modelo falso: palavras comuns contam como significado.
+
+3. Veja o custo (só uma conta):
+
+```powershell
+python custo_embeddings.py
+```
+
+**O que você deve ver:**
+
+```text
+8 atas x 10000 tokens = 80.000 tokens
+voyage-4-lite   US$ 0.0016 (sem camada grátis) | com a camada grátis: US$ 0.0000
+voyage-4        US$ 0.0048 (sem camada grátis) | com a camada grátis: US$ 0.0000
+voyage-4-large  US$ 0.0096 (sem camada grátis) | com a camada grátis: US$ 0.0000
+haiku-5-5       US$ 0.0080 só de entrada, lendo uma vez
+```
+
+4. **Opção grátis com modelo de verdade.** Instale o sentence-transformers. Ele baixa o PyTorch, então pode levar alguns minutos e vários centenas de megabytes (confira o espaço em disco):
+
+```powershell
+pip install sentence-transformers
+python embeddings_reais.py local
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install sentence-transformers`: instala a biblioteca e suas dependências (PyTorch, transformers) no `.venv`.
+> - `python embeddings_reais.py local`: o argumento `local` escolhe a função `embed_local` (em `sys.argv[1]`).
+> - `SentenceTransformer("intfloat/multilingual-e5-small")`: baixa o modelo do Hugging Face na primeira vez (cerca de 0,5 GB, guardado em cache em `C:\Users\gusta\.cache\huggingface`) e o carrega.
+> - `modelo.encode(..., normalize_embeddings=True)`: gera os vetores, já com norma 1.
+> - `"passage: "` e `"query: "`: os prefixos que o modelo exige.
+> - `docs @ consulta`: o produto de matriz por vetor do capítulo 8.2: um cosseno para cada frase.
+
+**O que você deve ver** (os números exatos variam; a ordem é o que importa):
+
+```text
+formato dos documentos: (3, 384)
+0.9xx  O Copom elevou a taxa Selic para conter a inflação.
+0.9xx  O Banco Central subiu os juros básicos para esfriar os preços.
+0.7xx  O time paulista venceu a final do campeonato.
+```
+
+As duas frases sobre juros devem ter cosseno bem maior que a de futebol, mesmo sem dividir palavras importantes. É a diferença entre significado e palavras iguais. Os modelos E5 costumam dar cossenos altos para tudo (por isso só a ordem importa), então não estranhe valores acima de 0,7 até para frases sem relação.
+
+5. **Opção paga (opcional, praticamente de graça).** Crie a chave na MongoDB Atlas (**AI Model APIs**), guarde-a na variável de ambiente de usuário `VOYAGE_API_KEY` pelo mesmo método do capítulo 1.5 (tela "Variáveis de Ambiente", nunca digitada no terminal) e reabra o terminal. **Custo estimado:** as 4 frases somam uns 80 tokens: 80 × 0,02 / 1.000.000 = US$ 0,0000016, e a camada grátis cobre. Rode:
+
+```powershell
+pip install voyageai
+python embeddings_reais.py voyage
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `voyageai.Client()`: o cliente da Voyage, que lê `VOYAGE_API_KEY` sozinho.
+> - `vo.embed(textos, model="voyage-4-lite", input_type=tipo)`: gera os vetores; `input_type` é `"document"` ou `"query"`.
+> - `resultado.total_tokens`: os tokens cobrados; multiplicando por US$ 0,02 e dividindo por 1.000.000 você tem o custo.
+> - `np.array(resultado.embeddings)`: converte a lista de listas numa matriz do NumPy.
+
+**O que você deve ver:** `tokens cobrados:` com um número perto de 40, `formato dos documentos: (3, 1024)` e as três similaridades, com as duas frases de juros no topo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'sentence_transformers'` | Pacote não instalado neste ambiente | Ative o `.venv` e rode `pip install sentence-transformers` |
+| Download do modelo trava ou dá erro de rede | Internet instável ou proxy da faculdade | Tente de novo; o download retoma. Em rede restrita, use a opção Voyage |
+| `ValueError: ... dimension 384 ... 1024` ou erro de dimensão no Chroma | Pergunta e trechos usaram modelos diferentes | Use o mesmo modelo nos dois e reindexe (capítulo 8.5) |
+| Busca ruim com o e5, sem erro | Esqueceu os prefixos `query: ` e `passage: ` | Sempre inclua; o 8.11 já faz isso em `embed` |
+| `AuthenticationError` ou `Invalid API key` na Voyage | `VOYAGE_API_KEY` ausente, errada ou terminal aberto antes de criá-la | Confira a variável e reabra o terminal e o VS Code |
+| Texto longo gera embedding "estranho" | Passou do limite de 512 tokens do e5-small e foi cortado | Chunks menores (capítulo 8.4) ou modelo de contexto maior |
+
+### Exercícios
+
+1. **Básico.** Rode `embedding_falso.py` com mais três frases suas (duas sobre inflação e uma sobre outro assunto). Qual par tem o maior cosseno? Isso é significado ou palavras iguais?
+2. **Intermediário.** Calcule o espaço e o custo de indexar 50 milhões de tokens (chunks de 300 tokens) com o e5-small e com o `voyage-4`. Dica: chunks = tokens / 300.
+3. **Desafio.** Rode a opção local e escreva num arquivo `comparar.py` um teste com cinco frases em português sobre economia. Compare o resultado com o do `embedding_falso`: em que caso o modelo real acerta e o falso erra (por exemplo, sinônimos como "juros" e "taxa Selic")? Anote os números.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Anthropic e embeddings | Não tem modelo próprio; usa a Voyage AI como exemplo |
+| Voyage | `voyage-4-lite` US$ 0,02, `voyage-4` US$ 0,06, `voyage-4-large` US$ 0,12 por milhão; 200 milhões grátis |
+| Aberto | `intfloat/multilingual-e5-small`: MIT, 384 dimensões, 512 tokens, prefixos obrigatórios |
+| Regra | Mesmo modelo para pergunta e trechos; trocou, reindexou |
+| Teste de graça | `embedding_falso.py` (hashing) valida o encanamento, não o significado |
+| Espaço | chunks × dimensões × 4 bytes |
+
+### Para ir além
+
+- [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+- [Preços da Voyage AI (documentação MongoDB)](https://www.mongodb.com/docs/voyageai/management/billing/)
+- [Modelo multilingual-e5-small no Hugging Face](https://huggingface.co/intfloat/multilingual-e5-small)
+- [Documentação do sentence-transformers](https://sbert.net/)
