@@ -10073,3 +10073,178 @@ Faça o quiz do capítulo 3.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Preços da Claude Platform](https://platform.claude.com/docs/en/about-claude/pricing): a tabela oficial, o degrau do Haiku 5.5, batch e cache.
 - [Visão geral dos modelos](https://platform.claude.com/docs/en/about-claude/models/overview): ID, preço e esforço padrão de cada modelo.
 - [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/usage` e `/cost`, para o uso no plano.
+
+
+## 3.9 Panorama de empresas e modelos
+
+### Por que isso importa
+
+Este é o capítulo que envelhece mais rápido do curso. Os nomes e as versões abaixo valem para **18/12/2026**, e cada afirmação traz a data e a fonte oficial, para você conferir e para saber refazer a pesquisa. O que dura é o método: saber o que perguntar a cada modelo (janela, preço, abertura dos pesos, idioma, onde os dados ficam) e onde achar a resposta na fonte primária.
+
+### Analogia
+
+> [!TIP]
+> Pense numa lista de fundos de investimento. O nome do fundo muda, o gestor troca, a rentabilidade do ano passado não promete a do próximo. Quem investe bem lê a lâmina oficial (a fonte primária), compara taxa, risco e prazo, e não se apaixona pelo gestor. Com modelos de IA é igual: o "gestor" é a empresa, a "lâmina" é a documentação oficial e a "taxa" é o preço por token.
+
+### Conceito
+
+**Dois tipos de modelo.** **Modelo fechado** (proprietário): você usa por API ou aplicativo; os pesos (os parâmetros aprendidos) não são públicos. **Modelo de pesos abertos** (open-weight): os pesos podem ser baixados e rodados por você (módulo 13), com uma licença que define o uso permitido. Pesos abertos não são o mesmo que código aberto completo, porque dados e código de treino costumam ficar de fora.
+
+**O que comparar.**
+
+| Critério | Pergunta | Onde achar |
+| --- | --- | --- |
+| Capacidade | Serve para a minha tarefa? | Seus próprios testes (5.9, módulo 9) |
+| Janela | Cabe o meu documento? (3.3) | Página do modelo |
+| Preço | Quanto custa por milhão de tokens? (3.8) | Página de preços |
+| Abertura | Há pesos e qual licença? | Página do modelo e cartão no Hugging Face |
+| Idioma | Funciona bem em português? | Teste com textos seus |
+| Dados e privacidade | Onde os dados ficam? LGPD? (9.6) | Termos e documentação |
+
+**Panorama em 18/12/2026.** Cada linha traz a fonte oficial lida hoje (páginas de documentação e anúncios das próprias empresas).
+
+**Anthropic (Claude).**
+
+| Fato | Data | Fonte |
+| --- | --- | --- |
+| Claude Fable 5.2 (`claude-fable-5-2`) e Claude Mythos 5.2 anunciados; compartilham um mesmo modelo; Fable é a versão geral, com salvaguardas de cibersegurança e biologia; Mythos é restrito a usuários verificados | 9/11/2026 | anthropic.com/claude-fable-and-mythos-5-2 |
+| Fable 5.2: US$ 8 de entrada e US$ 40 de saída por milhão de tokens; modo rápido opcional a US$ 16 e US$ 80, "até 2,5 vezes mais rápido" | 9/11/2026 | idem |
+| Claude Opus 5.5 | 22/9/2026 | Notas de versão da API |
+| Claude Sonnet 5.5 | 28/9/2026 | Notas de versão da API |
+| Claude Haiku 5.5 | 7/10/2026 | Notas de versão da API |
+| Todos os quatro modelos atuais: janela de 1 milhão de tokens, saída máxima de 128 mil, conhecimento confiável até junho de 2026 | 18/12/2026 | Visão geral dos modelos |
+
+Os resultados de desempenho do anúncio do Fable 5.2 são da própria Anthropic, e a página avisa que avaliadores externos não revisaram o texto nem o relatório do sistema. Trate como alegações da empresa.
+
+**OpenAI.** A página oficial de modelos da API (developers.openai.com, lida em 18/12/2026) lista quatro modelos de ponta, todos com janela de 1,05 milhão de tokens e saída máxima de 128 mil:
+
+| Modelo | ID | Descrição na página | Corte de conhecimento |
+| --- | --- | --- | --- |
+| GPT-6.3 Astra | `gpt-6.3-astra` | Ponta para raciocínio complexo e código | 18/5/2026 |
+| GPT-6.2 Sol | `gpt-6.2-sol` | Uso geral, código e agentes em escala | 1/6/2026 |
+| GPT-6.1 Terra | `gpt-6.1-terra` | Rápido e eficiente; raciocínio visual, uso de computador, escrita natural | 1/6/2026 |
+| GPT-6 Luna | `gpt-6-luna` | Mais eficiente, alto volume | 18/5/2026 |
+
+A página não lista modelos de pesos abertos nem datas de lançamento.
+
+**Google (Gemini).** A página de modelos da Gemini API (ai.google.dev, cópia lida em 18/12/2026, com data de armazenamento de 2/11/2026) lista como estável o **Gemini 4 Argon** (`gemini-4-argon`, modelo de raciocínio de ponta, janela de 1 milhão de tokens) e, entre os modelos da geração 3, o **Gemini 3.8 Flash** (`gemini-3.8-flash`, para código, agentes e uso empresarial). Há ainda modelos de voz, imagem ("Nano Banana"), vídeo e embeddings. A página não traz datas de lançamento nem preços; confira ao vivo antes de usar.
+
+**Meta.** O primeiro modelo do Meta Superintelligence Labs, **Muse Spark**, foi apresentado em abril de 2026 (about.fb.com). O **Muse Spark 1.1** (post de 9/7/2026, ai.meta.com) é descrito como "modelo de raciocínio multimodal para tarefas agênticas", com janela de 1 milhão de tokens, disponível pela **Meta Model API** em prévia pública e no app Meta AI. O post **não diz** se os pesos são abertos; não afirme que são.
+
+**Mistral AI.** O catálogo oficial (docs.mistral.ai, 18/12/2026) lista o **Mistral Large 4** (versão 26.10), descrito como o mais capaz, voltado a código agêntico e cibersegurança, e o **Mistral Small 4** (26.03). O histórico de mudanças registra: Mistral Large 4 em prévia pública em 6/10/2026; **Mistral 5 Nano** e **Mistral 5 Flash** (modelos de mistura de especialistas descritos como de pesos abertos) em prévia pública em **17/12/2026**, ontem em relação a este capítulo. As páginas lidas não citam a licença.
+
+**DeepSeek (China).** O anúncio de 24/4/2026 (api-docs.deepseek.com) apresenta o **DeepSeek-V4-Pro** (1,6 trilhão de parâmetros totais, 49 bilhões ativos) e o **DeepSeek-V4-Flash** (284 bilhões totais, 13 bilhões ativos), janela de 1 milhão de tokens, com pesos abertos publicados no Hugging Face (coleção `deepseek-ai/deepseek-v4`). Em 13/8/2026 o V4-Pro tornou-se geralmente disponível, com mais capacidade de agente, níveis de esforço de raciocínio e preços diferentes para horário de pico e fora de pico a partir de 16/8/2026 (fora de pico, 50% menos). As páginas oficiais lidas não citam a licença: confira o cartão do modelo.
+
+**Alibaba (Qwen).** Em 17/8/2026 (blog da Alibaba Cloud), a Alibaba lançou o **Qwen3.8-27B** (denso, multimodal, de pesos abertos, licença Apache 2.0) e publicou os pesos do carro-chefe **Qwen3.8-2.4T-A95B** (2,4 trilhões de parâmetros totais, 95 bilhões ativos, janela de até 1 milhão de tokens) no Hugging Face e no ModelScope. A página não cita a licença do carro-chefe.
+
+**xAI (Grok).** As notas de versão da API (docs.grok.com, atualizadas em 16/12/2026) registram o **Grok 4.7** (`grok-4.7`, janela de 500 mil tokens), com data de 21/9 (as entradas não trazem o ano; a página foi atualizada em dezembro de 2026), o Grok 4.6 em 12/8 e o Grok Voice 3.0 em 14/10.
+
+**Maritaca AI (Brasil).** O relatório técnico **Sabiá-4** (arXiv, 10/3/2026) apresenta o Sabiá-4 e o Sabiazinho-4, modelos focados em português do Brasil, com extensão de contexto a 128 mil tokens e avaliação em legislação brasileira. É uma fonte primária dos autores, não uma verificação independente. Para economia e direito brasileiros, vale testar.
+
+> [!WARNING]
+> O que **não** foi verificado neste capítulo: preços de empresas que não sejam a Anthropic; licenças exatas de DeepSeek e Qwen carro-chefe; se o Muse Spark tem pesos abertos; datas de lançamento do Gemini e do GPT-6. Há outras empresas relevantes (por exemplo, Amazon, Cohere, Moonshot, Z.ai, MiniMax) que este capítulo não pesquisou. Em notícias de terceiros as informações sobre licenças divergem; fique com a página oficial do modelo.
+
+**Lendo uma tabela de benchmarks.** Benchmarks (provas padronizadas) ajudam, mas: a empresa escolhe quais mostrar; modelos podem ter visto as questões no treino; a nota de uma prova de código não diz como o modelo vai resumir uma ata em português. Use-os para escolher candidatos e decida com os seus testes (capítulo 5.9).
+
+### Exemplo numérico
+
+**A distância dentro de uma mesma família.** Fable 5.2 custa US$ 8 de entrada e US$ 40 de saída; Haiku 5.5, US$ 0,10 e US$ 0,50. Razões: $`8 / 0{,}10 = 80`$ na entrada e $`40 / 0{,}50 = 80`$ na saída. Resumir 100 atas (8.000 tokens de entrada, 600 de saída) custa US$ 8,80 no Fable e US$ 0,11 no Haiku, a mesma razão de 80 vezes.
+
+**O preço cai rápido.** O Fable 5.1 (lançado em 1/9/2026) custava US$ 10 e US$ 50 (notas de versão). O Fable 5.2 (9/11/2026) custa US$ 8 e US$ 40:
+
+$$
+\Delta = \frac{8 - 10}{10} = -0{,}20
+$$
+
+Queda de 20% em 69 dias (1/9 a 9/11), com um modelo de lançamento mais novo. Em três meses, o que foi estudado fica velho; por isso o curso insiste em conferir a página de preços.
+
+**Fração ativa de modelos de mistura de especialistas.** Com $`A`$ parâmetros ativos e $`P`$ totais, a fração ativa é $`A/P`$:
+
+| Modelo | Totais | Ativos | Fração ativa |
+| --- | --- | --- | --- |
+| DeepSeek-V4-Flash | 284 bilhões | 13 bilhões | 13 / 284 = 4,6% |
+| DeepSeek-V4-Pro | 1,6 trilhão | 49 bilhões | 49 / 1.600 = 3,1% |
+| Qwen3.8-2.4T-A95B | 2,4 trilhões | 95 bilhões | 95 / 2.400 = 4,0% |
+
+O custo de computação por token acompanha os parâmetros ativos; a memória para guardar o modelo acompanha os totais. Por isso modelos gigantes de pesos abertos ainda exigem muitas GPUs para rodar localmente.
+
+### Mão na massa
+
+1. **Monte sua tabela de referência.** Abra uma planilha (Excel ou Google Planilhas) com as colunas: empresa, modelo, ID, janela, preço de entrada, preço de saída, pesos abertos (sim, não, não verificado), data, link da fonte. Preencha uma linha por modelo da seção "Panorama". Onde a página oficial não informa, escreva "não informado".
+
+**O que você deve ver:** uma tabela com células "não informado" ou "não verificado" (preço do GPT-6.3 Astra, por exemplo). É a honestidade do dado, não um defeito.
+
+2. **Confira uma afirmação na fonte.** Escolha uma linha (por exemplo, o preço do Haiku 5.5) e abra a página de preços da Claude Platform. Procure o valor.
+
+**O que você deve ver:** US$ 0,10 por milhão de tokens de entrada para prompts de até 100 mil tokens. Se a página disser outra coisa, ela vale mais que este curso: anote a data da conferência.
+
+3. **Teste o chat como pesquisador, e audite.** Em claude.ai, com a busca na web ligada se estiver disponível, peça:
+
+```text
+Liste os modelos mais recentes da OpenAI, do Google e da Mistral, com
+data de lançamento e link da fonte oficial de cada afirmação. Diga o que
+não conseguiu confirmar.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `com data de lançamento e link da fonte oficial`: exige o que o capítulo 3.6 ensinou, afirmação ancorada em fonte.
+> - `Diga o que não conseguiu confirmar`: dá a saída do "não sei".
+
+Abra cada link que o Claude entregar e compare com a tabela do passo 1.
+
+**O que você deve ver:** respostas parecidas com a tabela deste capítulo, mais novidades posteriores a 18/12/2026, se houver. Divergências são o ponto: decida em quem confiar pela fonte primária.
+
+4. **Calcule a razão de preços.** Na aba `custo` de `calculadora-m03.xlsx`, rode a mesma tarefa em cada modelo e confira a razão de 80 vezes entre Fable 5.2 e Haiku 5.5.
+
+**O que você deve ver:** custos de 0,0011 (Haiku) e 0,088 (Fable) por requisição para 8.000 de entrada e 600 de saída.
+
+5. **Escolha para um caso real.** Para "classificar 5.000 trechos de atas do Copom por tom", escreva em 4 linhas qual critério pesa mais (preço, idioma, janela, privacidade), quais dois modelos você testaria e por quê.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Citar como atual um modelo que já foi substituído | O panorama muda em semanas | Confira a página oficial e a data |
+| Tratar "pesos abertos" como "grátis para qualquer uso" | A licença define o uso | Leia o cartão do modelo no Hugging Face |
+| Usar um blog de terceiros como fonte de preço | Terceiros erram ou atrasam | Vá à página de preços da empresa |
+| Escolher pelo ranking de benchmark | A nota geral não é a sua tarefa | Teste com 20 exemplos seus |
+| Confundir parâmetros totais com ativos | Modelos MoE ativam uma fração | Compare custo pelos ativos, memória pelos totais |
+| O chat afirma uma versão que não aparece na documentação | Alucinação ou dado antigo | Aplique o capítulo 3.6 e confira |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Quantas vezes o Opus 5.5 é mais caro que o Haiku 5.5, na entrada e na saída (prompts até 100 mil tokens)?
+2. **Intermediário.** Calcule a fração de parâmetros ativos do DeepSeek-V4-Pro e do Qwen3.8-2.4T-A95B. Qual ativa menos por token?
+3. **Desafio.** Escolha uma empresa deste capítulo e refaça, em 20 minutos, a pesquisa na fonte oficial: que modelo novo existe hoje que não está aqui? Documente fonte e data. Em duas frases, explique o que isso diz sobre a vida útil de uma tabela como esta.
+
+### Quiz
+
+Faça o quiz do capítulo 3.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Fechado e aberto | Pesos privados ou baixáveis | Claude fechado; DeepSeek-V4 aberto |
+| Critérios | Janela, preço, abertura, idioma, privacidade | Tabela do capítulo |
+| Anthropic hoje | Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 | 80 vezes entre Fable e Haiku |
+| OpenAI hoje | GPT-6.3 Astra, 6.2 Sol, 6.1 Terra, 6 Luna | Janela de 1,05 milhão |
+| Google, Meta, Mistral | Gemini 4 Argon; Muse Spark 1.1; Mistral Large 4 | Fontes oficiais com data |
+| DeepSeek e Qwen | Pesos abertos, mistura de especialistas | 3% a 5% de parâmetros ativos |
+| Método | Fonte primária e data em toda afirmação | Tabela de referência sua |
+
+### Para ir além
+
+- [Anúncio do Claude Fable 5.2 e Mythos 5.2 (Anthropic)](https://www.anthropic.com/claude-fable-and-mythos-5-2): disponibilidade, preço e alegações de desempenho.
+- [Notas de versão da API (Claude Platform)](https://platform.claude.com/docs/en/release-notes/api): datas de cada modelo Claude.
+- [Modelos da API da OpenAI](https://developers.openai.com/api/docs/models): a lista oficial do GPT-6.
+- [Modelos da Gemini API (Google)](https://ai.google.dev/gemini-api/docs/models): a lista oficial do Gemini.
+- [Modelos da Mistral](https://docs.mistral.ai/getting-started/models/models_overview/) e [histórico de mudanças](https://docs.mistral.ai/getting-started/changelog/): versões e datas.
+- [Muse Spark 1.1 (Meta)](https://ai.meta.com/blog/introducing-muse-spark-meta-model-api/): o anúncio e a Meta Model API.
+- [Lançamento do DeepSeek-V4](https://api-docs.deepseek.com/news/news260424/?from=dout.dev): tamanhos, janela e pesos abertos.
+- [Qwen3.8 (Alibaba Cloud)](https://www.alibabacloud.com/blog/alibaba-unveils-qwen3-8-27b-and-releases-weights-of-qwen3-8-flagship-model_603463): modelos e licença do Qwen3.8-27B.
+- [Notas de versão da API da xAI](https://docs.grok.com/developers/release-notes): modelos Grok.
+- [Sabiá-4 Technical Report (arXiv, em inglês)](https://arxiv.org/abs/2603.10213): o modelo da Maritaca AI para português do Brasil.
