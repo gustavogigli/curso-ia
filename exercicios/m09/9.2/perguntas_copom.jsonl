@@ -1,0 +1,30 @@
+{"id": 1, "texto": "O Copom decidiu, por unanimidade, elevar a Selic de 14,25% para 14,50% ao ano.", "esperado": "alta"}
+{"id": 2, "texto": "O Comitê reduziu a Selic de 14,50% para 14,25% a.a., em decisão unânime.", "esperado": "corte"}
+{"id": 3, "texto": "O Copom manteve a taxa Selic em 15,00% a.a., por unanimidade.", "esperado": "manutencao"}
+{"id": 4, "texto": "O Comitê decidiu manter a Selic em 14,75% ao ano e avalia que o cenário exige cautela.", "esperado": "manutencao"}
+{"id": 5, "texto": "Por 7 votos a 2, o Copom reduziu a Selic em 0,50 ponto percentual, para 13,00% a.a.", "esperado": "corte"}
+{"id": 6, "texto": "O Copom elevou a Selic em 1,00 ponto percentual, para 11,75% a.a., e sinalizou novo ajuste de mesma magnitude.", "esperado": "alta"}
+{"id": 7, "texto": "O Copom decidiu manter a Selic em 14,25% a.a. O Comitê não hesitará em elevar a taxa caso a inflação de serviços persista.", "esperado": "manutencao"}
+{"id": 8, "texto": "O Comitê interrompeu o ciclo de cortes e manteve a Selic em 12,50% a.a.", "esperado": "manutencao"}
+{"id": 9, "texto": "Após seis reuniões de manutenção, o Copom iniciou o ciclo de cortes, reduzindo a Selic de 15,00% para 14,75% a.a.", "esperado": "corte"}
+{"id": 10, "texto": "O Copom decidiu manter a Selic em 14,50% a.a., embora dois diretores tenham votado por redução de 0,25 ponto percentual.", "esperado": "manutencao"}
+{"id": 11, "texto": "O Comitê decidiu, por unanimidade, reduzir a taxa básica em 0,25 ponto percentual, de 12,25% para 12,00% a.a.", "esperado": "corte"}
+{"id": 12, "texto": "Em decisão dividida, o Copom elevou a Selic de 10,50% para 10,75% a.a.", "esperado": "alta"}
+{"id": 13, "texto": "O Copom não alterou a Selic, que permanece em 14,25% a.a., e destacou a desaceleração gradual da atividade.", "esperado": "manutencao"}
+{"id": 14, "texto": "O Comitê decidiu reduzir a Selic para 13,75% a.a. (era 14,25%). A redução de 0,50 ponto percentual foi unânime.", "esperado": "corte"}
+{"id": 15, "texto": "O Copom decidiu elevar a Selic em 0,25 ponto percentual, para 14,75% a.a., diante de expectativas de inflação desancoradas.", "esperado": "alta"}
+{"id": 16, "texto": "O Copom manteve a taxa Selic em 14,75% a.a. e ressaltou que uma redução hoje seria prematura.", "esperado": "manutencao"}
+{"id": 17, "texto": "Mesmo com o IPCA acima da meta, o Comitê reduziu a Selic de 13,50% para 13,25% a.a., citando a queda das expectativas.", "esperado": "corte"}
+{"id": 18, "texto": "O Comitê decidiu manter a Selic em 14,50% a.a. e não descarta ajustes adicionais, para cima ou para baixo, conforme os dados.", "esperado": "manutencao"}
+{"id": 19, "texto": "O Copom reduziu a Selic em 0,25 ponto percentual e avalia que o espaço para novos cortes é limitado.", "esperado": "corte"}
+{"id": 20, "texto": "O Copom elevou a taxa de 9,25% para 9,50% a.a. Dois membros preferiam manter.", "esperado": "alta"}
+{"id": 21, "texto": "O Comitê decidiu pela manutenção da Selic em 15,00% a.a., a mesma taxa da reunião anterior, na qual houve elevação de 0,25 ponto percentual.", "esperado": "manutencao"}
+{"id": 22, "texto": "Na reunião anterior o Copom manteve a Selic. Nesta, decidiu reduzi-la em 0,25 ponto percentual, para 14,00% a.a.", "esperado": "corte"}
+{"id": 23, "texto": "O Copom decidiu, por unanimidade, manter a Selic em 13,25% a.a.", "esperado": "manutencao"}
+{"id": 24, "texto": "A Selic passou de 12,00% para 12,50% a.a. por decisão unânime do Comitê.", "esperado": "alta"}
+{"id": 25, "texto": "O Comitê reduziu a meta para a taxa Selic para 14,00% a.a. e reiterou o compromisso com a convergência da inflação.", "esperado": "corte"}
+{"id": 26, "texto": "O Copom retomou o ciclo de alta, elevando a Selic de 13,75% para 14,25% a.a.", "esperado": "alta"}
+{"id": 27, "texto": "Os membros do Copom debateram elevar a Selic, mas optaram por manter a taxa em 14,50% a.a.", "esperado": "manutencao"}
+{"id": 28, "texto": "O Comitê decidiu reduzir a Selic de 14,25% para 14,00% a.a.; a ata detalha que a inflação de serviços segue elevada.", "esperado": "corte"}
+{"id": 29, "texto": "O Copom elevou a Selic em 0,50 ponto percentual, para 14,75% a.a. A decisão foi unânime.", "esperado": "alta"}
+{"id": 30, "texto": "O Comitê manteve a Selic em 14,25% a.a. e discutiu, sem consenso, um corte de 0,25 ponto percentual.", "esperado": "manutencao"}
