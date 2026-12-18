@@ -34899,3 +34899,269 @@ Faça o quiz do capítulo 12.3 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PyTorch: `nn.CrossEntropyLoss`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.CrossEntropyLoss.html)
 - [Dive into Deep Learning: otimização (gratuito)](https://d2l.ai/chapter_optimization/gd.html)
 - [Adam: A Method for Stochastic Optimization, Kingma e Ba, 2014](https://arxiv.org/abs/1412.6980)
+
+
+## 12.4 Backpropagation pela regra da cadeia, com um mini-autograd feito à mão
+
+### Por que isso importa
+
+O gradiente descendente do 12.3 precisa da derivada da perda em relação a cada peso, e uma rede tem de milhares a bilhões deles. Calcular cada derivada na mão é inviável; a **backpropagation** (retropropagação) calcula todas de uma vez, reaproveitando contas, usando só a regra da cadeia que você já aprendeu em cálculo. Neste capítulo você faz a conta à mão num grafo pequeno e depois escreve, em Python puro, um motor que faz isso sozinho. Ele é a ideia central do PyTorch.
+
+### Analogia
+
+> [!TIP]
+> Suponha que o petróleo suba R$ 1, que cada R$ 1 de petróleo mova a gasolina em R$ 0,50 e que cada R$ 1 de gasolina mova o IPCA em 0,2 ponto. Quanto o petróleo move o IPCA? $`0{,}50 \times 0{,}2 = 0{,}1`$. Os efeitos locais **se multiplicam ao longo da cadeia**. Se o petróleo também chegasse ao IPCA por um segundo caminho (via frete, por exemplo), você **somaria** os dois efeitos. Backpropagation é só isso: percorrer o grafo de trás para frente, multiplicando efeitos locais e somando os caminhos.
+
+### Conceito
+
+**Grafo computacional.** Qualquer conta vira um grafo: cada nó é um valor, cada aresta é uma operação. A perda $`L`$ é o último nó. Fazer o **forward** é calcular os nós da entrada até $`L`$. O **backward** é calcular, para cada nó $`v`$, o gradiente $`\partial L/\partial v`$.
+
+**Regra da cadeia.** Se $`L`$ depende de $`u`$ e $`u`$ depende de $`v`$:
+
+$$
+\frac{\partial L}{\partial v} = \frac{\partial L}{\partial u}\cdot\frac{\partial u}{\partial v}
+$$
+
+Em cada nó, a receita é a mesma: **gradiente que chega de cima** vezes **derivada local**. Se $`v`$ alimenta vários nós, os gradientes dos caminhos se **somam**.
+
+**Derivadas locais** (as operações do nosso mini-autograd):
+
+| Operação | $`u =`$ | $`\partial u/\partial a`$ | $`\partial u/\partial b`$ |
+| --- | --- | --- | --- |
+| soma | $`a + b`$ | 1 | 1 |
+| produto | $`a \cdot b`$ | $`b`$ | $`a`$ |
+| potência | $`a^k`$ | $`k\,a^{k-1}`$ | |
+| ReLU | $`\max(0,a)`$ | 1 se $`a>0`$, senão 0 | |
+| tanh | $`\tanh a`$ | $`1-u^2`$ | |
+| exp | $`e^{a}`$ | $`u`$ | |
+| log | $`\ln a`$ | $`1/a`$ | |
+
+**Por que de trás para frente.** Uma rede tem muitos parâmetros e uma perda só. Ir da perda para os parâmetros calcula todas as derivadas num único percurso do grafo, com custo parecido com o do forward (isso se chama *modo reverso*; o modo direto custaria um percurso por parâmetro).
+
+**Forma matricial.** Para a camada $`\mathbf{Z}=\mathbf{A}_{\text{ant}}\mathbf{W}+\mathbf{b}`$, $`\mathbf{A}=\varphi(\mathbf{Z})`$, dado o gradiente $`\partial L/\partial\mathbf{A}`$ que chega de cima:
+
+$$
+\frac{\partial L}{\partial \mathbf{Z}} = \frac{\partial L}{\partial \mathbf{A}}\odot\varphi'(\mathbf{Z}),\quad
+\frac{\partial L}{\partial \mathbf{W}} = \mathbf{A}_{\text{ant}}^{\top}\frac{\partial L}{\partial \mathbf{Z}},\quad
+\frac{\partial L}{\partial \mathbf{b}} = \sum_{\text{linhas}}\frac{\partial L}{\partial \mathbf{Z}},\quad
+\frac{\partial L}{\partial \mathbf{A}_{\text{ant}}} = \frac{\partial L}{\partial \mathbf{Z}}\,\mathbf{W}^{\top}
+$$
+
+O símbolo $`\odot`$ é o produto elemento a elemento. Confira as dimensões: $`\mathbf{A}_{\text{ant}}^\top`$ é $`n\times m`$ e $`\partial L/\partial\mathbf{Z}`$ é $`m\times h`$, então o produto é $`n\times h`$, a forma de $`\mathbf{W}`$. A última linha é o gradiente que desce para a camada anterior.
+
+### Exemplo numérico
+
+Grafo da perda de um neurônio ReLU, com $`x=2`$, $`w=3`$, $`b=-1`$ e alvo $`y=3`$:
+
+$$
+a = x\,w,\qquad z = a + b,\qquad h = \text{ReLU}(z),\qquad d = h - y,\qquad L = d^2
+$$
+
+**Forward.**
+
+1. $`a = 2\cdot3 = 6`$.
+2. $`z = 6 + (-1) = 5`$.
+3. $`h = \max(0,5) = 5`$.
+4. $`d = 5 - 3 = 2`$.
+5. $`L = 2^2 = 4`$.
+
+**Backward**, começando por $`\partial L/\partial L = 1`$.
+
+| Nó | Conta | Gradiente $`\partial L/\partial\cdot`$ |
+| --- | --- | --- |
+| $`d`$ | $`1 \cdot 2d = 2\cdot2`$ | 4 |
+| $`h`$ | $`4\cdot\partial d/\partial h = 4\cdot1`$ | 4 |
+| $`y`$ | $`4\cdot\partial d/\partial y = 4\cdot(-1)`$ | -4 |
+| $`z`$ | $`4\cdot\text{ReLU}'(5) = 4\cdot1`$ | 4 |
+| $`a`$ | $`4\cdot1`$ | 4 |
+| $`b`$ | $`4\cdot1`$ | 4 |
+| $`w`$ | $`4\cdot\partial a/\partial w = 4\cdot x = 4\cdot2`$ | 8 |
+| $`x`$ | $`4\cdot\partial a/\partial x = 4\cdot w = 4\cdot3`$ | 12 |
+
+**Conferência numérica.** Aumente $`w`$ para 3,001: $`a=6{,}002`$, $`z=5{,}002`$, $`h=5{,}002`$, $`d=2{,}002`$, $`L=4{,}008004`$. A razão $`\Delta L/\Delta w = 0{,}008004/0{,}001 = 8{,}004`$, bem perto de 8.
+
+**Caminhos que se somam.** Seja $`f = x\cdot x + x`$ em $`x=3`$. O nó $`x`$ entra em três lugares (duas vezes no produto e uma na soma). Analiticamente $`f'=2x+1=7`$. No grafo: o produto contribui $`x + x = 6`$ (cada lado devolve o outro) e a soma contribui 1. Total: 7. É por isso que o código usa `+=` para acumular o gradiente, e nunca `=`.
+
+### Mão na massa
+
+O arquivo `autograd.py` tem cerca de 140 linhas e nenhuma biblioteca além de `math` e `random`. A ideia de um motor de autograd minúsculo em Python vem do projeto **micrograd**, de Andrej Karpathy (github.com/karpathy/micrograd); o código abaixo é uma implementação própria para o curso, com outros nomes e outra organização. Vale ler o original depois.
+
+1. Copie os arquivos do capítulo:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.4\*.py .
+```
+
+2. Leia as peças principais. Primeiro, o nó do grafo e a multiplicação:
+
+```python
+class Valor:
+    def __init__(self, dado, pais=(), op=""):
+        self.dado = float(dado)
+        self.grad = 0.0
+        self._pais = pais
+        self._volta = lambda: None
+
+    def __mul__(self, outro):
+        outro = outro if isinstance(outro, Valor) else Valor(outro)
+        saida = Valor(self.dado * outro.dado, (self, outro), "*")
+
+        def volta():
+            self.grad += outro.dado * saida.grad
+            outro.grad += self.dado * saida.grad
+        saida._volta = volta
+        return saida
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class Valor`: um número que lembra de onde veio. `dado` é o valor, `grad` é $`\partial L/\partial\text{este nó}`$ e `_pais` são os nós de que ele foi calculado. (Classes são do capítulo 10.10.)
+> - `__mul__`: o Python chama este método quando você escreve `a * b` com objetos `Valor`. Por isso `x * w` no grafo funciona como conta normal.
+> - `saida = Valor(..., (self, outro), "*")`: o resultado do produto, guardando os dois pais.
+> - `def volta()` dentro de `__mul__`: uma **função aninhada** (closure) que "lembra" `self`, `outro` e `saida`. Ela aplica a regra da cadeia: `grad do pai += derivada local * grad que chegou`. Para o produto, a derivada local em relação a `self` é `outro.dado`, e vice-versa.
+> - `+=`: acumula, por causa dos caminhos que se somam.
+> - `saida._volta = volta`: guarda a regra para o backward usar depois.
+
+A soma e a ReLU seguem o mesmo molde, mudando só a derivada local:
+
+```python
+def relu(self):
+    saida = Valor(max(0.0, self.dado), (self,), "relu")
+
+    def volta():
+        self.grad += (1.0 if self.dado > 0 else 0.0) * saida.grad
+    saida._volta = volta
+    return saida
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `max(0.0, self.dado)`: a ReLU do forward.
+> - `(1.0 if self.dado > 0 else 0.0)`: a derivada da ReLU, uma expressão condicional do Python.
+
+O backward percorre o grafo na ordem certa:
+
+```python
+def retropropagar(self):
+    ordem, visitados = [], set()
+
+    def visitar(v):
+        if id(v) not in visitados:
+            visitados.add(id(v))
+            for p in v._pais:
+                visitar(p)
+            ordem.append(v)
+    visitar(self)
+
+    for v in ordem:
+        v.grad = 0.0
+    self.grad = 1.0
+    for v in reversed(ordem):
+        v._volta()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `visitar`: ordenação topológica. Cada nó só entra em `ordem` **depois** de todos os seus pais, então `ordem` vai das entradas até a perda. `visitados` evita contar duas vezes um nó que aparece em vários caminhos.
+> - `v.grad = 0.0` para todos: zera os gradientes antigos antes de acumular (esquecer isso é um erro clássico, visto no 12.5).
+> - `self.grad = 1.0`: $`\partial L/\partial L = 1`$, o ponto de partida.
+> - `reversed(ordem)`: percorre de trás para frente; cada nó chama a sua `_volta()`, que empurra o gradiente para os pais.
+
+3. Rode o grafo do exemplo numérico:
+
+```powershell
+python grafo_a_mao.py
+```
+
+**O que você deve ver:**
+
+```text
+a=6.0  z=5.0  h=5.0  L=4.0
+dL/dw = 8.0   dL/db = 4.0   dL/dx = 12.0
+```
+
+É idêntico à tabela feita à mão. O código do programa é a transcrição do grafo: `a = x * w`, `z = a + b`, `h = z.relu()`, `L = (h - y) ** 2`, `L.retropropagar()`.
+
+> [!NOTE]
+> **Lendo o código**
+> - `(h - y) ** 2`: usa `__sub__` e `__pow__` da classe; o `-` vira soma com o negativo e o `**` tem derivada $`k\,a^{k-1}`$.
+> - Depois de `retropropagar()`, cada `Valor` guarda o seu `grad`: `w.grad` é $`\partial L/\partial w`$.
+
+4. Agora treine uma rede de verdade com esse motor. O **XOR** ("um ou outro, mas não os dois") é o exemplo clássico de problema que nenhuma reta separa, então uma rede sem camada oculta não resolve:
+
+```powershell
+python treino_xor.py
+```
+
+**O que você deve ver:**
+
+```text
+parametros: 17
+epoca   0  perda = 0.3350
+epoca  50  perda = 0.1666
+epoca 100  perda = 0.0990
+epoca 150  perda = 0.0398
+epoca 200  perda = 0.0109
+previsoes: [0.066, 0.885, 0.917, 0.134] alvo: [0.0, 1.0, 1.0, 0.0]
+```
+
+A perda caiu de 0,335 para 0,011 e as previsões ficaram perto de 0, 1, 1, 0. Os 17 parâmetros são $`(2\cdot4+4)+(4\cdot1+1)`$. O laço de treino tem quatro movimentos, os mesmos de qualquer rede do mundo:
+
+```python
+previsoes = [rede(x) for x in X]
+perda = sum((p - y) ** 2 for p, y in zip(previsoes, Y)) * (1 / len(X))
+perda.retropropagar()
+for p in rede.parametros():
+    p.dado -= 0.1 * p.grad
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `[rede(x) for x in X]`: o forward em cada um dos 4 exemplos (uma *list comprehension*, capítulo 10.5).
+> - `sum(... ) * (1 / len(X))`: o MSE como $`\tfrac1m\sum(\hat{y}-y)^2`$, montado com operações do `Valor`, então o grafo da perda inteira é registrado.
+> - `perda.retropropagar()`: preenche `grad` de todos os 17 parâmetros.
+> - `p.dado -= 0.1 * p.grad`: o passo do gradiente descendente com $`\eta=0{,}1`$.
+
+Seu motor é lento (cada número é um objeto Python) e só entende escalares. O PyTorch faz o mesmo com tensores inteiros em código compilado, e é o assunto do 12.5.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Gradientes dão o dobro do esperado | Um nó usado duas vezes e o gradiente foi atribuído com `=` em vez de acumulado com `+=` | Sempre `+=` no backward |
+| `RecursionError` num grafo enorme | A ordenação recursiva estoura a pilha do Python | Use uma versão iterativa, ou grafos menores |
+| Todos os gradientes zerados com ReLU | Todos os $`z`$ ficaram negativos (neurônios mortos) | Reinicialize com outra semente ou use `tanh` |
+| `AttributeError: 'int' object has no attribute 'dado'` | Operação entre `Valor` e número no lado esquerdo sem `__radd__`/`__rmul__` | Mantenha esses métodos na classe |
+| A perda não cai no treino | Esqueceu de zerar `grad` entre passos (em outros motores) ou sinal do passo errado | Confira `p.dado -= lr * p.grad` |
+
+### Exercícios
+
+1. **Básico.** No grafo do exemplo numérico, troque $`y`$ por 8 e refaça à mão o backward. O que acontece com $`\partial L/\partial h`$ e por que o sinal mudou?
+2. **Intermediário.** Acrescente ao `Valor` a operação `sigmoid` (derivada $`\sigma(1-\sigma)`$) e use `log` para montar a entropia cruzada $`L=-\ln\sigma(z)`$ (caso $`y=1`$) do neurônio do 12.1 ($`x=(0{,}8;2)`$, $`w=(1{,}5;0{,}9)`$, $`b=-2{,}5`$). Confira o gradiente contra o valor $`\partial L/\partial z=-0{,}3775`$ do 12.3.
+3. **Desafio.** Escreva um teste automático de **checagem numérica de gradiente**: para cada parâmetro do XOR, compare `p.grad` com $`(L(p+h)-L(p-h))/2h`$, com $`h=10^{-6}`$. Reporte o maior erro relativo.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Grafo computacional | cada operação é um nó; forward calcula, backward deriva |
+| Regra da cadeia | gradiente de cima $`\times`$ derivada local |
+| Caminhos | gradientes de caminhos diferentes se somam (`+=`) |
+| Ordem | ordenação topológica, do fim para o começo |
+| Modo reverso | todas as derivadas em um percurso só |
+| Matricial | $`\partial L/\partial\mathbf{W}=\mathbf{A}_{\text{ant}}^\top\,\partial L/\partial\mathbf{Z}`$ |
+| Seu mini-autograd | 140 linhas, escalares, lento, mas é o PyTorch em miniatura |
+
+### Para ir além
+
+- [micrograd, de Andrej Karpathy (código aberto, licença MIT)](https://github.com/karpathy/micrograd)
+- [Neural Networks: Zero to Hero, de Andrej Karpathy (vídeos gratuitos; o primeiro constrói o micrograd)](https://karpathy.ai/zero-to-hero.html)
+- [Dive into Deep Learning: backpropagation (gratuito)](https://d2l.ai/chapter_multilayer-perceptrons/backprop.html)
