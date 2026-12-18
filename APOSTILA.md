@@ -22190,3 +22190,317 @@ Faça o quiz do capítulo 7.18 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Segurança no Claude Code](https://code.claude.com/docs/en/security) e [sandboxing](https://code.claude.com/docs/en/sandboxing), como o próprio Claude Code isola o que executa.
 - [Permissões no Agent SDK](https://code.claude.com/docs/en/agent-sdk/permissions), como controlar o que um agente pode usar.
 - [Ferramenta de computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool), a seção de segurança.
+
+
+## 7.19 Custo e latência de agentes: planilha por tarefa e teto mensal
+
+### Por que isso importa
+
+O custo de um agente não é o de uma chamada: é o de uma **trajetória** de várias chamadas, em que cada passo reenvia o histórico inteiro. Um agente que custa US$ 0,001 por pergunta hoje pode custar US$ 0,10 amanhã se você acrescentar uma busca na web ou um arquivo grande, e ninguém percebe até chegar a fatura. Neste capítulo você monta uma planilha de custo por tarefa (com e sem cache, em três modelos), mede também a **latência** (quanto tempo o usuário espera) e instala um teto em três camadas, para o seu mês nunca passar dos US$ 10 do curso, e muito menos dos US$ 20 que você se permite.
+
+### Analogia
+
+> [!TIP]
+> Pense no táxi com taxímetro. A bandeirada é o prompt de sistema e as ferramentas, cobrados em toda corrida. Cada quilômetro é um passo, e, no agente, o "quilômetro" fica **mais caro a cada passo**, porque o taxímetro também conta o caminho já percorrido. O cache de prompt é um passe de assinante: você paga um pouco mais para carregar o passe, e as corridas seguintes ficam bem mais baratas. E o teto mensal é o limite do seu cartão: se o seu código tem um bug, o limite do banco ainda segura.
+
+### Conceito
+
+**De onde vem o custo.** Num agente, a entrada de cada passo inclui o prompt de sistema, os schemas das ferramentas, a pergunta e **todos** os passos anteriores. Chame de $`T_k`$ os tokens de entrada do passo $`k`$ e $`S_k`$ os de saída. Com $`p_{\text{ent}}`$ e $`p_{\text{saí}}`$ em US$ por milhão de tokens:
+
+$$
+C_{\text{tarefa}} = \sum_{k=1}^{K} \frac{T_k \, p_{\text{ent}} + S_k \, p_{\text{saí}}}{1.000.000}
+$$
+
+Como $`T_k`$ cresce com $`k`$ (cada resultado de ferramenta fica no histórico), o custo de entrada cresce **mais rápido que o número de passos**: se cada passo acrescenta $`\delta`$ tokens ao histórico base $`T_1`$, a entrada total é $`K \cdot T_1 + \delta \cdot K(K-1)/2`$, quadrática em $`K`$. Por isso cortar um passo vale mais que cortar um token (o 7.8 já mostrou isso).
+
+**As alavancas, da mais forte à mais fraca.**
+
+| Alavanca | Efeito | Cuidado |
+| --- | --- | --- |
+| Menos passos (ferramentas melhores, chamadas em paralelo, 7.6) | Corta tokens e tempo juntos | Mede-se no eval do 7.17 |
+| Modelo certo por etapa | Haiku 5.5 nos passos de rotina; Sonnet 5.5 só onde importa | Preço de saída do Sonnet é 20 vezes o do Haiku |
+| Cache de prompt | Releituras do prefixo custam uma fração | Só vale acima do mínimo (512 tokens no Haiku 5.5) e dentro do prazo do cache (5 minutos) |
+| Contexto enxuto (7.8) | Menos $`\delta`$ por passo | Perder detalhe útil |
+| Batch API | 50% de desconto, resultado em até 24 h | Só para trabalho que **não** é interativo |
+
+**Preços usados (por milhão de tokens, prompts até 100 mil tokens; página de preços lida em 18/12/2026):**
+
+| Modelo | Entrada | Escrita no cache (5 min) | Leitura do cache | Saída |
+| --- | --- | --- | --- | --- |
+| Haiku 5.5 | US$ 0,10 | US$ 0,125 (1,25x) | US$ 0,01 (0,1x) | US$ 0,50 |
+| Sonnet 5.5 | US$ 2 | US$ 2,50 (1,25x) | US$ 0,10 (**0,05x**) | US$ 10 |
+| Opus 5.5 | US$ 4 | US$ 5 (1,25x) | US$ 0,20 (0,05x) | US$ 20 |
+
+Uma pegadinha confirmada na documentação: no Sonnet 5.5 e no Opus 5.5 a leitura do cache custa 0,05 vez a entrada; no Haiku 5.5, 0,1 vez. Quem usa "0,1" para tudo erra a conta. E o prompt só entra no cache se tiver **pelo menos 512 tokens** (mínimo do Haiku 5.5, do Sonnet 5.5 e do Opus 5.5).
+
+**Cache num agente.** Com cache automático, o prefixo do passo anterior (que é o prompt do passo $`k-1`$) é **lido** e só a parte nova é **escrita**. Em termos do código: $`L_k = T_{k-1}`$ tokens lidos e $`E_k = T_k - T_{k-1}`$ tokens escritos; no passo 1, $`E_1 = T_1`$ (nada para ler). O custo do passo é
+
+$$
+C_k = \frac{L_k \cdot 0{,}1\,p_{\text{ent}} + E_k \cdot 1{,}25\,p_{\text{ent}} + S_k\,p_{\text{saí}}}{1.000.000}
+$$
+
+onde $`0{,}1`$ vira $`0{,}05`$ nos modelos Sonnet 5.5 e Opus 5.5. Em agentes de poucos passos e prompts curtos o ganho é pequeno (o primeiro passo paga a escrita); quando há arquivo grande ou muitos passos, o ganho chega à metade.
+
+**Ferramentas que cobram por fora.** A busca na web da API custa **US$ 10 por 1.000 buscas**, ou US$ 0,01 cada, mais os tokens dos resultados (que viram entrada). Uma busca custa o mesmo que 100.000 tokens de entrada no Haiku 5.5. O agente do 7.21 limita a 5 buscas por execução (US$ 0,05 no máximo só de busca). Já Managed Agents (7.12) cobram US$ 0,08 por hora de sessão em execução.
+
+**Latência.** O tempo que o usuário espera é
+
+$$
+L_{\text{tarefa}} = \sum_{k=1}^{K} \left( t^{\text{modelo}}_k + t^{\text{ferr}}_k \right)
+$$
+
+onde $`t^{\text{modelo}}_k`$ é o tempo da chamada ao modelo no passo $`k`$ (cresce com os tokens **de saída**, gerados um a um, e um pouco com os de entrada) e $`t^{\text{ferr}}_k`$ o tempo das ferramentas (rede, disco). Alavancas: menos passos; chamadas de ferramenta em paralelo quando são independentes; respostas curtas; modelo menor; streaming (a pessoa vê a resposta começar antes de ela terminar, o que muda a percepção, mesmo sem mudar o total). **Custo e latência andam juntos**: cortar passos reduz os dois. Mas nem sempre: o cache reduz custo e quase não muda o tempo total, e um modelo maior pode errar menos e precisar de menos passos.
+
+**Três camadas de teto.** Da mais fina para a mais grossa:
+
+| Camada | Onde vive | O que protege | Falha quando |
+| --- | --- | --- | --- |
+| 1. Teto por tarefa | `preparar` do agente (7.3): para antes de cada chamada se a tarefa já gastou X | Um laço infinito de ferramentas | O código não roda |
+| 2. Teto mensal local | Arquivo `gastos.jsonl` com cada execução; recusa rodar se o mês estourar | Uso de rotina que cresce sem você notar | Você roda outro script que não passa por ele |
+| 3. Limite no Console | Console da Anthropic (capítulo 6.2) | Tudo que usa a sua chave, inclusive bugs e outros scripts | Quase nunca: é a rede de segurança de verdade |
+
+Só a camada 3 vale mesmo se o seu código tiver um bug. As outras duas são **conforto e diagnóstico**.
+
+**Orçamento do mês: US$ 10 do curso, dentro de US$ 20 seus.** O curso mira US$ 10 por mês em API; o seu limite absoluto, somando tudo, é US$ 20. A diferença de US$ 10 é a folga para experimentos fora do curso e para o pior caso. Quantas tarefas cabem no orçamento:
+
+$$
+N_{\max} = \left\lfloor \frac{\text{orçamento}}{C_{\text{tarefa}}} \right\rfloor
+$$
+
+onde $`C_{\text{tarefa}}`$ é o custo médio medido por tarefa, em US$.
+
+### Exemplo numérico
+
+**A planilha do capítulo, para três tarefas de exemplo** (as passadas por `custo_planilha.py` sem argumentos; custos em US$, calculados com as fórmulas acima):
+
+| Tarefa | Passos | Haiku sem cache | Haiku com cache | Sonnet sem cache | Sonnet com cache | Opus sem cache | Roteado (Haiku + Sonnet no fim) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `selic_2_datas` | 3 | 0,000440 | 0,000291 | 0,008800 | 0,005625 | 0,017600 | 0,003670 |
+| `release_4_indicadores` | 6 | 0,001125 | 0,000526 | 0,022500 | 0,009815 | 0,045000 | 0,005970 |
+| `analise_longa_com_arquivo` | 5 | 0,001975 | 0,000964 | 0,039500 | 0,018040 | 0,079000 | 0,012805 |
+| **Média** | | **0,001180** | **0,000594** | **0,023600** | **0,011160** | **0,047200** | **0,007482** |
+
+Leituras da tabela:
+
+| Observação | Número |
+| --- | --- |
+| Cache no Haiku na tarefa de 6 passos | 0,001125 → 0,000526 (**−53%**) |
+| Cache no Haiku na média | 0,001180 → 0,000594 (−50%) |
+| Sonnet contra Haiku, sem cache, na média | 0,023600 / 0,001180 = **20 vezes** |
+| Opus contra Haiku, sem cache | 40 vezes |
+| Roteado (Haiku nos passos de rotina, Sonnet só na resposta final) contra Sonnet puro | 0,007482 / 0,023600 = 32% (**−68%**) |
+
+**Conta à mão de um passo** para ver a fórmula funcionando. `release_4_indicadores`, Haiku sem cache: entradas 950, 1.400, 1.500, 1.600, 1.700, 1.800 (soma 8.950) e saídas 70, 60, 60, 60, 60, 150 (soma 460):
+
+$$
+C = \frac{8.950 \times 0{,}10 + 460 \times 0{,}50}{1.000.000} = \frac{895 + 230}{1.000.000} = 0{,}001125
+$$
+
+Com cache (Haiku): passo 1 escreve 950 tokens; passos 2 a 6 leem o prompt anterior e escrevem só o acréscimo (450, 100, 100, 100, 100):
+
+$$
+C = \frac{950 \times 0{,}125 + (950 + 1.400 + 1.500 + 1.600 + 1.700) \times 0{,}01 + (450 + 100 + 100 + 100 + 100) \times 0{,}125 + 460 \times 0{,}50}{1.000.000}
+$$
+
+$$
+= \frac{118{,}75 + 71{,}5 + 106{,}25 + 230}{1.000.000} = 0{,}000526
+$$
+
+Bate com a planilha.
+
+**Orçamento do mês.** Com o custo médio da tabela, quantas execuções cabem em US$ 10?
+
+| Agente | Custo por tarefa | Cabem em US$ 10 |
+| --- | --- | --- |
+| Haiku, sem cache (média da planilha) | US$ 0,00118 | 8.474 |
+| Haiku, com cache | US$ 0,000594 | 16.835 |
+| Sonnet, sem cache | US$ 0,0236 | 423 |
+| Agente de pesquisa do 7.21 (estimativa: US$ 0,06 a US$ 0,12; use US$ 0,10) | US$ 0,10 | 100 |
+
+Conclusão: o agente de uma pergunta é praticamente de graça no Haiku; o de pesquisa na web custa cem vezes mais e é ele que consome o seu orçamento. Planeje os US$ 10 em torno **dele**. Reserve, por exemplo: US$ 4 para o 7.21 (40 empresas), US$ 2 para evals (cada rodada de 20 tarefas custa de US$ 0,007 a US$ 0,02, de 100 a 280 rodadas), US$ 2 para os exercícios dos módulos 8 e 9 e US$ 2 de folga.
+
+### Mão na massa
+
+Os dois scripts de custo **não chamam a API**. Só a medição de latência (passo 5) e o uso com o agente real precisam de chave; ela custa cerca de US$ 0,0005 por execução.
+
+1. Entre na pasta e rode os testes sem chave:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.19
+python testes_sem_chave.py
+```
+
+**O que você deve ver:**
+
+```text
+ok: conta à mão = código (sem cache US$ 0.000330; com cache US$ 0.000273)
+ok: abaixo de 512 tokens o cache não muda o custo
+ok: CSV com ';' e vírgula decimal
+ok: recusou no teto mensal: gasto do mês US$ 9.9950 + estimativa US$ 0.0100 passa do teto de US$ 10.00
+ok: parou a tarefa: esta tarefa já gastou US$ 0.0006 (teto por tarefa: US$ 0.00)
+ok: gasto registrado mesmo com erro (US$ 0.000579)
+ok: latência separada em modelo (0.10 s) e ferramenta (0.03 s)
+todos os testes passaram
+```
+
+(Algumas linhas de passos do agente falso aparecem entre as `ok`.)
+
+2. Gere a planilha de custo para as tarefas de exemplo:
+
+```powershell
+python custo_planilha.py
+```
+
+**O que você deve ver:**
+
+```text
+tarefa                        haiku_sem_c  haiku_com_c  sonnet_sem_  sonnet_com_  opus_sem_ca  roteado_hai
+selic_2_datas                    0.000440     0.000291     0.008800     0.005625     0.017600     0.003670
+release_4_indicadores            0.001125     0.000526     0.022500     0.009815     0.045000     0.005970
+analise_longa_com_arquivo        0.001975     0.000964     0.039500     0.018040     0.079000     0.012805
+MÉDIA                            0.001180     0.000594     0.023600     0.011160     0.047200     0.007482
+
+salvo em custo_por_tarefa.csv
+```
+
+Abra o `custo_por_tarefa.csv` no Excel: o arquivo usa `;` como separador e vírgula decimal, o padrão do Excel em português. (Conferir no seu Excel se abre em colunas; o arquivo é gravado em UTF-8 com BOM para os acentos.)
+
+3. Leia as duas funções de custo:
+
+```python
+def custo_sem_cache(passos, modelo):
+    p_in, p_out = PRECOS[modelo]
+    return sum(t * p_in + s * p_out for t, s in passos) / 1e6
+
+
+def custo_com_cache(passos, modelo):
+    p_in, p_out = PRECOS[modelo]
+    mult_leitura = LEITURA_ESPECIAL.get(modelo, MULT_LEITURA)
+    total, anterior = 0.0, 0
+    for t, s in passos:
+        if t < MINIMO_CACHE:
+            total += t * p_in + s * p_out
+            anterior = 0
+            continue
+        lidos = anterior if anterior >= MINIMO_CACHE else 0
+        escritos = t - lidos
+        total += lidos * mult_leitura * p_in + escritos * MULT_ESCRITA * p_in + s * p_out
+        anterior = t
+    return total / 1e6
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `passos`: lista de duplas `(entrada, saída)`, uma por chamada ao modelo: o `ULTIMO["por_passo"]` do 7.3.
+> - `sum(t * p_in + s * p_out for t, s in passos)`: a fórmula do custo por tarefa, passo a passo, numa linha (compreensão de gerador; módulo 10). `/ 1e6` converte de "por milhão" para dólares.
+> - `LEITURA_ESPECIAL.get(modelo, MULT_LEITURA)`: o multiplicador de leitura do cache: 0,05 para Sonnet 5.5 e Opus 5.5, 0,1 para os demais. `.get(chave, padrão)` devolve o padrão se a chave não existir.
+> - `if t < MINIMO_CACHE`: abaixo de 512 tokens o cache não age, e o passo custa o preço cheio.
+> - `lidos = anterior ...` e `escritos = t - lidos`: o que veio do passo anterior é lido do cache; só o acréscimo é escrito. Esses são $`L_k`$ e $`E_k`$ do conceito.
+> - `MULT_ESCRITA`: 1,25, o custo de escrever no cache de 5 minutos.
+
+4. Use a **sua** trajetória real. Depois de rodar o eval do 7.17 com chave, aponte a planilha para o resultado (troque `XXXX` pelo nome do arquivo em `..\7.17\resultados\`):
+
+```powershell
+python custo_planilha.py ..\7.17\resultados\XXXX.json
+```
+
+**O que você deve ver:** uma linha por tarefa do eval (`c01`, `c02`, ..., `l04`) e a linha `MÉDIA`. Qual tarefa é a mais cara? Está de acordo com o número de passos dela?
+
+5. Meça a latência de uma pergunta (com chave):
+
+```powershell
+python latencia.py "Qual era a meta da Selic em 31/01/2025 e em 31/01/2024?"
+```
+
+**O que você deve ver** (formato; os tempos são os do seu computador e da sua rede):
+
+```text
+passo  modelo (s)  ferramentas (s)
+    1        1.9x             0.0x
+    2        1.xx             0.xx
+total X.XX s = modelo X.XX s + ferramentas X.XX s | custo US$ 0.000xxx
+```
+
+Em que passo o tempo se concentra? Quanto do total é rede do Banco Central (`ferramentas`) e quanto é o modelo?
+
+> [!NOTE]
+> **Lendo o código**
+> - `preparar(mensagens)`: o gancho do 7.3 que roda **antes de cada chamada ao modelo**; aqui guarda o instante de início do passo com `time.perf_counter()` (um relógio de alta precisão).
+> - `executor(nome, entrada)`: envolve `executar_ferramenta` e soma o tempo gasto nela; o `try/finally` garante que o tempo é somado mesmo se a ferramenta falhar.
+> - `fins = inicios[1:] + [t_fim]`: cada passo termina quando o próximo começa (o último, no fim da execução).
+> - `max(0.0, fim - ini - ferr)`: o tempo do modelo é a duração do passo menos o tempo de ferramenta.
+
+6. Instale o teto mensal nos seus scripts. Veja como o gasto do mês fica registrado:
+
+```powershell
+python teto_mensal.py
+```
+
+**O que você deve ver:**
+
+```text
+Gasto registrado neste mês: US$ 0.0000 de US$ 10.00 (meta do curso) e US$ 20.00 (seu limite).
+Restam US$ 10.0000 na meta do curso.
+```
+
+Para usar nos seus scripts (por exemplo, no `agente.py` do 7.3), troque `rodar_agente(...)` por `rodar_com_teto(...)`:
+
+```python
+from teto_mensal import rodar_com_teto
+
+resposta = rodar_com_teto("Qual era a Selic em 31/01/2025?", estimativa=0.002, max_passos=8)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `rodar_com_teto(pergunta, estimativa=0.01, teto_tarefa=0.10, ...)`: primeiro `verificar_mes(estimativa)`: se o gasto do mês mais a estimativa passa de US$ 10, levanta `TetoExcedido` e **nem chama a API**.
+> - `preparar` interno: antes de cada passo compara `ULTIMO["custo"]` (o que esta tarefa já gastou) com `teto_tarefa`; se passou, interrompe com `TetoExcedido`.
+> - `finally: registrar(...)`: grava o custo real em `gastos.jsonl` **mesmo se der erro**, para o mês nunca "esquecer" um gasto.
+> - `estimativa=0.002`: o custo que você espera desta tarefa (use a média da sua planilha); ajuda a recusar uma tarefa que cabe no teto só pela folga.
+> - `**kwargs` repassa `max_passos`, `modelo` etc. ao `rodar_agente`.
+
+7. **A camada 3, a que importa.** No Console da Anthropic, confira o limite mensal que você configurou no capítulo 6.2 (sugestão: US$ 10, e nunca acima de US$ 20) e ative o alerta por e-mail se existir. **Confira no seu Console** o nome atual dos campos. Anote na planilha: data, limite e quanto já foi gasto no mês, lido na aba de uso (Usage).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TetoExcedido: gasto do mês ... passa do teto` | O mês já gastou quase todo o orçamento do curso | É o aviso funcionando. Veja o `gastos.jsonl`, descubra o maior gasto e só então aumente o teto |
+| O custo do script não bate com o Console | O script estima; o Console cobra de verdade (busca, cache, diferenças de contagem) | Use o script para comparar tarefas e o Console para a conta real |
+| Cache "não economiza nada" | Prompt abaixo de 512 tokens ou mais de 5 minutos entre chamadas | Meça `cache_read_input_tokens` em `usage`; só use cache onde há prefixo longo e repetido |
+| Planilha mostra o cache mais barato que na prática | O modelo usa os multiplicadores errados (0,1 contra 0,05) | Confira o modelo e a tabela de preços |
+| `ValueError` em `custo_planilha.py` ao ler o JSON | Arquivo de resultados de uma versão antiga ou editado à mão | Rode o eval do 7.17 de novo e use o arquivo novo |
+| `gastos.jsonl` perdido ou apagado | O arquivo é local e some se você apagar a pasta | Faça cópia do arquivo; a verdade do mês está no Console |
+| Custo por tarefa explodiu depois de ligar a busca na web | Cada busca custa US$ 0,01 e os resultados viram tokens de entrada | Reduza `max_uses`; veja o custo por passo no log do agente |
+
+### Exercícios
+
+- **Básico.** Rode `custo_planilha.py` e responda com números: (a) quanto o cache economiza na tarefa mais longa; (b) quantas vezes o Opus é mais caro que o Haiku sem cache; (c) quanto custa rotear só o último passo para o Sonnet.
+- **Intermediário.** Rode o eval do 7.17 com chave, alimente a planilha com o JSON dele e produza uma tabela de custo por categoria (`calculo`, `bcb`, `arquivo`, `limites`). Qual categoria é a mais cara por tarefa? Proponha uma mudança (ferramenta, prompt, roteamento) para barateá-la e **meça** o efeito com um novo eval.
+- **Desafio.** Planeje o seu mês de US$ 10 em uma planilha: para cada projeto do módulo (eval, agente de pesquisa, multiagente do portfólio 7), estime execuções × custo, some e compare com US$ 10 e com US$ 20. Use `rodar_com_teto` nos seus scripts de verdade, rode por uma semana e compare estimado contra registrado em `gastos.jsonl`. Onde errou mais? Reescreva a estimativa.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.19 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| Custo da tarefa | Soma, por passo, de entrada × preço + saída × preço; a entrada cresce a cada passo |
+| Cortar passos | Vale mais que cortar tokens: o custo de entrada é quadrático em $`K`$ |
+| Cache | Escrita 1,25x, leitura 0,1x (0,05x no Sonnet 5.5 e no Opus 5.5); mínimo de 512 tokens; no nosso exemplo, de metade do custo no Haiku |
+| Modelo certo | Sonnet custa 20 vezes o Haiku; rotear só a resposta final custou 32% do Sonnet puro |
+| Busca na web | US$ 0,01 cada, mais os tokens dos resultados |
+| Latência | Soma de tempo de modelo e de ferramenta por passo; menos passos reduz custo e tempo |
+| Três tetos | Por tarefa (código), mensal local (arquivo), Console (de verdade) |
+| Orçamento | US$ 10 do curso dentro de US$ 20 seus; o agente de pesquisa é o grande consumidor |
+
+### Para ir além
+
+- [Preços da API](https://platform.claude.com/docs/en/about-claude/pricing), a tabela que alimenta as fórmulas, incluindo busca na web e Managed Agents.
+- [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), o cache automático, os mínimos por modelo e os multiplicadores.
+- [Batch API](https://platform.claude.com/docs/en/build-with-claude/batch-processing), 50% de desconto para trabalho não interativo.
+- [Ferramenta de busca na web](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool), preço e parâmetros (`max_uses`, domínios permitidos).
