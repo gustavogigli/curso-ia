@@ -39745,3 +39745,159 @@ Faça o quiz do capítulo 14.4 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Guia do perfil do GitHub do curso](portfolio/perfil-github.md): foto, bio, README de perfil e fixados.
 - [Documentação do GitHub sobre o README de perfil](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme): citada no guia do perfil.
 - [Guia do projeto final](portfolio/10-projeto-final.md): o décimo projeto.
+
+
+## 14.5 Como falar de IA em entrevista
+
+### Por que isso importa
+
+Você pode entender tudo e ainda assim ir mal numa entrevista, porque entrevista é uma habilidade à parte: explicar com clareza, num tempo curto, com números e sem fingir que sabe. A boa notícia é que ela se treina, e o Claude é um bom parceiro de treino. Este capítulo organiza o que costuma ser cobrado e como responder usando os seus nove projetos como evidência.
+
+### Analogia
+
+> [!TIP]
+> Entrevista é uma **apresentação de resultado trimestral**. Ninguém quer a história inteira da empresa: querem os números, o que deu certo, o que deu errado e o que você faria diferente. Quem responde com "fizemos um bom trimestre" perde para quem responde "a receita subiu 12% e a margem caiu 2 pontos; eis o motivo".
+
+### Conceito
+
+**Os formatos mais comuns.** A estrutura abaixo é a forma típica de processos seletivos em tecnologia e finanças; cada empresa muda a ordem e o peso, então pergunte ao recrutador o que vem em cada etapa.
+
+| Etapa | O que testa | Como se preparar |
+| --- | --- | --- |
+| Triagem (RH) | Motivação, disponibilidade, expectativa salarial | Pitch de 30 segundos (14.4) e uma faixa salarial com fonte (14.6) |
+| Comportamental | Como você trabalha, erra e aprende | 6 histórias no formato abaixo |
+| Conceitual de IA | Se você entende o que usa | Resumos do curso; explicar sem jargão |
+| Dados e modelagem | Raciocínio estatístico | Módulo 11; sua base de econometria |
+| Prática (código ou tarefa em casa) | Se você entrega | Os projetos do portfólio |
+| Caso | Raciocínio de negócio com dados | Estimar custo, benefício e risco com números |
+
+**O formato das histórias: SAR+N.** Para cada pergunta comportamental, responda com quatro partes. É uma adaptação do conhecido formato STAR (situação, tarefa, ação, resultado), com o número no fim.
+
+1. **S**ituação: o contexto em uma frase.
+2. **A**ção: o que *você* fez (não "nós").
+3. **R**esultado: o que aconteceu.
+4. **N**úmero e aprendizado: uma medida e o que você mudou depois.
+
+Exemplo, com números que você substituiria pelos seus: "No RAG das atas do Copom, as respostas citavam a ata errada (S). Montei 20 perguntas de teste com a ata correta marcada e medi o recall (A). Subiu de 0,62 para 0,84 depois de trocar o tamanho do chunk e adicionar busca híbrida (R). Aprendi a medir antes de mexer: antes eu ajustava no escuro (N)."
+
+**Como falar de IA sem exagerar.**
+
+| Faça | Evite |
+| --- | --- |
+| "Medi o acerto em 20 casos; o intervalo é largo" | "Meu modelo é muito preciso" |
+| "Não sei; eu testaria assim" | Inventar uma resposta |
+| Explicar o *trade-off* (custo, latência, qualidade) | Dizer que o modelo maior é sempre melhor |
+| Citar o que deu errado e como corrigiu | Só contar sucessos |
+| Dizer qual ferramenta de IA você usou no projeto e o que revisou | Esconder que usou o Claude Code |
+
+**Sobre usar IA para fazer o projeto.** É normal e esperado dizer que você usou o Claude Code. O que interessa é que você entende cada parte: o entrevistador pode abrir o seu repositório e pedir que você explique uma função. O curso ensinou isso de propósito (caixas "Lendo o código").
+
+**Respostas-modelo para perguntas conceituais.**
+
+| Pergunta | Resposta em 3 linhas |
+| --- | --- |
+| Prompt, RAG ou fine-tuning? | Prompt primeiro: é o mais barato e rápido. RAG quando a resposta depende de documentos que mudam (atas, relatórios). Fine-tuning quando é preciso um estilo ou formato estável que o prompt não obtém. Eu meço antes de escolher (13.1). |
+| Como você avalia um LLM? | Monto um conjunto de teste com respostas conhecidas, defino a métrica (acerto exato ou LLM como juiz), rodo várias vezes e reporto o intervalo, não só a média (9.1, 9.2). |
+| Como reduz alucinação? | Ancoro a resposta em fontes recuperadas (RAG), peço citação, permito "não sei", avalio fidelidade e mantenho um humano para decisões de risco (8.10, 9.5). |
+| Prever ou estimar causalidade? | Prever busca o menor erro fora da amostra; estimar causalidade exige identificação (experimento, instrumento, diferença em diferenças). Um modelo bom em prever pode ser inútil para dizer o que acontece se você intervir. |
+
+**Entrevista de caso: custo.** O entrevistador gosta de ver você estimar. Padrão: quantidade × tamanho × preço, e depois descontos (batch, cache).
+
+**O que perguntar de volta.** Prepare três: "Como o time mede a qualidade do que a IA entrega?", "Quem aprova o que sai para o cliente?", "Qual foi o último erro em produção e como foi tratado?". Perguntas assim mostram que você pensa em avaliação e risco.
+
+### Exemplo numérico
+
+**1. A conta de um caso.** "Quanto custa processar 50 mil contratos de 3.000 tokens com o Haiku 5.5, devolvendo 200 tokens de resumo cada?" Preço do Haiku 5.5 (prompts até 100 mil tokens): US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída (18/12/2026).
+
+$$
+C = \frac{N \cdot (E \cdot p_e + S \cdot p_s)}{10^6}
+$$
+
+onde $`N`$ = 50.000 documentos, $`E`$ = 3.000 tokens de entrada, $`S`$ = 200 de saída, $`p_e`$ = US$ 0,10 e $`p_s`$ = US$ 0,50 por milhão. Entrada: $`50.000 \times 3.000 = 150`$ milhões de tokens, a US$ 0,10 = US$ 15,00. Saída: $`50.000 \times 200 = 10`$ milhões, a US$ 0,50 = US$ 5,00. Total: US$ 20,00. Com a Batch API (50% de desconto, capítulo 6.10), US$ 10,00. O modelo pensa antes de responder, então a saída real pode ser maior: diga isso e dê uma faixa (por exemplo, "de US$ 20 a US$ 40").
+
+**2. O funil de candidaturas (hipótese de planejamento, não dado de pesquisa).** Se você manda 40 candidaturas, e 10% viram conversa, são 4 entrevistas. Se cada processo tem 3 etapas e você passa de cada uma com probabilidade 0,5, a chance de chegar à oferta é $`0{,}5^3 = 12{,}5\%`$, e com 4 processos a chance de pelo menos uma oferta é:
+
+$$
+1 - (1 - 0{,}125)^4 = 1 - 0{,}586 = 0{,}414
+$$
+
+41%. Treinar para subir a probabilidade por etapa de 0,5 para 0,6 leva a $`0{,}6^3 = 21{,}6\%`$ por processo e $`1 - 0{,}784^4 = 62{,}2\%`$ no conjunto: vale mais do que mandar mais 20 candidaturas. (Esses percentuais são suposições para ilustrar a conta, não estatísticas de mercado.)
+
+**3. Tempo de resposta.** Uma resposta de 2 minutos, falando a cerca de 130 palavras por minuto (um ritmo de fala comum; é uma aproximação minha), tem uns 260 palavras. Se a sua história de projeto, escrita, passa de 300 palavras, corte.
+
+### Mão na massa
+
+1. **Escreva 6 histórias em SAR+N.** Use os projetos: um erro, um sucesso, uma decisão de custo, um conflito (pode ser o estudo em grupo no Insper), uma coisa que você aprendeu sozinho e um uso de IA em que você não confiou no resultado. Máximo de 150 palavras cada.
+
+**O que você deve ver:** 6 textos, cada um com ao menos um número.
+
+2. **Simule uma entrevista com o Claude.** No claude.ai (ou no Claude Code) cole:
+
+```text
+Você é um entrevistador técnico de uma gestora de recursos que contrata
+um estagiário de dados e IA. O candidato é um estudante de Economia do
+3º semestre, com 9 projetos de portfólio (chatbot, RAG das atas do Copom,
+evals, agente de pesquisa de empresas e mais). Faça UMA pergunta por vez,
+alternando comportamental, conceitual e caso numérico. Espere minha
+resposta. Depois de cada resposta, dê: nota de 1 a 5, o que ficou bom, o que
+faltou (número? exemplo? trade-off?) e uma versão melhor em 3 linhas.
+Faça 8 perguntas e termine com um resumo dos 3 pontos a melhorar.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `UMA pergunta por vez` e `Espere minha resposta`: evita um despejo de perguntas e dá ritmo de entrevista.
+> - `nota de 1 a 5, o que ficou bom, o que faltou`: devolve uma rubrica fixa, para você comparar rodadas.
+> - `3 pontos a melhorar`: força a priorização.
+
+**O que você deve ver:** o Claude pergunta, você responde (de preferência em voz alta e depois digita um resumo), e ele pontua. Guarde a conversa.
+
+3. **Responda o banco de perguntas.** Abra `exercicios\m14\14.5\banco_perguntas.md`. Responda as 18 perguntas em voz alta, cronometrando 2 minutos cada.
+
+**O que você deve ver:** pelo menos 10 respostas dentro de 2 minutos. As demais, anote o que travou.
+
+4. **Calcule o custo de uma simulação (se fosse pela API).** Com 20 turnos, histórico crescendo (média de 6.000 tokens de entrada por turno) e 400 tokens de saída por turno no Haiku 5.5: entrada $`20 \times 6.000 = 120.000`$ tokens, saída $`20 \times 400 = 8.000`$.
+
+$$
+C = \frac{120.000 \times 0{,}10 + 8.000 \times 0{,}50}{10^6} = 0{,}012 + 0{,}004 = 0{,}016
+$$
+
+**O que você deve ver:** US$ 0,016 por simulação, menos de dois centavos; pelo plano do claude.ai ou do Claude Code, não há cobrança por token. Faça quantas rodadas precisar.
+
+5. **Grave e reouça.** Grave uma resposta de 2 minutos no celular e ouça. Marque os "é...", "tipo", e onde você disse "nós" quando foi "eu".
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Respostas de 5 minutos | Falta de estrutura | SAR+N com limite de 150 palavras |
+| "Meu modelo tem 95% de acerto" sem contexto | Sem baseline e sem tamanho de amostra | Diga: acerto, n, baseline e intervalo |
+| O Claude elogia tudo na simulação | Prompt sem rubrica | Peça nota de 1 a 5 e "o que faltou" |
+| Responder o que o Claude escreveu, decorado | Não internalizou | Reescreva com as suas palavras; treine em voz alta |
+| Travar em "não sei" | Medo de errar | "Não sei de cor; eu testaria X e mediria Y" |
+| Falar mal de um projeto sem lição | Só crítica | Termine sempre com o que mudou |
+
+### Exercícios
+
+- **Básico.** Responda as 18 perguntas do banco, em voz alta, e marque as que passaram de 2 minutos.
+- **Intermediário.** Faça a conta do caso 17 (50 mil documentos) com 40 mil documentos de 5.000 tokens e saída de 300, com e sem Batch. Explique em duas linhas por que a saída real pode passar da estimativa.
+- **Desafio.** Faça três rodadas de simulação com o Claude em dias diferentes, guarde as notas e as três listas de "pontos a melhorar", e escreva um parágrafo sobre o que mudou. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Formato | SAR+N: situação, ação, resultado, número e aprendizado |
+| Honestidade | Dizer "não sei, eu mediria" vale mais que inventar |
+| Caso | Quantidade × tamanho × preço, depois descontos, com faixa |
+| Treino | Simulação com rubrica, voz alta e três rodadas |
+| Perguntas de volta | Qualidade, aprovação, último erro |
+
+### Para ir além
+
+- [Preços da API da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing): preços por milhão de tokens, para as suas contas de caso (página citada no briefing do curso como verificada em 18/12/2026; não reaberta por mim neste módulo).
+- Capítulos do curso que sustentam as respostas: 3.8 (preço por token), 5.9 e 9.1 (evals), 8.10 (avaliação de RAG), 9.4 e 9.5 (prompt injection e defesas), 13.1 (prompt, RAG ou fine-tuning).
