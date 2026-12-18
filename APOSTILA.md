@@ -7192,3 +7192,275 @@ Faça o quiz do capítulo 2.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): a especificação completa, curta e com exemplos.
 - [Pro Git em português, capítulo 5 (Git Distribuído)](https://git-scm.com/book/pt-br/v2): a seção sobre contribuir com projetos traz diretrizes de mensagens de commit.
 
+
+## 2.9 Pull requests, issues e revisão de código
+
+### Por que isso importa
+
+No mercado, ninguém faz commit direto na `main` de um projeto sério. O trabalho chega por **pull request**, alguém revisa, e só então entra. As **issues** são a lista de tarefas e dúvidas do projeto. Saber usar as duas mostra a um recrutador que você sabe trabalhar em equipe, mesmo num projeto solo.
+
+### Analogia
+
+**Issue** é um chamado no mural do grupo de pesquisa: "a tabela 3 do relatório está com o mês errado" ou "dúvida: por que usamos o IPCA e não o IGP-M?". Fica registrada, numerada, com comentários, até alguém resolver e fechar.
+
+**Pull request** (PR, pedido de incorporação) é você mandar ao orientador uma versão revisada do relatório com o "Controlar alterações" do Word ligado, e um bilhete: "corrigi a tabela 3, como pedido no chamado 2". Ele lê as alterações, comenta à margem, pede ajustes ou aprova. Quando aprova, as alterações entram na versão oficial e o chamado é fechado.
+
+### Conceito
+
+**Issue.** Um registro numerado (`#1`, `#2`...) com título, descrição em Markdown, comentários e metadados opcionais: labels (etiquetas como `bug` e `dúvida`), assignees (responsáveis) e milestones (marcos). Serve para bugs, ideias, dúvidas e tarefas. Fica na aba **Issues** do repositório.
+
+**Pull request.** Um pedido para fazer merge de uma branch (chamada **compare**, a que tem as mudanças) em outra (chamada **base**, normalmente `main`). A página do PR tem três abas principais:
+
+| Aba | Conteúdo |
+| --- | --- |
+| Conversation | Descrição, comentários, revisões e o botão de merge |
+| Commits | Os commits da branch |
+| Files changed | O diff de todos os arquivos, onde se comenta linha a linha |
+
+Issues e PRs **dividem a mesma numeração**. Se você abriu as issues `#1` e `#2`, o próximo PR será `#3`.
+
+**O fluxo completo:**
+
+```text
+1. git switch -c minha-branch       (branch local)
+2. editar, git add, git commit      (commits na branch)
+3. git push -u origin minha-branch  (branch no GitHub)
+4. abrir o PR no site               (compare: minha-branch -> base: main)
+5. revisão: comentários e ajustes   (novos commits entram no mesmo PR)
+6. Merge pull request no site       (a main do GitHub recebe as mudanças)
+7. git switch main; git pull        (a sua main local se atualiza)
+8. apagar a branch                  (no site e no seu computador)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Passos 1 a 3: tudo que você já sabe dos capítulos 2.5 e 2.6.
+> - Passo 5: se o revisor pedir mudanças, você faz novos commits na mesma branch e dá `git push`; o PR se atualiza sozinho.
+> - Passo 7: o merge aconteceu no GitHub, então a sua `main` local está atrás e precisa de `pull`.
+
+**Ligar commit ou PR a uma issue.** Escreva uma palavra-chave seguida do número da issue na descrição do PR ou na mensagem do commit. Quando o PR for incorporado na branch padrão (a `main`), a issue fecha sozinha. As palavras aceitas são: `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`, em maiúsculas ou minúsculas, com ou sem dois-pontos. Exemplo de rodapé: `Closes #2`. Mencionar só `#2`, sem a palavra-chave, cria um link, mas não fecha.
+
+**Métodos de merge no site:**
+
+| Botão | O que acontece na `main` |
+| --- | --- |
+| **Create a merge commit** (padrão) | Entram os commits da branch mais um commit de merge |
+| **Squash and merge** | Todos os commits da branch viram **um** commit só |
+| **Rebase and merge** | Os commits da branch entram um a um, em linha reta, sem commit de merge |
+
+**Revisão de código** (code review). O revisor lê o diff na aba Files changed, comenta linhas específicas e conclui com **Review changes**, escolhendo uma de três opções: **Comment** (só comentários), **Approve** (aprova) ou **Request changes** (pede alterações). O autor do PR não pode aprovar o próprio PR; num projeto solo como o seu, você usa a revisão para comentar e conferir o diff antes do merge.
+
+Num bom comentário de revisão você é específico ("o acumulado de 1,42% está certo, mas a fonte está sem data") e gentil ("que tal...?"). Revise o que importa: está correto? Está claro? Falta algo (fonte, teste, README)?
+
+### Exemplo numérico
+
+**Quantos commits um PR adiciona à `main`.** Sua `main` tem 60 commits. Você abre uma branch e faz 3 commits nela. O resultado depende do botão:
+
+| Método | Conta | Commits na `main` depois |
+| --- | --- | --- |
+| Create a merge commit | $`60 + 3 + 1`$ | 64 |
+| Squash and merge | $`60 + 1`$ | 61 |
+| Rebase and merge | $`60 + 3`$ | 63 |
+
+**Numeração compartilhada.** Você abre, nesta ordem, uma issue de dúvida, uma issue de erro de digitação e um PR. Os números serão `#1`, `#2` e `#3`. Se depois abrir mais duas issues e um PR, eles serão `#4`, `#5` e `#6`. Por isso o seu primeiro PR raramente é o `#1`.
+
+**O tamanho do diff.** O PR deste capítulo troca uma palavra. A aba Files changed mostra `+1 -1`: uma linha saiu e uma entrou, igual ao `git diff` do capítulo 2.3. Um PR pequeno assim se revisa em segundos; mantenha os seus PRs pequenos.
+
+### Mão na massa
+
+Você vai trabalhar no repositório `curso-ia` do seu GitHub, criado no capítulo 2.5.
+
+**Parte A. Uma issue de dúvida**
+
+1. No navegador, abra `https://github.com/<usuario>/curso-ia` e clique na aba **Issues**. Clique em **New issue**.
+2. Preencha:
+   - Title: `Dúvida: quando usar git fetch em vez de git pull?`
+   - Descrição (Markdown funciona aqui):
+
+```text
+No capítulo 2.5 usei os dois. Entendi que o `fetch` não mexe nos arquivos.
+
+- Em que situação real eu prefiro só o `fetch`?
+- O `pull` pode apagar algo meu?
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As crases viram código formatado, e os `-` viram lista, como no README do capítulo 2.4.
+
+3. Clique em **Submit new issue**.
+
+**O que você deve ver:** a página da issue com o título, o número `#1` ao lado e um selo verde **Open**.
+
+4. Responda à sua própria dúvida num comentário (com o que você aprendeu no capítulo 2.5) e clique em **Close with comment**.
+
+**O que você deve ver:** o selo muda para roxo, **Closed**. A issue continua visível, como registro.
+
+**Parte B. Uma issue para a correção**
+
+5. Abra o README do curso no site e procure um erro de digitação, uma frase confusa ou um link sem descrição. Abra uma nova issue com o título `Erro de digitação no README` e descreva o trecho. Se não encontrar nenhum erro, abra a issue `README: incluir nome do aluno` e, no PR, acrescente ao fim do README uma linha `Cópia de estudo de <seu nome>`.
+
+**O que você deve ver:** a issue `#2`, aberta.
+
+**Parte C. A branch e o commit**
+
+6. No PowerShell, atualize a `main` e crie a branch:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+git switch main
+git pull
+git switch -c corrige-readme
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git pull` antes de criar a branch: garante que você parte da versão mais nova da `main`.
+> - `switch -c corrige-readme`: a branch da correção.
+
+**O que você deve ver:**
+
+```text
+Already on 'main'
+Your branch is up to date with 'origin/main'.
+Already up to date.
+Switched to a new branch 'corrige-readme'
+```
+
+7. Abra o README com `code README.md`, faça a correção e salve. Confira e faça o commit, com o rodapé que fecha a issue:
+
+```powershell
+git diff --stat
+git commit -am "docs(readme): corrige erro de digitação" -m "Closes #2"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `diff --stat`: confirma que só o README mudou.
+> - Segundo `-m`: o rodapé `Closes #2`, que fecha a issue quando o commit chegar à `main` do GitHub.
+
+**O que você deve ver:**
+
+```text
+ README.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[corrige-readme 6d0e3b2] docs(readme): corrige erro de digitação
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+8. Envie a branch para o GitHub:
+
+```powershell
+git push -u origin corrige-readme
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-u origin corrige-readme`: cria a branch no GitHub e liga a local a ela.
+
+**O que você deve ver** (números diferentes):
+
+```text
+Enumerating objects: 5, done.
+Counting objects: 100% (5/5), done.
+Delta compression using up to 8 threads
+Compressing objects: 100% (3/3), done.
+Writing objects: 100% (3/3), 412 bytes | 412.00 KiB/s, done.
+Total 3 (delta 2), reused 0 (delta 0), pack-reused 0
+remote: Resolving deltas: 100% (2/2), completed with 2 local objects.
+remote:
+remote: Create a pull request for 'corrige-readme' on GitHub by visiting:
+remote:      https://github.com/seu-usuario/curso-ia/pull/new/corrige-readme
+remote:
+To https://github.com/seu-usuario/curso-ia.git
+ * [new branch]      corrige-readme -> corrige-readme
+branch 'corrige-readme' set up to track 'origin/corrige-readme'.
+```
+
+O próprio GitHub sugere o endereço para abrir o PR.
+
+**Parte D. O pull request**
+
+9. Abra a página do repositório. Aparece uma faixa amarela com o nome da branch e o botão **Compare & pull request**. Clique nele (ou abra o endereço que o push mostrou).
+10. Confira o topo: **base: main** ← **compare: corrige-readme**. Título: `docs(readme): corrige erro de digitação`. Na descrição, escreva o que mudou e por quê, e termine com `Closes #2`. Clique em **Create pull request**.
+
+**O que você deve ver:** a página do PR com o número `#3`, o selo verde **Open** e, na lateral, a issue `#2` listada como ligada. Mais abaixo, a mensagem de que não há conflitos com a branch base.
+
+**Parte E. A revisão**
+
+11. Clique na aba **Files changed**. Você vê o diff do README com `+1 -1`. Passe o mouse sobre a linha alterada, clique no **+** azul que aparece à esquerda e escreva um comentário de revisão, por exemplo: `Conferi a grafia no dicionário. Ok.` Clique em **Start a review**.
+12. No topo da aba, clique em **Review changes** (ou **Finish your review**), escolha **Comment** e envie. **Approve** não está disponível para você porque o PR é seu.
+
+**O que você deve ver:** na aba **Conversation**, o seu comentário de revisão aparece com o trecho do diff.
+
+**Parte F. O merge e a limpeza**
+
+13. Na aba Conversation, role até o fim e clique em **Merge pull request**, depois em **Confirm merge**.
+
+**O que você deve ver:** o selo do PR muda para roxo, **Merged**, e aparece o botão **Delete branch**. Clique nele. Abra a aba **Issues**: a `#2` está fechada, com a menção ao PR.
+
+14. Traga o merge para o seu computador e apague a branch local:
+
+```powershell
+git switch main
+git pull
+git branch -d corrige-readme
+git fetch --prune
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch main` + `pull`: a `main` local recebe o commit da correção e o commit de merge.
+> - `branch -d corrige-readme`: apaga a branch local, que já foi incorporada.
+> - `fetch --prune`: remove a referência `origin/corrige-readme`, que não existe mais no GitHub.
+
+**O que você deve ver:** o `pull` termina com `Fast-forward` e `README.md | 2 +-`; depois `Deleted branch corrige-readme (was 6d0e3b2).`; e o `fetch --prune` mostra `- [deleted]         (none)     -> origin/corrige-readme`.
+
+> [!TIP]
+> **Atalho com o GitHub CLI (opcional).** Depois do `git push` do passo 8, `gh pr create --fill` abre o PR usando a mensagem do commit como título e descrição; `gh pr create --web` abre a tela do site já preenchida. Para issues, existe `gh issue create`. O caminho principal continua sendo o site: é nele que a revisão acontece.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A faixa **Compare & pull request** não aparece | Passou tempo desde o push, ou a página não foi recarregada | Aba **Pull requests** → **New pull request** → escolha `compare: corrige-readme` |
+| O PR mostra commits que você não fez agora | A branch nasceu de uma `main` desatualizada ou de outra branch | Sempre `git switch main` e `git pull` antes de `git switch -c` |
+| A issue não fechou depois do merge | Faltou a palavra-chave, o número estava errado ou o PR não foi para a branch padrão | Confira `Closes #2`; feche à mão com um comentário apontando o PR |
+| `This branch has conflicts that must be resolved` | A `main` mudou nas mesmas linhas depois que você criou a branch | Localmente: `git switch corrige-readme`, `git merge main`, resolva (capítulo 2.7), `git push` |
+| `error: the branch 'corrige-readme' is not fully merged` ao apagar localmente | Você usou **Squash and merge** ou **Rebase and merge**, que criam commits novos | Confira no site que o PR está Merged e use `git branch -D corrige-readme` |
+| `Approve` está desabilitado | Autor não pode aprovar o próprio PR | Use **Comment** |
+| Commit direto na `main` por engano | Esqueceu de criar a branch | Se ainda não fez push, veja o capítulo 2.10 para mover o commit |
+
+### Exercícios
+
+1. **Básico.** Abra uma issue no seu `curso-ia` com uma dúvida real sobre os capítulos 2.1 a 2.8, use pelo menos uma lista e um trecho de código em Markdown, e feche-a depois com a resposta.
+2. **Intermediário.** Abra um PR que acrescenta ao `notas/m02.md` um resumo de 5 linhas do capítulo 2.9, com 2 commits na branch. Faça o merge com **Squash and merge**. Quantos commits a `main` ganhou? Por que o `git branch -d` local reclama?
+3. **Desafio.** Simule um revisor exigente: abra um PR, comente uma linha pedindo uma mudança, faça a mudança num commit novo na mesma branch, dê `git push` e veja o PR se atualizar sozinho. Depois faça o merge com **Create a merge commit** e desenhe o histórico com `git log --oneline --graph -6`.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | O que é |
+| --- | --- |
+| Issue | Chamado numerado: dúvida, bug ou tarefa |
+| Pull request | Pedido de merge de uma branch (compare) em outra (base) |
+| Numeração | Issues e PRs dividem a sequência `#1`, `#2`, `#3`... |
+| `Closes #2` | Fecha a issue quando o PR ou commit chega à branch padrão |
+| Files changed | Onde se revisa e comenta linha a linha |
+| Review changes | Comment, Approve ou Request changes |
+| Merge commit / Squash / Rebase | Três formas de incorporar; mudam o número de commits na `main` |
+| Depois do merge | `git switch main`, `git pull`, `git branch -d`, `git fetch --prune` |
+
+### Para ir além
+
+- [Creating a pull request (GitHub Docs)](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request): passo a passo oficial, com rascunhos (draft).
+- [Merging a pull request (GitHub Docs)](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request): os três métodos de merge.
+- [Linking a pull request to an issue (GitHub Docs)](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue): todas as palavras-chave.
+- [Creating an issue (GitHub Docs)](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue): as formas de abrir uma issue.
+- [gh pr create (GitHub CLI)](https://cli.github.com/manual/gh_pr_create): o atalho pelo terminal.
+
