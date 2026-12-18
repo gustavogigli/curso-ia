@@ -6,9 +6,9 @@
       {
         "pergunta": "Você quer que o Claude responda sobre a ata do Copom publicada ontem. Qual é a ideia central do RAG para isso?",
         "opcoes": [
-          "Treinar o modelo de novo com a ata",
-          "Buscar os trechos relevantes da ata e entregá-los ao modelo junto com a pergunta",
-          "Aumentar a temperatura para ele lembrar melhor",
+          "Treinar o modelo de novo com a ata, para ele memorizar o conteúdo",
+          "Buscar os trechos relevantes e entregá-los ao modelo com a pergunta",
+          "Aumentar a temperatura do modelo para ele lembrar melhor da ata",
           "Pedir que o modelo adivinhe a partir do que aprendeu no treino"
         ],
         "correta": 1,
@@ -17,10 +17,10 @@
       {
         "pergunta": "Quais são as duas fases de um RAG?",
         "opcoes": [
-          "Treino e teste",
-          "Compilação e execução",
-          "Download e upload",
-          "Indexação (carregar, cortar, gerar embeddings, guardar) e consulta (embedding da pergunta, busca, prompt, resposta)"
+          "Treino e teste, como em qualquer projeto de aprendizado de máquina supervisionado",
+          "Compilação e execução, como em qualquer programa escrito em Python",
+          "Download e upload dos documentos para o servidor do modelo",
+          "Indexação (carregar, cortar, embutir, guardar) e consulta (buscar, responder)"
         ],
         "correta": 3,
         "explicacao": "A indexação é feita uma vez (ou quando os documentos mudam); a consulta acontece a cada pergunta. Treino e teste são fases de aprendizado de máquina, que não existem aqui porque o modelo não é treinado."
@@ -28,10 +28,10 @@
       {
         "pergunta": "Segundo a regra prática do artigo da Anthropic, quando você pode pular o RAG e colocar tudo no prompt?",
         "opcoes": [
-          "Quando a base tem menos de cerca de 200 mil tokens, usando prompt caching",
-          "Quando a base tem mais de 1 milhão de tokens",
-          "Nunca: RAG é sempre melhor",
-          "Quando as perguntas são sobre dados públicos"
+          "Quando a base tem menos de cerca de 200 mil tokens, com cache",
+          "Quando a base tem mais de 1 milhão de tokens e pouca variação",
+          "Em nenhum caso, porque o RAG é mais barato que o prompt",
+          "Quando as perguntas são sobre dados públicos e já conhecidos"
         ],
         "correta": 0,
         "explicacao": "Abaixo de uns 200 mil tokens (cerca de 500 páginas), o contexto inteiro cabe e o cache o deixa barato e rápido. Bases maiores precisam de RAG. Que o dado seja público não muda a conta."
@@ -39,10 +39,10 @@
       {
         "pergunta": "No exemplo do capítulo, 8 atas de 10.000 tokens no prompt custam cerca de US$ 0,0082 por pergunta no Haiku 5.5, e o RAG com 2.300 tokens, cerca de US$ 0,00038. Por que o RAG sai mais barato?",
         "opcoes": [
-          "Porque a entrada por pergunta cai de 80.000 para cerca de 2.300 tokens",
-          "Porque o preço por token do Haiku é menor no RAG",
-          "Porque o RAG não usa tokens de saída",
-          "Porque os embeddings substituem a chamada ao modelo"
+          "Porque a entrada cai de 80.000 para cerca de 2.300 tokens",
+          "Porque o preço por token do Haiku é menor quando se usa RAG",
+          "Porque o RAG não usa tokens de saída para responder",
+          "Porque os embeddings substituem a chamada ao modelo na resposta"
         ],
         "correta": 0,
         "explicacao": "O preço por token é o mesmo; muda a quantidade enviada. A saída continua existindo (300 tokens nos dois casos). Embeddings servem para achar os trechos, não para responder."
@@ -50,10 +50,10 @@
       {
         "pergunta": "Qual é o principal risco que o RAG traz e que não existe quando você coloca tudo no prompt?",
         "opcoes": [
-          "Se a busca não trouxer o trecho certo, o modelo nem chega a vê-lo",
-          "O modelo passa a ignorar o prompt de sistema",
-          "Os trechos ficam salvos na Anthropic para sempre",
-          "A resposta fica sempre mais longa"
+          "Se a busca não traz o trecho certo, o modelo nem o vê",
+          "O modelo passa a ignorar o prompt de sistema quando há trechos",
+          "Os trechos enviados ficam guardados na Anthropic depois da resposta",
+          "A resposta fica mais longa porque o modelo repete os trechos"
         ],
         "correta": 0,
         "explicacao": "A qualidade do RAG depende da busca: trecho que não chega ao prompt não pode ser usado. É por isso que os capítulos 8.6 a 8.10 tratam de melhorar e medir a busca."
@@ -61,10 +61,10 @@
       {
         "pergunta": "O prompt do mini RAG manda 'responda somente com os trechos; se não estiver neles, diga que não sabe'. Para que serve essa frase?",
         "opcoes": [
-          "Economizar tokens de entrada",
-          "Reduzir a chance de o modelo inventar com o que sabe do treino e tornar a resposta conferível",
-          "Impedir que o modelo use mais de um trecho",
-          "Fazer a busca achar trechos melhores"
+          "Economizar tokens de entrada ao encurtar o prompt de sistema",
+          "Reduzir a chance de o modelo inventar e tornar a resposta conferível",
+          "Impedir que o modelo use mais de um trecho, para a resposta ficar curta",
+          "Fazer a busca achar trechos melhores a partir da própria pergunta"
         ],
         "correta": 1,
         "explicacao": "A instrução limita a resposta ao que está nos trechos e permite conferir a fonte. Ela não reduz tokens de entrada (aumenta um pouco) e não interfere na busca, que acontece antes."
@@ -72,10 +72,10 @@
       {
         "pergunta": "Você quer que o modelo mude de estilo e passe a responder sempre em formato de memorando. Qual técnica faz mais sentido?",
         "opcoes": [
-          "RAG com os memorandos antigos como única solução",
-          "Prompt de sistema com o formato, ou fine-tuning se o prompt não bastar; RAG não é o caminho",
-          "Aumentar o tamanho do chunk",
-          "Trocar o banco vetorial"
+          "RAG com os memorandos antigos, que ensinam o formato ao modelo",
+          "Prompt de sistema com o formato, ou fine-tuning se não bastar",
+          "Aumentar o tamanho do chunk até caber um memorando inteiro",
+          "Trocar o banco vetorial por outro com índice mais rápido"
         ],
         "correta": 1,
         "explicacao": "RAG entrega fatos; mudar estilo ou formato é assunto de prompt ou de ajuste fino. O capítulo compara as três opções: tudo no prompt, RAG e fine-tuning, cada uma para um problema."
@@ -85,10 +85,10 @@
       {
         "pergunta": "Por que 'Selic sobe' e 'juros básicos aumentam' são um problema para busca por palavras e não para busca por embeddings?",
         "opcoes": [
-          "Não têm palavra em comum, mas seus embeddings ficam próximos porque o significado é parecido",
-          "Os embeddings comparam só o tamanho do texto",
-          "Embeddings ignoram verbos",
-          "As duas frases têm exatamente os mesmos embeddings"
+          "Não têm palavra em comum, mas os embeddings ficam próximos pelo sentido",
+          "Os embeddings comparam só o tamanho do texto e a ordem das letras",
+          "Embeddings ignoram verbos e comparam só os substantivos do texto",
+          "As duas frases têm embeddings idênticos, por serem do mesmo assunto"
         ],
         "correta": 0,
         "explicacao": "Embeddings codificam significado, então frases parecidas ficam perto mesmo sem palavras iguais. Eles não comparam tamanho, e dificilmente dois textos diferentes têm vetores idênticos."
@@ -96,10 +96,10 @@
       {
         "pergunta": "Qual é a fórmula da similaridade de cosseno entre os vetores a e b?",
         "opcoes": [
-          "O produto interno de a e b dividido pelo produto das normas de a e de b",
-          "A soma das coordenadas de a e b dividida por n",
-          "A distância euclidiana entre a e b",
-          "O produto das normas dividido pelo produto interno"
+          "O produto interno de a e b dividido pelo produto das normas",
+          "A soma das coordenadas de a e b dividida pelo número n de dimensões",
+          "A distância euclidiana entre a e b dividida pela soma das normas",
+          "O produto das normas dividido pelo produto interno de a e b"
         ],
         "correta": 0,
         "explicacao": "cos(θ) = a·b / (‖a‖ ‖b‖). A distância euclidiana é outra medida; a fração invertida seria maior que 1 para vetores parecidos e não mede ângulo."
@@ -107,10 +107,10 @@
       {
         "pergunta": "O cosseno entre dois embeddings vale 0,04. O que isso indica?",
         "opcoes": [
-          "Significado quase idêntico",
-          "Quase nenhuma relação: os vetores são quase perpendiculares",
-          "Significados opostos",
-          "Os vetores têm normas diferentes"
+          "Significado quase idêntico: os vetores quase se sobrepõem",
+          "Quase nenhuma relação: vetores quase perpendiculares",
+          "Significados opostos: os vetores apontam em sentidos contrários",
+          "Os vetores têm normas muito diferentes, uma bem maior que a outra"
         ],
         "correta": 1,
         "explicacao": "Perto de 0 significa ângulo perto de 90°, sem relação. Quase idêntico seria perto de 1; opostos, perto de -1. A norma não influencia o cosseno."
@@ -118,10 +118,10 @@
       {
         "pergunta": "Você multiplica um vetor por 5 e calcula o cosseno com o vetor original. O que acontece?",
         "opcoes": [
-          "O cosseno vira 5",
-          "O cosseno continua 1, porque só a direção importa",
-          "O cosseno cai para 0,2",
-          "O cosseno fica indefinido"
+          "O cosseno vira 5, pois o vetor ficou 5 vezes maior",
+          "O cosseno continua 1: só a direção importa",
+          "O cosseno cai para 0,2, o inverso do fator 5",
+          "O cosseno fica indefinido porque as normas diferem"
         ],
         "correta": 1,
         "explicacao": "A norma do vetor esticado cresce 5 vezes e cancela o fator no produto interno. O cosseno depende só da direção."
@@ -129,10 +129,10 @@
       {
         "pergunta": "Vetores de norma 1 (normalizados) simplificam a busca. Por quê?",
         "opcoes": [
-          "O cosseno passa a ser sempre 1",
-          "Os vetores deixam de precisar do mesmo modelo",
-          "A busca deixa de usar números",
-          "O denominador vale 1, então o cosseno é só o produto interno"
+          "O cosseno passa a valer sempre 1 entre quaisquer dois vetores",
+          "Os vetores deixam de precisar do mesmo modelo de embeddings",
+          "A busca deixa de usar números e passa a comparar só textos",
+          "O denominador vale 1, e o cosseno é só o produto interno"
         ],
         "correta": 3,
         "explicacao": "Com ‖a‖ = ‖b‖ = 1 a divisão some. Os bancos aproveitam isso para calcular mais rápido. O cosseno continua variando entre -1 e 1."
@@ -140,10 +140,10 @@
       {
         "pergunta": "Um banco vetorial devolve distância de cosseno 0,02 para um trecho. Qual é a similaridade?",
         "opcoes": [
-          "0,02, são a mesma coisa",
-          "1,02, porque se soma 1",
+          "0,02, porque distância e similaridade são iguais",
+          "1,02, porque se soma 1 à distância do banco",
           "0,98, porque a distância é 1 menos o cosseno",
-          "0,50, a média entre 0 e 1"
+          "0,50, a média entre os extremos 0 e 1 da escala"
         ],
         "correta": 2,
         "explicacao": "d = 1 - cos(θ), logo cos(θ) = 1 - 0,02 = 0,98. Distância pequena significa trecho muito parecido."
@@ -151,10 +151,10 @@
       {
         "pergunta": "Como o cosseno se relaciona com a correlação de Pearson?",
         "opcoes": [
-          "São sempre idênticos, sem nenhuma condição",
-          "Não têm relação alguma",
-          "Se você subtrair a média de cada vetor, o cosseno é exatamente a correlação de Pearson",
-          "O cosseno é o quadrado da correlação"
+          "São idênticos em qualquer caso, sem nenhuma condição sobre os dados",
+          "Não têm relação: o cosseno mede ângulo e a correlação mede distância",
+          "Com as médias subtraídas, o cosseno é a correlação de Pearson",
+          "O cosseno é o quadrado da correlação, como no R² da regressão"
         ],
         "correta": 2,
         "explicacao": "Cosseno é 'correlação sem centralizar'. Sem subtrair as médias, os valores diferem. Não é o quadrado: o quadrado seria o R² da regressão simples."
@@ -162,10 +162,10 @@
       {
         "pergunta": "Você misturou na mesma coleção embeddings de dois modelos diferentes e as buscas ficaram estranhas. Qual é a regra?",
         "opcoes": [
-          "Pode misturar, desde que as normas sejam iguais",
-          "Basta usar o mesmo prompt",
-          "O banco converte um modelo no outro automaticamente",
-          "Pergunta e trechos têm de usar o mesmo modelo; trocou de modelo, reindexe tudo"
+          "Pode misturar, desde que as normas dos vetores sejam iguais",
+          "Basta usar o mesmo prompt de sistema e a mesma temperatura",
+          "O banco converte um modelo no outro automaticamente ao buscar",
+          "Pergunta e trechos usam o mesmo modelo; trocou, reindexe tudo"
         ],
         "correta": 3,
         "explicacao": "Cada modelo tem o seu 'mapa'; vetores de modelos diferentes não são comparáveis (e às vezes nem têm a mesma dimensão). Nenhum banco converte entre modelos."
@@ -175,10 +175,10 @@
       {
         "pergunta": "O que a documentação da Anthropic diz sobre embeddings?",
         "opcoes": [
-          "O Claude gera embeddings pelo endpoint de mensagens",
-          "A Anthropic não oferece modelo de embeddings próprio e usa a Voyage AI como exemplo, sugerindo avaliar também outros fornecedores",
-          "Só o modelo Opus gera embeddings",
-          "Embeddings foram descontinuados"
+          "O Claude gera embeddings pelo endpoint de mensagens, com um parâmetro",
+          "A Anthropic não tem modelo de embeddings próprio e cita a Voyage AI",
+          "Só o modelo Opus gera embeddings, por um endpoint de lote",
+          "Embeddings foram descontinuados pela Anthropic em favor de busca por texto"
         ],
         "correta": 1,
         "explicacao": "Para embeddings você usa um serviço de terceiros (a documentação usa a Voyage AI como exemplo) ou um modelo aberto. O Claude gera texto, não vetores."
@@ -186,10 +186,10 @@
       {
         "pergunta": "Qual é o preço do voyage-4-lite e quanto custa embutir as 8 atas (80 mil tokens) com ele?",
         "opcoes": [
-          "US$ 2 por milhão; cerca de US$ 0,16",
-          "US$ 0,02 por mil tokens; cerca de US$ 1,60",
-          "É grátis para sempre, sem limite",
-          "US$ 0,02 por milhão de tokens; cerca de US$ 0,0016 (e zero dentro da camada grátis)"
+          "US$ 2 por milhão de tokens; cerca de US$ 0,16 no total",
+          "US$ 0,02 por mil tokens; cerca de US$ 1,60 no total",
+          "É grátis, sem limite de tokens nem de requisições",
+          "US$ 0,02 por milhão de tokens; cerca de US$ 0,0016"
         ],
         "correta": 3,
         "explicacao": "80.000 × 0,02 / 1.000.000 = 0,0016. A camada grátis cobre 200 milhões de tokens, mas não é ilimitada."
@@ -197,10 +197,10 @@
       {
         "pergunta": "Por que o modelo multilingual-e5-small exige os prefixos 'query: ' e 'passage: '?",
         "opcoes": [
-          "Para que o modelo cobre menos",
-          "Para o banco vetorial reconhecer o idioma",
-          "Foi treinado assim; esquecê-los piora a busca em silêncio, sem erro",
-          "Porque o Python exige prefixos em strings"
+          "Para que o modelo cobre menos por token de entrada",
+          "Para o banco vetorial reconhecer o idioma de cada trecho",
+          "Foi treinado assim; sem eles a busca piora, sem erro",
+          "Porque o Python exige prefixos em strings passadas a funções"
         ],
         "correta": 2,
         "explicacao": "O treino da família E5 usa esses prefixos. Sem eles nada quebra, mas a qualidade cai. É o equivalente ao input_type 'query' e 'document' da Voyage."
@@ -208,10 +208,10 @@
       {
         "pergunta": "Um chunk de 800 tokens vai para o multilingual-e5-small, cujo limite é 512. O que acontece?",
         "opcoes": [
-          "O modelo recusa com erro 400",
-          "O modelo divide o texto sozinho em dois vetores",
-          "O que passa de 512 tokens é cortado, e o vetor representa só o começo",
-          "O limite se amplia automaticamente"
+          "O modelo recusa o texto com erro 400 e pede um texto menor",
+          "O modelo divide o texto sozinho em dois vetores, um por parte",
+          "O que passa de 512 tokens é cortado e o vetor cobre só o começo",
+          "O limite se amplia automaticamente para caber os 800 tokens"
         ],
         "correta": 2,
         "explicacao": "A biblioteca trunca a entrada em silêncio. Por isso o tamanho do chunk precisa caber no limite do modelo de embeddings."
@@ -219,10 +219,10 @@
       {
         "pergunta": "Para que serve o embedding_falso.py (truque do hashing) no curso?",
         "opcoes": [
-          "Substituir o modelo real em produção",
-          "Medir a qualidade dos modelos pagos",
-          "Gerar embeddings melhores que os da Voyage",
-          "Testar o encanamento do RAG de graça, sem entender significado de verdade"
+          "Substituir o modelo real em produção, quando falta internet",
+          "Medir a qualidade dos modelos pagos contra um padrão",
+          "Gerar embeddings melhores que os da Voyage, de graça",
+          "Testar o encanamento do RAG de graça, sem significado real"
         ],
         "correta": 3,
         "explicacao": "Ele só conta palavras em posições de um vetor: acha textos com palavras iguais. Valida chunking, banco e busca sem baixar modelo, mas não mede qualidade semântica."
@@ -230,10 +230,10 @@
       {
         "pergunta": "Quanto espaço ocupam 270 chunks com embeddings de 384 dimensões em float32?",
         "opcoes": [
-          "270 × 384 bytes ≈ 0,1 MB",
+          "270 × 384 bytes ≈ 0,1 MB, um byte por número",
           "270 × 4 bytes ≈ 1 KB",
           "270 × 384 × 4 bytes ≈ 0,4 MB",
-          "270 × 384 × 4 MB ≈ 400 GB"
+          "270 × 384 × 4 MB ≈ 400 GB, contando megabytes"
         ],
         "correta": 2,
         "explicacao": "Cada número ocupa 4 bytes: 270 × 384 × 4 = 414.720 bytes. Esquecer o fator 4 (bytes por float32) é o erro mais comum."
@@ -241,10 +241,10 @@
       {
         "pergunta": "Quando faz mais sentido escolher a Voyage em vez do modelo aberto?",
         "opcoes": [
-          "Quando o texto é confidencial e não pode sair do PC",
-          "Quando você quer mais qualidade e contexto maior (32 mil tokens) e o texto pode sair do seu computador",
-          "Quando você não tem internet",
-          "Quando quer evitar qualquer custo"
+          "Quando o texto é confidencial e não pode sair do seu computador",
+          "Quando quer qualidade e contexto maior, e o texto pode sair do PC",
+          "Quando você não tem internet e precisa rodar tudo localmente",
+          "Quando quer evitar qualquer custo de embeddings por token"
         ],
         "correta": 1,
         "explicacao": "O pago manda o texto para a Voyage (por isso não serve a dado confidencial), precisa de rede e tem custo (pequeno). O aberto é o que roda local, de graça e com privacidade."
@@ -254,10 +254,10 @@
       {
         "pergunta": "Por que indexar a ata inteira como um único vetor é má ideia?",
         "opcoes": [
-          "Porque o banco vetorial só aceita textos curtos",
-          "Porque o cosseno não funciona com textos longos",
-          "O vetor vira uma média borrada de tudo, e a busca não acharia o parágrafo da decisão",
-          "Porque custa mais caro gerar um único vetor"
+          "Porque o banco vetorial só aceita textos de até 500 caracteres",
+          "Porque o cosseno não funciona com textos de mais de uma página",
+          "O vetor vira uma média borrada e a busca perde o parágrafo",
+          "Porque custa mais caro gerar um vetor único para um texto longo"
         ],
         "correta": 2,
         "explicacao": "O problema é a diluição do significado. Bancos e cosseno funcionam com textos longos; o limite técnico, quando existe, é o do modelo de embeddings."
@@ -267,7 +267,7 @@
         "opcoes": [
           "10, porque 10.000 / 1.000",
           "12, arredondando 12,25 para baixo",
-          "9, porque o passo é 1.000 - 200 e tira-se 1",
+          "9, porque o passo é 1.000 - 200 e se tira 1 do resultado",
           "13, porque N = ⌈(10.000 - 200) / 800⌉ = ⌈12,25⌉"
         ],
         "correta": 3,
@@ -276,10 +276,10 @@
       {
         "pergunta": "Qual é o custo da sobreposição entre chunks?",
         "opcoes": [
-          "Nenhum custo, só vantagem",
-          "Respostas mais curtas",
-          "Mais texto indexado e mais embeddings (no exemplo, 30% a mais)",
-          "Chunks menores que o mínimo do banco"
+          "Nenhum custo, pois o banco ignora o texto repetido",
+          "Respostas mais curtas, porque o modelo vê menos contexto",
+          "Mais texto indexado e mais embeddings, 30% a mais aqui",
+          "Chunks menores que o mínimo aceito pelo banco vetorial"
         ],
         "correta": 2,
         "explicacao": "Com T = 1.000 e S = 200, indexa-se 13.000 caracteres para um texto de 10.000. Em troca, uma frase na fronteira aparece inteira em pelo menos um chunk."
@@ -287,10 +287,10 @@
       {
         "pergunta": "Para as atas do Copom, qual corte o capítulo recomenda?",
         "opcoes": [
-          "Tamanho fixo de 50 caracteres",
-          "Por parágrafo numerado, guardando ata, seção e número do parágrafo como metadados",
-          "Um chunk por ata",
-          "Por palavra, sem metadados"
+          "Tamanho fixo de 50 caracteres, sem olhar para os parágrafos",
+          "Por parágrafo numerado, com ata, seção e parágrafo guardados",
+          "Um chunk por ata, com todo o texto dela e o resumo no início",
+          "Por palavra, sem metadados, para a busca ficar mais precisa"
         ],
         "correta": 1,
         "explicacao": "Parágrafo numerado é uma ideia só e permite citar a fonte ('ata 283, parágrafo 11') e filtrar por ata. 50 caracteres perde o sentido; a ata inteira dilui o vetor."
@@ -298,9 +298,9 @@
       {
         "pergunta": "Chunks muito pequenos (menos de 100 tokens) causam qual problema típico?",
         "opcoes": [
-          "O vetor fica diluído demais",
-          "O banco rejeita o chunk",
-          "O modelo de embeddings cobra o dobro",
+          "O vetor fica diluído demais, misturando vários assuntos",
+          "O banco rejeita o chunk por ele ser menor que o mínimo do índice",
+          "O modelo de embeddings cobra o dobro por chunk pequeno",
           "Perdem contexto: 'ele decidiu...' não diz quem nem o quê"
         ],
         "correta": 3,
@@ -310,9 +310,9 @@
         "pergunta": "Na regex que separa sentenças, 'a.a. ' e 'ex. ' costumam atrapalhar. Por quê?",
         "opcoes": [
           "Parecem fim de frase e cortam o texto no lugar errado",
-          "O Python não aceita pontos em regex",
-          "Elas aumentam o limite do chunk",
-          "O banco vetorial não indexa abreviações"
+          "O Python não aceita pontos dentro de uma regex de sentenças",
+          "Elas aumentam o limite do chunk e o texto deixa de caber",
+          "O banco vetorial não indexa textos com abreviações"
         ],
         "correta": 0,
         "explicacao": "Um ponto seguido de espaço parece o fim de uma sentença. Remédios: exigir maiúscula depois do ponto ou cortar só por parágrafo."
@@ -320,10 +320,10 @@
       {
         "pergunta": "Com vetores de brinquedo, misturar uma frase sobre Selic com uma sobre futebol num chunk derrubou o cosseno com a pergunta de 0,992 para 0,718. O que isso ilustra?",
         "opcoes": [
-          "Chunks que misturam assuntos diluem o vetor e fazem o trecho certo cair no ranking",
-          "Que o cosseno é instável com 3 dimensões",
-          "Que o futebol é parecido com juros",
-          "Que a pergunta estava mal escrita"
+          "Chunks que misturam assuntos diluem o vetor e derrubam o trecho no ranking",
+          "Que o cosseno é instável em vetores de brinquedo com 3 dimensões",
+          "Que o futebol é um assunto parecido com juros e inflação",
+          "Que a pergunta estava mal escrita e precisava de reformulação"
         ],
         "correta": 0,
         "explicacao": "O vetor do chunk misto fica no meio dos dois assuntos. Num banco com milhares de trechos, essa queda pode tirar o trecho certo do topo."
@@ -333,10 +333,10 @@
       {
         "pergunta": "Para que serve um banco vetorial?",
         "opcoes": [
-          "Gerar os embeddings dos textos",
-          "Guardar vetores, textos e metadados em disco e achar rapidamente os vizinhos mais próximos de uma pergunta",
-          "Escrever a resposta final ao usuário",
-          "Cortar documentos em chunks"
+          "Gerar os embeddings dos textos e guardar só os vetores em memória",
+          "Guardar vetores e metadados e achar rápido os vizinhos mais próximos",
+          "Escrever a resposta final ao usuário com base nos trechos achados",
+          "Cortar os documentos em chunks e gerar os metadados de cada um"
         ],
         "correta": 1,
         "explicacao": "O banco armazena e busca; os embeddings vêm de um modelo e a resposta vem do LLM. Ele também filtra por metadado e persiste os dados."
@@ -344,9 +344,9 @@
       {
         "pergunta": "Quantas multiplicações a busca exata faz por pergunta, e quando isso começa a pesar?",
         "opcoes": [
-          "Cerca de N + d; nunca pesa",
-          "Cerca de d², independentemente de N",
-          "Zero: a busca usa só índices",
+          "Cerca de N + d; o custo é desprezível mesmo com milhões",
+          "Cerca de d² por pergunta, independentemente de N",
+          "Zero: a busca usa só índices e não faz multiplicações",
           "Cerca de N × d; fica lento com milhões de vetores"
         ],
         "correta": 3,
@@ -355,7 +355,7 @@
       {
         "pergunta": "O que a busca aproximada (HNSW, IVF) troca para ganhar velocidade?",
         "opcoes": [
-          "Um pouco de recall: pode perder um vizinho verdadeiro",
+          "Um pouco de recall: pode perder um vizinho real",
           "A precisão numérica dos vetores, que viram inteiros",
           "A privacidade dos dados",
           "O idioma dos textos"
@@ -366,10 +366,10 @@
       {
         "pergunta": "Qual o efeito de não configurar o espaço de distância no Chroma?",
         "opcoes": [
-          "Ele usa distância euclidiana ao quadrado (L2), não cosseno",
-          "Ele usa cosseno por padrão",
-          "Ele não permite buscar",
-          "Ele usa a distância de Manhattan"
+          "Usa a distância euclidiana ao quadrado (L2), não cosseno",
+          "Ele usa a similaridade de cosseno por padrão, como os outros",
+          "Ele não permite buscar até o espaço ser configurado",
+          "Ele usa a distância de Manhattan (L1) por padrão"
         ],
         "correta": 0,
         "explicacao": "O padrão é L2. Com vetores de norma 1 a ordem coincide com a do cosseno, mas os números diferem; o curso sempre configura cosine."
@@ -377,10 +377,10 @@
       {
         "pergunta": "O que faz o upsert no Chroma?",
         "opcoes": [
-          "Insere o item ou atualiza se o id já existe, permitindo rodar o script várias vezes",
-          "Apaga a coleção e recria",
-          "Só insere e dá erro se existir",
-          "Só atualiza e ignora ids novos"
+          "Insere ou atualiza se o id já existe, sem duplicar",
+          "Apaga a coleção e recria tudo a cada execução do script",
+          "Só insere, e dá erro se o id já existir na coleção",
+          "Só atualiza itens existentes e ignora os ids novos"
         ],
         "correta": 0,
         "explicacao": "Por isso o indexar.py pode rodar de novo sem duplicar chunks: o count() não aumenta para ids repetidos."
@@ -389,9 +389,9 @@
         "pergunta": "Quando o pgvector é a melhor escolha?",
         "opcoes": [
           "Quando quer o setup mais simples possível em Python puro",
-          "Quando você já usa Postgres e quer SQL, joins e transações junto com os vetores",
-          "Quando precisa de imagens e vídeo",
-          "Quando não tem banco de dados algum"
+          "Quando você já usa Postgres e quer SQL junto com os vetores",
+          "Quando precisa guardar imagens e vídeos junto com os vetores",
+          "Quando não tem nenhum banco de dados instalado na máquina"
         ],
         "correta": 1,
         "explicacao": "pgvector é uma extensão do Postgres: os vetores vivem ao lado dos dados de negócio. Para protótipo em Python, o Chroma é mais simples."
@@ -399,10 +399,10 @@
       {
         "pergunta": "Por que gravar metadados (ata, seção, parágrafo) junto do vetor?",
         "opcoes": [
-          "Para o vetor ficar menor",
-          "Para citar a fonte e filtrar a busca por ata ou seção",
-          "Para dispensar o texto original",
-          "Para acelerar o treino do modelo"
+          "Para o vetor ficar menor e a busca consumir menos memória",
+          "Para citar a fonte e filtrar por ata ou seção",
+          "Para dispensar o texto original e economizar disco",
+          "Para acelerar o treino do modelo de embeddings da coleção"
         ],
         "correta": 1,
         "explicacao": "Sem metadados você não sabe de onde veio o trecho nem consegue filtrar. Eles não alteram o vetor."
@@ -423,10 +423,10 @@
       {
         "pergunta": "Qual é o ponto cego da busca por embeddings, que o BM25 cobre?",
         "opcoes": [
-          "Termos exatos, como 'IPCA-15', '13,75%' ou 'Resolução CMN 4.966'",
-          "Sinônimos e paráfrases",
-          "Perguntas em português",
-          "Textos longos"
+          "Termos exatos, como 'IPCA-15' ou '13,75%'",
+          "Sinônimos e paráfrases de uma mesma ideia",
+          "Perguntas escritas em português com acentos",
+          "Textos longos, com vários parágrafos"
         ],
         "correta": 0,
         "explicacao": "Embeddings entendem sentido, mas podem tropeçar em códigos e números exatos. Sinônimos são o ponto forte deles, e o ponto fraco do BM25."
@@ -434,10 +434,10 @@
       {
         "pergunta": "No BM25, o que o IDF faz?",
         "opcoes": [
-          "Dá mais peso a palavras raras na base e menos a palavras comuns",
-          "Dá mais peso a palavras que aparecem em todos os textos",
-          "Conta o número total de caracteres",
-          "Elimina acentos"
+          "Dá mais peso a palavras raras na base e menos às comuns",
+          "Dá mais peso a palavras que aparecem em todos os textos da base",
+          "Conta o número total de caracteres de cada documento",
+          "Elimina acentos e pontuação do texto antes de indexar"
         ],
         "correta": 0,
         "explicacao": "IDF é o inverso da frequência nos documentos: 'Selic' (rara) pesa mais que 'o' (em todo trecho). O mesmo raciocínio de ponderar pelo inverso da frequência da estatística."
@@ -445,10 +445,10 @@
       {
         "pergunta": "Qual é o papel do parâmetro k1 do BM25?",
         "opcoes": [
-          "Controla o tamanho do vocabulário",
-          "Controla a saturação: repetir o termo ajuda cada vez menos",
-          "Define o número de resultados",
-          "Normaliza pelo tamanho do documento"
+          "Controla o tamanho máximo do vocabulário do índice",
+          "Controla a saturação: repetir o termo ajuda menos",
+          "Define o número de resultados devolvidos por busca",
+          "Normaliza a nota pelo tamanho de cada documento"
         ],
         "correta": 1,
         "explicacao": "k1 (padrão 1,5) controla o quanto a repetição do termo conta. A normalização por tamanho é o parâmetro b (padrão 0,75)."
@@ -456,7 +456,7 @@
       {
         "pergunta": "Por que não se somam diretamente a nota do BM25 (3,18) e o cosseno (0,47)?",
         "opcoes": [
-          "Porque o BM25 é negativo",
+          "Porque o BM25 dá notas negativas para textos curtos",
           "As escalas são diferentes e não comparáveis",
           "Porque o cosseno só vale 0 ou 1",
           "Porque somar notas é proibido pelo Chroma"
@@ -467,10 +467,10 @@
       {
         "pergunta": "Qual é a fórmula da Reciprocal Rank Fusion?",
         "opcoes": [
-          "Média das notas originais",
-          "Produto das posições",
-          "Maior nota entre as listas",
-          "Soma, sobre as listas, de 1 / (k + posição do documento na lista), com k = 60"
+          "Média das notas originais de cada lista, normalizada",
+          "Produto das posições do documento nas listas, mais k",
+          "Maior nota do documento entre as duas listas, com k = 60",
+          "Soma, sobre as listas, de 1 / (k + posição), com k = 60"
         ],
         "correta": 3,
         "explicacao": "RRF(d) = Σ 1/(k + pos_r(d)). Usa só posições, ignorando a escala. Quem aparece bem nas duas listas vence."
@@ -489,10 +489,10 @@
       {
         "pergunta": "Uma pergunta é 'O BC está esfriando a economia?', sem palavras do texto. Qual busca tende a acertar?",
         "opcoes": [
-          "O BM25, porque conta palavras",
-          "As duas erram sempre",
-          "A vetorial, que entende o sentido; o BM25 erra por não haver palavras em comum",
-          "Nenhuma, é impossível"
+          "O BM25, porque conta palavras e encontra os sinônimos da pergunta",
+          "As duas erram, porque a pergunta não tem termos do texto",
+          "A vetorial: entende o sentido, e o BM25 não tem palavras em comum",
+          "Nenhuma, é impossível achar o trecho sem palavras iguais"
         ],
         "correta": 2,
         "explicacao": "Sem palavras em comum o BM25 dá nota zero. É o caso em que a busca por significado brilha, e a híbrida junta o melhor dos dois."
@@ -500,10 +500,10 @@
       {
         "pergunta": "A biblioteca rank-bm25 dá notas diferentes das do cálculo à mão do capítulo. O que isso significa?",
         "opcoes": [
-          "Um dos dois está errado e deve ser descartado",
-          "O ranking sempre muda",
-          "A biblioteca ignora o IDF",
-          "Variantes de IDF diferentes mudam o valor absoluto, mas o ranking costuma ser o mesmo"
+          "Um dos dois cálculos está errado e a biblioteca deve ser descartada",
+          "O ranking muda por completo, e as duas listas não são comparáveis",
+          "A biblioteca ignora o IDF e usa só a frequência do termo no texto",
+          "Variantes de IDF mudam as notas, mas o ranking costuma ser igual"
         ],
         "correta": 3,
         "explicacao": "A versão do capítulo (com +1 no log) nunca fica negativa; a da biblioteca difere. Como o que importa é a ordem, o ranking tende a coincidir."
@@ -513,10 +513,10 @@
       {
         "pergunta": "Qual a diferença entre bi-encoder e cross-encoder?",
         "opcoes": [
-          "O bi-encoder é mais caro e mais preciso",
-          "O bi-encoder transforma cada texto em vetor separadamente; o cross-encoder lê pergunta e trecho juntos e dá uma nota",
-          "O cross-encoder gera embeddings guardados na indexação",
-          "Os dois são idênticos"
+          "O bi-encoder é mais caro e mais preciso, pois lê pergunta e trecho juntos",
+          "O bi-encoder vetoriza cada texto à parte; o cross-encoder lê o par junto",
+          "O cross-encoder gera embeddings que são guardados na indexação",
+          "Os dois são idênticos, e só mudam de nome entre as bibliotecas"
         ],
         "correta": 1,
         "explicacao": "O cross-encoder enxerga a interação entre palavras da pergunta e do trecho, por isso é mais preciso e mais lento; não dá para pré-calcular vetores com ele."
@@ -524,10 +524,10 @@
       {
         "pergunta": "Por que o cross-encoder só reordena uma lista curta de candidatos?",
         "opcoes": [
-          "Porque só entende listas curtas",
-          "Porque o Chroma proíbe",
-          "Porque só funciona em inglês",
-          "Precisa rodar o modelo uma vez por par (pergunta, trecho), o que é caro em toda a base"
+          "Porque o modelo só entende listas curtas, de até 30 itens por vez",
+          "Porque o Chroma proíbe reordenar mais de 30 resultados por consulta",
+          "Porque só funciona em inglês, e uma lista curta traduz mais rápido",
+          "Roda o modelo uma vez por par (pergunta, trecho), caro na base toda"
         ],
         "correta": 3,
         "explicacao": "Rodar 10 milhões de pares por pergunta é inviável; rodar 30 é barato. Daí o desenho de dois estágios."
@@ -535,10 +535,10 @@
       {
         "pergunta": "Qual é o desenho de dois estágios do reranking?",
         "opcoes": [
-          "Reordenar primeiro e recuperar depois",
-          "Recuperar só um candidato",
-          "Recuperar muitos candidatos (alto recall) e depois reordenar poucos (alta precisão)",
-          "Rodar o reranker na base inteira"
+          "Reordenar primeiro a base toda e recuperar depois os melhores",
+          "Recuperar só um candidato e reordenar as palavras do trecho",
+          "Recuperar muitos candidatos (alto recall) e reordenar poucos",
+          "Rodar o reranker na base inteira e só depois buscar por vetor"
         ],
         "correta": 2,
         "explicacao": "O primeiro estágio é rápido e não pode perder o trecho certo; o segundo é caprichoso e escolhe os melhores para o prompt."
@@ -546,10 +546,10 @@
       {
         "pergunta": "O trecho relevante estava na posição 17 e foi para a 2ª depois do reranking. Qual o efeito no recall@5 e no RR?",
         "opcoes": [
-          "recall@5 continua 0; RR passa a 1",
-          "recall@5 passa para 0,5; RR para 2",
-          "recall@5 passa de 0 para 1; RR passa de 1/17 ≈ 0,059 para 0,5",
-          "Nenhuma métrica muda"
+          "recall@5 continua 0; RR passa a 1, pois subiu de posição",
+          "recall@5 passa para 0,5; RR passa para 2, a nova posição",
+          "recall@5 passa de 0 para 1; RR de 1/17 ≈ 0,059 para 0,5",
+          "Nenhuma métrica muda, pois o trecho continua recuperado"
         ],
         "correta": 2,
         "explicacao": "Na posição 17 o trecho está fora do top-5; na 2ª está dentro. RR é 1 sobre a posição: 1/17 e 1/2."
@@ -557,10 +557,10 @@
       {
         "pergunta": "Ao pedir a um LLM uma lista dos melhores trechos (reranking listwise), qual cuidado é necessário?",
         "opcoes": [
-          "Confiar sempre no formato devolvido",
-          "Enviar um trecho por chamada",
-          "Desligar o prompt de sistema",
-          "Pedir só a lista e validar a resposta, descartando números inexistentes ou repetidos"
+          "Confiar no formato devolvido, porque o modelo o respeita à risca",
+          "Enviar um trecho por chamada, para o modelo não se confundir",
+          "Desligar o prompt de sistema para o modelo não vazar a lista",
+          "Pedir só a lista e validar a resposta, sem números inválidos"
         ],
         "correta": 3,
         "explicacao": "Modelos erram formato de vez em quando. Validar evita um IndexError ou um trecho repetido no prompt."
@@ -568,10 +568,10 @@
       {
         "pergunta": "Para 30 candidatos de 300 tokens, o reranking com Haiku 5.5 custa cerca de US$ 0,001 por pergunta, e uma resposta de RAG, cerca de US$ 0,0004. O que se conclui?",
         "opcoes": [
-          "O reranking é sempre de graça",
-          "O reranking custa menos que a resposta",
-          "O reranking com LLM dobra ou mais o custo por pergunta, então só vale se a métrica subir",
-          "O custo não depende do número de candidatos"
+          "O reranking sai de graça, pois reaproveita os embeddings da busca",
+          "O reranking custa menos que a resposta, por usar poucos tokens",
+          "O reranking custa mais que a resposta; só vale se a métrica subir",
+          "O custo não depende do número de candidatos nem do seu tamanho"
         ],
         "correta": 2,
         "explicacao": "Mais candidatos significam mais tokens enviados. A regra do capítulo: só mantenha o reranking se o recall ou o MRR do 8.10 melhorar."
@@ -579,10 +579,10 @@
       {
         "pergunta": "O bge-reranker-v2-m3 é uma boa opção quando...",
         "opcoes": [
-          "Você quer o reranker mais rápido possível em CPU fraca",
-          "Você quer privacidade e volume alto, aceitando um modelo grande (~2,3 GB) e CPU lenta",
-          "Você não pode instalar nada",
-          "Seu texto é só em inglês"
+          "Você quer o reranker mais rápido possível, mesmo em CPU fraca",
+          "Você quer privacidade e volume alto, aceitando um modelo de 2,3 GB",
+          "Você não pode instalar nada no PC e prefere pagar por uma API simples",
+          "Seu texto é só em inglês e precisa de um modelo bem pequeno"
         ],
         "correta": 1,
         "explicacao": "É aberto (Apache 2.0) e multilíngue, roda no seu PC sem custo por uso; o preço é espaço e velocidade. A API da Voyage é mais prática."
@@ -592,10 +592,10 @@
       {
         "pergunta": "O que é o Contextual Retrieval?",
         "opcoes": [
-          "Treinar o modelo de embeddings com a base",
-          "Cortar os chunks por significado",
-          "Um modelo escreve uma ou duas frases situando cada chunk no documento, coladas na frente do chunk antes de indexar",
-          "Reescrever a pergunta do usuário"
+          "Treinar o modelo de embeddings com a base, para ele saber o contexto",
+          "Cortar os chunks por significado, com um modelo que separa os temas",
+          "Um modelo escreve uma frase situando cada chunk, colada antes de indexar",
+          "Reescrever a pergunta do usuário com termos mais técnicos antes da busca"
         ],
         "correta": 2,
         "explicacao": "O contexto acompanha o chunk tanto no embedding quanto no BM25. Não envolve treino nem muda a pergunta."
@@ -603,10 +603,10 @@
       {
         "pergunta": "Por que 'O Comitê decidiu manter a taxa em 13,75%' sozinho é um chunk problemático em 8 atas?",
         "opcoes": [
-          "Tem poucas palavras para o BM25",
-          "O número 13,75 não é aceito",
-          "Fica acima do limite do e5",
-          "Falta dizer de qual reunião é; várias atas têm frases parecidas"
+          "Tem poucas palavras para o BM25 calcular uma nota",
+          "O número 13,75 não é aceito pelo modelo de embeddings",
+          "Fica acima do limite de 512 tokens do modelo e5",
+          "Falta dizer de qual reunião é; as atas se repetem"
         ],
         "correta": 3,
         "explicacao": "Sem o endereço, busca e modelo não distinguem a decisão de uma reunião da de outra. O contexto resolve isso."
@@ -625,10 +625,10 @@
       {
         "pergunta": "Qual combinação teve a menor taxa de falha no artigo?",
         "opcoes": [
-          "Só embeddings simples",
-          "Contextual Embeddings + Contextual BM25 + reranking",
-          "Só Contextual Embeddings",
-          "Só BM25 sem contexto"
+          "Só embeddings simples, sem BM25 nem contexto",
+          "Tudo junto: contextual + BM25 + reranking",
+          "Só Contextual Embeddings, sem BM25 nem reranking",
+          "Só BM25 sem contexto, combinado com reranking"
         ],
         "correta": 1,
         "explicacao": "As taxas foram 5,7% (base), 3,7% (contextual), 2,9% (com BM25 contextual) e 1,9% (com reranking): cada camada ajudou."
@@ -636,10 +636,10 @@
       {
         "pergunta": "Por que o prompt caching é essencial para gerar os contextos?",
         "opcoes": [
-          "Porque o cache melhora a qualidade do contexto",
-          "Porque sem cache o modelo não aceita o documento",
-          "Porque o cache apaga o chunk depois",
-          "O documento inteiro é enviado em cada chamada (um chunk por vez), e com cache ele é lido a um décimo do preço"
+          "Porque o cache melhora a qualidade das frases de contexto geradas",
+          "Porque sem cache o modelo não aceita um documento de 10 mil tokens",
+          "Porque o cache apaga o chunk depois de usado, e isso poupa memória",
+          "O documento vai em cada chamada, e com cache custa um décimo"
         ],
         "correta": 3,
         "explicacao": "Sem cache, uma ata de 10 mil tokens com 33 chunks seria cobrada 33 vezes cheia. O cache escreve uma vez (1,25x) e lê o resto a 0,1x."
@@ -647,10 +647,10 @@
       {
         "pergunta": "Qual é o mínimo de tokens para o cache funcionar no Haiku 5.5 e o que acontece abaixo disso?",
         "opcoes": [
-          "512 tokens; abaixo disso não há cache, e também não há erro",
-          "100 tokens; abaixo disso dá erro",
-          "1.024 tokens; abaixo disso cobra em dobro",
-          "Não há mínimo"
+          "512 tokens; abaixo disso não há cache nem aviso de erro",
+          "100 tokens; abaixo disso a API devolve um erro 400",
+          "1.024 tokens; abaixo disso a API cobra o dobro da entrada",
+          "Não há mínimo, mas o cache só vale após cinco chamadas"
         ],
         "correta": 0,
         "explicacao": "O sintoma é cache_creation_input_tokens e cache_read_input_tokens iguais a zero. Use o documento inteiro, que é bem maior que 512 tokens."
@@ -658,10 +658,10 @@
       {
         "pergunta": "O texto do documento no bloco cacheado muda a cada chamada. Qual o resultado?",
         "opcoes": [
-          "O cache falha e você paga a entrada cheia em cada chamada",
-          "O cache continua funcionando",
-          "A API devolve erro 400",
-          "O cache é renovado e fica mais barato"
+          "O cache falha e você paga a entrada cheia",
+          "O cache continua funcionando, pois só a pergunta importa",
+          "A API devolve erro 400 e recusa a chamada seguinte",
+          "O cache é renovado a cada chamada e fica mais barato"
         ],
         "correta": 0,
         "explicacao": "O cache exige prefixo idêntico. Coloque o documento primeiro, igual em todas as chamadas, e o chunk (que muda) depois do ponto marcado."
@@ -669,10 +669,10 @@
       {
         "pergunta": "A sua base tem 50 mil tokens. Segundo o capítulo, o que é melhor do que Contextual Retrieval?",
         "opcoes": [
-          "Colocar tudo no prompt, com prompt caching, sem RAG",
-          "Contextual Retrieval com reranking",
-          "Indexar em pgvector",
-          "Fine-tuning"
+          "Pôr tudo no prompt, com cache, sem RAG",
+          "Contextual Retrieval com reranking e busca híbrida",
+          "Indexar tudo em pgvector com busca híbrida",
+          "Fine-tuning do modelo com as atas da base"
         ],
         "correta": 0,
         "explicacao": "Abaixo de ~200 mil tokens, o contexto inteiro cabe e é mais simples. O Contextual Retrieval é para bases maiores."
@@ -682,10 +682,10 @@
       {
         "pergunta": "Qual é a diferença central entre RAG clássico e Agentic RAG?",
         "opcoes": [
-          "O agêntico não usa banco vetorial",
-          "No agêntico, o modelo decide se busca, com quais palavras e quantas vezes; no clássico, o seu código sempre faz uma busca fixa",
-          "O clássico usa mais de uma busca por pergunta",
-          "O agêntico não precisa de prompt"
+          "O agêntico dispensa o banco vetorial e usa só busca por palavras",
+          "No agêntico o modelo decide se busca, e com que palavras",
+          "O clássico usa mais de uma busca por pergunta, escolhida pelo modelo",
+          "O agêntico não precisa de prompt, só da descrição da ferramenta"
         ],
         "correta": 1,
         "explicacao": "A busca vira uma ferramenta que o modelo chama. O banco continua existindo; só muda quem controla a busca."
@@ -694,9 +694,9 @@
         "pergunta": "Em que tipo de pergunta o Agentic RAG mais ajuda?",
         "opcoes": [
           "Perguntas diretas de um fato só, em produto com custo fixo",
-          "Perguntas sobre o prompt de sistema",
-          "Perguntas sem nenhuma relação com os documentos",
-          "Perguntas de várias partes, como comparar a decisão do Copom em dois meses"
+          "Perguntas sobre o conteúdo do prompt de sistema usado pelo agente",
+          "Perguntas sem relação com os documentos que foram indexados",
+          "Perguntas de várias partes, como comparar o Copom de dois meses"
         ],
         "correta": 3,
         "explicacao": "Uma busca única mistura as partes da pergunta num vetor. O agente quebra em buscas separadas. Para pergunta direta, o RAG clássico é mais barato e previsível."
@@ -704,10 +704,10 @@
       {
         "pergunta": "A resposta da API vem com stop_reason 'tool_use'. O que o seu código deve fazer?",
         "opcoes": [
-          "Rodar a busca pedida e enviar de volta a mensagem do assistant e um tool_result com o tool_use_id correspondente",
-          "Mostrar o texto da resposta ao usuário",
-          "Encerrar o programa",
-          "Repetir a mesma chamada sem alterar as mensagens"
+          "Rodar a busca e devolver um tool_result com o tool_use_id do pedido",
+          "Mostrar o texto da resposta ao usuário e encerrar o laço do agente",
+          "Encerrar o programa e avisar que o modelo não respondeu",
+          "Repetir a mesma chamada sem alterar as mensagens enviadas"
         ],
         "correta": 0,
         "explicacao": "O modelo pediu uma ferramenta, ainda não respondeu. Você devolve o resultado ligado pelo id e chama de novo até o stop_reason mudar."
@@ -715,10 +715,10 @@
       {
         "pergunta": "Para que serve o tool_use_id no tool_result?",
         "opcoes": [
-          "Ligar cada resultado ao pedido de ferramenta que o originou",
-          "Identificar o usuário",
-          "Escolher o modelo",
-          "Definir o limite de gastos"
+          "Ligar cada resultado ao pedido que o originou",
+          "Identificar o usuário que fez a pergunta ao agente",
+          "Escolher o modelo que vai executar a ferramenta",
+          "Definir o limite de gastos da chamada à ferramenta"
         ],
         "correta": 0,
         "explicacao": "Sem o id (ou com um id que não corresponde), a API devolve erro 400, porque há tool_use sem tool_result."
@@ -726,10 +726,10 @@
       {
         "pergunta": "Por que o custo do Agentic RAG cresce com o quadrado do número de voltas?",
         "opcoes": [
-          "Cada chamada reenvia o histórico inteiro, incluindo os resultados das buscas anteriores",
-          "Porque o preço por token sobe a cada volta",
-          "Porque o modelo fica mais lento a cada volta",
-          "Porque o banco cobra por consulta"
+          "Cada chamada reenvia o histórico, com as buscas anteriores",
+          "Porque o preço por token sobe a cada volta do laço do agente",
+          "Porque o modelo fica mais lento e gasta mais tempo a cada volta",
+          "Porque o banco vetorial cobra por consulta, e cada volta consulta mais"
         ],
         "correta": 0,
         "explicacao": "A entrada da chamada i é B + (i-1)(s+r): a soma tem um termo em n(n-1)/2. Com 3 voltas, 4.140 tokens; com 6, 16.830."
@@ -737,10 +737,10 @@
       {
         "pergunta": "Com B = 430, s = 50 e r = 900, quantos tokens de entrada somam 3 chamadas?",
         "opcoes": [
-          "1.290",
+          "1.290, só a parte fixa",
           "4.140 (430 + 1.380 + 2.330)",
-          "2.850",
-          "950"
+          "2.850, só a parte acumulada",
+          "950, só o acréscimo de uma volta"
         ],
         "correta": 1,
         "explicacao": "E = nB + (s+r)n(n-1)/2 = 1.290 + 950 × 3 = 4.140. 1.290 é só a parte fixa; 2.850 é só a parte acumulada."
@@ -748,10 +748,10 @@
       {
         "pergunta": "Qual é a função do max_voltas no laço do agente?",
         "opcoes": [
-          "Limitar o tamanho de cada resposta",
-          "Impedir que o modelo fique buscando indefinidamente e o custo exploda",
-          "Escolher o modelo",
-          "Filtrar por ata"
+          "Limitar o tamanho de cada resposta do modelo",
+          "Impedir buscas sem fim e custo explosivo",
+          "Escolher o modelo usado em cada volta do laço",
+          "Filtrar os resultados da busca por ata"
         ],
         "correta": 1,
         "explicacao": "É o teto de segurança do laço. Ao estourar, o programa devolve uma mensagem clara em vez de gastar sem parar."
@@ -759,7 +759,7 @@
       {
         "pergunta": "Onde está a instrução que faz o modelo escrever buscas curtas em palavras-chave?",
         "opcoes": [
-          "No nome do arquivo Python",
+          "No nome do arquivo Python do agente",
           "No tool_use_id",
           "No stop_reason",
           "Na description da ferramenta"
@@ -772,10 +772,10 @@
       {
         "pergunta": "Por que avaliar a busca separado da geração?",
         "opcoes": [
-          "Porque o RAG falha em dois lugares diferentes (o trecho não chegou, ou chegou e a resposta saiu errada) e cada falha tem remédio próprio",
-          "Porque a geração não pode ser medida",
-          "Porque a busca nunca falha",
-          "Porque uma métrica só custa muito mais"
+          "Porque o RAG falha em dois lugares, e cada falha tem remédio próprio",
+          "Porque a geração não pode ser medida com métricas objetivas",
+          "Porque a busca não falha quando os embeddings são de boa qualidade",
+          "Porque uma métrica só custa muito mais e demora mais para rodar"
         ],
         "correta": 0,
         "explicacao": "Medir separado diz onde consertar: busca (chunking, híbrida, reranking) ou geração (prompt, modelo)."
@@ -783,10 +783,10 @@
       {
         "pergunta": "Qual a fórmula do recall@k?",
         "opcoes": [
-          "Relevantes que aparecem no topo k dividido pelo total de relevantes",
-          "Relevantes no topo k dividido por k",
-          "k dividido pelo total de chunks",
-          "Inverso da posição do primeiro relevante"
+          "Relevantes no topo k dividido pelo total de relevantes",
+          "Relevantes no topo k dividido por k, o tamanho da lista",
+          "k dividido pelo total de chunks da coleção indexada",
+          "Inverso da posição do primeiro trecho relevante na lista"
         ],
         "correta": 0,
         "explicacao": "Dividir por k seria a precisão@k. O inverso da posição é o RR."
@@ -794,10 +794,10 @@
       {
         "pergunta": "Para a lista c3, c1, c8, c2 e relevantes c1 e c2, qual o recall@2?",
         "opcoes": [
-          "1,0",
+          "1,0, porque os dois relevantes aparecem",
           "0,5, porque só c1 está no topo 2",
-          "0",
-          "0,25"
+          "0, porque o primeiro item não é relevante",
+          "0,25, porque é 1 dos 4 itens da lista"
         ],
         "correta": 1,
         "explicacao": "O topo 2 é c3 e c1: acha 1 dos 2 relevantes. No topo 4 acharia os dois (1,0)."
@@ -805,7 +805,7 @@
       {
         "pergunta": "As posições do primeiro relevante em 4 perguntas são 2, 3, ausente e 1. Qual o MRR?",
         "opcoes": [
-          "Cerca de 0,5",
+          "Cerca de 0,5, pois a ausente é descartada",
           "Cerca de 0,458",
           "Cerca de 1,5",
           "Cerca de 0,25"
@@ -816,7 +816,7 @@
       {
         "pergunta": "Qual métrica melhora quando o reranking põe o trecho certo da 5ª para a 1ª posição, sem mudar o conjunto do topo 5?",
         "opcoes": [
-          "recall@5, mas o MRR não muda",
+          "recall@5, mas o MRR não muda nesse caso",
           "As duas igualmente",
           "Nenhuma",
           "MRR, mas o recall@5 não muda"
@@ -827,10 +827,10 @@
       {
         "pergunta": "O que mede a fidelidade (faithfulness)?",
         "opcoes": [
-          "Se a busca achou o chunk certo",
-          "A velocidade da resposta",
-          "A fração das afirmações da resposta sustentadas pelos trechos recuperados",
-          "Se a resposta é a verdade absoluta"
+          "Se a busca achou o chunk certo entre os primeiros resultados",
+          "A velocidade da resposta, medida em tokens por segundo",
+          "A fração das afirmações da resposta apoiadas pelos trechos",
+          "Se a resposta é a verdade absoluta, mesmo fora dos trechos"
         ],
         "correta": 2,
         "explicacao": "Mede alucinação em relação aos trechos. Uma resposta pode ser fiel e estar errada, se o trecho estava errado."
@@ -849,10 +849,10 @@
       {
         "pergunta": "Qual cuidado é essencial ao usar um LLM como juiz?",
         "opcoes": [
-          "Confiar no número sem ler",
-          "Usar sempre o mesmo modelo que gerou a resposta",
-          "Pedir notas de 0 a 100 sem rubrica",
-          "Calibrar: ler uma amostra dos julgamentos e conferir se você concorda, porque o juiz é instável e enviesado"
+          "Confiar na nota média, sem ler os julgamentos individuais",
+          "Usar o mesmo modelo que gerou a resposta, por consistência",
+          "Pedir notas de 0 a 100 sem rubrica, para ter mais detalhe",
+          "Calibrar: ler uma amostra dos julgamentos e conferir"
         ],
         "correta": 3,
         "explicacao": "Juízes preferem textos longos e o próprio estilo, e variam entre execuções. Rubrica simples e leitura manual os mantêm honestos."
@@ -860,10 +860,10 @@
       {
         "pergunta": "Com acerto@5 = 0,75, qual o erro padrão aproximado com n = 30 perguntas e com n = 4?",
         "opcoes": [
-          "Zero nos dois casos",
-          "0,75 nos dois",
-          "Cerca de 0,08 com n = 30 e 0,22 com n = 4; poucas perguntas tornam o número instável",
-          "O mesmo valor, pois não depende de n"
+          "Zero nos dois casos, pois o acerto é medido exatamente",
+          "0,75 nos dois, o próprio valor do acerto",
+          "Cerca de 0,08 com n = 30 e 0,22 com n = 4",
+          "O mesmo valor, pois o erro padrão não depende de n"
         ],
         "correta": 2,
         "explicacao": "Erro padrão = raiz de p(1-p)/n: √(0,1875/30) ≈ 0,079 e √(0,1875/4) ≈ 0,22. Por isso o gabarito precisa crescer antes de se comemorar 0,03 de melhoria."
@@ -873,10 +873,10 @@
       {
         "pergunta": "Por que o projeto guarda ata, seção e número do parágrafo como metadados de cada chunk?",
         "opcoes": [
-          "Para reduzir o tamanho do vetor",
-          "Para poder citar a fonte (ata 283, parágrafo 11) e filtrar a busca",
-          "Para dispensar o banco vetorial",
-          "Para trocar o modelo de embeddings sem reindexar"
+          "Para reduzir o tamanho do vetor e acelerar a busca",
+          "Para citar a fonte (ata 283, parágrafo 11) e filtrar",
+          "Para dispensar o banco vetorial e guardar tudo em JSON",
+          "Para trocar o modelo de embeddings sem reindexar a base"
         ],
         "correta": 1,
         "explicacao": "Metadados viram a citação no prompt e permitem filtros. Não alteram o vetor e não eliminam a reindexação ao trocar de modelo."
@@ -884,10 +884,10 @@
       {
         "pergunta": "Para que serve a ata_exemplo.json e por que não confiar nos números dela?",
         "opcoes": [
-          "Substituir as atas reais no portfólio",
-          "Treinar o modelo de embeddings",
-          "Servir de gabarito oficial",
-          "Testar o encanamento sem internet; é uma resposta fictícia, com números inventados"
+          "Substituir as atas reais no portfólio, pois os dados são oficiais",
+          "Treinar o modelo de embeddings, porque os números são confiáveis",
+          "Servir de gabarito oficial, pois os números vêm do Banco Central",
+          "Testar o encanamento sem internet; os números são inventados"
         ],
         "correta": 3,
         "explicacao": "O arquivo imita o formato da API para teste local. Nada nele é dado oficial do Banco Central."
@@ -895,10 +895,10 @@
       {
         "pergunta": "O projeto cria coleções chamadas atas_falso, atas_local e atas_local_ctx. Qual a vantagem?",
         "opcoes": [
-          "Economizar espaço em disco",
-          "Dispensar o gabarito",
+          "Economizar espaço em disco ao reaproveitar os vetores",
+          "Dispensar o gabarito, pois cada coleção se avalia sozinha",
           "Comparar índices lado a lado com o mesmo avaliar.py",
-          "Evitar o uso de embeddings"
+          "Evitar o uso de embeddings nas coleções de teste"
         ],
         "correta": 2,
         "explicacao": "Cada backend tem a sua coleção (os vetores têm dimensões e mapas diferentes); assim você mede o efeito de cada mudança sobre as mesmas perguntas."
@@ -906,10 +906,10 @@
       {
         "pergunta": "O indexar.py --contexto custa cerca de US$ 0,054 para as 8 atas. Por que rodar de novo não cobra de novo?",
         "opcoes": [
-          "Porque o Haiku 5.5 é grátis na segunda vez",
-          "Porque o cache da API dura um mês",
-          "Os contextos já pagos ficam guardados em contextos.json, por id de chunk",
-          "Porque o Chroma gera o contexto sozinho"
+          "Porque o Haiku 5.5 é grátis na segunda vez de cada ata",
+          "Porque o cache de prompt da API dura um mês inteiro",
+          "Os contextos já pagos ficam em contextos.json, por id",
+          "Porque o Chroma gera o contexto sozinho, sem chamar o modelo"
         ],
         "correta": 2,
         "explicacao": "O script só chama o modelo para ids que não estão no arquivo. O cache de prompt dura 5 minutos e serve só para a economia dentro da mesma execução."
@@ -917,10 +917,10 @@
       {
         "pergunta": "Você escreveu as perguntas do gabarito copiando frases da ata. Qual o problema?",
         "opcoes": [
-          "O Chroma recusa perguntas copiadas",
-          "O modelo deixa de responder",
-          "Nenhum problema",
-          "A busca por palavras fica fácil demais e as métricas superestimam a qualidade"
+          "O Chroma recusa perguntas copiadas da ata palavra por palavra",
+          "O modelo deixa de responder a perguntas copiadas do texto",
+          "Nenhum problema, pois perguntas copiadas deixam o teste mais rigoroso",
+          "A busca por palavras fica fácil e as métricas ficam infladas"
         ],
         "correta": 3,
         "explicacao": "No uso real as pessoas perguntam com palavras diferentes das do texto. Perguntas parafraseadas testam a busca por significado."
@@ -929,9 +929,9 @@
         "pergunta": "Qual a conta do custo de uma pergunta com 1.900 tokens de entrada e 300 de saída no Haiku 5.5?",
         "opcoes": [
           "1.900 × 0,10 ≈ US$ 190",
-          "(1.900 + 300) × 0,10 / 1.000.000 ≈ US$ 0,00022",
+          "(1.900 + 300) × 0,10 / 1.000.000 ≈ US$ 0,00022 por pergunta",
           "(1.900 × 0,10 + 300 × 0,50) / 1.000.000 ≈ US$ 0,00034",
-          "300 × 0,50 ≈ US$ 150"
+          "300 × 0,50 ≈ US$ 150, só a saída"
         ],
         "correta": 2,
         "explicacao": "Entrada e saída têm preços diferentes e o divisor é 1.000.000. Somar tokens com o preço da entrada subestima o custo."
@@ -939,10 +939,10 @@
       {
         "pergunta": "Na mesma pergunta o modelo cita [ata 283, parágrafo 8], mas o parágrafo 8 não diz isso. Como detectar e tratar?",
         "opcoes": [
-          "Ignorar, porque citação não importa",
-          "Conferir a citação no texto da ata, medir fidelidade (8.10) e reforçar o prompt de sistema",
-          "Aumentar o número de chunks para 100",
-          "Trocar o banco vetorial"
+          "Ignorar, porque uma citação errada não afeta a qualidade da resposta final",
+          "Conferir a citação na ata, medir a fidelidade (8.10) e reforçar o prompt",
+          "Aumentar o número de chunks do prompt para 100, para cobrir tudo",
+          "Trocar o banco vetorial por outro que cite melhor as fontes"
         ],
         "correta": 1,
         "explicacao": "Citação errada é falha de geração. O remédio vem da avaliação de fidelidade e de um prompt que exija sustentação nos trechos."
@@ -950,10 +950,10 @@
       {
         "pergunta": "Ao baixar as atas reais, aparece KeyError: 'conteudo'. O que isso sugere?",
         "opcoes": [
-          "A chave de API está errada",
-          "O Chroma está corrompido",
-          "O Python 3.14 não suporta JSON",
-          "A resposta da API usa nomes de campo diferentes dos que o script supõe; abra o JSON e ajuste"
+          "A chave de API está errada ou venceu, e o portal recusou a consulta",
+          "O Chroma está corrompido e a coleção precisa ser recriada do zero",
+          "O Python 3.14 não suporta mais o módulo json usado pelo script",
+          "A API usa nomes de campo diferentes dos que o script supõe"
         ],
         "correta": 3,
         "explicacao": "A página do portal confirma os endereços, mas não os nomes dos campos. O erro mostra qual nome falta."

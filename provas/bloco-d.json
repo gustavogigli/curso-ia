@@ -22,9 +22,9 @@
       "pergunta": "Uma função tem a assinatura `def registrar(taxa, historico=[])` e faz `historico.append(taxa)`. Depois de chamar `registrar(0.5)` e, em seguida, `registrar(0.7)` sem passar o histórico, o que o segundo retorno mostra e como corrigir?",
       "opcoes": [
         "Mostra [0.7]: cada chamada recebe uma lista nova e vazia, e o padrão `[]` é seguro",
-        "Mostra [0.5, 0.7]: a lista padrão é criada uma única vez e compartilhada entre as chamadas; use `historico=None` e crie a lista dentro da função",
+        "Mostra [0.5, 0.7]: a lista padrão é criada uma vez e compartilhada; use `historico=None`",
         "Mostra [0.5, 0.7] só na primeira vez; a partir da terceira chamada o Python limpa a lista",
-        "Dá erro de sintaxe, pois valor padrão não pode ser uma lista"
+        "Dá erro de sintaxe, pois o Python só aceita números e textos como valor padrão"
       ]
     },
     {
@@ -32,10 +32,10 @@
       "capitulo": "10.8",
       "pergunta": "Você grava em CSV com `open(\"juros.csv\", \"w\")` no Windows e escreve a palavra 'inflação'. Em outro programa, ela aparece como 'inflaÃ§Ã£o'. Qual hábito evita isso?",
       "opcoes": [
-        "Sempre informar `encoding=\"utf-8\"` ao abrir texto (e `utf-8-sig` se o destino for o Excel), além de `newline=\"\"` no CSV",
+        "Informar `encoding=\"utf-8\"` ao abrir (e `utf-8-sig` para o Excel), com `newline=\"\"`",
         "Remover os acentos antes de gravar, porque arquivo de texto não guarda acento",
-        "Abrir o arquivo em modo `\"a\"`, que usa UTF-8 por padrão no Windows",
-        "Usar `float` em vez de `str` para os valores do arquivo"
+        "Abrir o arquivo em modo `\"a\"`, que já grava em UTF-8 por padrão no Windows",
+        "Usar `float` em vez de `str` para os valores, o que dispensa a codificação"
       ]
     },
     {
@@ -55,9 +55,9 @@
       "pergunta": "Para prever o IPCA do mês seguinte, você compara dois modelos. O A tem EQM de 0,12 no treino e 0,41 no teste. O B tem 0,30 no treino e 0,33 no teste. A variância do ruído (erro irredutível) é de aproximadamente 0,20. Qual modelo escolher e por quê?",
       "opcoes": [
         "O A, porque o erro de treino de 0,12 é o menor, o que mostra o melhor ajuste",
-        "O B: tem o menor erro no teste, que é o que mede a previsão; o A sobreajustou (0,12 no treino está abaixo do piso de 0,20, sinal de que ele decorou ruído)",
-        "O A, porque a diferença entre treino e teste mostra que ele aprendeu estrutura complexa",
-        "Nenhum, porque os dois estão acima do erro irredutível e por isso são inválidos"
+        "O B: tem o menor erro no teste; o A sobreajustou (0,12 no treino está abaixo do piso de 0,20)",
+        "O A, porque a diferença entre treino e teste (0,29) mostra que ele aprendeu estrutura complexa",
+        "Nenhum, porque os dois estão acima do erro irredutível de 0,20 e por isso são inválidos"
       ]
     },
     {
@@ -76,10 +76,10 @@
       "capitulo": "11.5",
       "pergunta": "Você quer prever a inflação acumulada em 12 meses com 20 anos de dados mensais e escolhe o hiperparâmetro com `KFold(n_splits=5, shuffle=True)`. Qual é o problema e qual é a alternativa?",
       "opcoes": [
-        "Nenhum: validação cruzada com embaralhamento é o padrão e vale para qualquer dado",
-        "O problema é só o número de dobras; com `n_splits=10` o resultado fica válido",
-        "O embaralhamento põe observações futuras no treino e prevê o passado, e a inflação em 12 meses se sobrepõe entre meses vizinhos; use `TimeSeriesSplit` com `gap`",
-        "Use `StratifiedKFold`, que mantém a proporção de cada mês nas dobras"
+        "Nenhum: a validação cruzada com embaralhamento é o padrão e vale para qualquer tipo de dado, inclusive séries temporais",
+        "O problema é só o número de dobras: com `n_splits=10` o erro de validação fica não viesado",
+        "O embaralhamento põe o futuro no treino e os alvos de 12 meses se sobrepõem; use `TimeSeriesSplit` com `gap`",
+        "Use `StratifiedKFold`, que mantém a proporção de cada mês em todas as dobras de treino"
       ]
     },
     {
@@ -90,7 +90,7 @@
         "0,33: a razão R$ 500 / R$ 1.500",
         "0,50: é o limiar padrão e equilibra os dois erros",
         "0,75: como o falso negativo é mais caro, o limiar deve ser alto",
-        "0,25: nega-se quando a probabilidade de inadimplência passa de 25%"
+        "0,25: nega-se quando a probabilidade passa de 25%"
       ]
     },
     {
@@ -109,10 +109,10 @@
       "capitulo": "11.11",
       "pergunta": "Você padroniza todas as colunas com `StandardScaler` no conjunto inteiro, depois divide em treino e teste e avalia. O `StandardScaler` nem usa o alvo `y`. Isso é um problema?",
       "opcoes": [
-        "Não: como o `y` não participa, não há vazamento",
-        "Só é problema se o teste for maior que 30% dos dados",
-        "Sim: média e desvio calculados com o teste vazam informação do teste para o treino; coloque o scaler dentro de um `Pipeline` e ajuste só no treino (e em cada dobra)",
-        "Sim, mas só no random forest; em modelos lineares o resultado é sempre o mesmo"
+        "Não: como o `y` não participa da padronização, nenhuma informação do teste chega ao treino",
+        "Só é problema se o teste for maior que 30% dos dados, porque aí a média e o desvio mudam bastante",
+        "Sim: média e desvio calculados com o teste vazam informação; use um `Pipeline` e ajuste só no treino",
+        "Sim, mas só no random forest; em modelos lineares o resultado final é sempre idêntico"
       ]
     },
     {
@@ -120,9 +120,9 @@
       "capitulo": "12.1",
       "pergunta": "Uma rede de 10 camadas usa sigmoid em todas. A derivada máxima da sigmoid é 0,25. Considerando só as derivadas das ativações, qual é o fator máximo pelo qual o gradiente chega à primeira camada?",
       "opcoes": [
-        "Cerca de 10⁻⁶ (0,25 elevado a 10, ou 9,5 × 10⁻⁷): o gradiente desaparece, e a ReLU, com derivada 1 onde é ativa, evita isso",
+        "Cerca de 10⁻⁶ (0,25¹⁰ ≈ 9,5 × 10⁻⁷): o gradiente desaparece",
         "0,25: cada camada tem no máximo 0,25, então o total também",
-        "2,5: 10 camadas × 0,25",
+        "2,5: soma-se 0,25 das 10 camadas, e o gradiente chega amplificado",
         "0,0098: 0,25 elevado a 4, porque só as camadas finais contam"
       ]
     },
@@ -142,10 +142,10 @@
       "capitulo": "12.9",
       "pergunta": "Em self-attention, as componentes de q e k têm média 0, variância 1 e são independentes, com d_k = 64. Qual é o desvio padrão de q·k e por que se divide por √d_k?",
       "opcoes": [
-        "O desvio padrão é 64; divide-se por √d_k só para a matriz caber na memória",
-        "O desvio padrão é 1; divide-se por √d_k para reduzir o custo de T² para T",
-        "O desvio padrão de q·k é 8 (variância 64); dividindo por √64 = 8 ele volta a 1, evitando que o softmax sature e que o gradiente morra",
-        "O desvio padrão é 8; divide-se por √d_k para remover o viés dos pesos aprendidos"
+        "O desvio padrão é 64; divide-se por √d_k só para que a matriz de pontuações caiba na memória",
+        "O desvio padrão é 1; divide-se por √d_k para reduzir o custo de T² para T nas pontuações",
+        "O desvio padrão de q·k é 8 (variância 64); dividir por √64 devolve 1 e evita que o softmax sature",
+        "O desvio padrão é 8; divide-se por √d_k para remover o viés dos pesos aprendidos de q e k durante o treino"
       ]
     },
     {
@@ -153,10 +153,10 @@
       "capitulo": "12.6",
       "pergunta": "No seu loop de treino em PyTorch você esqueceu `optimizer.zero_grad()`. O que acontece?",
       "opcoes": [
-        "Nada: o `backward()` sempre zera os gradientes antes de calcular os novos",
-        "O `.grad` acumula a soma dos gradientes de todos os passos anteriores; as atualizações ficam erradas e o treino tende a oscilar ou divergir",
+        "Nada: o `backward()` sempre zera os gradientes antigos antes de calcular os novos, então tudo funciona",
+        "O `.grad` acumula os gradientes dos passos anteriores; as atualizações ficam erradas e o treino oscila",
         "O treino fica mais rápido e converge igual, porque aproveita o gradiente anterior como momento",
-        "O PyTorch levanta um erro avisando que faltou zerar os gradientes"
+        "O PyTorch levanta um erro avisando que faltou zerar os gradientes antes do `backward()`"
       ]
     },
     {
@@ -164,9 +164,9 @@
       "capitulo": "12.13",
       "pergunta": "Seguindo a regra de Chinchilla (cerca de 20 tokens por parâmetro) e C ≈ 6ND, você treinará um modelo de 3 bilhões de parâmetros com 60 bilhões de tokens. Uma H100 entrega pico de 989 teraFLOP/s, e você assume MFU de 40%. Quantas horas-GPU são necessárias, aproximadamente?",
       "opcoes": [
-        "Cerca de 760 horas-GPU: C = 6 × 3×10⁹ × 6×10¹⁰ = 1,08×10²¹ FLOPs, dividido por 3,96×10¹⁴ FLOP/s úteis",
-        "Cerca de 300 horas-GPU, supondo que a GPU roda no pico (MFU de 100%)",
-        "Cerca de 7.600 horas-GPU, porque o MFU de 40% multiplica o tempo por 10",
+        "Cerca de 760 horas-GPU: C = 6ND = 1,08×10²¹ FLOPs, divididos por 3,96×10¹⁴ FLOP/s úteis",
+        "Cerca de 300 horas-GPU, supondo que a GPU roda no pico de 989 teraFLOP/s (MFU de 100%)",
+        "Cerca de 7.600 horas-GPU, porque o MFU de 40% multiplica o tempo por 10 sobre o ideal",
         "Cerca de 76 horas-GPU, porque o treino é paralelizado em todos os 3 bilhões de parâmetros"
       ]
     }

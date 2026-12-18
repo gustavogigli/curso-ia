@@ -17,10 +17,10 @@
       {
         "pergunta": "Um colega manda um arquivo que aparece no Explorador como 'notas.pdf', mas abre no Bloco de Notas. Qual a explicação mais provável?",
         "opcoes": [
-          "O nome real é algo como notas.pdf.txt e as extensões estão ocultas",
-          "O PDF está corrompido",
+          "O nome real é notas.pdf.txt, com extensões ocultas",
+          "O arquivo está corrompido e o Windows o abre como texto",
           "O Bloco de Notas virou o programa padrão para PDF",
-          "PDFs sempre abrem no Bloco de Notas no Windows 11"
+          "O Windows 11 abre todo PDF baixado no Bloco de Notas"
         ],
         "correta": 0,
         "explicacao": "Com extensões ocultas, o Explorador esconde só o último trecho (.txt) e mostra 'notas.pdf'. Mudar o programa padrão para PDF é possível, mas é bem menos provável e não explicaria o ícone de texto."
@@ -42,7 +42,7 @@
           "208",
           "207",
           "260",
-          "52"
+          "52, o próprio tamanho do caminho"
         ],
         "correta": 1,
         "explicacao": "Folga = 259 − 52 = 207. A resposta 208 usa 260, mas o 260 inclui um caractere invisível de término; sobram 259 visíveis."
@@ -50,10 +50,10 @@
       {
         "pergunta": "Por que o curso pede para não guardar repositórios Git dentro do OneDrive?",
         "opcoes": [
-          "Porque o Git e o OneDrive mexem ao mesmo tempo em centenas de arquivos pequenos da pasta .git, o que pode corromper o repositório",
-          "Porque o OneDrive apaga arquivos .py",
-          "Porque o OneDrive não aceita pastas com hífen",
-          "Porque o GitHub bloqueia pastas sincronizadas"
+          "Git e OneDrive mexem juntos em muitos arquivos pequenos da .git, o que pode corromper o repositório",
+          "Porque o OneDrive limita cada pasta a 259 caracteres e os arquivos da .git passam desse limite",
+          "Porque o OneDrive não aceita pastas com hífen nem arquivos sem extensão, como os da .git",
+          "Porque o GitHub bloqueia o envio de qualquer pasta que esteja sincronizada com o OneDrive"
         ],
         "correta": 0,
         "explicacao": "A pasta .git muda muitos arquivos pequenos a cada operação, e a sincronização simultânea pode deixá-la inconsistente. O OneDrive continua ótimo para documentos; o backup do código será o GitHub."
@@ -61,7 +61,7 @@
       {
         "pergunta": "Qual destes caminhos é absoluto?",
         "opcoes": [
-          ".\\verificar-ambiente.ps1",
+          ".\\scripts\\verificar-ambiente.ps1",
           "..\\dados\\bcb",
           "exercicios\\m00",
           "C:\\Users\\gusta\\cursos\\curso-ia"
@@ -85,10 +85,10 @@
       {
         "pergunta": "Qual a diferença entre o Windows Terminal e o PowerShell?",
         "opcoes": [
-          "São o mesmo programa com nomes diferentes",
-          "O Windows Terminal é a janela (com abas); o PowerShell é o shell que interpreta os comandos",
-          "O PowerShell é a janela; o Windows Terminal interpreta os comandos",
-          "O Windows Terminal só roda CMD"
+          "São o mesmo programa, e o PowerShell é só o nome antigo do Windows Terminal",
+          "O Windows Terminal é a janela com abas; o PowerShell é o shell que roda os comandos",
+          "O PowerShell é a janela com abas; o Windows Terminal é o shell que executa os comandos",
+          "O Windows Terminal só roda CMD, e o PowerShell só roda dentro do VS Code"
         ],
         "correta": 1,
         "explicacao": "O terminal desenha a janela e recebe o que você digita; o shell (PowerShell, CMD) entende e executa. Por isso uma mesma janela do Windows Terminal pode ter abas de PowerShell e de CMD."
@@ -107,10 +107,10 @@
       {
         "pergunta": "Você digitou 'irm' e recebeu \"'irm' não é reconhecido como um comando interno ou externo\". O que fazer?",
         "opcoes": [
-          "Instalar o irm pelo winget",
-          "Sair do CMD (exit) ou abrir uma aba de PowerShell, porque irm é um comando do PowerShell",
-          "Abrir o terminal como administrador",
-          "Reiniciar o computador"
+          "Instalar o pacote irm com winget install irm e depois reabrir o terminal",
+          "Abrir uma aba de PowerShell (ou sair do CMD com exit), pois irm é do PowerShell",
+          "Abrir o terminal como administrador para liberar comandos internos",
+          "Reiniciar o computador para o CMD recarregar o PATH e achar o irm"
         ],
         "correta": 1,
         "explicacao": "Essa mensagem é do CMD, que não conhece irm (apelido de Invoke-RestMethod do PowerShell). Administrador não muda o shell; o problema é o dialeto, não a permissão."
@@ -118,10 +118,10 @@
       {
         "pergunta": "Qual afirmação sobre PowerShell 5.1 e PowerShell 7 está correta?",
         "opcoes": [
-          "O 5.1 já vem no Windows (powershell.exe); o 7 é instalado à parte (pwsh.exe) e os dois convivem",
-          "Instalar o 7 apaga o 5.1",
-          "O 7 vem no Windows e o 5.1 precisa ser instalado",
-          "Os dois usam o mesmo arquivo powershell.exe"
+          "O 5.1 vem no Windows (powershell.exe); o 7 é instalado à parte (pwsh.exe) e convivem",
+          "Instalar o 7 substitui o 5.1, e o powershell.exe passa a abrir o 7",
+          "O 7 já vem no Windows (pwsh.exe); o 5.1 é instalado à parte (powershell.exe)",
+          "Os dois usam o mesmo powershell.exe, e só a versão instalada muda"
         ],
         "correta": 0,
         "explicacao": "O PowerShell 7 se instala numa pasta nova e roda lado a lado com o 5.1. Por isso o curso testa comandos nos dois e o 7 é opcional."
@@ -129,7 +129,7 @@
       {
         "pergunta": "Você abriu o terminal e o prompt é 'PS C:\\WINDOWS\\system32>' com o título 'Administrador:'. O que o curso recomenda?",
         "opcoes": [
-          "Continuar, porque administrador é mais rápido",
+          "Continuar, porque administrador deixa os comandos mais rápidos",
           "Rodar cd .. até chegar em C:\\",
           "Fechar e abrir um terminal comum, sem administrador",
           "Desligar o Controle de Conta de Usuário"
@@ -140,7 +140,7 @@
       {
         "pergunta": "Qual o jeito mais direto de abrir o PowerShell já dentro da pasta Downloads\\curso-ia?",
         "opcoes": [
-          "Abrir o Terminal pelo menu Iniciar e esperar",
+          "Abrir o Terminal pelo menu Iniciar e navegar com cd até a pasta",
           "Clicar duas vezes em site\\index.html",
           "No Explorador, botão direito na pasta > Abrir no Terminal",
           "Abrir o Bloco de Notas na pasta"
@@ -152,9 +152,9 @@
         "pergunta": "Para que serve a tecla Tab no PowerShell?",
         "opcoes": [
           "Completa nomes de comandos, pastas e arquivos",
-          "Abre uma aba nova",
-          "Apaga a linha",
-          "Interrompe o comando"
+          "Abre uma aba nova no Windows Terminal, sem apagar nada",
+          "Apaga a linha inteira que você digitou até agora",
+          "Interrompe o comando que ainda está rodando agora"
         ],
         "correta": 0,
         "explicacao": "Tab completa o que você começou a digitar, como Get-Loc virando Get-Location. Interromper é Ctrl+C; abas novas são do Windows Terminal, com outro atalho."
@@ -164,10 +164,10 @@
       {
         "pergunta": "O que é o winget, numa frase?",
         "opcoes": [
-          "Um antivírus da Microsoft",
-          "Uma extensão do VS Code",
-          "Um navegador de terminal",
-          "Um gerenciador de pacotes: instala, atualiza e remove programas por comando a partir de um catálogo"
+          "Um antivírus da Microsoft que confere cada instalador antes de abrir",
+          "Uma extensão do VS Code que instala bibliotecas Python pelo painel lateral",
+          "Um navegador que roda no terminal e baixa páginas por comando",
+          "Um gerenciador de pacotes: instala, atualiza e remove programas por comando"
         ],
         "correta": 3,
         "explicacao": "O winget é a 'loja de aplicativos por comando' do Windows. Ele baixa o instalador do site oficial e confere o hash, mas não é antivírus."
@@ -175,10 +175,10 @@
       {
         "pergunta": "Você instalou o Git com winget e, na mesma janela, git --version responde que 'git' não é reconhecido. Qual a causa mais provável?",
         "opcoes": [
-          "A instalação falhou",
-          "O terminal copiou o PATH quando foi aberto e ainda tem a lista antiga",
-          "O Git não funciona no PowerShell",
-          "Falta reiniciar o computador obrigatoriamente"
+          "A instalação falhou sem avisar e o Git não foi instalado",
+          "O terminal copiou o PATH ao abrir e ainda tem a lista antiga",
+          "O Git não funciona no PowerShell, só no Git Bash e no CMD",
+          "Falta reiniciar o computador, sem isso o PATH não atualiza"
         ],
         "correta": 1,
         "explicacao": "Cada janela lê o PATH ao abrir. Fechar a janela inteira do Terminal e abrir outra resolve em quase todos os casos. Reiniciar também funcionaria, mas é desnecessário."
@@ -186,10 +186,10 @@
       {
         "pergunta": "Por que o curso usa Python.Python.3.14 e não o 3.15, que é mais novo?",
         "opcoes": [
-          "Bibliotecas de IA e dados demoram para suportar cada versão nova; o 3.14 tem mais compatibilidade",
-          "O 3.15 não roda no Windows",
-          "O 3.14 é mais rápido",
-          "O winget não tem o 3.15"
+          "Bibliotecas de IA e dados demoram a suportar versões novas; o 3.14 é mais compatível",
+          "O 3.15 ainda não roda no Windows 11 e só funciona em Linux e macOS por enquanto",
+          "O 3.14 é cerca de 20% mais rápido que o 3.15 em todos os testes do curso",
+          "O winget ainda não tem o pacote Python.Python.3.15 no catálogo oficial"
         ],
         "correta": 0,
         "explicacao": "A escolha é por compatibilidade com bibliotecas, como a própria Microsoft recomenda. O 3.15 roda no Windows; só ainda não é a aposta segura para o ecossistema de IA."
@@ -197,10 +197,10 @@
       {
         "pergunta": "Get-Command python -All mostra primeiro ...\\Python314\\python.exe e depois ...\\WindowsApps\\python.exe. O que acontece ao digitar python?",
         "opcoes": [
-          "Abre a Microsoft Store",
-          "Roda os dois em sequência",
-          "Dá erro de ambiguidade",
-          "Roda o Python 3.14, porque o primeiro encontrado no PATH ganha"
+          "Abre a Microsoft Store para você escolher a versão",
+          "Roda os dois em sequência, um depois do outro",
+          "Dá erro de ambiguidade e pede para escolher um",
+          "Roda o Python 3.14, pois o primeiro no PATH ganha"
         ],
         "correta": 3,
         "explicacao": "O shell percorre o PATH em ordem e para no primeiro python.exe. O atalho da Store só seria usado se viesse antes na lista."
@@ -208,10 +208,10 @@
       {
         "pergunta": "No PowerShell, você digita 'where python' e não aparece nada útil. Por quê?",
         "opcoes": [
-          "O Python não está instalado",
-          "where só funciona como administrador",
-          "No PowerShell, where é apelido de Where-Object; o programa certo é where.exe",
-          "where só funciona no Git Bash"
+          "O Python não está instalado ou não foi incluído no PATH",
+          "where só funciona como administrador no Windows 11",
+          "No PowerShell, where é apelido de Where-Object; use where.exe",
+          "where só funciona no Git Bash, que usa a sintaxe do Linux"
         ],
         "correta": 2,
         "explicacao": "where sozinho, no PowerShell, chama o filtro Where-Object. Com where.exe você chama o programa do Windows que lista os caminhos na ordem do PATH."
@@ -219,10 +219,10 @@
       {
         "pergunta": "O Anaconda já está instalado. O que o curso recomenda?",
         "opcoes": [
-          "Desinstalar antes de instalar o Python 3.14",
-          "Manter o Anaconda e usar o lançador py ou o Python 3.14 no curso",
-          "Colocar o Anaconda no início do PATH",
-          "Apagar a pasta anaconda3"
+          "Desinstalar o Anaconda antes de instalar o Python 3.14",
+          "Manter o Anaconda e usar o py ou o 3.14 no curso",
+          "Colocar o Anaconda no início do PATH para ele ganhar",
+          "Apagar a pasta anaconda3 e instalar o Python 3.14"
         ],
         "correta": 1,
         "explicacao": "Não precisa desinstalar: o Anaconda continua útil para as disciplinas. A própria Anaconda não recomenda colocá-lo no PATH, e o py resolve a dúvida de qual Python roda."
@@ -230,10 +230,10 @@
       {
         "pergunta": "Para que servem --accept-package-agreements e --accept-source-agreements no winget install?",
         "opcoes": [
-          "Instalam sem pedir permissão do Windows",
-          "Pulam a verificação de hash",
-          "Instalam como administrador",
-          "Aceitam de antemão a licença do pacote e os termos do catálogo, para o winget não parar perguntando"
+          "Instalam sem pedir a permissão do Windows (UAC) no meio do processo",
+          "Pulam a verificação de hash para a instalação ficar mais rápida",
+          "Instalam o pacote como administrador, sem abrir a janela do UAC",
+          "Aceitam de antemão a licença do pacote e os termos do catálogo"
         ],
         "correta": 3,
         "explicacao": "As duas opções só respondem 'sim' às perguntas de licença e termos. A janela azul de permissão do Windows (UAC) ainda pode aparecer, e o hash continua sendo verificado."
@@ -243,10 +243,10 @@
       {
         "pergunta": "Você digitou code . no terminal. O que o ponto significa?",
         "opcoes": [
-          "O arquivo mais recente",
-          "A pasta atual: o VS Code abre a pasta inteira onde o terminal está",
-          "A pasta do usuário",
-          "Nada; é obrigatório por sintaxe"
+          "O arquivo mais recente editado dentro da pasta atual do terminal",
+          "A pasta atual: o VS Code abre a pasta em que o terminal está",
+          "A pasta do usuário, C:\\Users\\gusta, seja qual for o prompt",
+          "Nada; é obrigatório por sintaxe, como o ponto final de uma frase"
         ],
         "correta": 1,
         "explicacao": "O ponto é o caminho relativo 'aqui', visto no 0.1. Por isso a pasta aberta depende do prompt no momento do comando."
@@ -254,8 +254,8 @@
       {
         "pergunta": "No seu teclado ABNT2, Ctrl + ` não abre o terminal integrado. O que fazer?",
         "opcoes": [
-          "Usar Ctrl + J ou o menu Terminal > Novo Terminal",
-          "Reinstalar o VS Code",
+          "Usar Ctrl + J ou Terminal > Novo Terminal",
+          "Reinstalar o VS Code e escolher o idioma inglês",
           "Trocar o teclado para inglês obrigatoriamente",
           "Abrir o Windows Terminal como administrador"
         ],
@@ -265,10 +265,10 @@
       {
         "pergunta": "Um CSV do Banco Central tem o cabeçalho 'data;valor ' (com espaço no fim). Qual configuração ajuda a perceber isso no VS Code?",
         "opcoes": [
-          "files.autoSave",
-          "Configure Display Language",
+          "files.autoSave com valor afterDelay",
+          "editor.wordWrap com valor bounded",
           "editor.renderWhitespace com valor all",
-          "Python: Select Interpreter"
+          "workbench.colorTheme com tema de alto contraste"
         ],
         "correta": 2,
         "explicacao": "renderWhitespace all transforma cada espaço em um ponto visível, então 'valor·' aparece. Auto Save só salva sozinho; não mostra nada invisível."
@@ -276,10 +276,10 @@
       {
         "pergunta": "Com files.autoSave em afterDelay, qual o máximo que você perde numa queda de energia?",
         "opcoes": [
-          "Nada, nunca",
-          "Tudo desde que abriu o arquivo",
-          "Cerca de 1 segundo do que digitou, o atraso padrão de 1.000 ms",
-          "Os últimos 10 minutos"
+          "Nada, nunca, porque o disco grava cada tecla na hora",
+          "Tudo o que digitou desde que abriu o arquivo",
+          "Cerca de 1 segundo: o atraso padrão é de 1.000 ms",
+          "Os últimos 10 minutos, o intervalo padrão do salvamento"
         ],
         "correta": 2,
         "explicacao": "afterDelay salva depois de uma pausa de 1.000 ms por padrão. Sem ele, você perde tudo desde o último Ctrl+S."
@@ -287,10 +287,10 @@
       {
         "pergunta": "O VS Code perguntou se você confia nos autores dos arquivos da pasta curso-ia. O que acontece se você responder que não?",
         "opcoes": [
-          "O VS Code entra no Modo Restrito, que bloqueia, por exemplo, o terminal integrado",
-          "A pasta é apagada",
-          "O VS Code fecha",
-          "Nada muda"
+          "O VS Code entra no Modo Restrito e bloqueia, por exemplo, o terminal",
+          "A pasta é movida para a Lixeira e o VS Code abre uma pasta vazia",
+          "O VS Code fecha e só reabre se você confiar na pasta",
+          "Nada muda, a confiança só vale para extensões de terceiros"
         ],
         "correta": 0,
         "explicacao": "Modo Restrito é a proteção para pastas de origem desconhecida. Para pastas suas e do curso, confie; para downloads de estranhos, não."
@@ -298,10 +298,10 @@
       {
         "pergunta": "Qual afirmação sobre a extensão Claude Code para VS Code é verdadeira?",
         "opcoes": [
-          "É de terceiros e não é recomendada",
-          "Funciona no plano gratuito do claude.ai",
-          "Precisa do Claude Code de terminal para abrir o painel",
-          "É oficial da Anthropic (ID anthropic.claude-code), exige plano pago ou conta do Console e compartilha o login com o Claude Code de terminal"
+          "É de terceiros, não é recomendada e exige configurar uma chave de API à mão no VS Code",
+          "Funciona no plano gratuito do claude.ai, com limite menor de mensagens, e usa o login do navegador",
+          "Precisa do Claude Code de terminal instalado antes para abrir o painel, pois não traz cópia própria",
+          "É oficial (anthropic.claude-code), exige plano pago ou Console e divide o login com o terminal"
         ],
         "correta": 3,
         "explicacao": "A documentação oficial recomenda a extensão, que traz a própria cópia do Claude Code e divide o login com a CLI. O plano gratuito não inclui Claude Code."
@@ -309,10 +309,10 @@
       {
         "pergunta": "Ao escolher o interpretador, aparecem 'Python 3.14' e 'Python 3.1x (base) ~\\anaconda3'. Qual escolher para o curso agora?",
         "opcoes": [
-          "O base do Anaconda, sempre",
+          "O base do Anaconda, porque já vem com pandas e numpy",
           "O Python 3.14, mantendo o Anaconda para as disciplinas",
-          "Nenhum; o VS Code escolhe sozinho",
-          "Os dois ao mesmo tempo"
+          "Nenhum; o VS Code escolhe o melhor sozinho sem perguntar",
+          "Os dois ao mesmo tempo, em janelas separadas do VS Code"
         ],
         "correta": 1,
         "explicacao": "O curso padroniza o Python 3.14 instalado no 0.3. O ambiente base do Anaconda continua lá e pode ser usado nas disciplinas, sem conflito."
@@ -323,9 +323,9 @@
         "pergunta": "Qual comando instala o Claude Code no PowerShell, segundo a documentação oficial?",
         "opcoes": [
           "irm https://claude.ai/install.ps1 | iex",
-          "npm install claude",
-          "winget install claude",
-          "pip install claude-code"
+          "npm install -g @anthropic/claude-code-cli",
+          "winget install Anthropic.ClaudeCodeCLI",
+          "irm https://claude.ai/claude-code.ps1 | iex"
         ],
         "correta": 0,
         "explicacao": "irm baixa o script oficial e iex o executa. Existe também winget install Anthropic.ClaudeCode (o ID não é só 'claude'), mas essa instalação não se atualiza sozinha."
@@ -333,10 +333,10 @@
       {
         "pergunta": "Gustavo tem só o plano gratuito do claude.ai. O que acontece ao tentar usar o Claude Code?",
         "opcoes": [
-          "Funciona com limites menores",
-          "Funciona só no VS Code",
-          "Funciona por 7 dias",
-          "Não funciona: o Claude Code exige plano pago (Pro em diante) ou conta do Console"
+          "Funciona, mas com limites de uso menores que os dos planos pagos",
+          "Funciona só pela extensão do VS Code, e não pelo terminal do Windows",
+          "Funciona por 7 dias de teste e depois pede um plano pago",
+          "Não funciona: o Claude Code exige plano pago ou conta do Console"
         ],
         "correta": 3,
         "explicacao": "O plano gratuito não inclui Claude Code. A alternativa à assinatura é uma conta do Console, que cobra por token."
@@ -347,7 +347,7 @@
           "US$ 4,00",
           "US$ 0,04",
           "US$ 0,40",
-          "US$ 1,20"
+          "US$ 12,00"
         ],
         "correta": 2,
         "explicacao": "0,15 × 2 = 0,30 de entrada e 0,01 × 10 = 0,10 de saída: total US$ 0,40. A resposta US$ 4,00 erra a divisão por um milhão por um fator de 10."
@@ -355,10 +355,10 @@
       {
         "pergunta": "Por que o curso usa o Claude Code pelo plano e não pela API?",
         "opcoes": [
-          "Porque a API é mais lenta",
-          "Porque uma sessão reenvia o contexto a cada troca e, por token, poucas tardes de trabalho estourariam o teto de US$ 20/mês",
-          "Porque a API não tem o Claude Code",
-          "Porque o plano tem modelos melhores"
+          "Porque a API responde mais devagar e o curso depende de respostas rápidas nas aulas",
+          "Porque, por token, poucas tardes de sessão reenviando o contexto estourariam US$ 20/mês",
+          "Porque a API não tem acesso ao Claude Code nem a nenhum modelo da família Sonnet",
+          "Porque o plano dá acesso a modelos melhores e mais novos do que os disponíveis na API"
         ],
         "correta": 1,
         "explicacao": "30 trocas de 150.000 tokens são 4,5 milhões de tokens: US$ 9 só de entrada no Sonnet 5.5. No plano, isso consome cota, sem custo extra."
@@ -377,10 +377,10 @@
       {
         "pergunta": "No modo manual (⏸ manual mode on), o que o Claude Code faz sem pedir licença?",
         "opcoes": [
-          "Edita qualquer arquivo",
+          "Edita qualquer arquivo da pasta de trabalho",
           "Lê arquivos da pasta de trabalho",
-          "Roda qualquer comando",
-          "Acessa a internet"
+          "Roda qualquer comando do terminal sem avisar",
+          "Acessa a internet por conta própria"
         ],
         "correta": 1,
         "explicacao": "No modo manual, leitura dentro da pasta é livre; editar, rodar comandos e acessar a rede pedem permissão. É o modo recomendado para aprender."
@@ -399,10 +399,10 @@
       {
         "pergunta": "O Claude Code pergunta se deve usar uma chave ANTHROPIC_API_KEY encontrada no computador. O que o curso recomenda responder?",
         "opcoes": [
-          "Sim, sempre",
-          "Sim, mas só no modo manual",
-          "Não, para continuar usando o plano e não ser cobrado por token no Console",
-          "Tanto faz"
+          "Sim, sempre, porque a chave dá limites maiores que o plano",
+          "Sim, mas só no modo manual, para o custo ficar controlado",
+          "Não, para seguir no plano sem ser cobrado por token no Console",
+          "Tanto faz, porque o custo por token é igual ao do plano"
         ],
         "correta": 2,
         "explicacao": "Aceitar a chave faz o Claude Code cobrar por token na conta do Console. A chave de API é para os scripts Python do módulo 6, com custo medido."
@@ -412,10 +412,10 @@
       {
         "pergunta": "Por que .\\verificar-ambiente.ps1 dá erro de 'execução de scripts foi desabilitada' num Windows novo?",
         "opcoes": [
-          "O script tem vírus",
-          "Falta instalar o PowerShell 7",
-          "A política de execução padrão nos computadores pessoais é Restricted, que não roda nenhum script",
-          "O arquivo está no OneDrive"
+          "O Windows Defender detectou um vírus no script e bloqueou a execução",
+          "Falta instalar o PowerShell 7, que é o único que roda scripts .ps1",
+          "Restricted, a política padrão dos computadores pessoais, não roda scripts",
+          "O arquivo está no OneDrive, que bloqueia scripts baixados da internet"
         ],
         "correta": 2,
         "explicacao": "Restricted é o padrão nos Windows de uso pessoal e bloqueia todos os .ps1, inclusive os seus. Nada indica problema no arquivo."
@@ -423,10 +423,10 @@
       {
         "pergunta": "O que faz 'powershell -ExecutionPolicy Bypass -File .\\verificar-ambiente.ps1'?",
         "opcoes": [
-          "Abre um PowerShell novo, só para esse script, sem bloqueio de scripts; ao terminar, a exceção some",
-          "Muda a política do Windows para sempre",
-          "Roda o script como administrador",
-          "Desinstala a política Restricted"
+          "Abre um PowerShell novo, sem bloqueio só para esse script; depois a exceção some",
+          "Muda a política do Windows para sempre, para todos os usuários do computador",
+          "Roda o script como administrador, com permissão para alterar o sistema",
+          "Desinstala a política Restricted e a troca pela política Unrestricted"
         ],
         "correta": 0,
         "explicacao": "A opção vale apenas para o processo aberto. Nada fica gravado; a mudança permanente da política é assunto do 1.6."
@@ -434,10 +434,10 @@
       {
         "pergunta": "O script usa try { } catch { } em volta da execução de cada ferramenta. Para quê?",
         "opcoes": [
-          "Para deixar o script mais rápido",
-          "Para instalar o que falta",
-          "Para pedir senha",
-          "Para que um erro numa ferramenta não interrompa a verificação das outras"
+          "Para deixar o script mais rápido, pulando as ferramentas já verificadas",
+          "Para instalar sozinha cada ferramenta que não for encontrada",
+          "Para pedir a senha de administrador antes de cada ferramenta",
+          "Para um erro numa ferramenta não interromper a verificação das outras"
         ],
         "correta": 3,
         "explicacao": "Sem o catch, um erro poderia parar o script no meio. Com ele, o script anota o problema e segue para o próximo item."
@@ -445,10 +445,10 @@
       {
         "pergunta": "A extensão do Claude Code exige VS Code 1.94 ou mais novo. O seu é 1.107.0. Está atendido?",
         "opcoes": [
-          "Não, porque 1,107 < 1,94",
-          "Sim, porque versões se comparam parte por parte e 107 > 94",
-          "Não dá para saber",
-          "Só se a terceira parte for maior que 0"
+          "Não, porque 1,107 é menor que 1,94 como número decimal",
+          "Sim: as partes se comparam uma a uma, e 107 > 94",
+          "Não dá para saber sem abrir as configurações do VS Code",
+          "Só se a terceira parte for maior que 0, como em 1.107.1"
         ],
         "correta": 1,
         "explicacao": "Versões não são números decimais. A primeira parte empata (1 = 1) e a segunda decide: 107 > 94."
@@ -457,9 +457,9 @@
         "pergunta": "O script terminou com 'Resumo: 6 de 7 ferramentas OK.' Qual o valor de $LASTEXITCODE logo depois?",
         "opcoes": [
           "1",
-          "0",
-          "6",
-          "7"
+          "0, porque o script rodou até o fim sem travar",
+          "6, o número de ferramentas que passaram",
+          "7, o total de ferramentas verificadas"
         ],
         "correta": 0,
         "explicacao": "O script termina com exit 1 sempre que falta algo e exit 0 só quando todas passam. 6 de 7 é uma falha parcial, logo 1."
@@ -467,10 +467,10 @@
       {
         "pergunta": "npm -v mostra erro dizendo que npm.ps1 não pode ser carregado. O que isso indica?",
         "opcoes": [
-          "O Node.js não está instalado",
-          "O npm só funciona no CMD para sempre",
-          "É preciso reinstalar o Windows",
-          "O npm está instalado, mas o PowerShell escolheu o atalho .ps1, bloqueado pela política; npm.cmd -v funciona"
+          "O Node.js não está instalado, então o npm precisa ser baixado do site oficial",
+          "O npm só funciona no CMD, e no PowerShell só depois de reinstalar o Node.js",
+          "É preciso reinstalar o Windows para restaurar os arquivos do npm corrompidos",
+          "O npm está instalado, mas o PowerShell pegou o atalho .ps1, bloqueado; npm.cmd -v funciona"
         ],
         "correta": 3,
         "explicacao": "O erro é da política de execução, não da falta do npm. O script do curso procura só programas (CommandType Application), por isso usa npm.cmd e não esbarra no bloqueio."
@@ -478,10 +478,10 @@
       {
         "pergunta": "Por que o script verificar-ambiente.ps1 não tem acentos nas mensagens?",
         "opcoes": [
-          "Por estilo",
-          "Porque o PowerShell não aceita português",
-          "Porque o PowerShell 5.1 lê .ps1 sem BOM com uma codificação antiga e mostraria letras estranhas",
-          "Porque acentos deixam o script lento"
+          "Por estilo do autor, já que o PowerShell 5.1 e o 7 exibem acentos igual",
+          "Porque o PowerShell não aceita scripts escritos com texto em português",
+          "O PowerShell 5.1 lê .ps1 sem BOM em codificação antiga e mostraria letras estranhas",
+          "Porque cada acento deixa o script mais lento e dobra o tempo de execução"
         ],
         "correta": 2,
         "explicacao": "Sem acentos, o mesmo arquivo funciona igual no 5.1 e no 7. A alternativa seria salvar em UTF-8 com BOM, mas ASCII puro é o mais robusto."

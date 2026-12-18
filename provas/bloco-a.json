@@ -13,7 +13,7 @@
         "`Downloads\\ipca.csv`",
         "`.\\Downloads\\ipca.csv`",
         "`..\\..\\Downloads\\ipca.csv`",
-        "`~\\ipca.csv`"
+        "`~\\cursos\\Downloads\\ipca.csv`"
       ]
     },
     {
@@ -21,10 +21,10 @@
       "capitulo": "0.2",
       "pergunta": "O prompt mostra `C:\\Users\\gusta>` (sem `PS` na frente). O que isso indica?",
       "opcoes": [
-        "Que você está no CMD, e comandos como `irm` não vão funcionar",
-        "Que você está no PowerShell 7",
-        "Que o terminal está como administrador",
-        "Que a pasta atual é a raiz do disco"
+        "Que você está no CMD, e `irm` não vai funcionar",
+        "Que você está no PowerShell 7, sem o prefixo",
+        "Que o terminal está aberto como administrador",
+        "Que a pasta atual é a raiz do disco, sem nenhuma subpasta"
       ]
     },
     {
@@ -32,10 +32,10 @@
       "capitulo": "0.3",
       "pergunta": "Você instalou o Git com o winget, mas no mesmo terminal `git --version` diz que o termo não é reconhecido. Qual é a causa mais provável?",
       "opcoes": [
-        "A instalação falhou e é preciso reinstalar",
-        "O Git só funciona no Git Bash",
-        "Falta rodar como administrador",
-        "O terminal leu o PATH quando abriu e não sabe da pasta nova; basta abrir um terminal novo"
+        "A instalação falhou em silêncio e é preciso reinstalar o Git do site oficial",
+        "O Git só funciona no Git Bash, e o winget não o instala no PowerShell",
+        "Falta rodar o comando como administrador, porque o Git altera o sistema",
+        "O terminal leu o PATH ao abrir e não sabe da pasta nova; basta abrir outro"
       ]
     },
     {
@@ -43,10 +43,10 @@
       "capitulo": "0.3",
       "pergunta": "No seu computador, antes de instalar o Python, `python --version` não imprimia nada. Por quê?",
       "opcoes": [
-        "O Anaconda estava quebrado",
-        "O `python` encontrado no PATH era o atalho da Microsoft Store em `WindowsApps`, que não é um Python de verdade",
-        "A política de execução bloqueou o Python",
-        "O PowerShell não mostra versões de programas"
+        "O Anaconda estava quebrado e o `python` dele não imprimia a versão no PowerShell",
+        "O `python` do PATH era o atalho da Microsoft Store em `WindowsApps`, que não é um Python",
+        "A política de execução bloqueou o `python.exe` por falta de assinatura digital",
+        "O PowerShell não mostra versões de programas externos, só a dos próprios cmdlets"
       ]
     },
     {
@@ -65,10 +65,10 @@
       "capitulo": "1.1",
       "pergunta": "No comando `Get-ChildItem -Path .\\dados -Recurse`, o que é `-Recurse`?",
       "opcoes": [
-        "Um argumento obrigatório",
-        "O nome de um alias",
-        "Um caminho relativo",
-        "Um parâmetro de troca (switch): liga a busca dentro das subpastas"
+        "Um argumento obrigatório, que recebe o nome da subpasta a buscar",
+        "O nome de um alias do `Get-ChildItem` para buscas em subpastas",
+        "Um caminho relativo que aponta para as subpastas de `dados`",
+        "Um switch: parâmetro sem valor que liga a busca nas subpastas"
       ]
     },
     {
@@ -76,9 +76,9 @@
       "capitulo": "1.3",
       "pergunta": "O que acontece com uma pasta apagada por `Remove-Item .\\rascunhos -Recurse`?",
       "opcoes": [
-        "Some sem passar pela Lixeira, e não há Ctrl+Z",
-        "Vai para a Lixeira",
-        "Fica oculta até reiniciar",
+        "Some sem passar pela Lixeira; não há Ctrl+Z",
+        "Vai para a Lixeira, de onde dá para restaurar",
+        "Fica oculta até reiniciar o computador",
         "O PowerShell guarda uma cópia em `$HOME`"
       ]
     },
@@ -87,10 +87,10 @@
       "capitulo": "1.4",
       "pergunta": "Qual comando mostra só as linhas que contêm `Copom` no arquivo `atas.txt`?",
       "opcoes": [
-        "`Get-Content atas.txt -Head Copom`",
+        "`Get-Content -Path atas.txt -Head Copom`",
         "`Select-String -Path atas.txt -Pattern Copom`",
-        "`Measure-Object atas.txt Copom`",
-        "`cat Copom atas.txt`"
+        "`Measure-Object -Path atas.txt -Pattern Copom -Line`",
+        "`Get-ChildItem atas.txt -Filter Copom`"
       ]
     },
     {
@@ -98,10 +98,10 @@
       "capitulo": "1.5",
       "pergunta": "Seu PATH tem 8 pastas. A pasta do Python 3.14 está na posição 6 e a do atalho da Store na posição 7. Ao digitar `python`, qual roda?",
       "opcoes": [
-        "O atalho da Store, porque vem depois e sobrescreve",
-        "Os dois, um depois do outro",
-        "Nenhum: o Windows pergunta qual usar",
-        "O Python 3.14, porque o Windows usa o primeiro que encontrar na ordem da lista"
+        "O atalho da Store, porque vem depois na lista e sobrescreve o anterior",
+        "Os dois, em sequência, na ordem em que aparecem no PATH, e vale o último",
+        "Nenhum: como há dois programas com o mesmo nome, o Windows pergunta qual usar",
+        "O Python 3.14, porque o Windows usa o primeiro que encontra na ordem"
       ]
     },
     {
@@ -120,10 +120,10 @@
       "capitulo": "1.8",
       "pergunta": "No Windows PowerShell 5.1, `git add . && git commit -m \"x\"` dá erro. Por quê?",
       "opcoes": [
-        "O operador `&&` só existe a partir do PowerShell 7; no 5.1 use `;` ou rode um comando por vez",
-        "O Git não aceita dois comandos",
-        "Faltou abrir o terminal como administrador",
-        "As aspas precisam ser simples"
+        "O `&&` só existe a partir do PowerShell 7; no 5.1 use `;` ou rode um por vez",
+        "O Git não aceita dois comandos na mesma linha, seja qual for o terminal usado",
+        "Faltou abrir o terminal como administrador, porque o commit grava na pasta .git",
+        "As aspas duplas precisam ser trocadas por simples, porque o `&&` as confunde"
       ]
     },
     {
@@ -131,10 +131,10 @@
       "capitulo": "2.1",
       "pergunta": "Em qual ordem um arquivo alterado passa pelas três áreas do Git até virar parte do histórico?",
       "opcoes": [
-        "Repositório → staging → pasta de trabalho",
-        "Pasta de trabalho → staging (`git add`) → repositório (`git commit`)",
-        "Staging → pasta de trabalho → GitHub",
-        "Pasta de trabalho → GitHub → repositório"
+        "Repositório (`commit`) → staging (`add`) → pasta de trabalho",
+        "Pasta de trabalho → staging (`add`) → repositório (`commit`)",
+        "Staging (`add`) → pasta de trabalho → GitHub (`push`)",
+        "Pasta de trabalho → GitHub (`push`) → repositório local (`commit`)"
       ]
     },
     {
@@ -142,10 +142,10 @@
       "capitulo": "2.5",
       "pergunta": "Você criou o repositório no GitHub marcando \"Add README\" e o `git push` da sua pasta local foi recusado. Qual é a causa?",
       "opcoes": [
-        "O GitHub não aceita pastas com mais de 100 arquivos",
-        "Faltou `git init`",
-        "O remoto já tem um commit (o README) que a sua pasta local não tem: os históricos divergiram",
-        "O nome da branch precisa ser `master`"
+        "O GitHub não aceita o primeiro push de uma pasta com mais de 100 arquivos de uma vez",
+        "Faltou `git init` na pasta local, que por isso ainda não é um repositório Git",
+        "O remoto tem um commit (o README) que sua pasta não tem: os históricos divergiram",
+        "O nome da branch local precisa ser `master` para o push funcionar com o README"
       ]
     },
     {
@@ -164,10 +164,10 @@
       "capitulo": "2.10",
       "pergunta": "Você já fez `push` de um commit com erro para a `main`. Qual comando desfaz o efeito sem reescrever o histórico compartilhado?",
       "opcoes": [
-        "`git revert <hash>`, que cria um commit novo que desfaz o anterior",
-        "`git reset --hard HEAD~1` e `git push --force`",
-        "`git commit --amend`",
-        "`git restore .`"
+        "`git revert <hash>`, que cria um commit que desfaz o anterior",
+        "`git reset --hard HEAD~1` seguido de `git push --force`",
+        "`git commit --amend` e depois `git push`, sem forçar",
+        "`git restore .` para voltar a pasta ao estado do commit"
       ]
     }
   ]

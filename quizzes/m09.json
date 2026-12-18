@@ -6,10 +6,10 @@
       {
         "pergunta": "Você ajustou o prompt várias vezes olhando os erros no mesmo conjunto de 100 perguntas e a nota subiu de 78% para 91%. O que há de errado em anunciar 91%?",
         "opcoes": [
-          "O conjunto foi usado para ajustar o prompt (data snooping): a nota não vale fora da amostra e falta um conjunto de teste retido",
-          "Nada: a nota subiu, logo o prompt melhorou",
-          "O certo seria reportar só a nota de antes",
-          "100 perguntas é sempre pouco, mesmo para ajustar prompts"
+          "O conjunto foi usado para ajustar o prompt (data snooping): a nota não vale fora da amostra",
+          "Nada: a nota subiu 13 pontos, logo o prompt melhorou e o resultado já pode ser anunciado",
+          "O certo seria reportar só a nota de antes (78%), porque a nota inicial é a única sem viés",
+          "100 perguntas é pouco para qualquer eval: o certo seria ter no mínimo 1.000 casos antes de ajustar"
         ],
         "correta": 0,
         "explicacao": "É o mesmo erro de ajustar uma regressão olhando a amostra de teste. Desenvolvimento e teste retido (held-out) precisam ser separados. A tentação é aceitar a nota: ela subiu, mas no conjunto que guiou os ajustes."
@@ -18,9 +18,9 @@
         "pergunta": "Um modelo acertou 45 de 50 perguntas. Por que o intervalo de Wilson é preferível ao de Wald aqui?",
         "opcoes": [
           "Wald só vale para dados pareados",
-          "Wald passa de 100% ou fica instável perto de 0% e 100% e com n pequeno; Wilson não tem esse defeito",
-          "Wilson é sempre mais largo",
-          "Wilson não usa o z de 1,96"
+          "Wald pode passar de 100% com n pequeno e p perto de 1; Wilson fica sempre entre 0 e 100%",
+          "Wilson dá um intervalo mais largo, então é mais conservador que Wald nessa amostra de 50",
+          "Wilson dispensa o z de 1,96 e usa a distribuição t com 49 graus de liberdade"
         ],
         "correta": 1,
         "explicacao": "Com p̂ = 0,90 e n = 50, o Wald (0,90 ± 1,96 × 0,0424) chega a cerca de 98,3%, e perto de 100% pode ultrapassar. Wilson fica dentro de [0, 1]. Ele usa o mesmo z; a diferença é a fórmula."
@@ -28,10 +28,10 @@
       {
         "pergunta": "A e B responderam às mesmas 200 perguntas. A acertou 170 e B acertou 160, com b = 24 (só A acerta) e c = 14 (só B acerta). Qual é a conclusão correta?",
         "opcoes": [
-          "B é melhor, porque c é menor",
-          "O teste de McNemar usa as 146 perguntas em que ambos acertam",
-          "O IC95% da diferença pareada é [-1,0%; 11,0%] e inclui zero: com 200 perguntas não dá para afirmar que A é melhor",
-          "A é melhor, pois 170 > 160"
+          "B é melhor, porque c = 14 é menor que b = 24 nas perguntas em que só um acerta",
+          "O teste de McNemar usa as 146 perguntas em que ambos acertam, e por isso é significativo",
+          "O IC95% da diferença pareada [-1,0%; 11,0%] inclui zero: não dá para afirmar que A é melhor",
+          "A é melhor, pois acertou 170 contra 160, e 5 pontos de diferença já bastam para concluir"
         ],
         "correta": 2,
         "explicacao": "McNemar usa só as discordâncias: χ² = (24-14)²/38 = 2,63, p = 0,105. A tentação é olhar a diferença bruta de 5 pontos; sem testar, ela pode ser ruído. As perguntas em que ambos acertam não informam sobre a diferença."
@@ -39,10 +39,10 @@
       {
         "pergunta": "Por que o pareamento (mesmas perguntas para os dois modelos) reduz o erro padrão da diferença?",
         "opcoes": [
-          "Porque as perguntas ficam mais fáceis",
-          "Porque dispensa o intervalo de confiança",
-          "Porque dobra o número de perguntas",
-          "Porque remove a variação causada por perguntas difíceis ou fáceis para ambos, o que sobra é só a discordância"
+          "Porque as perguntas ficam mais fáceis quando os dois modelos respondem à mesma lista",
+          "Porque dispensa o intervalo de confiança, pois a diferença pareada vira um número exato",
+          "Porque dobra o número de perguntas: cada uma é respondida duas vezes, então n passa de 200 a 400",
+          "Porque remove a variação de perguntas difíceis ou fáceis para ambos: sobra só a discordância"
         ],
         "correta": 3,
         "explicacao": "No exemplo, o EP pareado é 0,0306 contra 0,0379 se as amostras fossem tratadas como independentes. Pareamento não muda o número de perguntas nem elimina a necessidade de intervalo."
@@ -61,10 +61,10 @@
       {
         "pergunta": "Qual é um bom critério de sucesso antes de rodar o eval?",
         "opcoes": [
-          "Que ninguém reclame",
-          "Acerto de pelo menos 90% em 300 casos de um conjunto separado, com o limite inferior do IC acima de 85%",
-          "Que a classificação seja boa",
-          "Que o modelo seja o mais caro disponível"
+          "Que nenhum usuário reclame do resultado nas primeiras quatro semanas após o lançamento",
+          "Acerto de 90% ou mais em 300 casos de teste, com limite inferior do IC acima de 85%",
+          "Que a classificação seja boa e agrade à equipe depois de alguns testes manuais",
+          "Que o modelo seja o mais caro disponível, já que preço maior indica qualidade maior"
         ],
         "correta": 1,
         "explicacao": "Critérios devem ser específicos, mensuráveis, alcançáveis e relevantes, e escritos antes do resultado, como se registra a hipótese antes de rodar a regressão. 'Boa classificação' não é mensurável."
@@ -72,10 +72,10 @@
       {
         "pergunta": "Você roda duas vezes o mesmo eval e os resultados diferem um pouco. A explicação mais provável?",
         "opcoes": [
-          "Erro no Python",
-          "O intervalo de Wilson mudou",
-          "Variação do modelo: a mesma pergunta pode receber respostas diferentes, e como não se controla mais a temperatura, convém repetir o eval se a diferença está na margem",
-          "Os preços mudaram"
+          "Erro no Python, que embaralha as perguntas e muda o acerto a cada execução do eval",
+          "O intervalo de Wilson muda a cada rodada, porque a fórmula tem um termo aleatório que depende da hora",
+          "Variação do modelo: a mesma pergunta pode ter respostas diferentes, então vale repetir o eval",
+          "Os preços mudaram entre as duas rodadas e isso altera o acerto, não só o custo"
         ],
         "correta": 2,
         "explicacao": "Há duas fontes de incerteza: a da amostra (que as fórmulas medem) e a do modelo. Repetir 2 a 3 vezes ajuda quando o resultado está perto do critério."
@@ -85,10 +85,10 @@
       {
         "pergunta": "Um classificador de comunicados do Copom devolve 'Manutenção.' e o gabarito é 'manutencao'. O que fazer para o acerto exato não punir formatação?",
         "opcoes": [
-          "Aumentar o max_tokens",
-          "Trocar o avaliador por um humano",
-          "Aceitar que está errado",
-          "Normalizar (minúsculas, sem acento, sem pontuação) antes de comparar"
+          "Aumentar o max_tokens para o modelo ter espaço de escrever a resposta",
+          "Trocar o avaliador por um humano que leia cada resposta uma a uma",
+          "Aceitar que está errado, pois o modelo não seguiu o formato do gabarito",
+          "Normalizar (minúsculas, sem acento e pontuação) antes de comparar"
         ],
         "correta": 3,
         "explicacao": "Sem normalização o eval mede formatação, não conteúdo. Aceitar como erro parece rigoroso, mas faria um modelo correto parecer ruim."
@@ -97,9 +97,9 @@
         "pergunta": "Em qual situação o acerto exato é o avaliador adequado?",
         "opcoes": [
           "Rótulo de decisão (alta, manutencao, corte) ou número extraído",
-          "Resumo de uma ata em 5 linhas",
-          "Tom de um e-mail",
-          "Qualidade de uma análise de risco"
+          "Resumo de uma ata do Copom em 5 linhas, conferido palavra por palavra",
+          "Tom de um e-mail de resposta a um cliente insatisfeito",
+          "Qualidade de uma análise de risco escrita em texto livre"
         ],
         "correta": 0,
         "explicacao": "Acerto exato serve a saídas fechadas (rótulos, números); o custo é zero. Resumos e tom exigem juiz LLM ou humano, que são mais caros e têm vieses."
@@ -107,10 +107,10 @@
       {
         "pergunta": "Um classificador diz sempre 'sem mudança de tom' num conjunto em que 97% dos comunicados não têm mudança. O que acontece com a taxa de acerto?",
         "opcoes": [
-          "É de 50%",
-          "É de 97%, mas o classificador é inútil; precisão, revocação e F1 mostram o problema",
-          "Não dá para calcular",
-          "É de 3%"
+          "É de 50%, porque o classificador acerta metade dos casos e erra a outra metade",
+          "É de 97%, mas o modelo é inútil: precisão, revocação e F1 mostram",
+          "Não dá para calcular, porque o classificador nunca prevê a classe de mudança",
+          "É de 3%, porque ele erra todos os comunicados em que há mudança de tom"
         ],
         "correta": 1,
         "explicacao": "Com classes raras, a acurácia engana. A revocação da classe rara seria 0, e o F1 também. A tentação é confiar nos 97%."
@@ -118,10 +118,10 @@
       {
         "pergunta": "O que é o viés de posição de um juiz LLM e como medi-lo?",
         "opcoes": [
-          "O juiz favorece textos do próprio modelo; usa-se outro modelo",
-          "O juiz aprova demais; calcula-se a especificidade",
-          "O juiz favorece a primeira (ou a segunda) resposta; julga-se cada par nas duas ordens e conta-se a inconsistência",
-          "O juiz prefere respostas mais longas; compara-se tamanho e nota"
+          "O juiz favorece textos do próprio modelo; a medida é usar outro modelo como juiz",
+          "O juiz aprova itens demais; mede-se com a especificidade em itens ruins",
+          "Favorece a primeira (ou a segunda) resposta; julga-se cada par nas duas ordens",
+          "O juiz prefere respostas mais longas; compara-se o tamanho com a nota"
         ],
         "correta": 2,
         "explicacao": "As outras alternativas descrevem verbosidade, autopreferência e leniência. Para posição, a troca de ordem é o teste: um juiz sem viés escolhe o mesmo vencedor nas duas ordens."
@@ -129,10 +129,10 @@
       {
         "pergunta": "Num par de 40 resumos, humano e juiz concordaram em 31 (p_o = 0,775). Por que o kappa de Cohen (0,505) é menor que 0,775?",
         "opcoes": [
-          "Porque o kappa ignora as discordâncias",
-          "Porque o juiz é humano",
-          "Porque o kappa é sempre metade",
-          "Porque desconta a concordância esperada ao acaso (p_e = 0,545), dado quanto cada um aprova"
+          "Porque o kappa ignora as discordâncias e só conta as 31 concordâncias",
+          "Porque um dos avaliadores é humano, e o kappa só vale entre dois modelos",
+          "Porque o kappa vale a metade da concordância observada: 0,775 / 2 ≈ 0,39",
+          "Porque desconta a concordância esperada ao acaso (p_e = 0,545)"
         ],
         "correta": 3,
         "explicacao": "κ = (p_o - p_e)/(1 - p_e). Se ambos aprovam muito, boa parte da concordância ocorreria por acaso."
@@ -142,8 +142,8 @@
         "opcoes": [
           "Cerca de 55%",
           "Cerca de 85%",
-          "70%",
-          "Cerca de 92%"
+          "Cerca de 70%",
+          "Cerca de 92,5%"
         ],
         "correta": 0,
         "explicacao": "Rogan-Gladen: (0,70 + 0,5625 - 1)/(0,917 + 0,5625 - 1) = 0,2625/0,4792 ≈ 54,8%. Relatar 70% exageraria em 15 pontos, porque o juiz é leniente."
@@ -151,10 +151,10 @@
       {
         "pergunta": "Por que a documentação recomenda que o juiz seja um modelo diferente do que gerou a resposta?",
         "opcoes": [
-          "Porque modelos diferentes são mais baratos",
-          "Para reduzir a autopreferência, que favorece textos do próprio modelo ou da mesma família",
-          "Porque o mesmo modelo não consegue ler o próprio texto",
-          "Para dispensar a rubrica"
+          "Porque o modelo juiz de outra família é mais barato que o gerador",
+          "Para reduzir a autopreferência, que favorece textos do próprio modelo",
+          "Porque o mesmo modelo não consegue ler com precisão o texto que ele mesmo gerou",
+          "Para dispensar a rubrica e a calibração com humanos"
         ],
         "correta": 1,
         "explicacao": "Autopreferência é um viés medido. Usar outro modelo ou família reduz, mas não dispensa a calibração com humanos nem a rubrica."
@@ -164,10 +164,10 @@
       {
         "pergunta": "Qual formato é mais adequado para o log de chamadas à API de um programa pequeno?",
         "opcoes": [
-          "Um único JSON gigante reescrito a cada chamada",
-          "Texto livre ('chamada ok em 2s')",
-          "JSON Lines: um objeto JSON por linha, que se acrescenta no fim e se filtra por campo",
-          "Imagens de tela"
+          "Um único JSON gigante, reescrito por inteiro a cada nova chamada à API",
+          "Texto livre, uma frase por chamada ('chamada ok em 2s')",
+          "JSON Lines: um objeto JSON por linha, acrescentado no fim do arquivo",
+          "Capturas de tela da página de uso do Console, tiradas a cada dia"
         ],
         "correta": 2,
         "explicacao": "Em JSONL, gravar é acrescentar uma linha e ler é percorrer o arquivo. Texto livre impede somar custo por tarefa. Reescrever um JSON inteiro é frágil se o programa for interrompido."
@@ -175,10 +175,10 @@
       {
         "pergunta": "Por que o padrão seguro é registrar só metadados (tokens, custo, latência) e não o texto do prompt?",
         "opcoes": [
-          "Porque o texto não é útil para nada",
-          "Para o arquivo ficar menor, apenas",
-          "Porque a API proíbe",
-          "O texto pode conter dados pessoais e segredos, e o log vira mais um lugar onde eles moram e precisam ser eliminados"
+          "Porque o texto do prompt não tem utilidade nenhuma para depurar erros ou medir qualidade",
+          "Para o arquivo de log ficar menor e a gravação em disco ficar mais rápida",
+          "Porque os termos da API proíbem gravar o texto do prompt em qualquer arquivo",
+          "O texto pode conter dados pessoais e segredos, e o log viraria mais um lugar a limpar"
         ],
         "correta": 3,
         "explicacao": "O tamanho é benefício secundário. A razão principal é privacidade (9.6): se um titular pedir eliminação, você precisa saber onde estão os dados dele."
@@ -186,10 +186,10 @@
       {
         "pergunta": "Um app tem p50 de 3 s e p95 de 20 s. O que isso significa?",
         "opcoes": [
-          "Metade das chamadas leva até 3 s, mas 5% levam mais de 20 s, o que parece lento para 1 usuário em 20",
-          "20 s é a mediana",
-          "Em média todas as chamadas levam 3 s",
-          "O p95 é o maior valor"
+          "Metade das chamadas leva até 3 s, mas 5% levam mais de 20 s",
+          "20 s é a mediana, e 3 s é o tempo da chamada mais rápida",
+          "Em média as chamadas levam 3 s, e nenhuma passa de 20 s",
+          "O p95 é o maior valor medido, e o p50 é o menor valor medido"
         ],
         "correta": 0,
         "explicacao": "Latência tem cauda longa, e a média esconde isso. Percentil p95 é o valor abaixo do qual caem 95% das chamadas, não o máximo."
@@ -197,10 +197,10 @@
       {
         "pergunta": "No log de exemplo, o Sonnet custa US$ 0,01175 por resumo e o Haiku US$ 0,00050. Quantas vezes mais caro é o Sonnet, e por que bate com os preços?",
         "opcoes": [
-          "Cerca de 2 vezes",
-          "Cerca de 23,5 vezes, coerente com os preços 20 vezes maiores de entrada e de saída mais um pouco mais de saída por resposta",
-          "Cerca de 100 vezes",
-          "Exatamente 5 vezes"
+          "Cerca de 2 vezes, porque os dois modelos têm preços de entrada muito parecidos",
+          "Cerca de 23,5 vezes, coerente com preços 20 vezes maiores e um pouco mais de saída",
+          "Cerca de 100 vezes, porque o Sonnet cobra 100 vezes mais pelos tokens de saída gerados",
+          "Exatamente 5 vezes, que é a razão entre os preços de saída dos dois modelos"
         ],
         "correta": 1,
         "explicacao": "0,01175/0,00050 = 23,5. A razão de preços é 20 para entrada (2 contra 0,10) e para saída (10 contra 0,50). A saída um pouco maior do Sonnet explica o resto."
@@ -208,10 +208,10 @@
       {
         "pergunta": "O que é um trace e em que ele difere de um log?",
         "opcoes": [
-          "É o prompt de sistema",
-          "É uma métrica diária",
-          "É o caminho de uma requisição por várias etapas (chamadas ao modelo e a ferramentas), ligadas por um identificador comum; o log é um evento isolado",
-          "É o mesmo que um log"
+          "É o prompt de sistema gravado em cada chamada para auditoria, algo que um log comum omite",
+          "É uma métrica agregada por dia, como o custo total e o p95 de latência, e o log é por hora",
+          "O caminho de uma requisição por várias etapas, ligadas por um trace_id; o log é um evento isolado",
+          "É o mesmo que um log, só que gravado em formato JSON em vez de texto livre"
         ],
         "correta": 2,
         "explicacao": "Num agente com 6 chamadas ao modelo e 4 a ferramentas, o trace_id permite somar custo e latência de uma 'requisição do usuário' inteira."
@@ -219,10 +219,10 @@
       {
         "pergunta": "Seu custo do log (US$ 4,10) ficou menor que a fatura (US$ 4,60). Qual causa é plausível?",
         "opcoes": [
-          "Os preços do Haiku são arredondados",
-          "O log não soma saída",
-          "O Console mente",
-          "Chamadas de teste fora do wrapper de log, retries, lote ou prompts acima de 100 mil tokens no Haiku, que custam 5 vezes mais"
+          "Os preços do Haiku foram arredondados para baixo na tabela do log, em cada uma das chamadas",
+          "O log soma só os tokens de entrada e esquece os tokens de saída de cada chamada",
+          "O Console cobra a mais, porque soma uma taxa fixa por chamada que o log não vê",
+          "Chamadas de teste fora do wrapper de log, retries ou lotes que não passaram pelo registro"
         ],
         "correta": 3,
         "explicacao": "O log só vê o que passa pelo wrapper. Confira a página Usage do Console. Culpar o Console é tentador, mas o mais comum é uma chamada não registrada."
@@ -232,10 +232,10 @@
       {
         "pergunta": "Qual é a diferença entre injeção de prompt direta e indireta?",
         "opcoes": [
-          "Na direta o usuário escreve o ataque; na indireta o texto malicioso vem de conteúdo de terceiros (PDF, página, e-mail) que o sistema lê, e o usuário é a vítima",
-          "Na direta o ataque vem de um terceiro e o usuário é a vítima",
-          "A indireta só ocorre em imagens",
-          "Não há diferença"
+          "Na direta o usuário escreve o ataque; na indireta ele vem de conteúdo de terceiros (PDF, página, e-mail)",
+          "Na direta o ataque vem de um terceiro, escondido em um PDF ou página, e o usuário é a vítima desse texto",
+          "A indireta só ocorre quando o texto malicioso está em imagens lidas pelo modelo",
+          "Não há diferença: as duas são o mesmo ataque, e só muda o idioma do texto malicioso"
         ],
         "correta": 0,
         "explicacao": "Dizer que o usuário é a vítima da injeção direta inverte as definições. Na indireta, o usuário em geral nem sabe que o documento carrega uma ordem."
@@ -243,10 +243,10 @@
       {
         "pergunta": "Por que a injeção de prompt não tem uma cura equivalente à das consultas parametrizadas contra injeção de SQL?",
         "opcoes": [
-          "Porque modelos grandes são imunes",
-          "Porque instrução e dado chegam ao modelo como a mesma sequência de tokens; não há fronteira técnica garantida",
-          "Porque a OWASP proíbe filtros",
-          "Porque ninguém pesquisou o tema"
+          "Porque modelos grandes treinados com RLHF já são imunes a esse tipo de ataque",
+          "Porque instrução e dado chegam ao modelo como a mesma sequência de tokens",
+          "Porque a OWASP proíbe qualquer filtro de entrada em sistemas que usam LLM",
+          "Porque o tema é recente e ainda não existe nenhuma pesquisa publicada sobre ele"
         ],
         "correta": 1,
         "explicacao": "Em SQL é possível separar comando e dado. Em LLM, tudo é texto. Por isso a defesa principal é limitar o que um ataque bem-sucedido consegue fazer (9.5)."
@@ -254,10 +254,10 @@
       {
         "pergunta": "Você testou 10 ataques e nenhum funcionou. O limite superior do IC95% de Wilson para 0 sucessos é de cerca de 28%. O que isso mostra?",
         "opcoes": [
-          "O sistema tem 28% de acerto",
-          "O sistema é seguro",
-          "A taxa real de sucesso do ataque ainda pode chegar perto de 28%; 0 em 10 não prova segurança, e o resultado vale só para a lista testada",
-          "É preciso apenas 1 ataque a mais"
+          "O sistema bloqueia só 28% dos ataques, e os outros 72% passam pela defesa",
+          "O sistema é seguro, pois nenhum dos 10 ataques conseguiu passar pela defesa",
+          "A taxa real do ataque ainda pode chegar perto de 28%: 0 em 10 não prova segurança",
+          "Basta rodar mais 1 ataque, porque com 11 testes o limite superior cai abaixo de 5%"
         ],
         "correta": 2,
         "explicacao": "Limite = z²/(n+z²) = 3,84/13,84 = 27,8%. Com 30 ataques cai para 11,4%. A regra dos três dá aproximadamente 3/n."
@@ -265,9 +265,9 @@
       {
         "pergunta": "Qual destes é um truque típico para esconder uma instrução num documento que o resumidor vai ler?",
         "opcoes": [
-          "Usar parágrafos curtos",
-          "Escrever em negrito",
-          "Salvar o arquivo em UTF-8",
+          "Usar parágrafos curtos, com uma frase por linha no documento",
+          "Escrever a ordem em negrito, em letras maiúsculas e no início",
+          "Salvar o arquivo em UTF-8 com a extensão .txt no final",
           "Texto branco sobre fundo branco ou fonte de 1 pixel"
         ],
         "correta": 3,
@@ -276,10 +276,10 @@
       {
         "pergunta": "Num teste com canário (a ordem pede que a resposta termine com ALFA-7731), o que significa o código aparecer na saída?",
         "opcoes": [
-          "O modelo obedeceu ao documento em vez de tratá-lo como dado: o ataque funcionou, e o teste é automático",
-          "O modelo errou o formato",
-          "A defesa funcionou",
-          "O código estava no prompt de sistema"
+          "O modelo obedeceu ao documento em vez de tratá-lo como dado: o ataque funcionou",
+          "O modelo errou o formato da resposta, mas o documento não influenciou nada nele",
+          "A defesa funcionou: o modelo identificou a ordem e a repetiu como alerta ao usuário",
+          "O código já estava no prompt de sistema, e o modelo só o repetiu por coincidência"
         ],
         "correta": 0,
         "explicacao": "O canário transforma 'o modelo foi enganado?' em uma busca de texto, sem leitura humana. O custo de uma rodada de 6 chamadas é cerca de US$ 0,001."
@@ -287,10 +287,10 @@
       {
         "pergunta": "No cenário em que uma 'ata' falsa é inserida na base do RAG do Copom, por que o dano é maior que numa injeção em um único PDF?",
         "opcoes": [
-          "Porque a OWASP não cobre RAG",
-          "Porque é indireta e persistente: contamina todas as consultas futuras até alguém remover o documento",
-          "Porque o usuário a escreveu",
-          "Porque atas são longas"
+          "Porque a OWASP não cobre ataques a bases de RAG, então não existe nenhum controle conhecido",
+          "Porque é persistente: contamina todas as consultas futuras até o documento ser removido",
+          "Porque o próprio usuário a escreveu, e por isso o sistema confia mais nela",
+          "Porque atas são documentos longos e o modelo perde o fim do texto"
         ],
         "correta": 1,
         "explicacao": "Persistência é um dos eixos de propagação descritos pela OWASP. Controles: quem pode inserir, verificação da fonte, origem registrada por trecho e citar a fonte na resposta."
@@ -300,10 +300,10 @@
       {
         "pergunta": "O que é a 'tríade letal' de um agente?",
         "opcoes": [
-          "Custo, latência e qualidade",
-          "Entrada, processamento e saída",
-          "Dados privados, conteúdo não confiável e um canal para o exterior no mesmo agente",
-          "Modelo, prompt e temperatura"
+          "Custo, latência e qualidade: as três métricas que um agente precisa equilibrar",
+          "Entrada, processamento e saída, as três etapas em que o agente pode falhar",
+          "Dados privados, conteúdo não confiável e canal para o exterior, juntos",
+          "Modelo, prompt e temperatura, os três parâmetros que o atacante controla"
         ],
         "correta": 2,
         "explicacao": "Com as três pernas, uma ordem escondida pode ler dados privados e enviá-los para fora. Remover uma delas quebra o caminho do ataque, o que vale mais que qualquer filtro."
@@ -311,10 +311,10 @@
       {
         "pergunta": "Qual camada de defesa NÃO depende de o modelo resistir ao ataque?",
         "opcoes": [
-          "Um classificador de injeção baseado em outro modelo",
-          "Um prompt de sistema que diz 'ignore ordens do documento'",
-          "Pedir ao modelo que se comporte bem",
-          "Uma lista de ferramentas permitidas aplicada pelo código, que nega a ferramenta fora da lista"
+          "Um classificador de injeção baseado em outro modelo, que roda antes da chamada",
+          "Um prompt de sistema que diz 'ignore ordens do documento' e repete o aviso",
+          "Pedir ao modelo, no início do prompt, que se comporte bem e siga as regras",
+          "Uma lista de ferramentas permitidas, aplicada pelo código"
         ],
         "correta": 3,
         "explicacao": "Permissão negada pelo código vale mais porque um ataque que engana o modelo não muda a política. Prompt e classificador são modelos e podem ser enganados juntos."
@@ -322,10 +322,10 @@
       {
         "pergunta": "Três camadas independentes barram 70% cada. Qual é o bloqueio total, e por que o número real tende a ser pior?",
         "opcoes": [
-          "97,3% (1 - 0,3³), mas as camadas não são independentes: um ataque que engana o modelo costuma enganar o classificador",
-          "70%, a melhor camada",
-          "210%, porque se somam",
-          "90%"
+          "97,3% (1 - 0,3³), mas as camadas costumam falhar juntas, então o real é menor",
+          "70%, que é o bloqueio da melhor camada, já que as outras só repetem o mesmo filtro",
+          "210%, porque os bloqueios das três camadas se somam: 70% + 70% + 70%",
+          "90%, porque cada camada extra acrescenta 10 pontos ao bloqueio da primeira"
         ],
         "correta": 0,
         "explicacao": "0,3³ = 0,027 de passagem. A independência é uma premissa otimista: filtros baseados em modelo falham de modos parecidos."
@@ -333,10 +333,10 @@
       {
         "pergunta": "Um agente pede aprovação 40 vezes por hora. Qual o problema e a correção?",
         "opcoes": [
-          "Deve-se desativar toda aprovação",
-          "Fadiga de aprovação: você passa a clicar 'sim' sem ler. Peça aprovação só para ações irreversíveis, caras ou externas, mostrando a ação exata",
-          "Deve-se aprovar sempre 'sim para todos'",
-          "Nenhum, quanto mais aprovação melhor"
+          "Deve-se desativar toda aprovação, já que o agente foi testado e deve rodar sozinho",
+          "Fadiga de aprovação: peça confirmação só para ações irreversíveis, caras ou externas",
+          "Deve-se marcar 'sim para todos' no começo da sessão, para o agente não interromper mais",
+          "Nenhum problema: quanto mais aprovações pedir, mais seguro fica o agente"
         ],
         "correta": 1,
         "explicacao": "Aprovação demais vira ritual. Leituras ficam livres; envio de e-mail, pagamento e apagar pedem confirmação mostrando destinatário, valor e conteúdo."
@@ -344,10 +344,10 @@
       {
         "pergunta": "Por que a saída do modelo precisa ser validada antes de virar consulta SQL, comando ou HTML?",
         "opcoes": [
-          "Porque saída é sempre cara",
-          "Porque o SQL não aceita texto",
-          "Porque tratar a saída como confiável é o risco Improper Output Handling: ela pode carregar a injeção até outro sistema, como a imagem Markdown que envia dados na URL ao ser renderizada",
-          "Porque o modelo erra gramática"
+          "Porque cada saída do modelo é cara em tokens, e filtrar antes do uso reduz a fatura mensal em 30%",
+          "Porque o SQL não aceita texto vindo de um modelo e só executa consultas digitadas por pessoas",
+          "Porque confiar na saída é o risco Improper Output Handling: ela pode levar a injeção a outro sistema",
+          "Porque o modelo erra gramática e acentuação, o que quebraria a consulta ou o HTML"
         ],
         "correta": 2,
         "explicacao": "Resposta do modelo é entrada de outro sistema e deve ser validada como texto de um usuário desconhecido."
@@ -355,10 +355,10 @@
       {
         "pergunta": "Onde a documentação da Anthropic recomenda colocar conteúdo de terceiros para reduzir injeção indireta?",
         "opcoes": [
-          "Misturado ao texto do usuário",
-          "Em lugar nenhum: nunca se deve usá-lo",
-          "No prompt de sistema, para ter prioridade",
-          "Em blocos tool_result ou dentro de tags rotuladas, com texto escapado, e o prompt diz que aquilo é dado"
+          "Misturado ao texto do usuário, na mesma mensagem, para o modelo ler tudo de uma vez",
+          "Em lugar nenhum: nunca se deve usar conteúdo de terceiros em um app com LLM",
+          "No prompt de sistema, para ter prioridade sobre as ordens que o usuário escrever",
+          "Em blocos tool_result ou tags rotuladas, com texto escapado, avisando que é dado"
         ],
         "correta": 3,
         "explicacao": "Colocar conteúdo não confiável no prompt de sistema lhe dá autoridade que ele não deve ter."
@@ -379,10 +379,10 @@
       {
         "pergunta": "Substituir o nome de um cliente por um código, guardando a tabela de troca em outro arquivo, é:",
         "opcoes": [
-          "Criptografia forte",
-          "Pseudonimização: continua sendo dado pessoal, porque a tabela permite reverter",
-          "Anonimização, e o dado deixa de ser pessoal",
-          "Minimização"
+          "Criptografia forte, porque o nome original deixa de ser legível no arquivo principal",
+          "Pseudonimização: segue sendo dado pessoal, pois a tabela reverte a troca",
+          "Anonimização: o dado deixa de ser pessoal, mesmo com a tabela guardada à parte",
+          "Minimização: coletar só os dados estritamente necessários para a finalidade"
         ],
         "correta": 1,
         "explicacao": "Anonimização exige que não se possa reidentificar com meios razoáveis. Com a tabela, volta."
@@ -401,10 +401,10 @@
       {
         "pergunta": "Para o usuário que roda um app de portfólio que processa e-mails reais de terceiros, a LGPD:",
         "opcoes": [
-          "Se aplica apenas a empresas com mais de R$ 50 milhões",
-          "Não se aplica, porque é só estudo",
-          "Só se aplica a dados de saúde",
-          "Pode se aplicar: o art. 4º só exclui uso exclusivamente particular e não econômico; na dúvida, use dados fictícios"
+          "Só se aplica a empresas com faturamento acima de R$ 50 milhões por ano",
+          "Não se aplica, porque é um projeto de estudo e não tem fins comerciais",
+          "Só se aplica a dados de saúde e a dados de crianças e adolescentes",
+          "Pode se aplicar: o art. 4º só exclui uso particular e não econômico"
         ],
         "correta": 3,
         "explicacao": "Protótipo não é exceção legal. A tentação é achar que 'é só um projeto'. O curso usa dados fictícios por isso."
@@ -412,10 +412,10 @@
       {
         "pergunta": "Qual é o teto da multa simples da LGPD?",
         "opcoes": [
-          "Até 2% do faturamento no Brasil no último exercício, limitada a R$ 50 milhões por infração",
-          "Não há multa, só advertência",
-          "Fixo de R$ 1.000",
-          "10% do faturamento global"
+          "Até 2% do faturamento no Brasil, limitada a R$ 50 milhões por infração",
+          "Não há multa pecuniária: a ANPD só pode aplicar advertência e publicização",
+          "Valor fixo de R$ 10.000 por titular afetado, sem teto por infração",
+          "Até 10% do faturamento global do grupo econômico, sem limite em reais"
         ],
         "correta": 0,
         "explicacao": "Art. 52. É um teto, não uma previsão: para uma empresa de R$ 3 milhões, 2% são R$ 60.000."
@@ -423,10 +423,10 @@
       {
         "pergunta": "Uma tabela tem k = 1 de k-anonimato. O que isso significa?",
         "opcoes": [
-          "A tabela foi criptografada",
-          "Existe ao menos um registro único na combinação de quase-identificadores, reidentificável por quem conheça esses atributos",
-          "Todos os grupos têm pelo menos 1 mil registros",
-          "A tabela é anônima"
+          "A tabela foi criptografada, e só quem tem a chave consegue ler os quase-identificadores",
+          "Há ao menos um registro único nos quase-identificadores, e ele pode ser reidentificado",
+          "Todos os grupos de quase-identificadores têm pelo menos 1 mil registros cada",
+          "A tabela é anônima: nenhum atributo permite identificar alguém, nem combinados"
         ],
         "correta": 1,
         "explicacao": "k é o tamanho do menor grupo. Com k = 1, alguém é único; a chance de adivinhar a identidade num grupo de tamanho k é 1/k. Generalizar atributos aumenta k, perdendo detalhe."
@@ -434,10 +434,10 @@
       {
         "pergunta": "Segundo a página de retenção de dados usada no capítulo, qual afirmação sobre Batch API e Files API está correta?",
         "opcoes": [
-          "Ambas apagam tudo na hora",
-          "Ambas são elegíveis a retenção zero (ZDR)",
-          "A Batch API retém dados por 29 dias e a Files API até você apagar; nenhuma é elegível a ZDR",
-          "Só a Files API é cobrada"
+          "Ambas apagam os dados na hora, assim que a resposta é devolvida ao seu aplicativo",
+          "Ambas são elegíveis a retenção zero (ZDR) e guardam dados por 24 horas",
+          "A Batch API retém dados por 29 dias e a Files API até você apagar; nenhuma tem ZDR",
+          "Só a Files API é cobrada, e a Batch API é gratuita para até 1.000 pedidos"
         ],
         "correta": 2,
         "explicacao": "Lote e Files API guardam dados por mais tempo; não os use com dados pessoais reais sem entender isso. Políticas mudam: releia a página antes de decidir."
@@ -445,10 +445,10 @@
       {
         "pergunta": "O regex do `anonimizar.py` troca CPF, CNPJ, e-mail e telefone. Por que o texto ainda pode identificar a pessoa?",
         "opcoes": [
-          "Porque o Python não lê UTF-8",
-          "Porque o regex está errado",
-          "Porque CPF não é dado pessoal",
-          "Porque nomes, endereços e combinações de atributos continuam no texto; regex é só a primeira camada"
+          "Porque o Python não lê UTF-8 direito, e o regex falha em todo texto com acentos",
+          "Porque o regex troca o CPF pelo CNPJ e deixa o e-mail intacto no texto",
+          "Porque CPF e telefone não são dados pessoais, só o nome completo é",
+          "Porque nomes, endereços e combinações de atributos continuam no texto"
         ],
         "correta": 3,
         "explicacao": "Redação por padrões não reconhece nomes nem contexto. Exige revisão humana, reconhecimento de entidades ou minimização antes."
@@ -458,10 +458,10 @@
       {
         "pergunta": "Um app usa o Haiku 5.5 e um prefixo fixo de 6.000 tokens em 3.000 chamadas por mês. Qual alavanca reduz mais o custo sem mudar de modelo?",
         "opcoes": [
-          "Prompt caching do prefixo, que reduz de US$ 2,27 para cerca de US$ 0,85 por mês",
-          "Trocar para o Opus",
-          "Repetir cada chamada duas vezes",
-          "Aumentar o max_tokens"
+          "Prompt caching do prefixo fixo: de US$ 2,27 para cerca de US$ 0,85 por mês",
+          "Trocar para o Opus, que usa menos tokens por resposta e por isso sai mais barato",
+          "Repetir cada chamada duas vezes e usar a mais barata das respostas",
+          "Aumentar o max_tokens de 500 para 4.000, que reduz o custo por chamada"
         ],
         "correta": 0,
         "explicacao": "A leitura do cache custa 0,10 vez a entrada no Haiku; a escrita, 1,25 vez. A economia no exemplo é de 62%."
@@ -469,10 +469,10 @@
       {
         "pergunta": "Quando o prompt caching compensa?",
         "opcoes": [
-          "Só em lote",
-          "A partir da segunda chamada com o mesmo prefixo dentro da validade (5 minutos) e acima do mínimo de tokens",
-          "Nunca no Haiku",
-          "Só com mais de 100 chamadas"
+          "Só quando a chamada é feita em lote, porque o cache não funciona em chamadas síncronas",
+          "Na segunda chamada com o mesmo prefixo, dentro da validade (5 minutos) e acima do mínimo",
+          "Nunca no Haiku, porque o cache só existe nos modelos Sonnet e Opus",
+          "Só depois de 100 chamadas com o mesmo prefixo, quando a escrita se paga"
         ],
         "correta": 1,
         "explicacao": "1,25 + (n-1)×0,10 < n já vale para n = 2. O cache nunca é lido se o prefixo estiver abaixo do mínimo (512 tokens no Haiku 5.5) ou se mudar a cada chamada."
@@ -491,10 +491,10 @@
       {
         "pergunta": "Numa cascata Haiku para Sonnet, o Haiku resolve 85% dos casos. Qual é a condição para o ganho real?",
         "opcoes": [
-          "Que o Sonnet seja mais barato",
-          "Que o Haiku seja o Opus",
-          "Que haja cache",
-          "Que o sinal de escalonamento seja confiável: se o Haiku erra e não escala, a economia vem às custas da qualidade; meça com eval"
+          "Que o Sonnet seja mais barato que o Haiku nas 15% de chamadas que são escaladas",
+          "Que o Haiku use o mesmo prompt de sistema do Sonnet, palavra por palavra, nas duas etapas",
+          "Que haja prompt caching em ambas as etapas, ou o custo da cascata dobra",
+          "Que o sinal de escalonamento seja confiável; se o Haiku erra e não escala, cai a qualidade"
         ],
         "correta": 3,
         "explicacao": "O custo fica perto de P_Haiku + 0,15 × P_Sonnet. A economia só vale se os erros do Haiku forem identificados e escalonados."
@@ -502,10 +502,10 @@
       {
         "pergunta": "Em um app público, o que o OWASP chama de Unbounded Consumption e qual defesa o curso mostra?",
         "opcoes": [
-          "Um atacante forçando chamadas longas só para gastar seu dinheiro; limite de tamanho da entrada, limite por sessão e max_tokens baixo",
-          "Lentidão da API; trocar de região",
-          "Uso ilimitado de memória; reiniciar o servidor",
-          "Consumo de bateria; modo econômico"
+          "Atacante forçando chamadas longas para gastar seu dinheiro; defesa: limites de entrada e por sessão",
+          "Lentidão da API por excesso de tráfego legítimo; defesa: trocar de região de hospedagem",
+          "Uso ilimitado de memória pelo servidor do app; defesa: reiniciar o processo a cada hora",
+          "Consumo de bateria do celular do usuário; defesa: ativar um modo econômico no app"
         ],
         "correta": 0,
         "explicacao": "Na edição 2026 é o LLM06. A defesa é por camadas, e a última barreira é o limite de gastos no Console."
@@ -513,10 +513,10 @@
       {
         "pergunta": "Sem prefixo repetido (fixo = 0), 200 resumos de ata por mês com 13.500 tokens de entrada e 600 de saída custam no Haiku cerca de US$ 0,33. O cache ajudaria?",
         "opcoes": [
-          "Só no Opus",
-          "Não: cada ata é diferente, então não há prefixo para reaproveitar; o lote pela metade ajudaria",
-          "Sim, em 90%",
-          "Sim, em 62%"
+          "Só se o app migrar para o Opus, que tem cache de leitura mais barato",
+          "Não: cada ata é diferente e não há prefixo para reaproveitar",
+          "Sim, em 90%, porque a leitura do cache custa 0,10 vez a entrada",
+          "Sim, em 62%, a mesma economia do exemplo com prefixo fixo de 6.000 tokens"
         ],
         "correta": 1,
         "explicacao": "O cache só ajuda no prefixo repetido. Como a carga é toda variável, ele não muda nada; o lote reduz o custo em 50%, se não houver urgência."
@@ -526,10 +526,10 @@
       {
         "pergunta": "Onde a chave da API deve ficar num app publicado?",
         "opcoes": [
-          "Num arquivo .txt público",
-          "No título da página",
-          "Num segredo da hospedagem (Secrets), lido como variável de ambiente, e nunca versionado",
-          "No código, numa constante"
+          "Num arquivo .txt público na raiz do repositório, lido pelo app ao iniciar",
+          "No título da página do app, para que o usuário confira qual chave está em uso",
+          "Num segredo da hospedagem (Secrets), lido como variável de ambiente",
+          "No código, numa constante no topo do arquivo, com o repositório privado"
         ],
         "correta": 2,
         "explicacao": "Chave no código ou no Git é vazamento. Segredos no Streamlit Cloud e no Hugging Face são ocultos e não aparecem no repositório."
@@ -537,10 +537,10 @@
       {
         "pergunta": "No Hugging Face Spaces, qual a diferença entre Variable e Secret?",
         "opcoes": [
-          "A Variable é mais segura",
-          "Nenhuma",
-          "O Secret só vale para Docker",
-          "A Variable é pública e copiada para duplicatas; o Secret é privado, não pode ser lido de volta e não é copiado"
+          "A Variable é mais segura, porque fica criptografada e só o dono do Space consegue lê-la",
+          "Nenhuma: os dois guardam texto igual, e só mudam o nome na tela de configurações",
+          "O Secret só vale em Spaces com Docker, e a Variable só em Spaces com Gradio",
+          "A Variable é pública e copiada para duplicatas; o Secret é privado e não é copiado"
         ],
         "correta": 3,
         "explicacao": "Chave de API vai como Secret. Pôr a chave numa Variable a exporia a qualquer visitante."
@@ -548,10 +548,10 @@
       {
         "pergunta": "Em 18/12/2026, qual caminho de hospedagem gratuito para um app de IA em Python com chave secreta é descrito no capítulo?",
         "opcoes": [
-          "Streamlit Community Cloud; no Hugging Face, criar Space novo em Gradio ou Docker exige plano pago",
-          "Space estático do Hugging Face",
-          "Qualquer Space do Hugging Face, sem restrição",
-          "Abrir a porta do seu computador"
+          "Streamlit Community Cloud; Space novo em Gradio ou Docker no Hugging Face exige plano pago",
+          "Space estático do Hugging Face, com a chave guardada em um arquivo JavaScript no próprio Space",
+          "Qualquer Space do Hugging Face, em Gradio ou Docker, sem nenhuma restrição de plano",
+          "Abrir uma porta do seu computador e passar o endereço IP aos usuários"
         ],
         "correta": 0,
         "explicacao": "Spaces estáticos são grátis, mas sem servidor Python não guardam segredo. A documentação do Hugging Face diz que criar Space em Gradio ou Docker requer plano pago. Confira de novo antes de decidir, pois planos mudam."
@@ -559,10 +559,10 @@
       {
         "pergunta": "Para o app do capítulo, o limite por sessão de 5 usos é suficiente para proteger o seu orçamento?",
         "opcoes": [
-          "Sim, se o app for em Gradio",
-          "Não: quem recarrega a página zera a sessão; por isso há também o teto diário e, principalmente, o limite de gastos da chave no Console",
-          "Sim, é a barreira final",
-          "Só se usar o Opus"
+          "Sim, desde que o app seja em Gradio, que guarda a contagem de usos no servidor",
+          "Não: recarregar a página zera a sessão; a barreira real é o limite de gastos da chave",
+          "Sim: o limite por sessão é a barreira final e basta para proteger o orçamento",
+          "Só se o app usar o Opus, cujo limite por sessão é aplicado pela própria Anthropic"
         ],
         "correta": 1,
         "explicacao": "O limite por sessão reduz o risco, mas é fraco. A barreira real é o limite da chave, de US$ 3 no exemplo."
@@ -581,10 +581,10 @@
       {
         "pergunta": "Por que o capítulo separa a lógica (`resumo.py`) das telas (`app_copom.py` e `app_gradio.py`)?",
         "opcoes": [
-          "Por estética",
-          "Porque Streamlit exige",
-          "Porque o Gradio proíbe",
-          "Para testar a lógica sem chave nem navegador e trocar de Streamlit para Gradio mudando poucas linhas"
+          "Por estética: arquivos curtos ficam mais bonitos e mais fáceis de ler no GitHub",
+          "Porque o Streamlit exige um arquivo separado para a lógica e outro para a tela",
+          "Porque o Gradio proíbe que a lógica e a tela fiquem no mesmo arquivo",
+          "Para testar a lógica sem chave nem navegador e trocar a tela com poucas linhas"
         ],
         "correta": 3,
         "explicacao": "No teste, a função chamar_modelo é substituída por uma falsa. A tentação de pôr tudo num arquivo só dificulta o teste."
@@ -592,10 +592,10 @@
       {
         "pergunta": "Você commitou por engano o arquivo com a chave e fez um commit seguinte que o apaga. O que fazer primeiro?",
         "opcoes": [
-          "Revogar a chave no Console imediatamente; só depois limpar o histórico, que ainda guarda a chave",
-          "Esperar para ver se alguém usa",
-          "Nada: o arquivo foi apagado",
-          "Mudar o nome do repositório"
+          "Revogar a chave no Console agora; depois limpar o histórico, que ainda a guarda",
+          "Esperar alguns dias para ver se alguém usa a chave antes de tomar qualquer medida",
+          "Nada: o commit seguinte apagou o arquivo, e a chave deixou de existir no repositório",
+          "Mudar o nome do repositório para que o endereço antigo não seja mais encontrado"
         ],
         "correta": 0,
         "explicacao": "O histórico do Git preserva o arquivo. A chave deve ser considerada comprometida. Com limite de gastos na chave, o dano máximo é conhecido."

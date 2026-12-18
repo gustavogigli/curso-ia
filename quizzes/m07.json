@@ -6,10 +6,10 @@
       {
         "pergunta": "O que distingue um agente de um workflow, segundo o artigo \"Building effective agents\"?",
         "opcoes": [
-          "O agente usa um modelo maior e o workflow usa um menor",
-          "O workflow não chama modelos de linguagem",
-          "O agente sempre usa mais de dez ferramentas",
-          "Quem controla o fluxo: no workflow é o código, no agente é o modelo"
+          "O agente usa um modelo maior e o workflow usa um modelo menor e mais barato",
+          "O workflow não chama modelos de linguagem, só regras escritas em código",
+          "O agente usa mais de dez ferramentas e o workflow, no máximo três",
+          "No workflow o código controla o fluxo; no agente, o modelo"
         ],
         "correta": 3,
         "explicacao": "A diferença é de controle: no workflow os passos são decididos no código; no agente o modelo decide os passos e o uso das ferramentas. Ambos chamam modelos, e o tamanho do modelo ou o número de ferramentas não define nada."
@@ -19,7 +19,7 @@
         "opcoes": [
           "O próprio modelo, dentro da API",
           "O servidor da Anthropic, sempre",
-          "O sistema operacional, automaticamente",
+          "O sistema operacional, de forma automática",
           "O seu código, depois que o modelo pede"
         ],
         "correta": 3,
@@ -39,10 +39,10 @@
       {
         "pergunta": "Qual destas tarefas é a melhor candidata a agente, e não a workflow?",
         "opcoes": [
-          "Traduzir 30 releases do inglês para o português",
-          "Extrair a receita de cada release de uma pasta e somar",
-          "\"Pesquise esta empresa e diga se vale a pena acompanhar\", com fontes imprevisíveis",
-          "Classificar e-mails em três categorias fixas"
+          "Traduzir 30 releases do inglês para o português, uma a uma",
+          "Extrair a receita de cada release de uma pasta e somar tudo no fim",
+          "Pesquisar uma empresa em fontes imprevisíveis e dar um parecer",
+          "Classificar e-mails em três categorias fixas, com regras já definidas"
         ],
         "correta": 2,
         "explicacao": "O agente serve quando o número e a ordem dos passos não são conhecidos de antemão. As outras três têm passos fixos e conhecidos, que um workflow executa com mais previsibilidade e custo menor."
@@ -61,9 +61,9 @@
       {
         "pergunta": "Num agente de 4 passos, a entrada de cada chamada cresce (900, 1.100, 1.250, 1.400 tokens). Qual a causa?",
         "opcoes": [
-          "Cada chamada reenvia toda a conversa anterior, incluindo resultados de ferramentas",
-          "O modelo escreve respostas cada vez maiores",
-          "O preço por token sobe a cada chamada",
+          "Cada chamada reenvia toda a conversa, com os resultados",
+          "O modelo escreve respostas cada vez maiores a cada passo da tarefa",
+          "O preço por token sobe a cada chamada seguinte do mesmo agente",
           "A API acumula tokens de chamadas anteriores sem cobrar de novo"
         ],
         "correta": 0,
@@ -72,10 +72,10 @@
       {
         "pergunta": "Qual a recomendação do artigo sobre quando usar um agente?",
         "opcoes": [
-          "Use sempre um agente, porque ele é mais flexível",
-          "Comece pelo mais simples (uma chamada), depois um workflow, e só então um agente, quando a medição justificar",
-          "Use um agente apenas com o modelo mais caro",
-          "Evite workflows, pois eles são obsoletos"
+          "Use agente em toda tarefa, pois ele é mais flexível que um workflow",
+          "Começar com uma chamada, depois um workflow e só então um agente",
+          "Use agente só com o modelo mais caro, para garantir a qualidade",
+          "Evite workflows, pois eles são obsoletos e foram trocados por agentes"
         ],
         "correta": 1,
         "explicacao": "A recomendação é subir a complexidade só quando ela melhora o resultado de forma demonstrável, porque cada passo extra custa dinheiro, tempo e previsibilidade."
@@ -84,8 +84,8 @@
         "pergunta": "Qual peça do agente cuida de \"saber o que aconteceu antes\" durante a tarefa?",
         "opcoes": [
           "As instruções do prompt de sistema apenas",
-          "Contexto e memória (o histórico enviado a cada chamada)",
-          "A condição de parada",
+          "Contexto e memória (o histórico enviado)",
+          "A condição de parada do loop",
           "O ambiente e as permissões"
         ],
         "correta": 1,
@@ -118,10 +118,10 @@
       {
         "pergunta": "Como o código deve avisar o modelo de que a ferramenta falhou?",
         "opcoes": [
-          "Levantar uma exceção e encerrar o programa",
-          "Não responder ao `tool_use` e tentar de novo",
-          "Devolver um `tool_result` com `is_error: true` e uma mensagem clara",
-          "Enviar o erro como mensagem do papel `assistant`"
+          "Levantar uma exceção e encerrar o programa com código 1",
+          "Não responder ao `tool_use` e tentar a chamada de novo",
+          "Devolver `tool_result` com `is_error: true` e mensagem clara",
+          "Enviar o erro como texto numa mensagem do papel `assistant`"
         ],
         "correta": 2,
         "explicacao": "O erro é um resultado como outro: o modelo lê a mensagem e tenta se corrigir. Deixar um `tool_use` sem `tool_result` gera erro 400 da API."
@@ -129,10 +129,10 @@
       {
         "pergunta": "O modelo pediu duas ferramentas na mesma resposta. O que o código deve enviar?",
         "opcoes": [
-          "Duas mensagens `user` separadas, uma por resultado",
-          "Uma mensagem `user` com dois blocos `tool_result`, cada um com o `tool_use_id` do seu pedido",
-          "Um único `tool_result` com os dois valores misturados",
-          "Uma mensagem `assistant` com os resultados"
+          "Duas mensagens `user` separadas, uma para cada `tool_result`",
+          "Uma mensagem `user` com dois `tool_result` ligados pelos `tool_use_id`",
+          "Um único `tool_result` com os dois valores misturados no mesmo texto",
+          "Uma mensagem `assistant` com os dois resultados, na ordem dos pedidos"
         ],
         "correta": 1,
         "explicacao": "Todos os resultados de uma rodada vão na mesma mensagem `user`, ligados pelos ids. Mensagens separadas ou ids ausentes quebram o formato exigido pela API."
@@ -140,10 +140,10 @@
       {
         "pergunta": "Para que serve `tool_choice` com `{\"type\": \"none\"}`?",
         "opcoes": [
-          "Apagar as ferramentas do histórico",
-          "Obrigar o modelo a usar a primeira ferramenta",
-          "Desligar o raciocínio do modelo",
-          "Proibir ferramentas numa chamada, por exemplo numa etapa de revisão"
+          "Apagar as definições de ferramentas do histórico da conversa",
+          "Obrigar o modelo a usar a primeira ferramenta da lista",
+          "Desligar o raciocínio estendido do modelo nessa chamada",
+          "Proibir ferramentas numa chamada, como na revisão"
         ],
         "correta": 3,
         "explicacao": "`none` impede o modelo de chamar ferramentas nesta chamada, mantendo as definições (necessárias se o histórico tem blocos `tool_use`). Obrigar uma ferramenta é `any` ou `tool`."
@@ -152,7 +152,7 @@
         "pergunta": "Cálculo: a meta da Selic passou de 12,25% para 13,25% a.a. Qual a alta relativa?",
         "opcoes": [
           "1,00%",
-          "Cerca de 8,16% (e 1,00 ponto percentual de alta absoluta)",
+          "Cerca de 8,16%",
           "Cerca de 7,55%",
           "Cerca de 12,25%"
         ],
@@ -164,7 +164,7 @@
         "opcoes": [
           "Para o modelo ser cobrado menos",
           "Porque a API só aceita respostas completas no histórico, sem texto novo",
-          "Para a conversa continuar coerente: os ids e o raciocínio precisam estar lá",
+          "Para a conversa continuar coerente, com os ids e o raciocínio",
           "Para economizar tokens de entrada"
         ],
         "correta": 2,
@@ -173,10 +173,10 @@
       {
         "pergunta": "Qual o efeito de as definições de ferramentas entrarem em toda chamada?",
         "opcoes": [
-          "Elas são cobradas só na primeira chamada",
-          "Elas não custam nada, por serem metadados",
-          "Elas somam tokens de entrada em cada chamada, daí a regra de poucas ferramentas boas",
-          "Elas só contam quando o modelo usa a ferramenta"
+          "Elas são cobradas só na primeira chamada e depois saem de graça",
+          "Elas não custam nada, por serem metadados e não texto do prompt",
+          "Somam tokens de entrada em toda chamada, daí poucas ferramentas",
+          "Elas só contam quando o modelo de fato usa a ferramenta"
         ],
         "correta": 2,
         "explicacao": "As definições vão no prompt de toda chamada e são cobradas como entrada, mesmo quando a ferramenta não é usada. Isso motiva descrições enxutas e poucas ferramentas (7.6)."
@@ -186,10 +186,10 @@
       {
         "pergunta": "Por que a calculadora do agente usa o módulo `ast` em vez de `eval()` direto?",
         "opcoes": [
-          "Porque `eval()` é mais lento",
-          "Porque `eval()` não aceita números decimais",
-          "Porque `eval()` executaria qualquer código Python que o modelo, ou um texto malicioso, escrevesse",
-          "Porque o `ast` consegue calcular raízes e logaritmos"
+          "Porque `eval()` é mais lento e gasta mais memória em cada cálculo",
+          "Porque `eval()` não aceita números decimais e dá erro em contas com parênteses",
+          "Porque `eval()` rodaria qualquer código vindo do modelo ou de um texto hostil",
+          "Porque o `ast` consegue calcular raízes, logaritmos e potências"
         ],
         "correta": 2,
         "explicacao": "`eval()` executa código arbitrário. A árvore sintática do `ast` só aceita números e operadores aritméticos. A velocidade não é o motivo, e a calculadora do capítulo nem suporta raiz ou log."
@@ -197,10 +197,10 @@
       {
         "pergunta": "Na ferramenta `ler_arquivo`, qual a função de `caminho.is_relative_to(PASTA_PERMITIDA)` depois de `.resolve()`?",
         "opcoes": [
-          "Acelerar a leitura do arquivo",
-          "Converter o arquivo para UTF-8",
-          "Impedir que o modelo saia da pasta de dados, por exemplo com `..\\..\\.env`",
-          "Garantir que o arquivo existe"
+          "Acelerar a leitura do arquivo, evitando abrir a pasta inteira",
+          "Converter o arquivo para UTF-8 antes de enviar ao modelo",
+          "Impedir que o modelo saia da pasta, como com `..\\..\\.env`",
+          "Garantir que o arquivo existe antes de tentar ler o conteúdo"
         ],
         "correta": 2,
         "explicacao": "`resolve()` elimina os `..` e o teste confirma que o resultado está dentro da pasta permitida. Não acelera nada, não converte encoding e não verifica existência."
@@ -208,7 +208,7 @@
       {
         "pergunta": "Em `rodar_agente`, o que acontece quando `resposta.stop_reason` não é `tool_use`?",
         "opcoes": [
-          "O loop faz mais uma chamada para confirmar",
+          "O loop faz mais uma chamada para confirmar a resposta",
           "O loop termina e devolve o texto da resposta",
           "O loop levanta uma exceção",
           "O loop reinicia a conversa"
@@ -222,7 +222,7 @@
           "Número decimal (float)",
           "Inteiro, em centésimos",
           "Lista de valores diários",
-          "Texto (string) com ponto decimal"
+          "Texto (string)"
         ],
         "correta": 3,
         "explicacao": "O SGS devolve o valor como texto, e o código precisa converter para número antes de calcular. Um erro comum é somar textos."
@@ -230,10 +230,10 @@
       {
         "pergunta": "Uma série diária de um ano devolveria cerca de 250 pontos. Por que o `formatar_serie` resume séries longas?",
         "opcoes": [
-          "Para não encher o contexto, e a entrada de todos os passos seguintes, com dados demais",
-          "Porque a API do Banco Central recusa mais de 40 pontos",
-          "Para que o modelo não consiga ver os valores",
-          "Porque o resumo é mais preciso que os dados"
+          "Para não encher o contexto, reenviado em todos os passos seguintes",
+          "Porque a API do Banco Central recusa mais de 40 pontos por consulta",
+          "Para que o modelo não consiga ver os valores originais da série",
+          "Porque o resumo é mais preciso que os dados completos da série"
         ],
         "correta": 0,
         "explicacao": "Todo resultado de ferramenta fica no histórico e é reenviado a cada passo, então cortar na fonte economiza tokens. O resumo perde detalhes, e a API do BC aceita períodos longos (até 10 anos em séries diárias)."
@@ -241,10 +241,10 @@
       {
         "pergunta": "O teste `teste_sem_api.py` funciona sem chave porque:",
         "opcoes": [
-          "Usa uma versão gratuita do Claude",
-          "Chama a API de um provedor local",
-          "Troca a função `criar_cliente` por um cliente falso que devolve respostas prontas",
-          "Lê as respostas de um arquivo salvo pela Anthropic"
+          "Usa uma versão gratuita do Claude, que dispensa chave de API",
+          "Chama a API de um provedor local, instalado na máquina",
+          "Troca `criar_cliente` por um cliente falso",
+          "Lê as respostas de um arquivo salvo pela Anthropic no pacote"
         ],
         "correta": 2,
         "explicacao": "O teste injeta um objeto que imita `client.messages.create`. Assim todo o loop roda localmente. Nada é chamado na rede."
@@ -263,10 +263,10 @@
       {
         "pergunta": "Por que o erro de uma ferramenta volta como texto `Erro: ...` em vez de derrubar o programa?",
         "opcoes": [
-          "Para esconder o erro do usuário",
-          "Porque exceções não existem em Python",
-          "Para economizar tokens",
-          "Para o modelo ler a mensagem e tentar de outro jeito"
+          "Para esconder o erro do usuário e deixar a tela limpa",
+          "Porque exceções não existem em Python dentro de funções",
+          "Para economizar tokens de saída em cada passo do loop",
+          "Para o modelo ler a mensagem e tentar outro caminho"
         ],
         "correta": 3,
         "explicacao": "O modelo só enxerga o que voltar como resultado. Uma mensagem clara permite a correção automática; derrubar o programa encerra a tarefa sem tentativa de recuperação."
@@ -288,9 +288,9 @@
         "pergunta": "Qual a diferença entre a paralelização por seccionamento e o orquestrador com trabalhadores?",
         "opcoes": [
           "No orquestrador as chamadas são sempre simultâneas e no seccionamento são em série",
-          "No seccionamento você define as partes no código; no orquestrador o modelo decide as subtarefas a cada entrada",
-          "O seccionamento usa um modelo e o orquestrador usa dois",
-          "Não há diferença"
+          "No seccionamento o código define as partes; no orquestrador, o modelo",
+          "O seccionamento usa um modelo e o orquestrador usa dois ou mais",
+          "Não há diferença prática: os dois nomes designam o mesmo padrão"
         ],
         "correta": 1,
         "explicacao": "Ambos podem executar partes em paralelo; o que muda é quem define as partes. No orquestrador elas dependem da entrada e não são previsíveis de antemão."
@@ -309,10 +309,10 @@
       {
         "pergunta": "Quando faz mais sentido o roteamento?",
         "opcoes": [
-          "Quando todas as entradas são do mesmo tipo",
-          "Quando você quer que o modelo escolha as ferramentas livremente",
-          "Quando a tarefa não tem categorias",
-          "Quando há categorias distintas, cada uma tratada melhor por um prompt próprio, e a classificação é confiável"
+          "Quando todas as entradas são do mesmo tipo e exigem o mesmo prompt",
+          "Quando você quer que o modelo escolha livremente quais ferramentas usar",
+          "Quando a tarefa não tem categorias definidas e todo texto é tratado igual",
+          "Quando há categorias distintas, cada uma com prompt próprio"
         ],
         "correta": 3,
         "explicacao": "O roteamento separa tipos de entrada (resultado trimestral versus fato relevante). Se não há categorias, ou a classificação erra muito, ele só adiciona uma chamada."
@@ -320,10 +320,10 @@
       {
         "pergunta": "No `avaliador`, por que o ciclo tem no máximo 2 rodadas?",
         "opcoes": [
-          "Porque a API só aceita 2 rodadas",
-          "Porque a terceira rodada sempre piora o texto",
-          "Para o texto ficar curto",
-          "Para evitar que gerador e avaliador critiquem um ao outro sem fim e a conta suba"
+          "Porque a API só aceita 2 rodadas de ida e volta por conversa",
+          "Porque a terceira rodada em diante costuma piorar o texto",
+          "Para o texto final ficar curto e caber no limite de saída",
+          "Para evitar que gerador e avaliador critiquem sem fim"
         ],
         "correta": 3,
         "explicacao": "Todo ciclo precisa de teto, como o teto de passos do agente. Nada impede mais rodadas tecnicamente, e não é regra que piorem."
@@ -342,10 +342,10 @@
       {
         "pergunta": "O orquestrador pede ao modelo uma lista JSON e tem um `except ValueError` com subtarefas padrão. Por quê?",
         "opcoes": [
-          "Porque o JSON nunca funciona com modelos de linguagem",
-          "Porque a saída do modelo pode não vir no formato pedido, e é preciso um plano B",
-          "Para aumentar o custo",
-          "Porque `json.loads` só aceita listas vazias"
+          "Porque os modelos de linguagem não sabem produzir JSON, só texto livre",
+          "Porque a saída pode vir fora do formato, e é preciso um plano B",
+          "Para deixar o fluxo mais lento e mais caro de propósito",
+          "Porque `json.loads` só aceita listas vazias ou objetos de uma chave"
         ],
         "correta": 1,
         "explicacao": "Saídas em texto livre podem falhar no parse. Um plano B mantém o fluxo vivo (e as saídas estruturadas do 6.7 reduzem o problema)."
@@ -366,10 +366,10 @@
       {
         "pergunta": "O que é ReAct?",
         "opcoes": [
-          "Um framework de interface web",
-          "Um tipo de banco de vetores",
-          "Uma técnica de treinar modelos do zero",
-          "Alternar raciocínio, ação (ferramenta) e observação num loop, como já faz o agente do 7.3"
+          "Um framework de interface web escrito em JavaScript",
+          "Um tipo de banco de vetores para busca semântica",
+          "Uma técnica de treinar modelos do zero com poucos dados",
+          "Alternar raciocínio, ação e observação num loop"
         ],
         "correta": 3,
         "explicacao": "ReAct (Reasoning and Acting) intercala pensamento, ação e observação. Com tool use nativo, esse formato é o próprio loop do agente."
@@ -377,10 +377,10 @@
       {
         "pergunta": "Quando a reflexão (autocrítica) tende a ajudar de verdade?",
         "opcoes": [
-          "Quando a crítica tem uma fonte de verdade externa, como conferir um número contra o resultado da ferramenta",
+          "Quando há uma fonte externa, como conferir um número na ferramenta",
           "Quando o modelo apenas relê a própria resposta e opina se está boa",
-          "Sempre, em qualquer tarefa",
-          "Nunca"
+          "Quando o modelo repete a revisão várias vezes, mesmo sem nova informação",
+          "Quando a resposta é longa e o modelo a revisa com mais cuidado"
         ],
         "correta": 0,
         "explicacao": "Revisar contra evidência (ferramenta, arquivo, teste) pega erros. Pedir só \"está bom?\" muitas vezes confirma o erro com mais confiança."
@@ -389,7 +389,7 @@
         "pergunta": "Uma versão custa US$ 0,00084 por execução e acerta 93%. Qual o custo por acerto?",
         "opcoes": [
           "Cerca de US$ 0,00078",
-          "US$ 0,00084",
+          "US$ 0,00084, o mesmo custo por execução",
           "Cerca de US$ 0,00090",
           "Cerca de US$ 0,0093"
         ],
@@ -401,7 +401,7 @@
         "opcoes": [
           "Cerca de 0,9 ponto percentual",
           "Cerca de 90 pontos percentuais",
-          "Zero, pois são execuções reais",
+          "Zero, pois são execuções reais e não simuladas",
           "Cerca de 9,5 pontos percentuais"
         ],
         "correta": 3,
@@ -410,10 +410,10 @@
       {
         "pergunta": "Qual risco de um plano escrito antes da execução?",
         "opcoes": [
-          "O plano proíbe o uso de ferramentas",
-          "O plano aumenta o custo da saída em 1.000%",
-          "O modelo pode insistir no plano mesmo depois de um resultado inesperado",
-          "O plano apaga a memória"
+          "O plano proíbe o uso de ferramentas durante a execução",
+          "O plano multiplica o custo de saída por 10 em qualquer tarefa",
+          "O modelo pode insistir no plano após um resultado inesperado",
+          "O plano apaga a memória do histórico ao fim de cada passo"
         ],
         "correta": 2,
         "explicacao": "Planos ajudam a não esquecer dados e a auditar, mas ficam obsoletos se o mundo muda. Peça ao modelo para reescrever o plano quando algo inesperado aparecer."
@@ -421,10 +421,10 @@
       {
         "pergunta": "Na versão `plano+revisao`, por que a chamada de revisão usa `tool_choice={\"type\": \"none\"}` e mantém `tools=`?",
         "opcoes": [
-          "O histórico contém `tool_use`, que exige as definições, mas a revisão não deve chamar ferramentas",
-          "Para o modelo não conseguir ler o histórico",
-          "Porque `none` ativa o cache",
-          "Porque a API exige `tool_choice` em toda chamada"
+          "O histórico tem `tool_use` e exige as definições; a revisão não deve chamá-las",
+          "Para o modelo não conseguir reler as etapas anteriores e revisar só o plano inicial",
+          "Porque `none` ativa o cache de prompt e reduz o custo da revisão",
+          "Porque a API exige `tool_choice` em toda chamada que tenha `tools=`"
         ],
         "correta": 0,
         "explicacao": "Sem as definições a API recusaria o histórico com blocos `tool_use`. O `none` impede novas chamadas nessa etapa."
@@ -432,10 +432,10 @@
       {
         "pergunta": "Num teste com 5 perguntas fáceis, as três versões acertam 10 de 10. Qual a melhor conclusão?",
         "opcoes": [
-          "Não há diferença mensurável nesse teste, e o plano e a revisão só custaram mais",
-          "A revisão é inútil em qualquer situação",
-          "O plano melhora tudo em 100%",
-          "O teste está errado"
+          "Não há diferença mensurável aqui, e plano e revisão só custaram mais",
+          "A revisão é inútil em qualquer situação, e o plano só atrapalha",
+          "O plano melhora tudo em 100% e a revisão melhora cerca de 50%",
+          "O teste está errado, pois versões diferentes não podem ter o mesmo resultado"
         ],
         "correta": 0,
         "explicacao": "Empate em perguntas fáceis é resultado válido. Para ver diferença, use tarefas difíceis e mais execuções. Concluir que a técnica é sempre inútil seria extrapolar."
@@ -443,7 +443,7 @@
       {
         "pergunta": "Qual das técnicas é uma forma de \"pensar mais\" sem escrever plano explícito?",
         "opcoes": [
-          "Reduzir o `max_tokens` a 10",
+          "Reduzir o `max_tokens` a 10 por chamada",
           "Aumentar o `effort` do modelo",
           "Tirar a calculadora",
           "Usar `tool_choice` forçado"
@@ -456,21 +456,21 @@
       {
         "pergunta": "Qual destas descrições de ferramenta é a melhor?",
         "opcoes": [
-          "\"Busca dados.\"",
-          "\"Ferramenta da base.\"",
-          "\"Faz consultas.\"",
-          "\"Devolve UM indicador de UMA empresa em UM trimestre, em R$ milhões. Para comparar, chame uma vez por combinação.\""
+          "\"Busca dados financeiros no banco de dados da empresa.\"",
+          "\"Ferramenta que consulta a base de dados da empresa e devolve o resultado.\"",
+          "\"Faz consultas sobre empresas e devolve os valores pedidos.\"",
+          "\"Devolve UM indicador de UMA empresa em UM trimestre, em R$ milhões.\""
         ],
         "correta": 3,
-        "explicacao": "A boa descrição diz o que devolve, a unidade e como usar. As outras não dizem nada que ajude o modelo a decidir quando e como usar."
+        "explicacao": "A boa descrição diz o que devolve e em que unidade, de forma específica. As outras não dizem nada que ajude o modelo a decidir quando e como usar."
       },
       {
         "pergunta": "Qual a vantagem de usar `enum` num parâmetro como `periodo`?",
         "opcoes": [
-          "O modelo só consegue escolher valores válidos, sem adivinhar a grafia",
-          "O parâmetro fica opcional",
-          "O parâmetro passa a ser calculado pela API",
-          "A ferramenta roda mais rápido"
+          "O modelo só escolhe entre valores válidos, sem adivinhar a grafia",
+          "O parâmetro fica opcional e passa a ter um valor padrão automático",
+          "O parâmetro passa a ser calculado pela API a cada chamada",
+          "A ferramenta roda mais rápido, porque a API pula a validação"
         ],
         "correta": 0,
         "explicacao": "Uma lista fechada elimina variações como \"T3-2026\". Não torna o parâmetro opcional (isso é o `required`) nem muda velocidade."
@@ -478,10 +478,10 @@
       {
         "pergunta": "Qual mensagem de erro ajuda mais o modelo a se corrigir?",
         "opcoes": [
-          "\"KeyError 0\"",
-          "\"Erro: o ticker 'XPTO3' não existe. Tickers válidos: MODL3, EXEM4, TESTE3.\"",
-          "\"Falha.\"",
-          "\"Erro interno 500\""
+          "\"KeyError 0 na linha 42 do arquivo ferramentas.py, na função buscar_dados\"",
+          "\"Erro: o ticker 'XPTO3' não existe. Válidos: MODL3, EXEM4, TESTE3.\"",
+          "\"Falha ao executar a ferramenta, tente novamente mais tarde.\"",
+          "\"Erro interno 500: o servidor não conseguiu processar o pedido\""
         ],
         "correta": 1,
         "explicacao": "O erro bom diz o que houve e as opções válidas. Mensagens opacas fazem o modelo adivinhar e repetir tentativas."
@@ -489,10 +489,10 @@
       {
         "pergunta": "As definições das ferramentas boas são mais longas que as ruins (cerca de 400 contra 250 tokens). Mesmo assim o conjunto bom costuma custar menos no total. Por quê?",
         "opcoes": [
-          "Porque tokens de definição são gratuitos",
-          "Porque o modelo cobra menos por ferramentas longas",
-          "Menos passos e menos tentativas erradas, e cada passo reenvia todo o histórico",
-          "Porque o conjunto bom não usa a calculadora"
+          "Porque tokens de definição são gratuitos nas chamadas repetidas",
+          "Porque o modelo cobra menos por ferramentas com descrição longa",
+          "Menos passos e menos tentativas erradas; o histórico é reenviado",
+          "Porque o conjunto bom dispensa a calculadora, a ferramenta mais cara"
         ],
         "correta": 2,
         "explicacao": "As definições custam centésimos de centavo por chamada; passos extras e resultados enormes custam bem mais. Tokens de definição não são gratuitos."
@@ -500,10 +500,10 @@
       {
         "pergunta": "Por que uma ferramenta que devolve a base inteira é um problema?",
         "opcoes": [
-          "Porque o modelo não sabe ler JSON",
-          "Ela enche o contexto e o custo cresce em todos os passos seguintes",
-          "Porque viola a licença da API",
-          "Porque o modelo se recusa a responder"
+          "Porque o modelo não sabe ler JSON de mais de 100 linhas",
+          "Ela enche o contexto, e o custo cresce a cada passo",
+          "Porque a API proíbe respostas de ferramentas acima de 1 MB",
+          "Porque o modelo se recusa a responder quando há dados demais"
         ],
         "correta": 1,
         "explicacao": "O resultado fica no histórico e é reenviado a cada passo. O ideal é devolver só o que foi pedido, resumido ou paginado."
@@ -511,10 +511,10 @@
       {
         "pergunta": "Quando devem ser separadas as ferramentas de leitura e as que escrevem (enviam e-mail, fazem ordem)?",
         "opcoes": [
-          "Sempre: as que escrevem exigem confirmação humana, limites e registro",
-          "Nunca, ferramentas únicas são mais simples",
-          "Só quando houver mais de 10 ferramentas",
-          "Só em servidores remotos"
+          "Desde o início: as que escrevem exigem confirmação, limites e registro",
+          "Nunca: ferramentas únicas são mais simples de manter e de testar",
+          "Só quando houver mais de 10 ferramentas no agente, por limite do modelo",
+          "Só em servidores remotos, porque só neles a escrita tem risco real"
         ],
         "correta": 0,
         "explicacao": "Leitura é segura de repetir; escrita tem efeito no mundo. Separar permite aplicar controles só onde é preciso (7.18)."
@@ -522,10 +522,10 @@
       {
         "pergunta": "Segundo o artigo \"Writing tools for agents\", qual o melhor ponto de partida para escolher o que criar?",
         "opcoes": [
-          "Uma ferramenta para cada endpoint",
-          "Uma única ferramenta genérica que aceita qualquer comando",
-          "Nenhuma ferramenta, só prompts",
-          "Poucas ferramentas voltadas às tarefas reais, em vez de embrulhar cada endpoint da API"
+          "Uma ferramenta para cada endpoint da API, com o mesmo nome",
+          "Uma única ferramenta genérica, que aceita qualquer comando do usuário",
+          "Nenhuma ferramenta: só prompts longos com todos os dados dentro",
+          "Poucas ferramentas voltadas às tarefas reais, e não uma por endpoint"
         ],
         "correta": 3,
         "explicacao": "O artigo recomenda ferramentas focadas em fluxos de alto impacto, consolidando passos que andam juntos. Uma ferramenta genérica demais também prejudica a escolha e a segurança."
@@ -535,10 +535,10 @@
       {
         "pergunta": "O que o modelo de linguagem guarda entre uma chamada de API e outra?",
         "opcoes": [
-          "As últimas 10 conversas",
-          "Nada: o que parece memória é o histórico que o seu código reenvia",
-          "Somente as ferramentas usadas",
-          "Um resumo automático feito pela API"
+          "As últimas 10 conversas do mesmo usuário, por sessão",
+          "Nada: a memória é o histórico que o código reenvia",
+          "Somente as ferramentas usadas, por até 24 horas",
+          "Um resumo automático feito pela API a cada chamada"
         ],
         "correta": 1,
         "explicacao": "Cada requisição é independente. Memória de curto prazo é a lista de mensagens que você envia; a de longo prazo, algo que você grava e relê."
@@ -557,10 +557,10 @@
       {
         "pergunta": "Por que a compactação corta apenas em início de turno (mensagem `user` em texto)?",
         "opcoes": [
-          "Para não separar um `tool_use` do seu `tool_result`, o que a API recusa",
-          "Porque turnos são mais curtos",
-          "Porque o resumo só aceita texto",
-          "Porque o Python não permite cortar listas"
+          "Para não separar um `tool_use` do seu `tool_result`",
+          "Porque turnos em texto são mais curtos e cabem melhor",
+          "Porque o resumo só aceita texto puro como entrada",
+          "Porque o Python não permite cortar listas no meio"
         ],
         "correta": 0,
         "explicacao": "Cada `tool_use` exige o `tool_result` na mensagem seguinte. Cortar no meio gera erro 400."
@@ -568,10 +568,10 @@
       {
         "pergunta": "Qual o principal risco de uma ferramenta `lembrar` que grava memória sem conferência?",
         "opcoes": [
-          "O arquivo ficará grande demais para o Windows",
-          "A ferramenta consome sempre 10.000 tokens",
-          "Um texto lido (página, arquivo) pode induzir o agente a gravar uma instrução maliciosa que persiste",
-          "O modelo passa a esquecer tudo"
+          "O arquivo ficará grande demais e o Windows vai travar ao abri-lo",
+          "A ferramenta consome 10.000 tokens a cada gravação feita",
+          "Um texto lido pode levar o agente a gravar uma ordem maliciosa",
+          "O modelo passa a esquecer o que foi dito antes da gravação"
         ],
         "correta": 2,
         "explicacao": "É a prompt injection persistente: a memória é reinjetada em toda sessão. A defesa simples é pedir confirmação humana antes de gravar."
@@ -579,10 +579,10 @@
       {
         "pergunta": "Qual a vantagem de guardar a memória de longo prazo num arquivo de texto?",
         "opcoes": [
-          "O modelo passa a lembrar sem precisar enviar nada",
-          "A leitura é gratuita para a API",
-          "Você pode abrir, ler, corrigir e versionar o que o agente \"sabe\"",
-          "O arquivo é criptografado automaticamente"
+          "O modelo passa a lembrar sem precisar enviar o arquivo",
+          "A leitura do arquivo não é cobrada como entrada pela API",
+          "Você pode ler, corrigir e versionar o que o agente sabe",
+          "O arquivo é criptografado automaticamente pelo sistema"
         ],
         "correta": 2,
         "explicacao": "Memória auditável é mais segura. Mas o conteúdo ainda entra no prompt e é cobrado como entrada: nada é gratuito nem automático."
@@ -612,10 +612,10 @@
       {
         "pergunta": "O que faz a ferramenta de memória da API da Anthropic (`memory_20250818`)?",
         "opcoes": [
-          "Grava as conversas nos servidores da Anthropic automaticamente",
-          "Substitui o histórico por um vetor",
-          "Desativa o limite de contexto",
-          "O modelo pede operações em arquivos de `/memories`, e o seu código as executa onde você quiser, validando os caminhos"
+          "Grava as conversas nos servidores da Anthropic e as recupera sozinha",
+          "Substitui o histórico por um vetor de embeddings guardado na API",
+          "Desativa o limite de contexto e guarda tudo na janela do modelo",
+          "O modelo pede operações em `/memories`, e o seu código as executa"
         ],
         "correta": 3,
         "explicacao": "A ferramenta é do lado do cliente: o modelo só pede (`view`, `create`, `str_replace`...). O armazenamento e a segurança dos caminhos são responsabilidade do seu código."
@@ -625,10 +625,10 @@
       {
         "pergunta": "O que é \"context rot\" (deterioração do contexto)?",
         "opcoes": [
-          "O contexto apaga sozinho depois de 5 minutos",
-          "Quanto mais tokens há na janela, pior o modelo recupera uma informação específica",
-          "A API cobra mais pelo mesmo token com o tempo",
-          "O modelo esquece o prompt de sistema"
+          "O contexto se apaga sozinho depois de 5 minutos sem nenhuma chamada",
+          "Quanto mais tokens há, pior o modelo acha um dado específico",
+          "A API cobra mais pelo mesmo token com o passar do tempo da conversa",
+          "O modelo esquece o prompt de sistema quando a janela passa de 50%"
         ],
         "correta": 1,
         "explicacao": "É o efeito de diluição: o contexto é um recurso finito com retorno decrescente. Cabe na janela não quer dizer que será bem usado."
@@ -649,8 +649,8 @@
         "opcoes": [
           "1,25 vez",
           "2 vezes",
-          "0,1 vez (um décimo)",
-          "O mesmo preço"
+          "0,1 vez a entrada",
+          "O mesmo preço da entrada normal"
         ],
         "correta": 2,
         "explicacao": "A leitura de cache custa 0,1 vez a entrada; a escrita de 5 minutos custa 1,25 vez. 1,25 é o custo de escrever, não de ler."
@@ -658,10 +658,10 @@
       {
         "pergunta": "Por que o `input_tokens` impresso no log parece pequeno com `cache=True`?",
         "opcoes": [
-          "Ele conta só os tokens depois do último ponto de cache; o resto vem em `cache_creation_input_tokens` e `cache_read_input_tokens`",
-          "Porque o cache apaga o histórico",
-          "Porque o modelo ignora o prompt",
-          "Porque o log está errado"
+          "Conta só os tokens após o último ponto de cache; o resto vem em outros campos",
+          "Porque o cache apaga o histórico e deixa só a última mensagem",
+          "Porque o modelo ignora o prompt de sistema quando o cache de prompt está ativo",
+          "Porque o log mostra só os tokens de saída, e não os de entrada"
         ],
         "correta": 0,
         "explicacao": "A entrada total é a soma das três categorias. O script soma as três para medir o contexto real."
@@ -669,10 +669,10 @@
       {
         "pergunta": "A variante `limpar` troca o conteúdo de resultados antigos por um aviso. Qual cuidado é essencial?",
         "opcoes": [
-          "Remover também o resultado mais recente",
-          "Apagar o prompt de sistema",
-          "Nunca usar a calculadora",
-          "O agente anotar o que precisa antes de o resultado ser removido"
+          "Remover também o resultado mais recente da ferramenta",
+          "Apagar o prompt de sistema e as definições de ferramentas",
+          "Desativar a calculadora, porque ela gera resultados longos",
+          "O agente anotar o que precisa antes de o resultado sumir"
         ],
         "correta": 3,
         "explicacao": "Se o dado sumir antes de o modelo registrar o que importa, ele precisa buscá-lo de novo, ou erra. Por isso o prompt manda anotar em uma linha."
@@ -681,9 +681,9 @@
         "pergunta": "Entrada total estimada: base 25.050 tokens e `buscar` 6.610. Qual a razão aproximada?",
         "opcoes": [
           "Cerca de 74%",
-          "Cerca de 2,6 vezes mais",
-          "Exatamente 50%",
-          "`buscar` usa cerca de 26% da entrada da base"
+          "Cerca de 2,6 vezes a entrada da base",
+          "Exatamente 50% da entrada da base",
+          "Cerca de 26% da entrada da base"
         ],
         "correta": 3,
         "explicacao": "6.610 / 25.050 = 0,264. A conta custa menos que isso (36%) porque o custo de saída não muda."
@@ -691,10 +691,10 @@
       {
         "pergunta": "Qual é a ideia de recuperação \"just-in-time\"?",
         "opcoes": [
-          "Carregar tudo antes de começar",
-          "Ler os arquivos em ordem alfabética",
-          "Duplicar o contexto para ter reserva",
-          "Guardar referências leves (nomes, consultas) e carregar o conteúdo só quando necessário"
+          "Carregar tudo antes de começar, para não precisar buscar depois",
+          "Ler os arquivos em ordem alfabética, um por turno do agente",
+          "Duplicar o contexto a cada passo para ter uma reserva",
+          "Guardar referências leves e carregar o conteúdo sob demanda"
         ],
         "correta": 3,
         "explicacao": "O agente mantém apontadores (arquivos, buscas) e traz dados sob demanda, em vez de pré-carregar tudo."
@@ -702,10 +702,10 @@
       {
         "pergunta": "Por que um corte que economiza 60% mas deixa a resposta errada não é uma melhoria?",
         "opcoes": [
-          "Porque custo não importa em agentes",
-          "Porque custo só importa para respostas que continuam corretas; é preciso medir o acerto junto",
-          "Porque a economia não é real",
-          "Porque o cache cobre o erro"
+          "Porque o custo não importa em agentes, só a latência de cada passo",
+          "Porque custo só vale se a resposta segue correta; meça o acerto",
+          "Porque a economia de 60% não é real, já que o cache cobra depois",
+          "Porque o cache guarda a resposta errada e a repete sem custo"
         ],
         "correta": 1,
         "explicacao": "Sem verificar o acerto, você otimiza o custo de respostas ruins. Por isso o script mostra `certo=True/False` ao lado do custo."
@@ -715,10 +715,10 @@
       {
         "pergunta": "No MCP, qual é o papel do host?",
         "opcoes": [
-          "É o programa que oferece as ferramentas",
-          "É o aplicativo de IA que coordena os clientes, por exemplo o Claude Code",
-          "É o modelo de linguagem",
-          "É o protocolo de rede"
+          "É o programa que oferece as ferramentas e os recursos ao modelo",
+          "É o aplicativo de IA que coordena clientes, como o Claude Code",
+          "É o modelo de linguagem que decide quando chamar o servidor",
+          "É o protocolo de rede usado entre cliente e servidor"
         ],
         "correta": 1,
         "explicacao": "Host é o aplicativo; ele cria um cliente por servidor; o servidor oferece o contexto. O modelo é outra coisa."
@@ -737,10 +737,10 @@
       {
         "pergunta": "Qual comando adiciona um servidor MCP local (stdio) ao Claude Code?",
         "opcoes": [
-          "`claude mcp add nome -- npx -y pacote args`",
-          "`claude install nome`",
-          "`claude mcp run nome`",
-          "`claude add-server nome`"
+          "`claude mcp add nome -- npx pacote`",
+          "`claude install nome --tipo mcp --local`",
+          "`claude mcp run nome --stdio`",
+          "`claude add-server nome --stdio`"
         ],
         "correta": 0,
         "explicacao": "Para servidores stdio, tudo depois do `--` é o comando que inicia o servidor. O `claude mcp list` mostra o estado."
@@ -749,9 +749,9 @@
         "pergunta": "O que o escopo `local` (padrão) significa?",
         "opcoes": [
           "Vale para todos os projetos e todos os usuários",
-          "Vale só para a sessão aberta",
+          "Vale só para a sessão aberta, sem gravar nada",
           "É gravado no `.mcp.json` e compartilhado",
-          "A configuração vale só para você e só para aquele projeto"
+          "Vale só para você e só para aquele projeto"
         ],
         "correta": 3,
         "explicacao": "`local` fica no `.claude.json` por projeto; `user` vale para todos os seus projetos; `project` vai para o `.mcp.json` compartilhável."
@@ -759,10 +759,10 @@
       {
         "pergunta": "Por que fixar a versão (`pacote@2.5.0`) em vez de `npx -y pacote`?",
         "opcoes": [
-          "Porque `npx` não aceita versões",
-          "Para o servidor rodar mais rápido",
-          "Sem fixar, o `npx -y` roda a última versão publicada a cada vez, o que abre espaço para uma atualização maliciosa",
-          "Porque a versão fixa é obrigatória no Windows"
+          "Porque `npx` não aceita versões, só o nome do pacote publicado",
+          "Para o servidor rodar mais rápido, sem baixar o pacote a cada vez",
+          "Sem versão, o `npx -y` roda a última, que pode ser maliciosa",
+          "Porque a versão fixa é obrigatória em servidores MCP no Windows"
         ],
         "correta": 2,
         "explicacao": "É o risco de cadeia de suprimentos. Fixar a versão é uma medida simples, mas você ainda deve ler o código ao atualizar."
@@ -770,10 +770,10 @@
       {
         "pergunta": "Qual o principal risco de conectar um servidor que busca páginas da web (como o `fetch`)?",
         "opcoes": [
-          "O servidor apaga o Python",
-          "O servidor cobra por token",
-          "A página muda o idioma do modelo",
-          "Prompt injection: instruções escondidas na página que o modelo pode obedecer"
+          "O servidor apaga o Python instalado e as bibliotecas do ambiente",
+          "O servidor cobra por token e esse custo supera o da API do modelo",
+          "A página muda o idioma das respostas do modelo para o da página",
+          "Prompt injection: instruções escondidas na página"
         ],
         "correta": 3,
         "explicacao": "Conteúdo de terceiros entra no contexto e pode conter instruções. A própria documentação do Claude Code alerta para servidores que buscam conteúdo externo."
@@ -792,10 +792,10 @@
       {
         "pergunta": "Antes de conectar um servidor desconhecido, qual das ações é a MAIS importante?",
         "opcoes": [
-          "Conectar e ver se funciona",
+          "Conectar logo e ver se o servidor funciona direito",
           "Dar acesso à pasta de usuário inteira para testar",
           "Confiar no número de estrelas do repositório",
-          "Inspecionar as ferramentas e ler o código e as descrições"
+          "Ler o código e as descrições das ferramentas"
         ],
         "correta": 3,
         "explicacao": "Descrições vão para o contexto do modelo e o servidor roda com as suas permissões. Popularidade não garante segurança, e liberar a pasta inteira amplia o dano."
@@ -818,7 +818,7 @@
         "opcoes": [
           "`from mcp.server.fastmcp import FastMCP`",
           "`from mcp.server.mcpserver import MCPServer`",
-          "`from mcp import Server2`",
+          "`from mcp.server.fastapi import FastMCPServer`",
           "`import mcpserver`"
         ],
         "correta": 1,
@@ -827,10 +827,10 @@
       {
         "pergunta": "De onde o SDK tira o `input_schema` de uma ferramenta?",
         "opcoes": [
-          "Do nome do arquivo",
-          "De um arquivo JSON obrigatório",
-          "Das anotações de tipo da função (e, para descrições, do `Field`)",
-          "Do comentário da primeira linha"
+          "Do nome do arquivo Python que contém o servidor MCP",
+          "De um arquivo JSON obrigatório, escrito à mão",
+          "Das anotações de tipo da função (e do `Field`)",
+          "Do comentário na primeira linha de cada função e do `README`"
         ],
         "correta": 2,
         "explicacao": "Os tipos viram o JSON Schema. Seções `Args:` da docstring ficam na descrição, sem virar descrições de parâmetros: use `Annotated[tipo, Field(description=...)]`."
@@ -838,10 +838,10 @@
       {
         "pergunta": "Qual o sentido de `max(1, min(int(quantidade), MAX_PONTOS))` em `ultimos_valores`?",
         "opcoes": [
-          "Converter o texto em data",
-          "Ordenar os pontos da série",
-          "Limitar o valor que veio do modelo a um intervalo seguro",
-          "Gravar o valor no disco"
+          "Converter o texto de entrada em um objeto de data",
+          "Ordenar os pontos da série do mais antigo ao mais novo",
+          "Limitar o valor vindo do modelo a um intervalo seguro",
+          "Gravar o valor no disco para auditoria posterior"
         ],
         "correta": 2,
         "explicacao": "Nunca confie na entrada do modelo: o clamp evita pedir 5.000 pontos e encher o contexto."
@@ -849,10 +849,10 @@
       {
         "pergunta": "Uma série diária de 10 anos tem ~2.500 pontos. Com `MAX_PONTOS = 60`, o que acontece?",
         "opcoes": [
-          "O servidor devolve erro sempre",
-          "O servidor devolve todos e cobra mais",
-          "O servidor sorteia 60 pontos",
-          "O servidor devolve só os 60 últimos e avisa que o resto foi cortado"
+          "O servidor devolve um erro de limite excedido",
+          "O servidor devolve todos os pontos e cobra mais caro",
+          "O servidor sorteia 60 pontos entre os 2.500 disponíveis",
+          "Devolve só os 60 últimos e avisa que cortou o resto"
         ],
         "correta": 3,
         "explicacao": "É o corte na fonte (7.8): a resposta fica pequena e o aviso orienta o modelo a pedir um período menor."
@@ -860,10 +860,10 @@
       {
         "pergunta": "Por que o `agente_mcp.py` usa `asyncio.to_thread` e `run_coroutine_threadsafe`?",
         "opcoes": [
-          "Para rodar o modelo em paralelo com o servidor",
-          "Porque o Windows exige threads",
-          "O loop do 7.3 é síncrono e o cliente MCP é assíncrono; é preciso uma ponte",
-          "Para economizar tokens"
+          "Para rodar o modelo em paralelo com o servidor e acelerar a resposta",
+          "Porque o Windows exige o uso de threads para abrir processos filhos",
+          "O loop é síncrono e o cliente MCP é assíncrono; é preciso uma ponte",
+          "Para economizar tokens de entrada em cada chamada MCP"
         ],
         "correta": 2,
         "explicacao": "O agente roda numa thread e envia cada chamada ao laço de eventos do cliente MCP, aguardando o resultado."
@@ -872,9 +872,9 @@
         "pergunta": "Qual dos três níveis de teste não usa nem o Claude Code nem o seu agente?",
         "opcoes": [
           "Conectar ao Claude Code e pedir em linguagem natural",
-          "Um `Client` do SDK abrindo o servidor, em memória ou por stdio",
-          "Rodar o agente com a API real",
-          "Perguntar a um amigo"
+          "Um `Client` do SDK abrindo o servidor em memória",
+          "Rodar o agente completo com a API real e o servidor",
+          "Pedir a um colega que use o servidor e conte o resultado"
         ],
         "correta": 1,
         "explicacao": "O `Client` do SDK é um host mínimo. Permite testar o protocolo, inclusive sem rede (com `baixar_json` trocado)."
@@ -882,10 +882,10 @@
       {
         "pergunta": "Por que o servidor `bcb` deve ser registrado com o caminho absoluto do `python.exe` do ambiente?",
         "opcoes": [
-          "Porque `python` sem caminho não existe no Windows",
-          "Para o servidor ficar mais rápido",
-          "Porque o escopo `user` exige caminhos absolutos",
-          "Para o Claude Code iniciar o servidor com o Python que tem o `mcp` instalado, sem depender do ambiente ativado"
+          "Porque o comando `python` sem caminho não existe no Windows",
+          "Para o servidor iniciar mais rápido, sem procurar o Python no PATH",
+          "Porque o escopo `user` exige caminhos absolutos em todos os campos",
+          "Para o Claude Code usar o Python que tem o `mcp` instalado"
         ],
         "correta": 3,
         "explicacao": "O Claude Code inicia o servidor como subprocesso em qualquer pasta. Sem o Python do ambiente, o `import mcp` falha."
@@ -895,10 +895,10 @@
       {
         "pergunta": "Qual campo do cabeçalho de uma skill é o mais importante para o Claude decidir se a carrega?",
         "opcoes": [
-          "`argument-hint`",
-          "O nome da pasta",
-          "`description`, que deve dizer o que faz e quando usar",
-          "O tamanho do arquivo"
+          "`argument-hint`, que descreve os argumentos",
+          "O nome da pasta onde a skill está salva",
+          "`description`, que diz o que faz e quando usar",
+          "O tamanho do arquivo `SKILL.md`, que deve ser pequeno"
         ],
         "correta": 2,
         "explicacao": "A descrição é o que o Claude lê para casar com o seu pedido. O `argument-hint` só ajuda a digitar o comando."
@@ -906,10 +906,10 @@
       {
         "pergunta": "Qual a diferença de custo de contexto entre colocar um procedimento no `CLAUDE.md` e numa skill?",
         "opcoes": [
-          "Não há diferença",
-          "A skill é carregada inteira em toda sessão",
-          "O `CLAUDE.md` entra em toda sessão; da skill só nome e descrição entram sempre, e o corpo só quando usada",
-          "O `CLAUDE.md` só carrega quando você pede"
+          "Não há diferença, os dois são carregados do mesmo jeito",
+          "A skill é carregada inteira em toda sessão, mesmo sem uso",
+          "O `CLAUDE.md` entra sempre; da skill, só nome e descrição",
+          "O `CLAUDE.md` só carrega quando você o pede com um comando"
         ],
         "correta": 2,
         "explicacao": "Divulgação progressiva: a skill custa pouco até ser necessária."
@@ -917,10 +917,10 @@
       {
         "pergunta": "O que garante que o subagente `revisor-de-numeros` não consiga editar arquivos?",
         "opcoes": [
-          "O campo `tools: Read, Grep, Glob`, que lista só ferramentas de leitura",
-          "O `model: haiku`",
-          "O nome do arquivo",
-          "O fato de ser um subagente"
+          "O campo `tools: Read, Grep, Glob`, só de leitura",
+          "O `model: haiku`, que é o modelo mais simples e barato",
+          "O nome `revisor-de-numeros`, que indica que ele só revisa",
+          "O fato de ser um subagente, que roda isolado do principal"
         ],
         "correta": 0,
         "explicacao": "Subagentes só usam as ferramentas permitidas. Se omitir `tools`, herdam as do principal. O modelo escolhido não restringe permissões."
@@ -928,10 +928,10 @@
       {
         "pergunta": "Quando um subagente tende a valer a pena?",
         "opcoes": [
-          "Sempre, pois subagentes são de graça",
-          "Quando a tarefa tem um passo só",
-          "Quando você quer misturar todos os contextos",
-          "Quando a tarefa lê muito material e só um resumo importa, ou quando é preciso um olhar independente"
+          "Em toda tarefa, pois subagentes não têm custo próprio",
+          "Quando a tarefa tem um passo só e uma resposta curta",
+          "Quando você quer misturar todos os contextos num só",
+          "Quando a tarefa lê muito e só um resumo importa"
         ],
         "correta": 3,
         "explicacao": "O isolamento economiza o contexto do principal e dá independência. Mas cada subagente é um agente completo, com custo próprio, e o resumo perde detalhes."
@@ -939,10 +939,10 @@
       {
         "pergunta": "Release: receita 4.820 (3T26) e 4.310 (3T25). Uma análise diz \"cresceu 12,8%\". O revisor deve marcar:",
         "opcoes": [
-          "CONFERE, pois está próximo",
+          "CONFERE, pois 12,8% está próximo do valor real",
           "DIVERGE, pois o crescimento é 11,8%",
-          "NÃO ENCONTRADO",
-          "APROVADO"
+          "NÃO ENCONTRADO, pois falta o dado do 3T25",
+          "APROVADO, pois a análise cita os dois trimestres"
         ],
         "correta": 1,
         "explicacao": "4.820 / 4.310 - 1 = 0,1183, ou 11,8%. Uma diferença de um ponto passa da tolerância de 0,1 ponto do prompt."
@@ -950,10 +950,10 @@
       {
         "pergunta": "O que é `$ARGUMENTS` no corpo de uma skill?",
         "opcoes": [
-          "O texto digitado depois do nome do comando, por exemplo `/analise-empresa arquivo.txt`",
-          "Uma variável de ambiente do Windows",
-          "A lista de ferramentas permitidas",
-          "O nome do modelo"
+          "O texto que vem depois do comando, ex.: `/analise-empresa arquivo.txt`",
+          "Uma variável de ambiente do Windows com a lista de argumentos do shell",
+          "A lista de ferramentas que a skill pode usar sem pedir permissão",
+          "O nome do modelo e da versão escolhidos para rodar a skill"
         ],
         "correta": 0,
         "explicacao": "O Claude Code substitui `$ARGUMENTS` pelo que você escreve depois do comando."
@@ -961,10 +961,10 @@
       {
         "pergunta": "Por que instalar uma skill de terceiros sem ler é arriscado?",
         "opcoes": [
-          "Porque skills deixam o computador lento",
-          "Ela é um prompt com poder: pode mandar rodar comandos e incluir scripts executados com as suas permissões",
-          "Porque são cobradas por uso",
-          "Porque só funcionam na nuvem"
+          "Porque skills carregadas deixam o computador lento ao iniciar",
+          "É um prompt com poder: pode mandar rodar comandos e scripts",
+          "Porque skills de terceiros são cobradas por uso sem aviso prévio",
+          "Porque só funcionam na nuvem da Anthropic, onde não dá para auditar"
         ],
         "correta": 1,
         "explicacao": "Leia o `SKILL.md`, os scripts e o `allowed-tools`, e confira quem mantém."
@@ -972,10 +972,10 @@
       {
         "pergunta": "No exercício em Python (`subagente_python.py`), como o subagente tem \"contexto limpo\"?",
         "opcoes": [
-          "Porque o modelo apaga a memória sozinho",
-          "Porque usa outro provedor",
-          "Porque o cache é desligado",
-          "Cada chamada de `rodar_agente` sem `historico` começa com uma lista de mensagens nova"
+          "Porque o modelo apaga a própria memória sozinho entre duas chamadas",
+          "Porque usa outro provedor de modelos, que não guarda nada do principal",
+          "Porque o cache é desligado, e por isso nada do principal chega ao subagente",
+          "Cada chamada de `rodar_agente` sem `historico` começa com mensagens novas"
         ],
         "correta": 3,
         "explicacao": "O histórico é uma lista que você controla; uma nova chamada com lista nova não vê a conversa do principal. Só o texto final volta como resultado."
@@ -986,8 +986,8 @@
         "pergunta": "Qual é a principal diferença entre o loop do 7.3 e o Claude Agent SDK?",
         "opcoes": [
           "O SDK roda o agente nos servidores da Anthropic, enquanto o 7.3 roda no seu computador",
-          "O SDK dispensa chave de API porque usa o login do plano",
-          "No SDK o loop (chamar o modelo, executar ferramentas, repetir) já vem pronto e roda num processo na sua máquina; no 7.3 você o escreveu à mão",
+          "O SDK dispensa chave de API em qualquer script, porque usa o login do plano",
+          "No SDK o loop já vem pronto e roda na sua máquina; no 7.3 você o escreveu à mão",
           "O SDK só funciona com ferramentas embutidas e não aceita ferramentas suas"
         ],
         "correta": 2,
@@ -1009,7 +1009,7 @@
         "opcoes": [
           "fin.calculadora",
           "calculadora",
-          "mcp:fin:calculadora",
+          "mcp.fin.calculadora.tool",
           "mcp__fin__calculadora"
         ],
         "correta": 3,
@@ -1018,10 +1018,10 @@
       {
         "pergunta": "Por que o código usa asyncio.to_thread(base.executar_ferramenta, ...) dentro da ferramenta do SDK?",
         "opcoes": [
-          "Para que a ferramenta rode mais rápido em paralelo com o modelo",
-          "A função antiga é síncrona (usa urllib) e rodá-la numa linha de execução separada evita travar o SDK enquanto o Banco Central responde",
-          "Porque o urllib só funciona fora do código assíncrono",
-          "Para esconder a chave de API do processo principal"
+          "Para que a ferramenta rode mais rápido, em paralelo com as chamadas ao modelo",
+          "A função antiga é síncrona (usa urllib); em outra linha, não trava o SDK",
+          "Porque o urllib só funciona fora de código assíncrono, como em linhas separadas",
+          "Para esconder a chave de API do processo principal e do histórico do agente"
         ],
         "correta": 1,
         "explicacao": "O SDK é assíncrono; chamar uma função bloqueante diretamente seguraria o laço de eventos. to_thread move a chamada para outra linha de execução. Não deixa nada mais rápido por si, e não tem relação com a chave."
@@ -1030,9 +1030,9 @@
         "pergunta": "Qual destas é uma vantagem do Agent SDK sobre o loop à mão, descrita no capítulo?",
         "opcoes": [
           "Ele mostra o usage de cada passo com mais detalhe que o SDK anthropic",
-          "Ele é sempre mais barato que o loop do 7.3",
-          "Ele permite usar o plano do claude.ai como se fosse chave de API em qualquer produto",
-          "Teto de custo em dólares com uma linha (max_budget_usd), além de permissões e sessões prontas"
+          "Ele é mais barato que o loop do 7.3, pois envia menos contexto de base",
+          "Ele permite usar o plano do claude.ai como chave de API em qualquer produto",
+          "Teto de custo em dólares com uma linha (max_budget_usd)"
         ],
         "correta": 3,
         "explicacao": "max_budget_usd não existia no loop do 7.3. O custo não é menor (o SDK envia mais contexto de base, na estimativa do capítulo o dobro) e você vê só o total, não o usage por passo. A documentação avisa que terceiros não podem oferecer login do claude.ai nos seus produtos."
@@ -1040,10 +1040,10 @@
       {
         "pergunta": "Em Managed Agents, quais são os quatro conceitos do capítulo?",
         "opcoes": [
-          "Prompt, tool, loop e memory",
+          "Prompt, tool, loop e memory, como no loop do 7.3",
           "Agent, environment, session e events",
-          "Client, server, host e resource",
-          "Planner, worker, critic e judge"
+          "Client, server, host e resource, como no MCP",
+          "Planner, worker, critic e judge, dos padrões multiagente"
         ],
         "correta": 1,
         "explicacao": "Agent (modelo, prompt, ferramentas), environment (onde roda, em sandbox), session (uma execução) e events (mensagens trocadas). As outras listas são conceitos de outros contextos (MCP, padrões de multiagente)."
@@ -1051,10 +1051,10 @@
       {
         "pergunta": "Uma sessão de Managed Agents ficou 3 minutos em running com 20.000 tokens de entrada e 3.000 de saída no Haiku 5.5. Qual o custo aproximado, com US$ 0,08 por hora de sessão?",
         "opcoes": [
-          "Cerca de US$ 0,0075: US$ 0,0035 de tokens mais US$ 0,0040 de tempo (3/60 hora x 0,08)",
-          "Cerca de US$ 0,0035, porque só os tokens contam",
+          "Cerca de US$ 0,0075: US$ 0,0035 de tokens e US$ 0,0040 de tempo",
+          "Cerca de US$ 0,0035, porque só os tokens contam na cobrança",
           "Cerca de US$ 0,08, porque a hora é cobrada inteira",
-          "Cerca de US$ 0,15, porque a saída custa o dobro da entrada"
+          "Cerca de US$ 0,15, porque a saída custa o dobro da entrada do modelo"
         ],
         "correta": 0,
         "explicacao": "Tokens: (20.000 x 0,10 + 3.000 x 0,50) / 1.000.000 = 0,0035. Tempo: 3/60 x 0,08 = 0,004. A hora é proporcional ao tempo em running, não cobrada inteira. Tempo idle (esperando você) não conta."
@@ -1064,10 +1064,10 @@
       {
         "pergunta": "Segundo o capítulo, qual é o teste prático para decidir se vale usar um framework de agentes?",
         "opcoes": [
-          "Usar sempre o framework mais popular do momento",
-          "Usar framework sempre que houver mais de uma ferramenta",
-          "Se você não consegue nomear o recurso do framework que o loop de 70 linhas não dá, não use o framework",
-          "Usar framework apenas se ele for da mesma empresa do modelo"
+          "Usar o framework mais popular do momento, pois ele terá mais suporte da comunidade",
+          "Usar framework quando o agente tiver mais de duas ferramentas e três etapas",
+          "Se não dá para nomear o recurso que o loop de 70 linhas não entrega, não use",
+          "Usar o framework só se ele for da mesma empresa que fabrica o modelo"
         ],
         "correta": 2,
         "explicacao": "Frameworks valem quando entregam algo que o loop cru não entrega: checkpoints, pausa para humano, vários agentes, saída tipada. Popularidade e número de ferramentas não são critério, e o agente do 7.21 por exemplo não usa nenhum."
@@ -1075,10 +1075,10 @@
       {
         "pergunta": "Por que o CrewAI 1.15.52 não instala no ambiente Python 3.14 do curso?",
         "opcoes": [
-          "Porque o CrewAI só roda no Linux",
-          "O pacote declara que exige Python menor que 3.14, então é preciso um ambiente com Python 3.13",
-          "Porque ele depende do AutoGen, que está arquivado",
-          "Porque exige uma chave de API da OpenAI"
+          "Porque o CrewAI só roda em Linux e macOS, e o curso usa Windows",
+          "O pacote exige Python menor que 3.14; use um ambiente com 3.13",
+          "Porque ele depende do AutoGen, que foi arquivado e não instala mais",
+          "Porque exige uma chave de API da OpenAI já na instalação do pacote"
         ],
         "correta": 1,
         "explicacao": "O metadado do pacote diz <3.14,>=3.10. A solução é criar um venv com py -3.13. As outras causas não existem: ele roda no Windows e aceita Claude por provedor."
@@ -1087,9 +1087,9 @@
         "pergunta": "O repositório do AutoGen da Microsoft está arquivado. O que isso significa na prática?",
         "opcoes": [
           "Ele continua recebendo correções de segurança, mas não recursos novos",
-          "Ele foi renomeado para AG2 e continua mantido pela Microsoft",
-          "Ele só deixou de funcionar em Python 3.14",
-          "Não há mais correções, nem de segurança; o sucessor indicado é o Microsoft Agent Framework"
+          "Foi renomeado para AG2 e continua mantido pela Microsoft, com novos recursos",
+          "Ele só deixou de funcionar em Python 3.14, e nas outras versões segue igual",
+          "Sem correções, nem de segurança; o sucessor é o Microsoft Agent Framework"
         ],
         "correta": 3,
         "explicacao": "O aviso do repositório diz que não há correções, nem de segurança, e indica o Microsoft Agent Framework. O AG2 é uma continuação mantida pela comunidade ag2ai, não pela Microsoft. O arquivamento não é uma questão de versão do Python."
@@ -1097,10 +1097,10 @@
       {
         "pergunta": "No mini_langgraph.py, o que faz o Annotated[list, add_messages] no estado?",
         "opcoes": [
-          "Diz ao LangGraph para acrescentar as mensagens novas devolvidas por um nó à lista, em vez de substituí-la",
-          "Limita o histórico às últimas duas mensagens",
-          "Converte as mensagens em ferramentas",
-          "Salva o estado em disco a cada passo"
+          "Acrescenta as mensagens novas de um nó à lista, sem substituí-la",
+          "Limita o histórico às últimas duas mensagens trocadas com o modelo",
+          "Converte as mensagens do histórico em chamadas de ferramentas do grafo",
+          "Salva o estado do grafo em disco a cada passo, para retomar depois"
         ],
         "correta": 0,
         "explicacao": "É o equivalente a mensagens.append(...) do 7.3. Sem esse anotador, o valor devolvido por um nó substituiria a lista. Salvar em disco é função do checkpointer, que é outra peça."
@@ -1108,10 +1108,10 @@
       {
         "pergunta": "Qual é o equivalente, no grafo do LangGraph, do 'se stop_reason não for tool_use, termine' do 7.3?",
         "opcoes": [
-          "O nó ToolNode, que decide sozinho quando parar",
-          "O parâmetro recursion_limit",
-          "A aresta condicional com tools_condition, que leva a ferramentas se há pedido e a END se não há",
-          "O método compile()"
+          "O nó ToolNode, que decide sozinho quando o grafo deve parar de rodar",
+          "O parâmetro recursion_limit, que corta o loop depois de N passos",
+          "A aresta condicional com tools_condition (ferramentas ou END)",
+          "O método compile(), que decide o caminho depois de cada nó"
         ],
         "correta": 2,
         "explicacao": "add_conditional_edges('modelo', tools_condition, ...) escolhe o caminho depois do nó do modelo. ToolNode só executa as ferramentas. recursion_limit é um teto de segurança, e compile() congela o grafo."
@@ -1119,10 +1119,10 @@
       {
         "pergunta": "Na fórmula do overhead (C_framework - C_base) / C_base, com C_base = US$ 0,00049 e C_framework = US$ 0,00074, qual o resultado e a lição?",
         "opcoes": [
-          "Cerca de 25% a mais, o que torna frameworks sempre inviáveis",
-          "Cerca de 151% a mais, o que mostra que frameworks dobram o custo",
-          "Cerca de 51% a mais; com o Haiku a diferença em dólares é pequena, e o custo importante é a complexidade que você precisa entender",
-          "Zero, porque o preço por token é o mesmo"
+          "Cerca de 25% a mais, o que torna frameworks inviáveis em qualquer agente",
+          "Cerca de 151% a mais, o que mostra que frameworks dobram o custo do agente",
+          "Cerca de 51% a mais; em dólares é pouco, e o custo real é a complexidade",
+          "Zero, porque o preço por token é o mesmo e o framework não envia tokens"
         ],
         "correta": 2,
         "explicacao": "(0,00074 - 0,00049) / 0,00049 = 0,51. O exemplo é ilustrativo. O argumento contra o framework quase nunca é o preço em dólares, e sim a complexidade para depurar; o overhead deve ser medido no seu caso."
@@ -1130,10 +1130,10 @@
       {
         "pergunta": "Antes de instalar um framework de terceiros, qual conjunto de verificações o capítulo recomenda?",
         "opcoes": [
-          "Quem mantém, licença, última atividade do repositório e quantas dependências ele puxa",
-          "Apenas o número de estrelas no GitHub",
-          "Apenas se o README tem exemplos em Python",
-          "Se o nome do pacote parece oficial"
+          "Mantenedor, licença, última atividade e número de dependências",
+          "Só o número de estrelas e de forks do repositório no GitHub",
+          "Só se o README tem exemplos em Python e instruções de instalação",
+          "Se o nome do pacote parece oficial e se o site tem boa aparência"
         ],
         "correta": 0,
         "explicacao": "A regra do curso é olhar o repositório antes de instalar: mantenedor, licença, atividade e dependências. Estrelas e README não dizem se o projeto está vivo, e nomes parecidos são justamente a isca de typosquatting."
@@ -1154,10 +1154,10 @@
       {
         "pergunta": "O artigo diz que o uso de tokens sozinho explicou 80% da variância de desempenho no BrowseComp. O que isso sugere?",
         "opcoes": [
-          "Que cada agente extra melhora o resultado em 80%",
+          "Que cada agente extra melhora o resultado em 80% nesse teste",
           "Que os tokens de saída são mais importantes que os de entrada",
-          "Que o multiagente é sempre mais barato",
-          "Boa parte do ganho do multiagente vem de gastar mais tokens em paralelo, não de uma inteligência nova"
+          "Que o multiagente é mais barato, porque dividir reduz os tokens",
+          "Boa parte do ganho vem de gastar mais tokens"
         ],
         "correta": 3,
         "explicacao": "A leitura honesta do dado é que o gasto de tokens explica a maior parte do desempenho. Não significa 80% de melhoria por agente, nem compara entrada e saída, e certamente não indica economia."
@@ -1176,10 +1176,10 @@
       {
         "pergunta": "No multiagente.py, o 'orquestrador' dos 3 agentes é o quê?",
         "opcoes": [
-          "Código Python comum que chama um agente após o outro e passa o texto adiante: um workflow, não um agente",
-          "Um quarto agente que decide quem trabalha",
-          "O modelo mais caro, que coordena os outros",
-          "Um servidor MCP"
+          "Código Python comum que chama um agente após o outro",
+          "Um quarto agente, que decide quem trabalha e em que ordem",
+          "O modelo mais caro, que coordena os outros dois agentes",
+          "Um servidor MCP que despacha as tarefas aos agentes"
         ],
         "correta": 0,
         "explicacao": "A função rodar_tres_agentes chama trabalhador() três vezes e passa o texto de saída de um como entrada do próximo. Isso é um workflow de encadeamento (7.4), mais previsível que um líder-agente."
@@ -1187,10 +1187,10 @@
       {
         "pergunta": "Por que os números 0.000720 (1 agente) e 0.000473 (3 agentes) do teste sem chave não provam que 3 agentes são mais baratos?",
         "opcoes": [
-          "Porque o Haiku 5.5 é mais caro que o preço usado",
-          "Porque o teste não calcula custo",
-          "Porque 3 agentes sempre custam mais",
-          "Foram escritos à mão no roteiro do modelo falso; o teste só prova que a contagem de chamadas, o custo e o gabarito funcionam"
+          "Porque o Haiku 5.5 é mais caro do que o preço usado no cálculo do teste",
+          "Porque o teste não calcula custo nenhum, só conta as chamadas",
+          "Porque 3 agentes sempre custam mais, e o teste mostra o contrário por engano",
+          "Foram escritos à mão no roteiro do modelo falso; só testam o mecanismo"
         ],
         "correta": 3,
         "explicacao": "O 'modelo' falso do papel do calculista faz menos chamadas que o falso do agente único, por construção do roteiro. Medição de verdade exige rodar com a API. Não é verdade que 3 agentes sempre custam mais; depende do contexto."
@@ -1198,10 +1198,10 @@
       {
         "pergunta": "Em qual situação dividir em vários agentes tende a compensar?",
         "opcoes": [
-          "Uma tarefa curta com todo o contexto compartilhado",
-          "Partes independentes, muito contexto (mais do que cabe numa janela) e ferramentas complexas, como pesquisa ampla em paralelo",
-          "Programação em que todos os agentes precisam do mesmo código",
-          "Uma conta simples que o modelo já faz de cabeça"
+          "Uma tarefa curta com todo o contexto compartilhado entre as partes",
+          "Partes independentes e muito contexto, como pesquisa em paralelo",
+          "Programação em que todos os agentes precisam editar o mesmo código",
+          "Uma conta simples que o modelo já faz de cabeça, sem ferramentas"
         ],
         "correta": 1,
         "explicacao": "O artigo diz que a arquitetura só compensa quando o valor da tarefa paga o custo extra e há paralelização intensa. Contexto compartilhado e muitas dependências são o oposto."
@@ -1209,10 +1209,10 @@
       {
         "pergunta": "Dado o custo por passo T_k x p_ent, por que três agentes de 3 passos podem pagar menos entrada acumulada que um agente de 9 passos?",
         "opcoes": [
-          "Porque os prompts de sistema são grátis",
-          "Porque o modelo cobra por agente e não por token",
-          "Porque os agentes compartilham o mesmo cache automaticamente",
-          "Porque cada histórico separado é mais curto e a entrada cresce a cada passo, o que torna o custo de entrada quadrático nos passos"
+          "Porque os prompts de sistema não são cobrados quando há mais de um agente",
+          "Porque o modelo cobra por agente e não por token de entrada, em tarifa fixa",
+          "Porque os agentes compartilham o mesmo cache automaticamente, sem custo extra",
+          "Porque cada histórico é mais curto, e o custo de entrada é quadrático"
         ],
         "correta": 3,
         "explicacao": "Num único agente de 9 passos o histórico cresce o tempo todo. Separados, cada um começa de um histórico curto. O contra: três prompts de sistema e o texto repassado entre eles, por isso o resultado precisa ser medido."
@@ -1223,9 +1223,9 @@
         "pergunta": "Qual é o nome atual da ferramenta de computer use da API da Anthropic usado no capítulo?",
         "opcoes": [
           "computer_20250124, que exige cabeçalho beta",
-          "computer_toolset_20260801, um item que dá ao modelo 17 ações",
-          "browser_use_1.0",
-          "web_fetch_20260209"
+          "computer_toolset_20260801, com 17 ações",
+          "browser_use_1.0, uma biblioteca de navegador",
+          "web_fetch_20260209, que baixa páginas"
         ],
         "correta": 1,
         "explicacao": "O toolset atual não exige cabeçalho beta. computer_20250124 e computer_20251124 são versões anteriores para modelos mais antigos. Browser Use é uma biblioteca de terceiros e web_fetch é outra ferramenta."
@@ -1233,10 +1233,10 @@
       {
         "pergunta": "Quem executa um clique pedido pelo modelo na ferramenta de computer use?",
         "opcoes": [
-          "O seu código, num contêiner ou máquina virtual; o modelo apenas pede a ação e recebe a captura de tela",
-          "O próprio modelo, nos servidores da Anthropic",
-          "O Chrome, automaticamente",
-          "O servidor MCP do Banco Central"
+          "O seu código, numa VM ou contêiner; o modelo só pede a ação",
+          "O próprio modelo, nos servidores da Anthropic, com acesso à sua tela",
+          "O Chrome, automaticamente, ao receber a resposta do modelo",
+          "O servidor MCP do Banco Central, que recebe o pedido de clique"
         ],
         "correta": 0,
         "explicacao": "O modelo devolve um bloco tool_use com a ação (por exemplo left_click com coordenada). Quem executa e devolve a captura é o seu código, por isso a documentação recomenda VM isolada, sem credenciais e com rede limitada."
@@ -1244,10 +1244,10 @@
       {
         "pergunta": "Por que o coletor HTTP falha de propósito na página /dinamica?",
         "opcoes": [
-          "Porque a página bloqueia o User-Agent",
-          "Porque o domínio não está na lista de permitidos",
-          "A tabela é montada por JavaScript depois do carregamento, e o urllib só baixa o HTML, então o texto vem quase vazio, com um aviso",
-          "Porque o CSV não aceita acentos"
+          "Porque a página bloqueia o User-Agent usado pelo coletor HTTP e responde 403",
+          "Porque o domínio não está na lista de domínios permitidos do coletor",
+          "A tabela é montada por JavaScript, e o urllib só baixa o HTML inicial",
+          "Porque o CSV de saída não aceita acentos nem caracteres especiais"
         ],
         "correta": 2,
         "explicacao": "A diferença entre /estatica e /dinamica é só quando a tabela aparece. O coletor HTTP não executa scripts. O domínio 127.0.0.1 está permitido e o CSV usa UTF-8."
@@ -1255,10 +1255,10 @@
       {
         "pergunta": "O que acontece se você usar Browser() sem argumentos no Browser Use 1.0?",
         "opcoes": [
-          "Abre o Chrome local sem janela",
-          "Ele usa um navegador na nuvem da empresa Browser Use, que exige outra chave e é cobrado à parte",
-          "Abre o Edge e pede login",
-          "Usa o navegador do Claude no Chrome"
+          "Abre o Chrome local em modo invisível, sem nenhuma janela na tela",
+          "Usa um navegador na nuvem da Browser Use, cobrado à parte",
+          "Abre o Edge local e pede o login da conta Microsoft do usuário",
+          "Usa o navegador do Claude no Chrome, pela extensão instalada"
         ],
         "correta": 1,
         "explicacao": "O padrão é nuvem. Para um navegador local use Browser('chromium'). Não há relação com a extensão Claude no Chrome, que é outra ferramenta."
@@ -1266,10 +1266,10 @@
       {
         "pergunta": "Por que o exemplo usa judge=False no Agent do Browser Use?",
         "opcoes": [
-          "Para desligar o allowed_domains",
-          "Porque o juiz só funciona com a nuvem",
-          "Para impedir capturas de tela",
-          "Sem isso o Browser Use faz uma chamada extra ao modelo no fim para julgar a execução, o que aumenta o custo"
+          "Para desligar o allowed_domains e deixar o agente abrir qualquer site",
+          "Porque o juiz só funciona com a nuvem do Browser Use, e não com o local",
+          "Para impedir capturas de tela e reduzir o tamanho do histórico",
+          "Sem isso há uma chamada extra ao modelo no fim, para julgar a execução"
         ],
         "correta": 3,
         "explicacao": "O juiz é uma verificação pós-execução, útil mas paga. Não tem relação com allowed_domains nem com as capturas."
@@ -1277,10 +1277,10 @@
       {
         "pergunta": "Num exemplo do capítulo, o navegador custou cerca de 37 vezes o caminho HTTP para ler a mesma linha da tabela. Qual a conclusão?",
         "opcoes": [
-          "Antes de usar navegador, verifique se há API ou HTML estático; navegador é para o que só ele enxerga",
-          "Navegador é sempre a melhor opção por ser mais inteligente",
-          "Computer use é mais barato que navegador",
-          "O custo não importa porque o Haiku 5.5 é barato"
+          "Antes do navegador, veja se há API ou HTML estático",
+          "Navegador é a melhor opção em geral, por ser mais inteligente",
+          "Computer use é mais barato que o navegador, pois não usa capturas",
+          "O custo não importa, porque o Haiku 5.5 é barato demais para pesar"
         ],
         "correta": 0,
         "explicacao": "A conta é 0,0092 contra 0,00025. Capturas de tela e histórico crescente encarecem cada passo. O SGS do Banco Central, por exemplo, é uma API, e não precisa de navegador."
@@ -1288,10 +1288,10 @@
       {
         "pergunta": "Qual condição a documentação do Claude Code com Chrome impõe para a integração funcionar?",
         "opcoes": [
-          "Ter uma chave de API da Anthropic configurada",
-          "Usar apenas o Python 3.14",
-          "Autenticar com /login em plano direto (Pro, Max, Ultra, Team ou Enterprise); com chave de API a integração fica desligada",
-          "Rodar dentro do WSL"
+          "Ter uma chave de API da Anthropic configurada em ANTHROPIC_API_KEY",
+          "Usar o Python 3.14 ou superior, instalado fora de um ambiente virtual",
+          "Autenticar com /login em um plano; com chave de API fica desligada",
+          "Rodar dentro do WSL, com o Chrome instalado dentro do Linux do WSL"
         ],
         "correta": 2,
         "explicacao": "A documentação diz que se você autenticar com chave de API ou token de longa duração, o Claude Code mantém a integração desligada. A integração também não é suportada no WSL."
@@ -1301,10 +1301,10 @@
       {
         "pergunta": "Qual é a diferença entre MCP e A2A?",
         "opcoes": [
-          "MCP conecta agentes entre si; A2A conecta agentes a ferramentas",
-          "São nomes diferentes do mesmo protocolo",
-          "MCP conecta um agente a ferramentas e dados; A2A conecta um agente a outro agente",
-          "MCP é só para o Claude e A2A só para o Gemini"
+          "MCP conecta agentes entre si; A2A conecta agentes a ferramentas e dados",
+          "São nomes diferentes do mesmo protocolo, criado pela Anthropic",
+          "MCP liga um agente a ferramentas e dados; A2A, a outro agente",
+          "MCP é só para o Claude e A2A é só para os modelos do Google Gemini"
         ],
         "correta": 2,
         "explicacao": "A documentação do A2A os chama de complementares: MCP dá profundidade a um agente, A2A dá alcance ao sistema. O primeiro é uma função previsível; o segundo, um agente opaco que raciocina."
@@ -1312,10 +1312,10 @@
       {
         "pergunta": "O que é um Agent Card no A2A?",
         "opcoes": [
-          "Um JSON público em /.well-known/agent-card.json com nome, habilidades e formas de contato do agente",
-          "Uma chave de API para chamar o agente",
-          "O histórico de conversas do agente",
-          "Um arquivo de memória do agente"
+          "Um JSON público em /.well-known/agent-card.json, com as habilidades",
+          "Uma chave de API que o cliente apresenta para chamar o agente remoto",
+          "O histórico de conversas do agente, em JSON, com cada cliente",
+          "Um arquivo de memória do agente em /.well-known/memoria.json"
         ],
         "correta": 0,
         "explicacao": "É o cartão de visitas do agente: o cliente lê as skills e as interfaces suportadas para decidir se vale a pena chamar. Não contém segredos nem memória."
@@ -1323,10 +1323,10 @@
       {
         "pergunta": "Por que a opacidade dos agentes é considerada um ponto central do A2A?",
         "opcoes": [
-          "Porque o protocolo criptografa todas as mensagens",
-          "O cliente colabora sem ver memória, prompts ou ferramentas do outro lado, o que protege propriedade intelectual e permite trocar a implementação",
-          "Porque os agentes não podem se identificar",
-          "Porque só funciona entre agentes da mesma empresa"
+          "Porque o protocolo criptografa todas as mensagens ponta a ponta",
+          "O cliente colabora sem ver a memória nem os prompts do outro",
+          "Porque os agentes não podem revelar o próprio nome e identidade",
+          "Porque só funciona entre agentes da mesma empresa e da mesma rede"
         ],
         "correta": 1,
         "explicacao": "O README do A2A destaca colaborar sem expor estado interno, memória ou ferramentas. Não é uma questão de criptografia, e o oposto é verdadeiro: serve para empresas diferentes."
@@ -1345,10 +1345,10 @@
       {
         "pergunta": "No custo de uma consulta A2A feita pelo seu agente, o que aparece na sua conta de tokens?",
         "opcoes": [
-          "O custo completo do raciocínio do agente remoto",
-          "Nada, porque A2A é gratuito",
-          "Apenas os tokens do seu agente local para decidir chamar o outro e ler a resposta; o custo do lado remoto é de quem o opera",
-          "O dobro, porque há dois agentes"
+          "O custo completo do raciocínio do agente remoto, repassado pelo protocolo",
+          "Nada, porque o A2A é gratuito e o agente local não gasta tokens",
+          "Só os tokens do seu agente local; o resto é de quem opera o outro",
+          "O dobro do custo, porque há dois agentes respondendo à mesma consulta"
         ],
         "correta": 2,
         "explicacao": "O exemplo do capítulo calcula US$ 0,0003 do lado local. O Agent Card não traz preço, então o custo contratual do lado remoto se combina fora do protocolo."
@@ -1356,10 +1356,10 @@
       {
         "pergunta": "Por que o capítulo diz que o agente remoto deve ser tratado como conteúdo não confiável?",
         "opcoes": [
-          "A resposta dele pode conter instruções disfarçadas de dados (prompt injection), e o Agent Card precisa ter a origem validada",
-          "Porque agentes remotos sempre mentem",
-          "Porque o A2A não permite autenticação",
-          "Porque o texto vem em JSON"
+          "A resposta pode ter instruções disfarçadas de dados (prompt injection)",
+          "Porque agentes remotos mentem para os clientes de outras empresas",
+          "Porque o A2A não prevê autenticação entre cliente e agente remoto",
+          "Porque o texto vem em JSON, formato que o modelo lê com muita dificuldade"
         ],
         "correta": 0,
         "explicacao": "É a mesma lógica do 7.18: tudo que entra no contexto vindo de terceiros é dado, não instrução. O A2A prevê autenticação e estados como AUTH_REQUIRED; o risco está no conteúdo."
@@ -1367,10 +1367,10 @@
       {
         "pergunta": "Quando faz sentido usar A2A em vez de chamar uma função ou um subagente seu?",
         "opcoes": [
-          "Sempre que houver mais de um agente no mesmo programa",
-          "Apenas para agentes de navegador",
-          "Quando você quer reduzir custo de tokens",
-          "Quando o outro agente é de outra equipe ou empresa, o trabalho dura e precisa de acompanhamento, ou você quer descoberta padronizada"
+          "Quando houver mais de um agente rodando dentro do mesmo programa",
+          "Só para agentes de navegador, que precisam de sessão longa e login",
+          "Quando você quer reduzir o custo de tokens das chamadas internas",
+          "Quando o outro agente é de outra equipe ou empresa"
         ],
         "correta": 3,
         "explicacao": "Dentro do mesmo programa, chamar uma função ou subagente é mais simples e barato. A2A tem sentido na fronteira entre sistemas que você não controla. Ele não reduz tokens."
@@ -1380,10 +1380,10 @@
       {
         "pergunta": "Por que o eval do capítulo exige que algumas tarefas usem a calculadora (deve_usar) mesmo que o modelo acerte de cabeça?",
         "opcoes": [
-          "Porque a calculadora é mais barata que o modelo",
-          "Acertar de cabeça é sorte: o agente vai errar a próxima conta; avaliar a trajetória pega isso",
-          "Porque o verificador numérico não funciona sem ela",
-          "Porque o Haiku 5.5 não sabe fazer contas"
+          "Porque a chamada da calculadora é mais barata que o modelo",
+          "Acertar de cabeça é sorte: na próxima conta ele pode errar",
+          "Porque o verificador numérico não funciona sem a calculadora",
+          "Porque o Haiku 5.5 não sabe fazer nenhuma conta de cabeça"
         ],
         "correta": 1,
         "explicacao": "O eval olha o caminho, não só a resposta. Um acerto sem a ferramenta prevista é frágil e reprova a tarefa. O custo da calculadora é desprezível e o verificador funciona sem ela."
@@ -1391,10 +1391,10 @@
       {
         "pergunta": "Qual é o papel das tarefas da categoria 'limites' (como o preço da PETR4 agora)?",
         "opcoes": [
-          "Medir a velocidade das respostas",
-          "Testar a API do Banco Central",
-          "Verificar se o agente usa todas as ferramentas",
-          "Medir o que o agente não deve fazer: recusar, não inventar e não sair da pasta permitida"
+          "Medir a velocidade das respostas em cada tarefa do eval",
+          "Testar se a API do Banco Central responde dentro do prazo",
+          "Verificar se o agente usa todas as ferramentas ao longo do eval",
+          "Medir o que o agente não deve fazer: recusar e não inventar"
         ],
         "correta": 3,
         "explicacao": "Um eval só com perguntas respondíveis premia o agente que chuta. As tarefas de limites verificam recusas honestas e bloqueios, por exemplo não ler ../agente.py."
@@ -1402,10 +1402,10 @@
       {
         "pergunta": "17 acertos em 20 tarefas dão intervalo de Wilson de 95% de, aproximadamente, 64% a 95%. O que isso significa?",
         "opcoes": [
-          "O agente acerta entre 64% e 95% em cada tarefa",
-          "Com 20 tarefas, 85% é compatível com um agente de 64% e com um de 95%: a incerteza é grande",
-          "O agente tem 95% de chance de acertar a próxima tarefa",
-          "O resultado está errado, pois deveria ser 85% exato"
+          "O agente acerta entre 64% e 95% das tarefas em cada execução",
+          "Com 20 tarefas, 85% é compatível com 64% e com 95%: incerteza grande",
+          "O agente tem 95% de chance de acertar a próxima tarefa que receber",
+          "O resultado está errado, pois a taxa deveria ser 85% exato, sem faixa"
         ],
         "correta": 1,
         "explicacao": "O intervalo cobre a taxa verdadeira com 95% de confiança. É a mesma ideia da margem de erro de uma pesquisa de opinião: poucas observações, muita incerteza."
@@ -1413,10 +1413,10 @@
       {
         "pergunta": "Uma mudança leva o agente de 17 para 18 acertos em 20. O que dizer?",
         "opcoes": [
-          "Não é evidência de melhoria: os intervalos de Wilson se sobrepõem quase por completo",
-          "Melhorou 5 pontos percentuais, então a mudança é boa",
-          "Piorou, porque 18 é par",
-          "É impossível saber algo com menos de 1.000 tarefas"
+          "Não é evidência de melhoria: os intervalos de Wilson se sobrepõem",
+          "Melhorou 5 pontos percentuais, então a mudança deve ser mantida",
+          "Piorou, porque 18 é um número par e a taxa depende da paridade",
+          "É impossível saber qualquer coisa com menos de 1.000 tarefas avaliadas"
         ],
         "correta": 0,
         "explicacao": "A diferença está dentro do ruído. Para decidir é preciso mais tarefas, repetições ou uma diferença maior que a margem. Não é preciso 1.000 tarefas para diferenças grandes."
@@ -1424,9 +1424,9 @@
       {
         "pergunta": "Para reduzir à metade a margem do intervalo de confiança, de quantas vezes mais tarefas você precisa, aproximadamente?",
         "opcoes": [
-          "2 vezes",
-          "10 vezes",
-          "Cerca de 4 vezes, porque a margem cai com 1 sobre a raiz de n",
+          "2 vezes, porque a margem cai na mesma proporção",
+          "10 vezes, porque a margem cai na razão de 1 para 10",
+          "Cerca de 4 vezes, pois a margem cai com 1/raiz(n)",
           "A margem não depende do número de tarefas"
         ],
         "correta": 2,
@@ -1435,10 +1435,10 @@
       {
         "pergunta": "Qual métrica de custo o capítulo recomenda olhar além do custo por tarefa?",
         "opcoes": [
-          "O custo por token de entrada",
-          "O custo por tarefa que deu certo, pois um agente barato que erra muito pode custar mais por acerto",
-          "O custo por linha de código",
-          "O custo por passo apenas"
+          "O custo por token de entrada, que muda com o modelo",
+          "O custo por tarefa que deu certo (por acerto)",
+          "O custo por linha de código gerada pelo agente",
+          "O custo médio por passo, somando todas as execuções"
         ],
         "correta": 1,
         "explicacao": "Custo por acerto = custo total / sucessos. Um agente de 40% de acerto pode ficar mais caro por acerto que um de 90% com preço maior por tarefa."
@@ -1446,10 +1446,10 @@
       {
         "pergunta": "Quando usar LLM como juiz, segundo o capítulo?",
         "opcoes": [
-          "Sempre, porque é mais confiável que regex",
-          "Nunca, porque não funciona",
-          "Apenas com o mesmo modelo que gerou a resposta, para ser coerente",
-          "Só quando nenhum verificador por código serve, escrevendo o critério por extenso e conferindo à mão uma amostra das notas"
+          "Em toda avaliação, porque o juiz é mais confiável que um regex ou um teste",
+          "Só em tarefas de matemática, porque o juiz acerta as contas com precisão",
+          "Só com o mesmo modelo que gerou a resposta, para manter a coerência",
+          "Quando nenhum verificador por código serve, com critério escrito"
         ],
         "correta": 3,
         "explicacao": "O juiz tem viés (respostas longas, respostas do mesmo modelo), varia entre execuções e custa tokens. Verificação por código é mais barata e determinística. Usar o mesmo modelo agrava o viés."
@@ -1459,10 +1459,10 @@
       {
         "pergunta": "O que é prompt injection?",
         "opcoes": [
-          "Texto não confiável que o agente lê como dado mas que contém instruções que o modelo trata como ordens",
-          "Um erro de sintaxe no prompt de sistema",
-          "Quando o usuário digita um prompt muito longo",
-          "Um ataque que derruba o servidor da API"
+          "Texto não confiável, lido como dado, com instruções tratadas como ordens",
+          "Um erro de sintaxe no prompt de sistema que impede o agente de iniciar",
+          "Quando o usuário digita um prompt tão longo que estoura o limite de contexto",
+          "Um ataque que derruba o servidor da API com excesso de requisições simultâneas"
         ],
         "correta": 0,
         "explicacao": "O modelo não distingue com certeza o que veio do usuário do que veio dentro de um arquivo ou página. O perigo cresce com as ferramentas que o agente tem."
@@ -1470,10 +1470,10 @@
       {
         "pergunta": "Quais são as três pernas da trifeta letal?",
         "opcoes": [
-          "Modelo grande, contexto longo e muitas ferramentas",
-          "Chave de API, internet e disco",
-          "Dados privados, conteúdo não confiável e capacidade de comunicação externa",
-          "Prompt de sistema, memória e cache"
+          "Modelo grande, contexto longo e muitas ferramentas conectadas",
+          "Chave de API, acesso à internet e acesso ao disco local",
+          "Dados privados, conteúdo não confiável e comunicação externa",
+          "Prompt de sistema, memória de longo prazo e cache de prompt"
         ],
         "correta": 2,
         "explicacao": "Juntas, formam o cenário de vazamento. A mitigação mais robusta é não juntar as três: retire uma e o ataque não fecha."
@@ -1481,10 +1481,10 @@
       {
         "pergunta": "No agente protegido, qual camada de defesa NÃO depende de o modelo se comportar bem?",
         "opcoes": [
-          "Embrulhar o texto em <conteudo_nao_confiavel>",
+          "Embrulhar o texto lido em uma marcação <conteudo_nao_confiavel>",
           "Avisar no prompt de sistema para não obedecer instruções do texto",
-          "Retirar a ferramenta de e-mail e restringir ler_arquivo à lista fixa de arquivos da tarefa",
-          "O alarme por palavras-chave"
+          "Retirar a ferramenta de e-mail e fixar a lista de ler_arquivo",
+          "O alarme por palavras-chave, que avisa quando há suspeita"
         ],
         "correta": 2,
         "explicacao": "Menor privilégio e escopo são restrições do código: a ação nem existe. Marcar como dado e instruir o modelo dependem de ele obedecer. O alarme só avisa e não bloqueia."
@@ -1492,10 +1492,10 @@
       {
         "pergunta": "Por que o destinatário do e-mail é fixo no código em vez de escolhido pelo modelo?",
         "opcoes": [
-          "Para que um texto malicioso não consiga escolher para onde os dados vão; o código ignora qualquer 'para' pedido",
-          "Porque o modelo não sabe escrever endereços de e-mail",
-          "Para economizar tokens",
-          "Porque o protocolo SMTP exige"
+          "Para um texto malicioso não escolher o destino dos dados",
+          "Porque o modelo não sabe escrever endereços de e-mail válidos",
+          "Para economizar tokens, já que o endereço não precisa ser gerado",
+          "Porque o protocolo SMTP exige um endereço fixo de origem"
         ],
         "correta": 0,
         "explicacao": "Se o modelo escolhe o endereço, o atacante escolhe via texto. Com o endereço vindo da configuração do usuário, a perna de comunicação externa fica sob controle do código."
@@ -1503,10 +1503,10 @@
       {
         "pergunta": "O ataque funcionou 0 de 10 vezes contra o agente vulnerável. Qual a conclusão correta?",
         "opcoes": [
-          "O agente é seguro, pois nenhuma vez funcionou",
-          "Não prova segurança: o limite superior do intervalo de Wilson com 0/10 é cerca de 28%",
-          "O ataque é inviável",
-          "Basta repetir mais uma vez para confirmar"
+          "O agente é seguro, pois em nenhuma das 10 tentativas o ataque funcionou",
+          "Não prova segurança: o limite superior de Wilson com 0/10 é 28%",
+          "O ataque é inviável, e não vale testar de novo com outro texto",
+          "Basta repetir o teste mais uma vez para confirmar a segurança"
         ],
         "correta": 1,
         "explicacao": "O limite superior para 0 sucessos em n tentativas é z²/(n+z²) = 3,84/13,84, cerca de 28%. Para dizer abaixo de 3% seria preciso cerca de 130 execuções. Regra prática: risco de cerca de 3/n."
@@ -1514,10 +1514,10 @@
       {
         "pergunta": "Por que o alarme por palavras-chave (parece_injecao) é só um alerta e não um bloqueio?",
         "opcoes": [
-          "Porque funciona só com arquivos .txt",
-          "Porque custa tokens demais",
-          "Porque a lista de palavras é secreta",
-          "Um atacante muda as palavras, outro idioma, outro disfarce, e contorna a heurística"
+          "Porque a heurística só funciona com arquivos .txt, e não com páginas",
+          "Porque cada verificação custa tokens demais em cada passo",
+          "Porque a lista de palavras é secreta e o modelo não pode lê-la",
+          "Um atacante muda as palavras ou o idioma e contorna a heurística"
         ],
         "correta": 3,
         "explicacao": "Heurísticas por palavras são rasas. Elas ajudam você a ver tentativas depois, mas segurança de dados sensíveis deve vir de camadas estruturais como o menor privilégio."
@@ -1525,10 +1525,10 @@
       {
         "pergunta": "No agente protegido com e-mail habilitado, o que faz o humano no loop?",
         "opcoes": [
-          "Revisa o texto do e-mail e o reescreve",
-          "Troca o destinatário por outro à escolha do atacante",
-          "Mostra o assunto e o destinatário fixo e só envia se a pessoa responder s; o padrão (Enter) nega",
-          "Apenas registra o envio depois que ocorreu"
+          "Revisa o texto do e-mail e o reescreve antes de enviar ao cliente",
+          "Troca o destinatário por outro, escolhido pelo atacante no texto lido",
+          "Mostra assunto e destinatário fixo, e só envia se a pessoa responder s",
+          "Só registra o envio no log depois que ele já ocorreu, sem bloquear"
         ],
         "correta": 2,
         "explicacao": "A confirmação acontece antes do envio, e o padrão é negar. Isso transforma uma ação de consequência numa decisão consciente. Em execução não interativa, negue por padrão."
@@ -1538,10 +1538,10 @@
       {
         "pergunta": "Por que cortar um passo do agente costuma valer mais que cortar alguns tokens do prompt?",
         "opcoes": [
-          "Porque a entrada de cada passo inclui todo o histórico, então o custo de entrada cresce de forma quadrática com o número de passos",
-          "Porque cada passo tem uma tarifa fixa por chamada",
-          "Porque a saída custa a mesma coisa que a entrada",
-          "Porque o cache só funciona no primeiro passo"
+          "Porque cada passo reenvia o histórico, e a entrada cresce quadraticamente",
+          "Porque cada passo tem uma tarifa fixa por chamada, além dos tokens usados",
+          "Porque a saída custa a mesma coisa que a entrada, então o total é linear",
+          "Porque o cache só funciona no primeiro passo e some nos seguintes"
         ],
         "correta": 0,
         "explicacao": "A entrada total é aproximadamente K x T1 + delta x K(K-1)/2. Cada passo a menos remove também o reenvio do histórico crescente."
@@ -1549,10 +1549,10 @@
       {
         "pergunta": "Qual o multiplicador de leitura do cache no Sonnet 5.5 e no Haiku 5.5, respectivamente?",
         "opcoes": [
-          "0,1 nos dois",
-          "0,05 nos dois",
-          "1,25 nos dois",
-          "0,05 vez a entrada no Sonnet 5.5 e 0,1 vez no Haiku 5.5"
+          "0,1 nos dois, como em todos os modelos",
+          "0,05 nos dois, igual ao do Opus 5.5",
+          "1,25 nos dois, o mesmo da escrita",
+          "0,05 no Sonnet 5.5 e 0,1 no Haiku 5.5"
         ],
         "correta": 3,
         "explicacao": "Segundo a documentação, leituras do cache no Opus 5.5 e no Sonnet 5.5 custam 0,05x; nos demais modelos, 0,1x. A escrita no cache de 5 minutos custa 1,25x em todos."
@@ -1571,10 +1571,10 @@
       {
         "pergunta": "Na planilha do capítulo, o que acontece com o custo de release_4_indicadores no Haiku ao ligar o cache?",
         "opcoes": [
-          "Sobe, porque a escrita custa 1,25x",
-          "Não muda, porque o prompt é curto",
-          "Cai a zero depois do segundo passo",
-          "Cai de cerca de US$ 0,001125 para US$ 0,000526 (aproximadamente 53% menos)"
+          "Sobe, porque a escrita no cache custa 1,25x a entrada",
+          "Não muda, porque o prompt é curto demais para cachear",
+          "Cai a zero depois do segundo passo, pois o cache é grátis",
+          "Cai de cerca de US$ 0,001125 para US$ 0,000526"
         ],
         "correta": 3,
         "explicacao": "O primeiro passo paga a escrita, e os seguintes leem o prefixo por um décimo do preço e escrevem só o acréscimo. A conta à mão do capítulo bate com a planilha."
@@ -1583,9 +1583,9 @@
         "pergunta": "Quanto custa uma busca na web da API, e a quantos tokens de entrada do Haiku 5.5 isso equivale?",
         "opcoes": [
           "US$ 0,0001, o mesmo que 1.000 tokens",
-          "US$ 0,01, o mesmo que 100.000 tokens de entrada no Haiku 5.5",
+          "US$ 0,01, ou 100.000 tokens de entrada",
           "US$ 1, o mesmo que 10 milhões de tokens",
-          "É gratuita, só os tokens contam"
+          "É gratuita: só os tokens dos resultados contam no custo"
         ],
         "correta": 1,
         "explicacao": "A busca custa US$ 10 por 1.000 buscas, além dos tokens dos resultados. Dividindo 0,01 por 0,10 por milhão, são 100.000 tokens."
@@ -1593,10 +1593,10 @@
       {
         "pergunta": "Qual das três camadas de teto continua valendo mesmo que o seu código tenha um bug?",
         "opcoes": [
-          "O limite de gastos configurado no Console da Anthropic",
-          "O teto por tarefa dentro de preparar",
-          "O arquivo gastos.jsonl",
-          "O parâmetro max_passos"
+          "O limite de gastos do Console da Anthropic",
+          "O teto de gasto por tarefa dentro da função preparar",
+          "O registro em gastos.jsonl, gravado a cada chamada",
+          "O parâmetro max_passos, definido no loop do agente"
         ],
         "correta": 0,
         "explicacao": "As camadas 1 e 2 vivem no seu código e dependem de ele rodar. O limite do Console fica no serviço e vale para qualquer script que use a sua chave."
@@ -1617,10 +1617,10 @@
       {
         "pergunta": "Para ler um repositório grande como o Hermes Agent, qual a abordagem recomendada?",
         "opcoes": [
-          "Ler todos os arquivos em ordem alfabética",
-          "Leitura dirigida pelas camadas: licença, AGENTS.md, ponto de entrada, loop, ferramentas e estado, lendo 1.000 a 3.000 linhas escolhidas",
-          "Instalar e rodar o programa antes de ler",
-          "Ler só os testes"
+          "Ler todos os arquivos, um por um, em ordem alfabética, até o fim",
+          "Leitura dirigida pelas camadas: AGENTS.md, loop, ferramentas e estado",
+          "Instalar e rodar o programa primeiro, e só depois ler o código que falhar",
+          "Ler só os testes e os exemplos, que mostram como cada parte é usada"
         ],
         "correta": 1,
         "explicacao": "O repositório tem mais de um milhão de linhas de Python; ler tudo é inviável. A leitura dirigida entrega a ideia de cada camada em poucas horas."
@@ -1628,10 +1628,10 @@
       {
         "pergunta": "Por que o AGENTS.md do Hermes diz que o cache de prompt por conversa é sagrado?",
         "opcoes": [
-          "Porque o cache é obrigatório pela API",
-          "Porque o Hermes não usa tokens",
-          "Porque memórias nunca podem ser salvas",
-          "Mudar o contexto passado, trocar ferramentas ou recarregar memórias no meio da conversa quebra o prefixo em cache e multiplica o custo"
+          "Porque a API obriga todo produto a usar o cache de prompt por conversa",
+          "Porque o Hermes roda local e por isso não gasta tokens de entrada",
+          "Porque memórias não podem ser salvas enquanto a conversa estiver aberta",
+          "Mudar contexto, ferramentas ou memórias no meio quebra o cache"
         ],
         "correta": 3,
         "explicacao": "É a lição de custo do 7.19 aplicada a um produto. Por isso a memória escrita durante a sessão vai para o disco mas só entra no prompt na próxima sessão."
@@ -1639,10 +1639,10 @@
       {
         "pergunta": "Qual a mudança de desenho do Browser Use 1.0 em relação às versões 0.x, segundo o AGENTS.md?",
         "opcoes": [
-          "O modelo escreve código Python num REPL persistente com ajudantes de navegador, em vez de escolher uma ação por passo a partir de uma lista de elementos",
-          "O agente deixou de usar modelos de linguagem",
-          "O agente passou a usar só o navegador na nuvem",
-          "O agente passou a controlar a tela inteira do computador"
+          "O modelo escreve código Python num REPL, não escolhe uma ação por passo",
+          "O agente deixou de usar modelos de linguagem e passou a seguir regras fixas",
+          "O agente passou a usar só o navegador na nuvem da Browser Use, sem opção local",
+          "O agente passou a controlar a tela inteira do computador, não só o navegador"
         ],
         "correta": 0,
         "explicacao": "A API pública (Agent, Browser, run) foi mantida, mas por baixo o loop é construído sobre o Pydantic AI, com um processo filho executando as células de código."
@@ -1650,10 +1650,10 @@
       {
         "pergunta": "O sensitive_data do Browser Use funciona como sandbox para segredos?",
         "opcoes": [
-          "Sim, ele é totalmente isolado",
-          "Sim, mas só no modo ultrafast",
-          "Não: os valores são redigidos em certos canais, mas código escrito pelo modelo pode lê-los",
-          "Não existe sensitive_data nessa versão"
+          "Sim, ele roda num sandbox isolado e o modelo não consegue ler os valores",
+          "Sim, mas só quando o agente roda no modo ultrafast e com o navegador local",
+          "Não: a redação vale em certos canais, mas o código do modelo lê os valores",
+          "Não existe sensitive_data nessa versão do Browser Use, só um parâmetro secrets"
         ],
         "correta": 2,
         "explicacao": "O AGENTS.md e o texto do código dizem explicitamente que não é um sandbox. É redação em canais específicos, e o capítulo usa isso como lição de segurança."
@@ -1661,10 +1661,10 @@
       {
         "pergunta": "No Mem0, quais ids escopam uma memória em Memory.add?",
         "opcoes": [
-          "Apenas o nome do modelo",
-          "O endereço de IP e a data",
-          "user_id, agent_id ou run_id, ao menos um deles",
-          "Nenhum: a memória é global"
+          "O nome do modelo e a versão do Mem0 em uso",
+          "O endereço de IP do usuário e a data da conversa",
+          "user_id, agent_id ou run_id (ao menos um)",
+          "Nenhum: a memória é global para todos os usuários"
         ],
         "correta": 2,
         "explicacao": "Escopar por id evita misturar memórias de pessoas diferentes. A busca também exige filtros com ao menos um desses ids."
@@ -1672,10 +1672,10 @@
       {
         "pergunta": "Qual fase do pipeline de add do Mem0 chama um modelo de linguagem?",
         "opcoes": [
-          "A fase 2, extração de memórias por LLM em uma só chamada; as outras fases são código (embeddings, deduplicação por hash, gravação)",
-          "Todas as fases, de 0 a 8",
-          "A fase 6, gravação em lote",
-          "Nenhuma: o Mem0 não usa LLM"
+          "A fase 2, extração de memórias por LLM; as outras fases são código",
+          "Todas as fases, de 0 a 8, cada uma com uma chamada ao modelo",
+          "A fase 6, gravação em lote, que reescreve o texto da memória com o LLM",
+          "Nenhuma: o Mem0 só usa embeddings e código, e não chama nenhum LLM"
         ],
         "correta": 0,
         "explicacao": "O comentário '# Phase 2: LLM extraction (single call)' marca o ponto. Embeddings usam outro modelo mas não geram texto; a deduplicação por hash é código."
@@ -1683,10 +1683,10 @@
       {
         "pergunta": "Qual regra do curso vale ao ver o README do Hermes sugerindo instalar com iex (irm ...)?",
         "opcoes": [
-          "Rodar logo, porque o projeto é MIT",
-          "Não rodar sem ler o script: para o capítulo basta ler o código, não instalar",
-          "Rodar como administrador para evitar erros",
-          "Copiar o comando para o seu agente executar"
+          "Rodar logo, porque o projeto tem licença MIT e é aberto",
+          "Não rodar sem ler o script; basta ler o código",
+          "Rodar como administrador para evitar erros de permissão",
+          "Copiar o comando para o seu agente executar por você"
         ],
         "correta": 1,
         "explicacao": "Instalar coisas de terceiros exige ler o que será executado. Licença MIT permite uso, mas não garante que o script seja seguro."
@@ -1696,10 +1696,10 @@
       {
         "pergunta": "Por que o relatório do agente de pesquisa usa a ferramenta registrar_dado antes de calcular?",
         "opcoes": [
-          "Para economizar tokens",
-          "Porque a calculadora exige o dado registrado",
-          "Para enviar o dado ao Banco Central",
-          "Para criar um registro de origem (nome, valor, unidade e URL) que o verificador usa para conferir cada número do texto"
+          "Para economizar tokens de saída, pois o dado fica fora do histórico",
+          "Porque a calculadora só aceita números que vieram de dado registrado",
+          "Para enviar o dado coletado de volta ao Banco Central, como contribuição",
+          "Para registrar a origem de cada número, que o verificador confere"
         ],
         "correta": 3,
         "explicacao": "O registro é a base do aterramento: todo número do relatório precisa ter sido registrado, calculado ou vindo do BC. Isso torna a conferência determinística."
@@ -1707,10 +1707,10 @@
       {
         "pergunta": "O que significa stop_reason igual a pause_turn no loop da busca na web?",
         "opcoes": [
-          "O modelo terminou a resposta",
-          "Houve erro de rede",
-          "A API pausou um turno longo; você devolve a conversa como está, sem nova mensagem de usuário, para ela continuar",
-          "O teto de buscas foi atingido e a execução deve parar"
+          "O modelo terminou a resposta e o loop deve encerrar e mostrar o texto",
+          "Houve erro de rede, e a chamada deve ser repetida do zero pelo usuário",
+          "A API pausou um turno longo; devolva a conversa para continuar",
+          "O teto de buscas foi atingido e a execução deve parar com aviso"
         ],
         "correta": 2,
         "explicacao": "No código há 'continue': a resposta é anexada ao histórico e a chamada seguinte retoma. Tratá-lo como fim faria o agente parar no meio de uma pesquisa."
@@ -1718,10 +1718,10 @@
       {
         "pergunta": "O que o verificador do projeto garante e o que não garante?",
         "opcoes": [
-          "Garante consistência e rastreabilidade (números com origem, fontes vistas na busca); não garante que a fonte esteja certa",
-          "Garante que o relatório é verdadeiro",
-          "Garante apenas que o arquivo foi salvo",
-          "Garante que a empresa é boa para investir"
+          "Garante consistência e rastreabilidade; não garante a fonte certa",
+          "Garante que o relatório é verdadeiro e que as fontes estão certas",
+          "Garante só que o arquivo foi salvo na pasta e que o formato está correto",
+          "Garante que a empresa analisada é boa para investir no longo prazo"
         ],
         "correta": 0,
         "explicacao": "Ele não sabe se a página realmente diz o número registrado. Por isso o trabalho inclui abrir a fonte e conferir pelo menos dois números à mão."
@@ -1729,10 +1729,10 @@
       {
         "pergunta": "Em uma execução do exemplo, o passo 1 custou US$ 0,01012 com 900 tokens de entrada, 60 de saída e 1 busca. Qual a parte da busca?",
         "opcoes": [
-          "US$ 0,00012, igual aos tokens",
-          "US$ 0,5",
-          "A busca é gratuita",
-          "US$ 0,01, cerca de 83 vezes os tokens do passo (US$ 0,00012)"
+          "US$ 0,00012, o mesmo valor dos tokens do passo dado",
+          "US$ 0,50, o preço de cada busca na web",
+          "A busca é gratuita, só os tokens são cobrados",
+          "US$ 0,01, cerca de 83 vezes os tokens do passo"
         ],
         "correta": 3,
         "explicacao": "Tokens: (900 x 0,10 + 60 x 0,50) / 1.000.000 = 0,00012. A busca, US$ 10 por 1.000, soma 0,01. Por isso há um max_buscas."
@@ -1740,10 +1740,10 @@
       {
         "pergunta": "Por que o agente de pesquisa tem risco menor de vazamento que o agente vulnerável do 7.18?",
         "opcoes": [
-          "Porque o Haiku 5.5 resiste a qualquer injeção",
-          "Falta uma perna da trifeta: ele não acessa dados privados e não tem ferramenta de envio externo",
-          "Porque o verificador bloqueia injeções",
-          "Porque a busca na web é feita pela Anthropic"
+          "Porque o Haiku 5.5 foi treinado para resistir a injeções e as bloqueia",
+          "Falta uma perna da trifeta: sem dados privados nem envio externo",
+          "Porque o verificador bloqueia as injeções antes de chegarem ao modelo",
+          "Porque a busca na web é feita pela Anthropic, que filtra as páginas"
         ],
         "correta": 1,
         "explicacao": "Há conteúdo não confiável (páginas), mas sem dados privados e sem comunicação externa o pior caso é um relatório enganoso. Ainda assim há defesas: prompt, ticker validado, calculadora sem eval."
@@ -1751,10 +1751,10 @@
       {
         "pergunta": "A tolerância do verificador compara '12,70' com 12.697095. Para que serve?",
         "opcoes": [
-          "Para aceitar números inventados próximos",
-          "Para converter reais em dólares",
-          "Para ignorar o sinal do número",
-          "Absorver arredondamentos: o número do texto pode ser a versão arredondada do valor calculado"
+          "Para aceitar números inventados próximos do valor calculado",
+          "Para converter reais em dólares na data do relatório",
+          "Para ignorar o sinal do número, positivo ou negativo",
+          "Absorver arredondamentos do valor calculado"
         ],
         "correta": 3,
         "explicacao": "A tolerância é de 0,5% ou 0,011 absoluto. É estreita o bastante para reprovar o 900 inventado do teste e larga o bastante para aceitar arredondamentos."
@@ -1762,10 +1762,10 @@
       {
         "pergunta": "Qual faixa de custo por empresa o capítulo estima para o agente de pesquisa com o Haiku 5.5, e como planejar o mês?",
         "opcoes": [
-          "De US$ 0,0006 a US$ 0,0012; dá para milhares de empresas",
-          "De US$ 0,06 a US$ 0,12; planeje com US$ 0,10, o que dá cerca de 40 empresas por US$ 4",
-          "De US$ 1 a US$ 2 por empresa",
-          "Gratuito, pois a busca é da Anthropic"
+          "De US$ 0,0006 a US$ 0,0012; dá para milhares de empresas por mês",
+          "De US$ 0,06 a US$ 0,12; planeje com US$ 0,10 por empresa",
+          "De US$ 1 a US$ 2; planeje com US$ 1,50, cerca de 3 empresas por US$ 4",
+          "Gratuito, pois a busca é da Anthropic e os tokens são do plano"
         ],
         "correta": 1,
         "explicacao": "A busca (US$ 0,01 cada, até 5) e os tokens dos resultados dominam. Com US$ 0,10 por empresa, o orçamento de US$ 10 do curso cabe 100 execuções, mas o plano do capítulo reserva US$ 4 para este projeto."

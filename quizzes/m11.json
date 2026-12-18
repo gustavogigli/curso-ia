@@ -6,9 +6,9 @@
       {
         "pergunta": "Um banco quer decidir quais clientes receberão uma oferta de crédito, usando o atraso do mês anterior como variável. O que importa mais nesse problema?",
         "opcoes": [
-          "O coeficiente do atraso ser causal e não viesado",
+          "O coeficiente do atraso ser causal e estimado sem viés",
           "O R² dentro da amostra ser o maior possível",
-          "O erro de previsão em clientes novos, fora da amostra",
+          "O erro de previsão em clientes novos",
           "Os erros padrão dos coeficientes serem robustos"
         ],
         "correta": 2,
@@ -17,10 +17,10 @@
       {
         "pergunta": "No vocabulário de machine learning, o que é 'treinar' um modelo?",
         "opcoes": [
-          "Escolher as variáveis do modelo",
-          "Calcular o erro padrão dos coeficientes",
-          "Dividir a base em duas partes",
-          "Estimar os parâmetros com os dados de treino, como estimar o MQO"
+          "Escolher as variáveis do modelo antes de ajustar",
+          "Calcular o erro padrão dos coeficientes estimados",
+          "Dividir a base em duas partes, treino e teste",
+          "Estimar os parâmetros com os dados de treino"
         ],
         "correta": 3,
         "explicacao": "Treinar (fit) é estimar os parâmetros minimizando uma perda, o equivalente de estimar a regressão. Dividir a base (C) vem antes; escolher variáveis (A) é parte da modelagem; erro padrão (B) é inferência, não treino."
@@ -28,10 +28,10 @@
       {
         "pergunta": "Num exercício, o EQM de treino cai de 0,2129 (grau 1) para 0,1990 (grau 10), mas o EQM de teste sobe de 0,2474 para 0,2871. O ruído verdadeiro tem variância 0,2025. O que explica o grau 10?",
         "opcoes": [
-          "O teste tem erro de medida",
-          "O grau 10 ajustou o ruído do treino (sobreajuste): seu EQM de treino ficou abaixo do piso 0,2025",
-          "O grau 10 tem menos parâmetros",
-          "O grau 10 capturou melhor a relação verdadeira"
+          "O teste tem erro de medida, porque as observações foram mal sorteadas",
+          "O grau 10 ajustou o ruído do treino: o EQM de treino caiu abaixo do piso 0,2025",
+          "O grau 10 tem menos parâmetros que o grau 1, e por isso erra mais no teste",
+          "O grau 10 capturou melhor a relação verdadeira, e o teste é que está ruidoso"
         ],
         "correta": 1,
         "explicacao": "Nenhum modelo honesto erra menos que a variância do ruído em média; um EQM de treino abaixo de 0,2025 mostra que o modelo decorou ruído, e o teste cobra a conta. D é o contrário do que os números mostram; C está errada (o grau 10 tem mais parâmetros)."
@@ -39,10 +39,10 @@
       {
         "pergunta": "Na econometria, uma variável omitida correlacionada com x vicia o coeficiente de x. O que acontece com a previsão?",
         "opcoes": [
-          "Pode piorar pouco, porque a variável incluída funciona como substituta da omitida",
-          "Sempre piora muito, na mesma proporção do viés",
-          "Fica idêntica, pois previsão não depende de variáveis",
-          "Não pode ser medida"
+          "Pode piorar pouco, porque a variável incluída substitui parte da omitida",
+          "Piora muito, na mesma proporção do viés do coeficiente de x, em qualquer amostra",
+          "Fica idêntica, pois a previsão não depende das variáveis incluídas no modelo",
+          "Não pode ser medida, pois a variável omitida não aparece nos dados"
         ],
         "correta": 0,
         "explicacao": "Para prever, importa a informação conjunta das variáveis incluídas; a incluída pode capturar parte do efeito da omitida. No exercício da habilidade, o coeficiente ficou muito viesado (0,094 contra 0,06) e o EQM de teste piorou pouco. Mas a interpretação causal continua perdida."
@@ -61,10 +61,10 @@
       {
         "pergunta": "Por que o curso fixa `random_state` ao dividir treino e teste?",
         "opcoes": [
-          "Para que a divisão seja reproduzível: o mesmo código dá o mesmo resultado",
-          "Para que o modelo fique mais preciso",
-          "Para evitar sobreajuste",
-          "Porque o scikit-learn exige"
+          "Para a divisão ser reproduzível a cada execução",
+          "Para que o modelo fique mais preciso nas previsões de teste",
+          "Para evitar sobreajuste, já que a divisão fixa não decora o treino",
+          "Porque o scikit-learn exige uma semente em `train_test_split`"
         ],
         "correta": 0,
         "explicacao": "A semente fixa a aleatoriedade e torna o resultado reproduzível. Ela não melhora a precisão (B) nem previne overfitting (C), e o scikit-learn não a exige (D); sem ela, o código roda, mas o resultado muda a cada execução."
@@ -74,19 +74,19 @@
       {
         "pergunta": "Qual é o gradiente da perda L(β) = (1/n)(y − Xβ)'(y − Xβ)?",
         "opcoes": [
-          "(1/n) (y − Xβ)",
+          "(1/n) X'(y − Xβ)",
           "−(2/n) X'(y − Xβ)",
-          "−2 X'y",
+          "−(2/n) (X'y + X'Xβ)",
           "(2/n) X'(y − Xβ)"
         ],
         "correta": 1,
-        "explicacao": "Expandindo e derivando: ∇L = (1/n)(−2X'y + 2X'Xβ) = −(2/n)X'(y − Xβ). A alternativa D tem o sinal trocado; A e C omitem termos."
+        "explicacao": "Expandindo e derivando: ∇L = (1/n)(−2X'y + 2X'Xβ) = −(2/n)X'(y − Xβ). A alternativa D tem o sinal trocado; A omite o fator −2 e C troca o sinal do termo X'Xβ."
       },
       {
         "pergunta": "Com x = (10, 12, 14, 16) e y = (3, 4, 4, 6), X'X = [[4, 52], [52, 696]] e X'y = (17, 230). Qual é β̂?",
         "opcoes": [
           "(−1,6; 4,5)",
-          "(0,45; −1,6)",
+          "(0,45; −1,60)",
           "(1,6; 0,45)",
           "(−1,6; 0,45)"
         ],
@@ -96,10 +96,10 @@
       {
         "pergunta": "No exemplo de gradiente com taxa η = 0,3 e gradiente 2w − 2,0125, o erro w − w* é multiplicado por qual fator a cada passo?",
         "opcoes": [
-          "0,3",
-          "0,6",
-          "0,4",
-          "1,6"
+          "0,3, a própria taxa η",
+          "0,6, o dobro de η",
+          "0,4, ou seja, 1 − 2η",
+          "1,6, ou seja, 1 + 2η"
         ],
         "correta": 2,
         "explicacao": "w_{t+1} − w* = (1 − 2η)(w_t − w*) = 0,4 (w_t − w*). Por isso o erro vai de 1,006 para 0,403, 0,161, 0,064. Se η passasse de 1, o fator |1 − 2η| excederia 1 e o método divergiria."
@@ -107,10 +107,10 @@
       {
         "pergunta": "Por que normalmente se usa `np.linalg.solve(X.T @ X, X.T @ y)` e não a inversa explícita?",
         "opcoes": [
-          "Porque o solve funciona só para matrizes 2×2",
-          "Porque resolver o sistema é mais rápido e numericamente mais estável",
-          "Porque a inversa não existe nunca",
-          "Porque a inversa dá outro resultado"
+          "Porque o solve funciona só para matrizes 2×2, as do exemplo do capítulo",
+          "Porque resolver o sistema é mais rápido e mais estável",
+          "Porque a inversa de X'X não existe em nenhuma regressão com intercepto",
+          "Porque a inversa dá outro resultado, mais próximo do verdadeiro"
         ],
         "correta": 1,
         "explicacao": "Os dois dão o mesmo resultado em teoria, mas calcular a inversa é mais lento e amplifica erros numéricos, sobretudo com colunas quase colineares. A inversa existe quando X'X tem posto completo (C é falsa); A é falsa."
@@ -119,9 +119,9 @@
         "pergunta": "Você treina com gradiente descendente e a perda cresce a cada iteração, chegando a `nan`. Qual a causa mais provável?",
         "opcoes": [
           "Taxa de aprendizado grande demais",
-          "Poucas observações",
-          "Falta de intercepto",
-          "O modelo é não linear"
+          "Poucas observações no conjunto de treino",
+          "Falta de intercepto no modelo ajustado",
+          "O modelo é não linear nos parâmetros"
         ],
         "correta": 0,
         "explicacao": "Com passo grande demais, cada atualização passa do mínimo e piora, e o processo diverge (no exemplo, η = 1,2 oscila e cresce). A solução é reduzir η e padronizar as variáveis."
@@ -129,10 +129,10 @@
       {
         "pergunta": "Por que padronizar as variáveis ajuda o gradiente descendente, mas não muda a solução fechada do MQO?",
         "opcoes": [
-          "A solução fechada exige variáveis padronizadas",
-          "O gradiente descendente não funciona sem padronização",
-          "Padronizar muda o modelo estimado",
-          "A solução fechada ignora a escala por construção algébrica: só reparametriza os β, e o ajuste é o mesmo"
+          "A solução fechada exige variáveis padronizadas para a matriz ser invertível",
+          "O gradiente descendente não converge sem padronização, mesmo com taxa pequena",
+          "Padronizar muda o modelo estimado e, com ele, as previsões do MQO",
+          "A solução fechada ignora a escala: só reparametriza os β, e o ajuste é o mesmo"
         ],
         "correta": 3,
         "explicacao": "Mudar a escala das colunas apenas reescala os coeficientes; o ajuste (as previsões) é idêntico na solução exata. Já o gradiente depende da geometria da perda: com escalas muito diferentes, o 'vale' fica estreito e a descida zigzagueia. A e C estão erradas; B é exagero, funciona, só lentamente."
@@ -140,10 +140,10 @@
       {
         "pergunta": "Quando faz mais sentido usar gradiente descendente em vez da solução fechada?",
         "opcoes": [
-          "Quando o modelo não tem solução fechada (logit, redes) ou os dados são enormes",
-          "Somente em dados categóricos",
-          "Nunca, a solução fechada é sempre melhor",
-          "Somente quando X'X é singular"
+          "Quando não há solução fechada (logit, redes) ou os dados são enormes",
+          "Quando todas as variáveis explicativas são categóricas ou binárias",
+          "Nunca: a solução fechada é melhor em qualquer problema de regressão",
+          "Quando X'X é singular, porque o gradiente descendente corrige a falta de posto"
         ],
         "correta": 0,
         "explicacao": "O logit, o boosting e as redes neurais não têm fórmula fechada, e com n ou p enormes a fórmula é cara (O(np² + p³)). C é falsa; para X'X singular o remédio é regularizar (Ridge), não o gradiente por si só."
@@ -164,10 +164,10 @@
       {
         "pergunta": "A decomposição do erro esperado num ponto novo é:",
         "opcoes": [
-          "variância × σ²",
-          "viés² + variância + σ² (ruído irredutível)",
-          "viés + variância",
-          "viés² − variância + σ²"
+          "variância × σ² (ruído irredutível)",
+          "viés² + variância + σ² (ruído)",
+          "viés + variância (sem ruído irredutível)",
+          "viés² − variância + σ² (ruído irredutível)"
         ],
         "correta": 1,
         "explicacao": "E[(y − f̂)²] = viés² + Var(f̂) + σ². O ruído σ² é o piso que nenhum modelo elimina. Viés entra ao quadrado e a soma é de três parcelas, todas positivas."
@@ -175,10 +175,10 @@
       {
         "pergunta": "No experimento do capítulo, o grau 1 teve viés² 0,2637 e variância 0,0146; o grau 9 teve viés² ≈ 0 e variância 0,0173. O que o grau 1 ilustra?",
         "opcoes": [
-          "Sobreajuste: variância alta",
-          "Ruído irredutível",
+          "Sobreajuste: viés baixo e variância alta",
+          "Ruído irredutível: o piso de 0,09 do erro",
           "Subajuste: viés alto e variância baixa",
-          "Vazamento de dados"
+          "Vazamento de dados do teste para o treino"
         ],
         "correta": 2,
         "explicacao": "A reta é simples demais para uma senoide: erra sistematicamente (viés), mas é estável entre amostras (variância baixa). O grau 9 é o contrário em tendência. O ruído σ² (0,09) é igual nos dois."
@@ -186,10 +186,10 @@
       {
         "pergunta": "Aumentar a amostra de treino de 40 para 400 observações, mantendo o modelo, tende a:",
         "opcoes": [
-          "Reduzir a variância, mas deixar o viés (de um modelo simples demais) quase igual",
-          "Não mudar nada",
-          "Reduzir o viés e a variância igualmente",
-          "Aumentar o ruído irredutível"
+          "Reduzir a variância e deixar o viés quase igual",
+          "Não mudar nada, porque o modelo continua o mesmo",
+          "Reduzir o viés e a variância na mesma proporção, de 10 para 1",
+          "Aumentar o ruído irredutível, porque entram mais observações"
         ],
         "correta": 0,
         "explicacao": "Mais dados estabilizam o ajuste (variância cai), mas uma reta continua errada para uma senoide, não importa o n. Por isso mais dados curam variância, não viés. O ruído σ² é propriedade do mundo (D é falsa)."
@@ -197,10 +197,10 @@
       {
         "pergunta": "O que é data snooping na avaliação de modelos?",
         "opcoes": [
-          "Usar dados públicos",
-          "Usar validação cruzada",
-          "Consultar o conjunto de teste para decidir o modelo, o que o torna otimista",
-          "Padronizar as variáveis"
+          "Usar dados públicos em vez de dados coletados pela própria equipe",
+          "Usar validação cruzada com muitas dobras para escolher o modelo",
+          "Usar o teste para escolher o modelo, o que o torna otimista",
+          "Padronizar as variáveis do teste com a média do próprio teste"
         ],
         "correta": 2,
         "explicacao": "Se o teste influencia qualquer escolha, ele vira parte da validação e a nota final deixa de medir desempenho em dados novos. É o análogo de testar dezenas de especificações e reportar a significante."
@@ -219,10 +219,10 @@
       {
         "pergunta": "Por que, depois de escolher o grau na validação, o capítulo retreina com treino + validação antes de abrir o teste?",
         "opcoes": [
-          "Para fazer o teste parecer melhor",
-          "Porque o scikit-learn exige",
-          "Para mudar o hiperparâmetro escolhido",
-          "Para usar mais dados na estimação final, sem tocar o teste"
+          "Para fazer o teste parecer melhor, já que o modelo vê mais dados",
+          "Porque o scikit-learn exige o retreino antes de abrir o teste",
+          "Para mudar o hiperparâmetro escolhido, agora com mais dados",
+          "Para estimar com mais dados, sem tocar o teste"
         ],
         "correta": 3,
         "explicacao": "Depois da escolha, não é preciso reservar a validação; juntá-la ao treino dá um modelo final com mais dados, e o teste continua intocado. A seria trapaça (não altera o teste); B e C são falsas."
@@ -233,7 +233,7 @@
         "pergunta": "Qual é a solução do Ridge?",
         "opcoes": [
           "X'y / λ",
-          "(X'X)⁻¹X'y",
+          "(X'X)⁻¹(X'y + λ)",
           "(X'X − λI)⁻¹X'y",
           "(X'X + λI)⁻¹X'y"
         ],
@@ -254,10 +254,10 @@
       {
         "pergunta": "Por que o Lasso zera coeficientes e o Ridge não?",
         "opcoes": [
-          "O Ridge só funciona com poucas variáveis",
-          "A derivada de |β| não vai a zero perto da origem (subtrai uma quantia fixa), enquanto a de β² vai (encolhe proporcionalmente)",
-          "O Lasso ignora a escala das variáveis",
-          "O Lasso usa uma taxa de aprendizado maior"
+          "O Ridge só funciona com poucas variáveis, enquanto o Lasso foi feito para muitas delas",
+          "A derivada de |β| não se anula perto de zero e subtrai um valor fixo; a de β² encolhe",
+          "O Lasso ignora a escala das variáveis e, por isso, zera as que têm unidade menor",
+          "O Lasso usa uma taxa de aprendizado maior, e por isso passa do mínimo e cai em zero"
         ],
         "correta": 1,
         "explicacao": "No caso ortonormal, o Lasso subtrai λ fixo do módulo do coeficiente, e o que fica abaixo de λ vira zero; o Ridge multiplica por 1/(1 + λ), o que nunca zera. Geometricamente, o losango tem pontas nos eixos."
@@ -265,10 +265,10 @@
       {
         "pergunta": "Por que se deve padronizar as variáveis antes de Ridge ou Lasso?",
         "opcoes": [
-          "Para aumentar o viés",
-          "Porque sem padronizar o modelo não roda",
-          "Porque a penalidade soma coeficientes, cujo tamanho depende da unidade de cada variável",
-          "Para zerar o intercepto"
+          "Para aumentar o viés do modelo, o que melhora a previsão fora da amostra",
+          "Porque sem padronizar o modelo não roda e o scikit-learn devolve um erro",
+          "Porque o tamanho do coeficiente depende da unidade, e a penalidade o soma",
+          "Para zerar o intercepto, que não deve ser penalizado, e centrar o alvo"
         ],
         "correta": 2,
         "explicacao": "Uma variável em reais tem coeficiente pequeno e uma em milhares tem coeficiente grande, e a penalidade as trataria de modo desigual. O modelo roda sem padronizar (B é falsa), mas o resultado depende da escala."
@@ -276,10 +276,10 @@
       {
         "pergunta": "No experimento com 40 indicadores (4 relevantes), o EQM de teste foi 1,464 (MQO), 1,423 (Ridge) e 0,904 (Lasso). Qual a explicação?",
         "opcoes": [
-          "O Ridge tem erro de programação",
-          "Só 4 indicadores importam: o Lasso zera a maioria dos 36 irrelevantes e reduz a variância",
-          "O Lasso tem mais parâmetros",
-          "O MQO é sempre pior"
+          "O Ridge tem erro de programação, por isso mal melhorou o resultado do MQO",
+          "Só 4 indicadores importam: o Lasso zera quase todos os irrelevantes",
+          "O Lasso tem mais parâmetros que o MQO e por isso ajusta melhor o teste",
+          "O MQO é pior que os dois em qualquer base de dados com 40 indicadores"
         ],
         "correta": 1,
         "explicacao": "Com sinal esparso (poucos relevantes), eliminar variáveis inúteis reduz muito a variância. Se todos os 40 tivessem efeito pequeno, o Ridge poderia ganhar. O MQO não é sempre pior (D)."
@@ -287,10 +287,10 @@
       {
         "pergunta": "Como escolher o λ (alpha) de um Lasso de forma honesta?",
         "opcoes": [
-          "Por validação cruzada só no treino (por exemplo, LassoCV)",
-          "Pelo menor erro no teste",
-          "Sempre λ = 1",
-          "Pelo maior R² no treino"
+          "Por validação cruzada no treino (LassoCV)",
+          "Pelo menor erro no conjunto de teste, entre vários valores",
+          "Usando λ = 1, que é o padrão e funciona bem na maioria dos casos",
+          "Pelo maior R² no treino, pois mede o ajuste aos dados"
         ],
         "correta": 0,
         "explicacao": "O λ é hiperparâmetro e se escolhe por CV no treino; o teste fica intocado. O R² no treino sempre prefere λ → 0 (sem penalidade), e λ = 1 é arbitrário."
@@ -298,10 +298,10 @@
       {
         "pergunta": "Em 30 reamostras bootstrap, o LassoCV escolheu 14 variáveis falsas em mais da metade das vezes. O que isso sugere para a interpretação?",
         "opcoes": [
-          "O Lasso encontra sempre as variáveis causais",
-          "O bootstrap invalida o Lasso",
-          "Deve-se usar sempre o MQO",
-          "A seleção do Lasso é instável: não leia o conjunto de variáveis escolhido como 'as que importam'"
+          "O Lasso encontra as variáveis causais, e as 14 falsas são só ruído de arredondamento",
+          "O bootstrap invalida o Lasso, que só funciona com amostras sem repetição",
+          "Deve-se abandonar o Lasso e usar o MQO com todas as variáveis disponíveis",
+          "A seleção é instável: não leia as variáveis escolhidas como 'as que importam'"
         ],
         "correta": 3,
         "explicacao": "O Lasso é bom para prever, mas a seleção varia com a amostra (e a CV com duplicatas do bootstrap ainda aumenta isso). Seleção não é causalidade; para inferência use métodos próprios (post-double-selection)."
@@ -311,10 +311,10 @@
       {
         "pergunta": "Na validação cruzada K-fold com K = 5, o que acontece?",
         "opcoes": [
-          "Os dados são embaralhados 5 vezes e o teste é aberto 5 vezes",
-          "Treina-se uma vez com 80% e valida-se com 20%",
-          "Treina-se 5 vezes, cada uma validando em uma dobra diferente, e se faz a média dos erros",
-          "Treina-se 5 modelos diferentes e escolhe-se o melhor"
+          "Os dados são embaralhados 5 vezes e o conjunto de teste é aberto a cada rodada",
+          "Treina-se uma vez com 80% dos dados e valida-se com os outros 20% restantes",
+          "Treina-se 5 vezes, validando em uma dobra diferente a cada vez, e faz-se a média",
+          "Treina-se 5 modelos diferentes, um por dobra, e escolhe-se o de menor erro"
         ],
         "correta": 2,
         "explicacao": "Cada dobra é validação uma vez e treino nas outras quatro, e CV = média dos 5 erros. B é uma única divisão. O teste final fica fora do CV (A)."
@@ -322,10 +322,10 @@
       {
         "pergunta": "Por que o KFold embaralhado é inadequado para prever a inflação mensal?",
         "opcoes": [
-          "Porque o scikit-learn não permite",
-          "Porque é lento demais",
-          "Porque exige dados padronizados",
-          "Porque mistura passado e futuro: treina com dados posteriores à validação e com vizinhos autocorrelacionados"
+          "Porque o scikit-learn não permite embaralhar séries de tempo nem usar dobras",
+          "Porque é lento demais para séries com mais de 100 observações",
+          "Porque exige dados padronizados, e a inflação mensal tem escala diferente",
+          "Porque mistura passado e futuro: treina com dados posteriores à validação"
         ],
         "correta": 3,
         "explicacao": "Em séries, o treino deve vir antes da validação, como na vida real. O KFold embaralhado vaza o futuro e subestima ou distorce o erro. O scikit-learn permite (A), mas dá um número que não corresponde ao uso real."
@@ -333,10 +333,10 @@
       {
         "pergunta": "Num índice de preços com tendência, a floresta teve RMSE 2,29 no KFold embaralhado e 11,84 no TimeSeriesSplit. Por quê?",
         "opcoes": [
-          "O TimeSeriesSplit tem erro de código",
-          "Árvores não extrapolam: no TimeSeriesSplit precisam prever valores acima do máximo do treino",
-          "O KFold é sempre mais confiável",
-          "A floresta tem poucos dados"
+          "O TimeSeriesSplit tem erro de código, e o 11,84 é um valor impossível",
+          "Árvores não extrapolam: têm de prever valores acima do máximo do treino",
+          "O KFold embaralhado é mais confiável, porque usa todos os pontos para treinar",
+          "A floresta tem poucos dados, e a nota pior é só efeito de amostra"
         ],
         "correta": 1,
         "explicacao": "Árvores só repetem valores vistos no treino; com tendência, o futuro está fora desse intervalo. No KFold embaralhado, cada ponto tem vizinhos dos dois lados e a árvore só interpola. O número honesto é o de 11,84."
@@ -344,10 +344,10 @@
       {
         "pergunta": "Para que serve o parâmetro `gap` do `TimeSeriesSplit`?",
         "opcoes": [
-          "Deixar uma folga entre treino e validação, evitando vazamento quando o alvo é cumulativo (como inflação em 12 meses)",
-          "Aumentar o número de dobras",
-          "Embaralhar os dados",
-          "Padronizar a série"
+          "Deixar uma folga entre treino e validação, para evitar vazamento",
+          "Aumentar o número de dobras, uma a mais para cada unidade do gap",
+          "Embaralhar os dados dentro de cada dobra, para reduzir a autocorrelação",
+          "Padronizar a série dentro de cada dobra, separando treino e validação"
         ],
         "correta": 0,
         "explicacao": "Se o alvo usa janelas que se sobrepõem, as últimas observações de treino 'tocam' a validação. O gap descarta esses períodos intermediários."
@@ -355,10 +355,10 @@
       {
         "pergunta": "O scikit-learn devolve 'neg_root_mean_squared_error' como nota. O que significa o sinal negativo?",
         "opcoes": [
-          "O modelo errou",
-          "O erro é negativo",
-          "O scikit-learn maximiza notas, então erros vêm com sinal trocado: troque o sinal para ler o RMSE",
-          "A validação falhou"
+          "O modelo errou em todas as dobras e a validação deve ser refeita",
+          "O erro é negativo, ou seja, o modelo previu abaixo do valor real na média",
+          "Erros vêm com sinal trocado porque o scikit-learn maximiza notas",
+          "A validação falhou numa das dobras e devolveu um valor inválido"
         ],
         "correta": 2,
         "explicacao": "Por convenção, scores são 'quanto maior, melhor'; erros são negados para seguir isso. Basta multiplicar por −1 ao reportar."
@@ -366,10 +366,10 @@
       {
         "pergunta": "Você usa CV para escolher os hiperparâmetros e reporta a nota de CV como desempenho final. Qual o problema?",
         "opcoes": [
-          "A nota fica otimista: o mesmo CV escolheu e avaliou. É preciso um teste final separado ou CV aninhado",
-          "O resultado fica pessimista",
-          "Nenhum, é a prática correta",
-          "A CV não serve para hiperparâmetros"
+          "A nota fica otimista: o CV escolheu e avaliou; falta um teste final",
+          "O resultado fica pessimista, pois cada dobra treina com menos dados",
+          "Nenhum: reportar a nota de CV é a prática correta e recomendada",
+          "A CV não serve para escolher hiperparâmetros, só para comparar modelos"
         ],
         "correta": 0,
         "explicacao": "Escolher o melhor entre muitas configurações pelo CV seleciona também a sorte. A estimativa honesta vem de dados que não participaram de nenhuma escolha."
@@ -377,10 +377,10 @@
       {
         "pergunta": "Na regra de um erro padrão, qual hiperparâmetro se escolhe?",
         "opcoes": [
-          "O de maior desvio",
-          "O de menor erro de CV, sem exceção",
-          "O mais simples (mais regularizado) cujo erro está a até um erro padrão do mínimo",
-          "O mais complexo"
+          "O de maior desvio padrão entre as dobras, pois indica mais informação",
+          "O de menor erro de CV, mesmo que seja o mais complexo de todos",
+          "O mais simples cujo erro está a um erro padrão do mínimo",
+          "O mais complexo cujo erro está a um erro padrão do máximo"
         ],
         "correta": 2,
         "explicacao": "A regra troca um pouco de erro por simplicidade, porque diferenças menores que o erro padrão não são distinguíveis do acaso."
@@ -390,10 +390,10 @@
       {
         "pergunta": "Qual é a log-verossimilhança do logit?",
         "opcoes": [
-          "Σ (y − p)²",
+          "Σ (y − p)² / n (perda quadrática média)",
           "Σ [y ln p + (1 − y) ln(1 − p)]",
-          "Σ y ln y",
-          "Π p"
+          "Σ [y ln y + (1 − y) ln(1 − y)] / n",
+          "Π p^y (1 − p)^(1−y), sem o log"
         ],
         "correta": 1,
         "explicacao": "Cada observação é uma Bernoulli com P(y|x) = p^y (1 − p)^(1−y); o log do produto dá a soma da alternativa B. A é a perda quadrática (de MQO); D é a verossimilhança sem o log, não a log-verossimilhança."
@@ -412,10 +412,10 @@
       {
         "pergunta": "No exemplo de 8 clientes, com β = (0, 0), o gradiente é (0; 7) e X'WX = [[2, 7], [7, 35]]. Qual é o primeiro passo de Newton?",
         "opcoes": [
-          "(0; 7)",
-          "(−2,333; 0,667)",
-          "(2; 7)",
-          "(0,5; 0,5)"
+          "(0; 7), o próprio gradiente",
+          "(−2,333; 0,667), resolvendo o sistema",
+          "(2; 7), a primeira linha de X'WX",
+          "(0,5; 0,5), o ponto médio"
         ],
         "correta": 1,
         "explicacao": "Resolve-se (X'WX)·passo = gradiente: com determinante 21, passo = (1/21)·[[35, −7], [−7, 2]]·(0, 7) = (−49, 14)/21 = (−2,333; 0,667). O resultado de convergência final é β̂ = (−4,488; 1,2823)."
@@ -423,10 +423,10 @@
       {
         "pergunta": "A razão de chances do logit para o coeficiente β̂ = 1,2823 é aproximadamente:",
         "opcoes": [
-          "1,28",
-          "0,28",
-          "3,60",
-          "1,64"
+          "1,28 (o próprio coeficiente)",
+          "0,28 (coeficiente menos 1)",
+          "3,60 (exp do coeficiente)",
+          "1,64 (coeficiente ao quadrado)"
         ],
         "correta": 2,
         "explicacao": "exp(1,2823) ≈ 3,60: cada atraso adicional multiplica as chances de saída por 3,6. O coeficiente em si (A) está em log-chances."
@@ -434,10 +434,10 @@
       {
         "pergunta": "Por que os coeficientes do `LogisticRegression` do scikit-learn diferem do `statsmodels.Logit` com a configuração padrão?",
         "opcoes": [
-          "O scikit-learn aplica por padrão uma penalidade L2 (alpha=1.0 na versão 1.10)",
-          "O scikit-learn usa outro modelo",
-          "O statsmodels está errado",
-          "O scikit-learn padroniza as variáveis sozinho"
+          "O scikit-learn aplica por padrão uma penalidade L2",
+          "O scikit-learn usa outro modelo, com função de ligação probit",
+          "O statsmodels está errado: ele ignora o intercepto por padrão",
+          "O scikit-learn padroniza as variáveis sozinho antes de ajustar"
         ],
         "correta": 0,
         "explicacao": "Para igualar o EMV puro, use `alpha=0` (ou `C=np.inf` em versões antigas). Com bastante dados, a diferença é pequena (no capítulo, 0,683 contra 0,686), mas com poucos dados ou colinearidade pode ser grande."
@@ -445,10 +445,10 @@
       {
         "pergunta": "Qual defeito do modelo de probabilidade linear (MQO com alvo 0/1) o logit resolve?",
         "opcoes": [
-          "É mais caro de calcular",
-          "Não permite variáveis categóricas",
-          "Não tem intercepto",
-          "Gera previsões fora de [0, 1] e assume efeito constante sobre a probabilidade"
+          "É mais caro de calcular e não funciona com mais de 100 observações",
+          "Não permite variáveis categóricas, só variáveis contínuas",
+          "Não tem intercepto, o que força a reta pela origem",
+          "Gera previsões fora de [0, 1] e assume efeito constante"
         ],
         "correta": 3,
         "explicacao": "No exercício, 183 de 2.000 previsões do MPL ficaram fora de [0, 1]. O logit limita a probabilidade pela sigmoide. As outras alternativas são falsas."
@@ -456,10 +456,10 @@
       {
         "pergunta": "Por que o limiar 0,5 não é universal para decidir a classe?",
         "opcoes": [
-          "Porque o limiar ótimo depende do custo dos erros e da prevalência",
-          "Porque o modelo não devolve probabilidades",
-          "Porque 0,5 só vale para modelos lineares",
-          "Porque o scikit-learn usa outro valor"
+          "Porque o limiar ótimo depende do custo dos erros",
+          "Porque o logit não devolve probabilidades, só a classe",
+          "Porque 0,5 só vale para modelos lineares, e não para o logit",
+          "Porque o scikit-learn usa 0,3 como valor padrão da decisão"
         ],
         "correta": 0,
         "explicacao": "Se perder um calote custa 10 vezes mais que recusar um bom cliente, o ponto de decisão ótimo fica perto de 1/11 (≈ 0,09). O 0,5 é só uma convenção."
@@ -469,10 +469,10 @@
       {
         "pergunta": "Numa carteira com 7% de inadimplentes, um modelo que prevê 'ninguém inadimplente' tem acurácia de 93%. Qual métrica expõe que ele é inútil?",
         "opcoes": [
-          "Acurácia",
-          "Especificidade",
+          "Acurácia, que ficou em 93% e mostra o problema",
+          "Especificidade, que ficou em 100%",
           "Recall da classe inadimplente (zero)",
-          "Nenhuma"
+          "Nenhuma: com 93% o modelo é bom"
         ],
         "correta": 2,
         "explicacao": "O modelo nunca acha um inadimplente: recall = 0. A acurácia e a especificidade (100%) parecem ótimas porque a classe negativa domina."
@@ -480,10 +480,10 @@
       {
         "pergunta": "VP = 60, FP = 30, FN = 40, VN = 870. Qual é o F1?",
         "opcoes": [
-          "0,600",
-          "0,667",
-          "0,930",
-          "0,632"
+          "0,600 (o recall)",
+          "0,667 (a precisão, 60/90)",
+          "0,930 (a acurácia)",
+          "0,632 (média harmônica)"
         ],
         "correta": 3,
         "explicacao": "Precisão = 60/90 = 0,667; recall = 60/100 = 0,600; F1 = 2·0,667·0,6/(1,267) = 0,632. 0,930 é a acurácia; 0,667 e 0,600 são a precisão e o recall."
@@ -491,10 +491,10 @@
       {
         "pergunta": "Qual é a interpretação probabilística da AUC?",
         "opcoes": [
-          "A fração de acertos com limiar 0,5",
-          "A probabilidade de um positivo sorteado ao acaso receber escore maior que um negativo sorteado ao acaso",
-          "A precisão média",
-          "A taxa de falsos positivos"
+          "A fração de acertos obtida quando o limiar é fixado em 0,5 pelo analista",
+          "A chance de um positivo ter escore maior que o de um negativo, ambos sorteados",
+          "A precisão média ao longo de todos os limiares possíveis, de 0 a 1 no recall",
+          "A taxa de falsos positivos no limiar em que o recall chega a 100%"
         ],
         "correta": 1,
         "explicacao": "A AUC mede ordenação: 1 se todo positivo vem antes de todo negativo, 0,5 se for aleatório. Ela não depende do limiar nem da calibração das probabilidades."
@@ -502,10 +502,10 @@
       {
         "pergunta": "Escores dos positivos: 0,9; 0,7; 0,4. Escores dos negativos: 0,8; 0,3; 0,2. Qual é a AUC?",
         "opcoes": [
-          "0,667",
-          "0,889",
-          "0,500",
-          "0,778"
+          "0,667 (6 de 9 pares)",
+          "0,889 (8 de 9 pares)",
+          "0,500 (ordenação aleatória)",
+          "0,778 (7 de 9 pares)"
         ],
         "correta": 3,
         "explicacao": "Dos 9 pares (positivo, negativo), 7 têm o escore do positivo maior: 7/9 = 0,778. Os pares perdidos são (0,7; 0,8) e (0,4; 0,8)."
@@ -513,10 +513,10 @@
       {
         "pergunta": "Com custo de FN dez vezes o de FP, qual limiar de decisão, em teoria, minimiza o custo (se as probabilidades forem bem calibradas)?",
         "opcoes": [
-          "0,5",
-          "0,9",
-          "Cerca de 0,09",
-          "1,0"
+          "0,5, o limiar padrão do scikit-learn",
+          "0,9, para só marcar os casos quase certos",
+          "Cerca de 0,09, ou seja, 1/11",
+          "1,0, o limiar que elimina os falsos positivos"
         ],
         "correta": 2,
         "explicacao": "t* = c_FP/(c_FP + c_FN) = 1/11 ≈ 0,09: aponta-se como suspeito quem tiver 9% ou mais de chance. No exemplo do capítulo, o custo mínimo ficou perto de 0,10, bem abaixo do custo no limiar 0,5."
@@ -524,10 +524,10 @@
       {
         "pergunta": "Quando a curva precisão-recall (AUC-PR) é preferível à ROC?",
         "opcoes": [
-          "Só em regressão",
-          "Com classe positiva muito rara, pois a ROC pode parecer boa mesmo com precisão ruim",
-          "Com classes balanceadas",
-          "Nunca"
+          "Só em problemas de regressão, porque a ROC só se define para valores contínuos",
+          "Com classe positiva rara: a ROC parece boa mesmo com precisão ruim",
+          "Com classes balanceadas, pois nelas a ROC deixa de refletir a ordenação",
+          "Nunca: a ROC já traz a mesma informação e é mais fácil de interpretar"
         ],
         "correta": 1,
         "explicacao": "Com muitos negativos, a taxa de falsos positivos fica pequena mesmo com muitos FP em números absolutos; a precisão revela o problema. O piso da AUC-PR é a prevalência."
@@ -535,8 +535,8 @@
       {
         "pergunta": "`confusion_matrix(y, pred).ravel()` no scikit-learn devolve os valores em que ordem?",
         "opcoes": [
-          "VN, FP, FN, VP",
-          "VP, FP, FN, VN",
+          "VN, FP, FN, VP (linha a linha)",
+          "VP, FP, FN, VN (como na literatura)",
           "FN, VP, VN, FP",
           "VP, VN, FP, FN"
         ],
@@ -548,10 +548,10 @@
       {
         "pergunta": "Um nó tem 40% de inadimplentes e 60% de adimplentes. Qual é seu índice de Gini?",
         "opcoes": [
-          "0,40",
-          "0,52",
-          "0,48",
-          "0,24"
+          "0,40, a fração de inadimplentes",
+          "0,52, a soma dos quadrados",
+          "0,48, ou seja, 1 − 0,52",
+          "0,24, o produto 0,4 × 0,6"
         ],
         "correta": 2,
         "explicacao": "G = 1 − (0,4² + 0,6²) = 1 − 0,52 = 0,48. A 0,52 é a soma dos quadrados, que se subtrai de 1."
@@ -570,10 +570,10 @@
       {
         "pergunta": "A árvore escolhe o corte que:",
         "opcoes": [
-          "Maximiza a impureza dos filhos",
-          "Divide sempre ao meio",
-          "Usa a variável de maior variância",
-          "Maximiza o ganho: impureza do pai menos a média ponderada das impurezas dos filhos"
+          "Maximiza a impureza média dos filhos, para separar bem as duas classes",
+          "Divide a amostra ao meio, usando a mediana da variável escolhida",
+          "Usa a variável de maior variância e corta na sua média",
+          "Maximiza o ganho: a impureza do pai menos a dos filhos ponderada"
         ],
         "correta": 3,
         "explicacao": "O ganho mede a redução de incerteza. No exemplo do capítulo, o corte 'atrasos ≥ 1' reduz o Gini de 0,48 para 0,16 (ganho 0,32), enquanto um corte inútil mantém 0,48."
@@ -581,10 +581,10 @@
       {
         "pergunta": "Uma árvore sem limite de profundidade teve AUC de treino 1,000 e de teste 0,593. O que fazer?",
         "opcoes": [
-          "Limitar a complexidade (max_depth, min_samples_leaf, ccp_alpha) ou usar uma floresta",
-          "Remover o conjunto de teste",
-          "Aumentar a profundidade",
-          "Padronizar as variáveis"
+          "Limitar a complexidade (max_depth, min_samples_leaf) ou usar floresta",
+          "Remover o conjunto de teste e reportar só a AUC de treino, que é 1,000",
+          "Aumentar a profundidade da árvore até a AUC de teste também chegar a 1,000",
+          "Padronizar as variáveis para que a árvore pare de decorar o treino"
         ],
         "correta": 0,
         "explicacao": "É sobreajuste típico: folhas puras decoram o treino. Com min_samples_leaf = 40, a AUC de teste subiu para 0,750. Padronizar (D) não altera árvores."
@@ -593,9 +593,9 @@
         "pergunta": "Qual das alternativas é uma vantagem das árvores?",
         "opcoes": [
           "Capturam interações e não linearidades sem especificá-las",
-          "Extrapolam bem tendências",
-          "Têm baixa variância",
-          "Exigem padronização"
+          "Extrapolam bem tendências além do intervalo visto no treino",
+          "Têm baixa variância, mesmo quando crescem sem limite de profundidade",
+          "Exigem padronização das variáveis, como a regressão regularizada"
         ],
         "correta": 0,
         "explicacao": "Árvores aprendem regras do tipo 'atraso E dívida alta' sozinhas. Mas extrapolam mal (B), têm alta variância (C) e não exigem padronização (D)."
@@ -603,10 +603,10 @@
       {
         "pergunta": "No corte A (35 inad. e 5 adimp. | 5 inad. e 55 adimp.) e no corte B (30 e 20 | 10 e 40), de um nó de 100 clientes com 40 inadimplentes, qual é melhor?",
         "opcoes": [
-          "Os dois são iguais",
+          "Os dois são iguais, pois ambos têm 100 clientes no total",
           "A, porque o Gini ponderado é ≈ 0,18 contra 0,40 do B",
-          "Não é possível comparar",
-          "B, pois os lados têm tamanhos iguais"
+          "Não é possível comparar cortes com tamanhos de filhos diferentes",
+          "B, pois os dois lados têm tamanhos iguais (50 e 50)"
         ],
         "correta": 1,
         "explicacao": "O corte A separa as classes quase por completo (ganho ≈ 0,30) e o B pouco (ganho 0,08). Tamanhos iguais não importam; importa a pureza."
@@ -616,10 +616,10 @@
       {
         "pergunta": "Por que a random forest sorteia um subconjunto de variáveis em cada corte (max_features)?",
         "opcoes": [
-          "Para acelerar o treino apenas",
-          "Para reduzir o viés",
-          "Para reduzir a correlação entre as árvores, o que baixa o piso da variância da média",
-          "Para evitar variáveis categóricas"
+          "Para acelerar o treino, já que cada corte olha menos variáveis e menos pontos",
+          "Para reduzir o viés de cada árvore, que passa a ver variáveis novas",
+          "Para reduzir a correlação entre as árvores e baixar o piso da variância",
+          "Para evitar que as variáveis categóricas dominem os primeiros cortes"
         ],
         "correta": 2,
         "explicacao": "A variância da média é ρσ² + (1 − ρ)σ²/B. Aumentar B (o número de árvores) só reduz o segundo termo; reduzir ρ ataca o primeiro. Sem o sorteio, uma variável forte seria o primeiro corte de todas as árvores."
@@ -627,10 +627,10 @@
       {
         "pergunta": "Com σ² = 1 e ρ = 0,3, qual é a variância da média de B = 100 árvores?",
         "opcoes": [
-          "0,7000",
-          "0,0100",
-          "0,3000",
-          "0,3070"
+          "0,7000, o termo (1 − ρ)σ² inteiro",
+          "0,0100, que é σ²/B",
+          "0,3000, só o piso ρσ²",
+          "0,3070 (piso mais o resto)"
         ],
         "correta": 3,
         "explicacao": "ρσ² + (1 − ρ)σ²/B = 0,3 + 0,7/100 = 0,307. O piso é 0,3: mais árvores quase não ajudam além disso."
@@ -638,10 +638,10 @@
       {
         "pergunta": "Aproximadamente que fração das observações aparece numa amostra bootstrap de tamanho n (com n grande)?",
         "opcoes": [
-          "63,2%",
-          "50%",
-          "90%",
-          "36,8%"
+          "63,2%, a fração sorteada",
+          "50%, a metade das observações",
+          "90%, quase todas as observações",
+          "36,8%, que é o valor de e⁻¹"
         ],
         "correta": 0,
         "explicacao": "A chance de uma observação não ser sorteada em n tentativas é (1 − 1/n)ⁿ → e⁻¹ ≈ 36,8%; logo 63,2% aparecem. Os 36,8% restantes são as observações OOB."
@@ -649,10 +649,10 @@
       {
         "pergunta": "Para que serve o erro out-of-bag?",
         "opcoes": [
-          "Para escolher variáveis",
-          "Para estimar o erro de teste sem separar dados, usando em cada observação só as árvores que não a viram",
-          "Para treinar mais rápido",
-          "Para medir a importância"
+          "Para escolher as variáveis que entram na floresta, antes do treino com bootstrap",
+          "Estimar o erro de teste sem separar dados, com as árvores que não viram cada ponto",
+          "Para treinar mais rápido, descartando as árvores que erram nos dados de treino",
+          "Para medir a importância de cada variável, embaralhando-a nas observações OOB"
         ],
         "correta": 1,
         "explicacao": "É uma validação 'de graça'. Em séries temporais, porém, tem o mesmo problema do KFold embaralhado."
@@ -660,10 +660,10 @@
       {
         "pergunta": "Numa floresta, a variável contínua de ruído tem importância por impureza de 0,067 e por permutação de 0,008. Qual medida é mais confiável?",
         "opcoes": [
-          "A de impureza, porque é calculada no treino",
-          "Nenhuma",
-          "As duas, igualmente",
-          "A de permutação no teste: embaralhar o ruído não derruba o desempenho"
+          "A de impureza, porque é calculada no treino, onde há mais dados disponíveis",
+          "Nenhuma das duas, pois ambas variam demais com a semente da floresta",
+          "As duas, igualmente, porque ambas apontam o ruído como pouco importante",
+          "A de permutação no teste: embaralhar o ruído não muda o desempenho"
         ],
         "correta": 3,
         "explicacao": "A impureza favorece variáveis com muitos valores distintos e é calculada no treino, onde o modelo decorou até o ruído. A permutação mede o efeito no teste e acusa o ruído como irrelevante. No desafio do capítulo, a impureza chegou a atribuir 92% ao ruído."
@@ -671,10 +671,10 @@
       {
         "pergunta": "Adicionar mais árvores a uma floresta:",
         "opcoes": [
-          "Causa sobreajuste",
-          "Aumenta o viés",
-          "Não causa sobreajuste, com retorno decrescente e custo crescente",
-          "Diminui o viés"
+          "Causa sobreajuste, como no boosting, porque a variância cresce com B",
+          "Aumenta o viés, porque cada árvore nova é menos precisa que a anterior",
+          "Não causa sobreajuste, mas tem retorno decrescente",
+          "Diminui o viés, porque cada árvore nova corrige o erro da anterior"
         ],
         "correta": 2,
         "explicacao": "A média de mais árvores só reduz variância (até o piso ρσ²). Ao contrário do boosting, a floresta não sobreajusta por ter árvores demais; o sobreajuste vem de folhas muito pequenas em dados ruidosos."
@@ -682,10 +682,10 @@
       {
         "pergunta": "Por que a floresta tem dificuldade em prever séries com tendência forte?",
         "opcoes": [
-          "Porque o bootstrap embaralha",
-          "Porque não aceita séries",
-          "Porque exige padronização",
-          "Porque cada árvore prevê médias de valores vistos no treino e não extrapola"
+          "Porque o bootstrap embaralha a ordem do tempo e destrói a tendência dos dados",
+          "Porque não aceita séries com mais de 100 observações no total",
+          "Porque exige padronização, e a tendência quebra a média zero",
+          "Porque cada árvore prevê médias de valores vistos e não extrapola"
         ],
         "correta": 3,
         "explicacao": "Árvores devolvem a média das folhas, sempre dentro do intervalo do treino. Para tendência, modele as variações (diferenças) ou combine com um modelo linear."
@@ -696,9 +696,9 @@
         "pergunta": "O que o boosting ajusta em cada rodada, com perda quadrática?",
         "opcoes": [
           "Uma árvore pequena aos resíduos do modelo atual",
-          "A média das árvores anteriores",
-          "O intercepto",
-          "Uma árvore em uma amostra bootstrap"
+          "A média das árvores anteriores, ponderadas pelo erro de cada uma",
+          "O intercepto e a inclinação, por mínimos quadrados",
+          "Uma árvore profunda em uma amostra bootstrap dos dados"
         ],
         "correta": 0,
         "explicacao": "O pseudo-resíduo é o oposto do gradiente da perda; para a perda quadrática é o resíduo y − F. A alternativa D descreve a floresta."
@@ -706,10 +706,10 @@
       {
         "pergunta": "F₀ = 5,8 e, na rodada 1, o corte em 2,5 dá médias de resíduo −2,55 e 1,7. Com η = 0,5, qual é F₁ para x ≤ 2,5?",
         "opcoes": [
-          "3,25",
-          "5,8",
-          "4,525",
-          "−2,55"
+          "3,25, que é 5,8 − 2,55",
+          "5,8, o próprio F₀",
+          "4,525, ou seja, F₀ + η × resíduo",
+          "−2,55, a média do resíduo naquele nó"
         ],
         "correta": 2,
         "explicacao": "F₁ = 5,8 + 0,5·(−2,55) = 4,525. Para x > 2,5: 5,8 + 0,5·1,7 = 6,65."
@@ -717,10 +717,10 @@
       {
         "pergunta": "No XGBoost, o peso ótimo de uma folha é w* = −G/(H + λ). Qual o efeito de λ?",
         "opcoes": [
-          "Não tem efeito",
+          "Não tem efeito sobre os pesos, só sobre a velocidade do treino",
           "Encolhe o peso da folha em direção a zero (regularização L2)",
-          "Aumenta o peso",
-          "Zera o peso"
+          "Aumenta o peso da folha, para a árvore corrigir mais o erro",
+          "Zera o peso das folhas com menos de λ observações"
         ],
         "correta": 1,
         "explicacao": "Com λ = 1 no exemplo, os pesos passam de (−2,55; 1,70) para (−1,70; 1,275). Quanto maior o λ, menos cada árvore corrige, e mais conservador o modelo."
@@ -728,10 +728,10 @@
       {
         "pergunta": "Qual é a função do early stopping no boosting?",
         "opcoes": [
-          "Parar de adicionar árvores quando a métrica de validação deixa de melhorar, evitando sobreajuste",
-          "Escolher variáveis",
-          "Padronizar os dados",
-          "Acelerar a predição"
+          "Parar de adicionar árvores quando a validação deixa de melhorar",
+          "Escolher as variáveis mais úteis e descartar o resto do treino",
+          "Padronizar os dados de cada rodada, para o gradiente não explodir",
+          "Acelerar a predição, podando as folhas menos usadas depois do treino"
         ],
         "correta": 0,
         "explicacao": "Boosting sobreajusta se continuar. A validação usada para parar não pode ser o conjunto de teste final."
@@ -739,10 +739,10 @@
       {
         "pergunta": "Você usa o conjunto de teste como eval_set do early stopping. Qual o problema?",
         "opcoes": [
-          "Nenhum",
-          "O XGBoost não aceita",
-          "O teste escolhe o número de árvores e deixa de ser honesto (vazamento)",
-          "O modelo fica mais lento"
+          "Nenhum: o teste é justamente o conjunto indicado para parar o treino",
+          "O XGBoost não aceita um `eval_set` que seja o conjunto de teste",
+          "O teste escolhe o número de árvores e deixa de ser honesto",
+          "O modelo fica mais lento, porque o teste é avaliado a cada rodada"
         ],
         "correta": 2,
         "explicacao": "Reserve uma validação separada (dentro do treino). O teste só mede o resultado final."
@@ -750,10 +750,10 @@
       {
         "pergunta": "Qual a diferença típica de crescimento de árvore entre XGBoost (padrão) e LightGBM?",
         "opcoes": [
-          "Nenhuma",
-          "XGBoost só faz regressão",
-          "LightGBM não aceita early stopping",
-          "XGBoost cresce por níveis; LightGBM cresce por folhas (a de maior ganho), controlado por num_leaves"
+          "Nenhuma: os dois crescem por níveis e só mudam a linguagem de implementação",
+          "XGBoost só faz regressão, e o LightGBM só faz classificação binária",
+          "LightGBM não aceita early stopping, que existe só no XGBoost",
+          "XGBoost cresce por níveis; LightGBM por folhas, controlado por num_leaves"
         ],
         "correta": 3,
         "explicacao": "No LightGBM o principal controle de complexidade é num_leaves; no XGBoost, max_depth. Na prática, os resultados costumam ser parecidos."
@@ -761,10 +761,10 @@
       {
         "pergunta": "No experimento, learning_rate 0,5 deu AUC de teste 0,783 e 0,05 deu 0,820 (300 árvores). Qual a lição?",
         "opcoes": [
-          "O teste estava errado",
+          "O teste estava errado, pois a taxa maior deveria ter vencido",
           "Passos menores generalizam melhor, mas pedem mais árvores",
-          "Taxas maiores são sempre melhores",
-          "A taxa não importa"
+          "Taxas maiores generalizam melhor e dispensam o early stopping",
+          "A taxa não importa se o número de árvores for o mesmo"
         ],
         "correta": 1,
         "explicacao": "O encolhimento é uma regularização: cada árvore corrige só uma parte do erro. O custo é precisar de mais rodadas, que o early stopping encontra."
@@ -774,10 +774,10 @@
       {
         "pergunta": "Por que o StandardScaler deve ser ajustado só com os dados de treino?",
         "opcoes": [
-          "Porque deixa o código mais rápido",
-          "Porque o scikit-learn exige",
-          "Porque o teste não tem média",
-          "Porque usar média e desvio do teste vaza informação para o treino"
+          "Porque deixa o código mais rápido, já que o teste fica menor",
+          "Porque o scikit-learn exige que `fit` use só o treino, senão dá erro",
+          "Porque o teste não tem média nem desvio padrão calculáveis",
+          "Porque usar média e desvio do teste vaza informação"
         ],
         "correta": 3,
         "explicacao": "Os parâmetros de pré-processamento são aprendidos; se usam o teste, a avaliação deixa de ser sobre dados 'nunca vistos'. O pipeline garante isso."
@@ -785,10 +785,10 @@
       {
         "pergunta": "Num experimento de ruído puro (500 variáveis, y aleatório), selecionar as 10 'melhores' antes da validação cruzada deu AUC de 0,834. Dentro do pipeline deu 0,499. Por quê?",
         "opcoes": [
-          "A seleção antes do CV usou todos os y, incluindo os das dobras de validação: vazamento",
-          "O pipeline atrapalha o modelo",
-          "O ruído tem sinal",
-          "A AUC não é confiável"
+          "A seleção antes do CV usou os y das dobras de validação: vazamento",
+          "O pipeline atrapalha o modelo, pois reajusta o escalonador em cada dobra",
+          "O ruído tem sinal real, e só o pipeline o impede de aparecer nas dobras",
+          "A AUC não é confiável com 500 variáveis, qualquer que seja o método"
         ],
         "correta": 0,
         "explicacao": "Entre 500 variáveis aleatórias, algumas correlacionam por sorte com y; escolhendo-as com todos os rótulos, elas 'funcionam' em qualquer dobra. Dentro do pipeline, a escolha é refeita em cada dobra só com o treino, e o resultado honesto é 0,5."
@@ -796,10 +796,10 @@
       {
         "pergunta": "Qual parâmetro evita erro quando aparece, em produção, uma categoria que não existia no treino?",
         "opcoes": [
-          "random_state",
-          "n_jobs",
+          "random_state=42 no OneHotEncoder, para fixar as categorias",
+          "n_jobs=-1 no OneHotEncoder, para paralelizar",
           "handle_unknown='ignore' no OneHotEncoder",
-          "max_iter"
+          "max_iter=1000 no OneHotEncoder"
         ],
         "correta": 2,
         "explicacao": "Com 'ignore', a categoria nova vira zeros em todas as colunas daquela variável e o modelo segue funcionando. Sem isso, o encoder levanta erro."
@@ -807,10 +807,10 @@
       {
         "pergunta": "Em `GridSearchCV(pipe, {'modelo__alpha': [1, 10]})`, o que significa `modelo__alpha`?",
         "opcoes": [
-          "Um atributo do GridSearchCV",
+          "Um atributo do GridSearchCV que guarda o melhor alpha encontrado",
           "O parâmetro alpha da etapa do pipeline chamada 'modelo'",
-          "Dois parâmetros",
-          "Um erro de sintaxe"
+          "Dois parâmetros: `modelo` e `alpha`, buscados separadamente",
+          "Um erro de sintaxe, pois nomes não levam dois sublinhados"
         ],
         "correta": 1,
         "explicacao": "A convenção é nome_da_etapa, dois sublinhados, nome_do_parâmetro; permite buscar hiperparâmetros de qualquer etapa."
@@ -818,9 +818,9 @@
       {
         "pergunta": "Para qual tipo de modelo a padronização das variáveis é essencial?",
         "opcoes": [
-          "Árvores de decisão",
-          "Random forest",
-          "Gradient boosting de árvores",
+          "Árvores de decisão, que comparam distâncias entre pontos",
+          "Random forest, que soma os coeficientes das variáveis",
+          "Gradient boosting de árvores, que usa a escala de cada variável",
           "Regressão regularizada (Ridge/Lasso) e k-means"
         ],
         "correta": 3,
@@ -829,10 +829,10 @@
       {
         "pergunta": "Qual o risco de carregar um arquivo .joblib de origem desconhecida?",
         "opcoes": [
-          "Executar código arbitrário, pois o formato é baseado em pickle",
-          "Nenhum",
-          "Perder precisão",
-          "Ficar sem memória"
+          "Executar código arbitrário: o formato é baseado em pickle",
+          "Nenhum: o formato joblib só guarda números e matrizes, nunca código",
+          "Perder precisão, porque o formato arredonda os coeficientes",
+          "Ficar sem memória, porque o arquivo é descompactado por inteiro"
         ],
         "correta": 0,
         "explicacao": "Pickle pode executar código ao ser carregado. Só carregue arquivos que você gerou ou de fonte confiável, e com a mesma versão do scikit-learn."
@@ -840,10 +840,10 @@
       {
         "pergunta": "Qual destas variáveis seria um vazamento ao prever inadimplência em 90 dias?",
         "opcoes": [
-          "Razão dívida/renda no momento da concessão",
-          "Número de cobranças enviadas ao cliente depois do vencimento",
-          "Idade",
-          "Renda declarada"
+          "Razão entre dívida e renda no momento da concessão do crédito",
+          "Cobranças enviadas depois do vencimento",
+          "Idade do cliente na data da concessão do crédito",
+          "Renda declarada pelo cliente no pedido de crédito"
         ],
         "correta": 1,
         "explicacao": "As cobranças só existem depois do atraso, ou seja, dependem do resultado que se quer prever. Variáveis disponíveis só no futuro do momento da decisão causam vazamento."
@@ -853,10 +853,10 @@
       {
         "pergunta": "O que o k-means minimiza?",
         "opcoes": [
-          "A distância entre os centróides",
-          "O número de grupos",
-          "A soma dos quadrados das distâncias de cada ponto ao centróide do seu grupo (inércia)",
-          "A variância total dos dados"
+          "A distância entre os centróides dos grupos, para que fiquem bem separados",
+          "O número de grupos necessário para cobrir todos os pontos",
+          "A soma dos quadrados das distâncias de cada ponto ao seu centróide (inércia)",
+          "A variância total dos dados, somada em todas as variáveis"
         ],
         "correta": 2,
         "explicacao": "J = ΣΣ ||x − μ_j||². Cada passo (atribuir e atualizar as médias) não aumenta J, mas pode parar num mínimo local."
@@ -864,10 +864,10 @@
       {
         "pergunta": "Por que o passo de atualização do k-means usa a média dos pontos do grupo?",
         "opcoes": [
-          "Porque a média minimiza a soma dos quadrados das distâncias aos pontos do grupo",
-          "Por convenção",
-          "Porque a mediana não existe",
-          "Para evitar outliers"
+          "Porque a média minimiza a soma dos quadrados das distâncias",
+          "Por convenção histórica, já que a mediana daria o mesmo resultado",
+          "Porque a mediana não existe para dados com mais de uma variável",
+          "Para evitar o efeito dos outliers, que a média ignora"
         ],
         "correta": 0,
         "explicacao": "Para distância euclidiana ao quadrado, o ponto que minimiza a soma é a média. Com outros critérios, outros centros (a mediana no k-medianas)."
@@ -875,10 +875,10 @@
       {
         "pergunta": "No exemplo à mão, com centróides iniciais (2,1) e (3,1,5), quantas iterações até estabilizar?",
         "opcoes": [
-          "Dez",
+          "Dez, o número padrão de iterações do k-means",
           "Duas (a terceira confirma que nada mudou)",
-          "Não converge",
-          "Nenhuma"
+          "Não converge: os centróides oscilam entre dois pontos",
+          "Nenhuma: já começa estável com os centróides dados"
         ],
         "correta": 1,
         "explicacao": "Na iteração 1 só o ponto (2,1) fica sozinho no grupo 1; na 2, os três pontos de baixo vão para o grupo 1 e a inércia cai de 80,6 para 2,0; a 3 confirma a estabilidade."
@@ -886,10 +886,10 @@
       {
         "pergunta": "Na PCA, o que é o primeiro componente principal?",
         "opcoes": [
-          "A variável de maior média",
-          "A variável mais correlacionada com y",
-          "O autovetor da matriz de covariância associado ao maior autovalor, a direção de maior variância",
-          "A primeira coluna da matriz"
+          "A variável original de maior média, que a PCA coloca na primeira coluna",
+          "A variável mais correlacionada com y, já que a PCA usa o alvo para escolher",
+          "O autovetor da covariância com maior autovalor: a direção de maior variância",
+          "A primeira coluna da matriz de dados, depois de centrada e padronizada"
         ],
         "correta": 2,
         "explicacao": "Maximizar w'Sw com w'w = 1 leva a Sw = λw, e a variância na direção w é λ. A PCA ignora o alvo y (é não supervisionada)."
@@ -897,10 +897,10 @@
       {
         "pergunta": "S = [[2,5; 4], [4; 7]] tem autovalores 9,3394 e 0,1606. Que fração da variância o PC1 explica?",
         "opcoes": [
-          "50%",
-          "9,3%",
-          "70%",
-          "98,3%"
+          "50%, metade para cada um",
+          "9,3%, o autovalor em porcentagem",
+          "70%, pela razão das médias",
+          "98,3%, ou seja, 9,3394 / 9,5"
         ],
         "correta": 3,
         "explicacao": "9,3394/(9,3394 + 0,1606) = 0,983. As duas variáveis são quase colineares: uma dimensão basta."
@@ -908,10 +908,10 @@
       {
         "pergunta": "Por que é importante padronizar as variáveis antes da PCA quando elas têm unidades diferentes?",
         "opcoes": [
-          "Para zerar a média",
-          "Porque a PCA sobre a covariância é dominada pela variável de maior escala",
-          "Porque o scikit-learn exige",
-          "Para acelerar"
+          "Para zerar a média de cada variável, algo que a PCA não faz sozinha",
+          "Porque a variável de maior escala domina a covariância",
+          "Porque o scikit-learn exige variáveis na mesma escala e dá erro",
+          "Para acelerar o cálculo dos autovalores em matrizes grandes"
         ],
         "correta": 1,
         "explicacao": "No exercício, sem padronizar, o PC1 explicava 97% e era quase só a variável de maior escala (número de compras). Padronizar equivale a usar a matriz de correlação."
@@ -919,10 +919,10 @@
       {
         "pergunta": "Na PCA das variações da curva de juros, PC1 tem pesos positivos e quase iguais em todos os vencimentos. Qual a leitura?",
         "opcoes": [
-          "Nível: os juros de todos os prazos sobem e descem juntos",
-          "Ruído",
-          "Inclinação",
-          "Curvatura"
+          "Nível: juros de todos os prazos sobem e descem juntos",
+          "Ruído: variações sem estrutura entre os vencimentos da curva",
+          "Inclinação: juros curtos sobem e os longos caem",
+          "Curvatura: os prazos do meio contra as pontas"
         ],
         "correta": 0,
         "explicacao": "PC1 = nível; PC2 (troca de sinal entre curtos e longos) = inclinação; PC3 (meio contra pontas) = curvatura. Três componentes explicam mais de 99% no exemplo."
@@ -930,10 +930,10 @@
       {
         "pergunta": "No exemplo dos clientes, a inércia indica o cotovelo em k = 3, mas a silhouette é maior em k = 2. O que concluir?",
         "opcoes": [
-          "Há um erro",
-          "Use sempre a silhouette",
-          "Os critérios são guias que podem divergir; a decisão depende de o que é acionável para o negócio e do perfil dos grupos",
-          "Use sempre o cotovelo"
+          "Há um erro de cálculo em um dos dois critérios, e é preciso refazer os dois",
+          "Use a silhouette e escolha k = 2, porque ela é mais confiável que o cotovelo",
+          "Os critérios são guias que podem divergir; decide o que é acionável para o negócio",
+          "Use o cotovelo e escolha k = 3, porque a inércia é mais confiável que a silhouette"
         ],
         "correta": 2,
         "explicacao": "Dois dos três grupos verdadeiros estão próximos, e a silhouette prefere juntá-los. Perfile os grupos (médias das variáveis originais) e escolha o k que faça sentido."
@@ -943,10 +943,10 @@
       {
         "pergunta": "Por que o projeto separa o conjunto de teste antes de qualquer exploração ou ajuste?",
         "opcoes": [
-          "Para o código rodar mais rápido",
-          "Porque a UCI exige",
-          "Para balancear as classes",
-          "Para que nenhuma decisão (variáveis, modelo, limiar) seja influenciada pelo teste, que mede o desempenho honesto uma única vez"
+          "Para o código rodar mais rápido, já que explorar uma base menor consome menos memória",
+          "Porque a UCI exige que o teste seja separado antes de qualquer análise",
+          "Para balancear as classes antes da exploração, sem tocar nos dados de treino",
+          "Para nenhuma decisão ser influenciada pelo teste, que deve ser aberto uma só vez"
         ],
         "correta": 3,
         "explicacao": "Qualquer escolha feita olhando o teste o contamina (data snooping). Todas as decisões usam validação cruzada no treino; o teste é aberto no fim."
@@ -954,10 +954,10 @@
       {
         "pergunta": "Qual é a função do modelo de base (DummyClassifier) com AUC 0,5?",
         "opcoes": [
-          "Ser o modelo final",
-          "Acelerar o treino",
-          "Fixar o piso: qualquer modelo útil precisa superá-lo com folga",
-          "Escolher variáveis"
+          "Ser o modelo final, caso os demais não superem a AUC de 0,5",
+          "Acelerar o treino, servindo de ponto de partida para os outros modelos",
+          "Fixar o piso que qualquer modelo útil precisa superar",
+          "Escolher variáveis, descartando as que não superam a AUC de 0,5"
         ],
         "correta": 2,
         "explicacao": "Sem uma referência, 'AUC 0,72' não diz se o ganho é grande. A base ainda lembra que acurácia de 78% (prevendo sempre 'não') é o piso naive nesta base."
@@ -965,10 +965,10 @@
       {
         "pergunta": "No projeto, o limiar de decisão por custo foi escolhido com previsões fora da amostra do treino (cross_val_predict) e só depois aplicado ao teste. Por quê?",
         "opcoes": [
-          "Porque o teste é pequeno",
-          "Porque o limiar não pode ser calculado no teste",
-          "Para melhorar a AUC",
-          "Para o limiar não ser ajustado ao teste: escolher o limiar olhando o teste seria data snooping"
+          "Porque o teste é pequeno demais para calcular um limiar com precisão",
+          "Porque o limiar só pode ser calculado com dados já usados no treino",
+          "Para melhorar a AUC do teste, ajustando o limiar às previsões dele",
+          "Para não ajustar o limiar ao teste, o que seria data snooping"
         ],
         "correta": 3,
         "explicacao": "O limiar é um hiperparâmetro de decisão. Escolhê-lo no teste faria o custo reportado parecer melhor do que seria em produção."
@@ -976,10 +976,10 @@
       {
         "pergunta": "Os três modelos (logit, floresta e XGBoost) empataram em AUC de teste (0,715) nos dados sintéticos. Qual a decisão sensata?",
         "opcoes": [
-          "Escolher o XGBoost por ser mais sofisticado",
-          "Ficar com o modelo mais simples e interpretável (logit), a menos que um modelo complexo traga ganho real",
-          "Descartar todos",
-          "Aumentar o conjunto de teste até o XGBoost vencer"
+          "Escolher o XGBoost, por ser o mais sofisticado e o que mais se usa em crédito",
+          "Ficar com o logit, mais simples e interpretável, sem ganho real do complexo",
+          "Descartar os três e treinar um quarto modelo até que algum deles vença",
+          "Aumentar o conjunto de teste, repetindo a comparação até o XGBoost vencer"
         ],
         "correta": 1,
         "explicacao": "O IC95% da diferença pareada XGBoost − logit incluiu zero. Sem ganho mensurável, a interpretabilidade, a auditoria e a manutenção favorecem o logit. Em dados reais o resultado pode diferir, e a comparação com IC é que decide."
@@ -987,10 +987,10 @@
       {
         "pergunta": "O que a tabela de calibração (previsto médio contra observado por faixa) verifica?",
         "opcoes": [
-          "Se as probabilidades previstas correspondem às frequências reais de inadimplência",
-          "Se o modelo ordena bem",
-          "Se há vazamento",
-          "Se as classes estão balanceadas"
+          "Se as probabilidades previstas batem com as frequências observadas",
+          "Se o modelo ordena bem os clientes, do pior pagador ao melhor, como a AUC",
+          "Se há vazamento de informação do teste para o treino do modelo",
+          "Se as classes estão balanceadas em cada faixa de probabilidade"
         ],
         "correta": 0,
         "explicacao": "A AUC mede ordenação; a calibração mede se 'probabilidade 30%' significa 30% de inadimplência de fato. Ela importa para precificar e para o limiar por custo."
@@ -998,10 +998,10 @@
       {
         "pergunta": "Por que usar a variável SEX num modelo de crédito exige cautela?",
         "opcoes": [
-          "Porque é categórica",
-          "Porque tem poucos valores",
-          "Porque é um atributo sensível: pode gerar discriminação e conflita com princípios legais e éticos de decisão automatizada",
-          "Porque o XGBoost não aceita"
+          "Porque é categórica, e variáveis categóricas pioram o ajuste do modelo",
+          "Porque tem poucos valores distintos e não traz informação ao modelo",
+          "Porque é um atributo sensível e pode gerar discriminação",
+          "Porque o XGBoost não aceita atributos de pessoas, só dados de contrato"
         ],
         "correta": 2,
         "explicacao": "Mesmo que melhore a previsão, usar atributos sensíveis ou seus substitutos pode ser discriminatório. A LGPD prevê o direito de revisão de decisões automatizadas (capítulo 9.6). Documente e teste o desempenho por grupo."
@@ -1009,10 +1009,10 @@
       {
         "pergunta": "Para que serve o intervalo de confiança por bootstrap da AUC no teste?",
         "opcoes": [
-          "Para treinar mais rápido",
-          "Para balancear classes",
-          "Para escolher hiperparâmetros",
-          "Para dar a incerteza da métrica: a AUC do teste é uma estimativa com erro, e comparar modelos exige olhar a diferença pareada"
+          "Para treinar mais rápido, reamostrando o teste no lugar do conjunto de treino",
+          "Para balancear as classes do teste, repetindo os casos de inadimplência",
+          "Para escolher hiperparâmetros com mais segurança, olhando o teste",
+          "Para dar a incerteza da métrica: a AUC do teste é uma estimativa com erro"
         ],
         "correta": 3,
         "explicacao": "Reamostrando o teste com reposição, obtém-se a variação da AUC. O mesmo bootstrap pareado, aplicado à diferença entre dois modelos, é o análogo do teste de McNemar do capítulo 9.1."

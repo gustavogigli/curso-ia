@@ -10,10 +10,10 @@
       "capitulo": "3.2",
       "pergunta": "Você vai mandar 500 atas em português, de 2.000 palavras cada, para o Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada). Sem ferramenta de contagem, qual é a melhor estimativa do custo só da entrada?",
       "opcoes": [
-        "Cerca de US$ 0,11: 2.000 × 1,10 = 2.200 tokens por ata, 1,10 milhão no total",
-        "Cerca de US$ 0,10: uma palavra vale um token, então são 1 milhão de tokens",
-        "Cerca de US$ 0,15: 2.000 × 1,47 ≈ 2.940 tokens por ata, 1,47 milhão de tokens no total",
-        "Cerca de US$ 0,73: 1,47 milhão de tokens a US$ 0,50 por milhão"
+        "Cerca de US$ 0,11: 2.000 × 1,10 = 2.200 tokens por ata, 1,10 milhão de tokens no total",
+        "Cerca de US$ 0,10: uma palavra vale um token, então são 1 milhão de tokens no total",
+        "Cerca de US$ 0,15: 2.000 × 1,47 ≈ 2.940 tokens por ata, 1,47 milhão no total",
+        "Cerca de US$ 0,73: 1,47 milhão de tokens, cobrados a US$ 0,50 por milhão"
       ]
     },
     {
@@ -21,7 +21,7 @@
       "capitulo": "3.3",
       "pergunta": "Numa conversa de 40 turnos no Haiku 5.5, cada turno acrescenta 600 tokens ao histórico (sua mensagem mais a resposta) e a mensagem nova de cada turno tem 150 tokens. Usando E(n) = a·n(n−1)/2 + m·n, quanto custa só a entrada da conversa inteira, a US$ 0,10 por milhão de tokens?",
       "opcoes": [
-        "Cerca de US$ 0,047: 474.000 tokens de entrada processados",
+        "Cerca de US$ 0,047: 474.000 tokens de entrada processados no total",
         "Cerca de US$ 0,003: 30.000 tokens (40 × 750), cada turno contando uma só vez",
         "Cerca de US$ 0,094: 936.000 tokens, que é 600 × 40 × 39 sem dividir por 2",
         "Cerca de US$ 0,237: os mesmos 474.000 tokens, cobrados a US$ 0,50 por milhão"
@@ -33,9 +33,9 @@
       "pergunta": "Gustavo quer saídas reproduzíveis ao classificar atas com o Sonnet 5.5 pela API e coloca `temperature=0` na chamada. O que acontece e qual é a abordagem correta?",
       "opcoes": [
         "Funciona: com temperatura 0 o modelo escolhe sempre o token mais provável e a saída é idêntica em toda chamada",
-        "Funciona, mas só se `top_p` também for 0; os dois juntos garantem a mesma saída",
-        "A API aceita e ignora o parâmetro sem avisar; nada muda e não há erro",
-        "A API devolve erro 400, porque o Sonnet 5.5 não aceita `temperature`; para estabilidade, use prompt claro, formato fixo e compare as saídas por critério, não por igualdade de texto"
+        "Funciona, mas só se `top_p` e `top_k` também forem 0; os três juntos garantem a mesma saída em toda chamada, inclusive entre dias diferentes",
+        "A API aceita e ignora o parâmetro sem avisar; nada muda e não há erro, então o ajuste correto é usar `seed`",
+        "Erro 400: o Sonnet 5.5 não aceita `temperature`; para estabilidade use prompt claro, formato fixo e comparação por critério"
       ]
     },
     {
@@ -43,10 +43,10 @@
       "capitulo": "3.8",
       "pergunta": "Você tem 10.000 trechos para resumir sem pressa no Haiku 5.5 (US$ 0,10 por milhão de entrada e US$ 0,50 por milhão de saída). Cada pedido tem 3.000 tokens de entrada e gera 400 de saída. Quanto custa o trabalho inteiro pela Batch API, com 50% de desconto?",
       "opcoes": [
-        "US$ 5,00",
-        "US$ 2,50",
-        "US$ 3,50",
-        "US$ 12,50"
+        "US$ 5,00, preço sem lote",
+        "US$ 2,50, metade do total",
+        "US$ 3,50, desconto só na entrada",
+        "US$ 12,50, com tarifa 5 vezes mais cara"
       ]
     },
     {
@@ -54,10 +54,10 @@
       "capitulo": "4.2",
       "pergunta": "No Claude Code, você pediu uma mudança em 3 arquivos e, no mesmo turno, o agente rodou um script PowerShell que apagou a pasta `saidas`. Você não gostou do resultado e usa `Esc Esc` (`/rewind`) para restaurar o código. O que volta?",
       "opcoes": [
-        "Os 3 arquivos editados pelas ferramentas de edição voltam; a pasta apagada pelo comando de shell não volta, porque comandos de shell não entram no checkpoint",
-        "Tudo volta, inclusive a pasta, porque o checkpoint é uma foto completa do disco",
-        "Nada volta: o checkpoint guarda só a conversa, nunca arquivos",
-        "Só volta se existir um commit anterior, pois o checkpoint depende do Git"
+        "Os 3 arquivos editados voltam; a pasta apagada por comando de shell não volta, pois o shell não entra no checkpoint",
+        "Tudo volta, inclusive a pasta apagada, porque o checkpoint é uma foto completa do disco do projeto e do shell",
+        "Nada volta: o checkpoint guarda só a conversa e o plano, nunca os arquivos editados nem os apagados pelo shell do Windows",
+        "Só volta se existir um commit anterior, pois o checkpoint depende do Git para restaurar qualquer arquivo do projeto"
       ]
     },
     {
@@ -65,10 +65,10 @@
       "capitulo": "4.4",
       "pergunta": "Você vai pedir uma mudança que mexe em 8 arquivos de um projeto de análise de dados e quer ler a estratégia inteira antes de qualquer edição. Qual modo do Claude Code atende?",
       "opcoes": [
-        "Modo manual: ele pergunta antes de cada edição, então você vê o plano inteiro de uma vez",
+        "Modo manual: ele pergunta antes de cada edição, então você vê o plano inteiro antes de qualquer mudança",
         "Modo accept edits: ele aplica as edições sem perguntar e você revisa tudo no `/diff` depois",
-        "Modo de plano (`Shift+Tab` ou `/plan`): o agente explora e propõe o plano, e só edita depois que você aprova",
-        "Modo bypass: ele executa sem pedir permissão, mas deixa um relatório no final"
+        "Modo de plano (`Shift+Tab` ou `/plan`): o agente propõe o plano e só edita depois que você aprova",
+        "Modo bypass: ele executa sem pedir nenhuma permissão, mas deixa um relatório do plano no final"
       ]
     },
     {
@@ -76,9 +76,9 @@
       "capitulo": "4.7",
       "pergunta": "Você escreveu um hook `PreToolUse` em PowerShell para impedir comandos com `rm -rf`. O script recebe o JSON da chamada no stdin. Como ele bloqueia a execução?",
       "opcoes": [
-        "Terminando com código de saída 1 e escrevendo o motivo em stdout",
-        "Terminando com código de saída 2 e escrevendo o motivo em stderr (ou devolvendo o JSON com `permissionDecision: \"deny\"`)",
-        "Apagando o comando do JSON de entrada para o Claude Code não encontrar nada para rodar",
+        "Terminando com código de saída 1 e escrevendo o motivo em stdout, que o Claude Code lê como bloqueio",
+        "Terminando com código de saída 2 e escrevendo o motivo em stderr (ou devolvendo `permissionDecision: \"deny\"`)",
+        "Apagando o comando do JSON de entrada, para que o Claude Code não encontre nada para rodar nem na chamada atual nem nas seguintes",
         "Registrando o hook no evento `PostToolUse`, que roda antes da ferramenta e pode impedi-la"
       ]
     },
@@ -87,10 +87,10 @@
       "capitulo": "5.3",
       "pergunta": "Você escreveu um prompt para classificar trechos de atas em restritivo, neutro ou afrouxamento, com 4 exemplos, todos restritivos. Num teste com 20 trechos equilibrados, o modelo marca 15 como restritivo. Qual é a causa mais provável e a correção?",
       "opcoes": [
-        "A temperatura está alta demais; baixe `temperature` para 0",
-        "Faltam exemplos restritivos; acrescente mais 4 do mesmo tipo para reforçar o padrão",
+        "A temperatura está alta demais; baixe `temperature` para 0 e rode o teste de novo com os mesmos 20 trechos",
+        "Faltam exemplos restritivos; acrescente mais 4 do mesmo tipo para reforçar o padrão que o modelo deve seguir nos trechos",
         "Os exemplos atrapalham; remova todos e peça só em palavras, porque few-shot sempre piora a classificação",
-        "Exemplos de uma só classe ensinam um viés; use de 3 a 5 exemplos relevantes, diversos e estruturados, cobrindo as três classes"
+        "Exemplos de uma só classe ensinam um viés; use 3 a 5 exemplos relevantes e diversos, cobrindo as três classes"
       ]
     },
     {
@@ -98,10 +98,10 @@
       "capitulo": "5.4",
       "pergunta": "Um tutorial antigo manda começar a resposta do assistente com `{` (prefill) para forçar JSON. Você faz isso na API com o Haiku 5.5. O que acontece e qual é a alternativa atual?",
       "opcoes": [
-        "A API retorna erro 400, pois prefill não é suportado a partir do Claude 4.6; peça o formato por instrução e tags ou use saída estruturada com schema",
-        "Funciona normalmente, só que custa mais tokens de saída",
-        "Funciona, mas o JSON deixa de obedecer a qualquer schema",
-        "Funciona só com o Opus 5.5; no Haiku 5.5 o `{` é ignorado em silêncio"
+        "Erro 400: o prefill não é suportado desde o Claude 4.6; peça o formato por instrução e tags ou use saída estruturada",
+        "Funciona normalmente, só que o `{` pré-preenchido conta em dobro nos tokens de saída e encarece cada chamada",
+        "Funciona, mas o JSON deixa de obedecer a qualquer schema, porque o prefill desliga a saída estruturada da API",
+        "Funciona só com o Opus 5.5; no Haiku 5.5 o `{` é ignorado em silêncio e a resposta vem sem nenhum formato fixo nem aviso de erro"
       ]
     },
     {
@@ -109,10 +109,10 @@
       "capitulo": "5.7",
       "pergunta": "Você vai enviar 3 atas do Copom (cerca de 60 mil tokens no total) e uma pergunta sobre diferenças entre elas. Qual montagem do prompt é a mais recomendada?",
       "opcoes": [
-        "Pergunta primeiro, para o modelo saber o que procurar, e as atas depois, sem tags para economizar tokens",
-        "Atas e pergunta misturadas parágrafo a parágrafo, para o modelo ver cada trecho perto do assunto",
-        "Atas primeiro, cada uma numa tag `<documento>` com a fonte; a pergunta no fim, pedindo antes os trechos literais e a localização e só depois a resposta",
-        "Primeiro a pergunta e, no fim, uma frase pedindo que o modelo responda sem citar nada, para evitar erros"
+        "Pergunta primeiro, para o modelo saber o que procurar, e as atas depois, sem tags para economizar tokens e deixar o texto corrido",
+        "Atas e pergunta misturadas parágrafo a parágrafo, para o modelo ver cada trecho perto do assunto que importa em cada ata",
+        "Atas primeiro, cada uma numa tag `<documento>` com a fonte; pergunta no fim, pedindo antes os trechos literais e depois a resposta",
+        "Primeiro a pergunta e, no fim, uma frase pedindo que o modelo responda sem citar nada, para evitar erros de transcrição"
       ]
     },
     {
@@ -120,10 +120,10 @@
       "capitulo": "5.9",
       "pergunta": "Você testa dois prompts nos mesmos 20 casos: o prompt A acerta 17 (85%) e o B acerta 15 (75%). O erro padrão de uma taxa é √(p(1−p)/n). Qual é a conclusão mais honesta?",
       "opcoes": [
-        "A é melhor, porque 85% é maior que 75% e a conta é objetiva",
-        "Não dá para afirmar que A é melhor: os erros padrão são de cerca de 8 e 10 pontos percentuais, maiores que a diferença de 10 pontos; é preciso mais casos",
-        "B é melhor, porque seu erro padrão é maior e isso indica um modelo mais flexível",
-        "Os dois são iguais, porque a diferença é de apenas 2 casos em 20 e 2 casos não pesam"
+        "A é melhor, porque 85% é maior que 75%, a conta é objetiva e a diferença de 10 pontos já é prova suficiente com 20 casos",
+        "Não dá para afirmar que A é melhor: os erros padrão (cerca de 8 e 10 pontos) são do tamanho da diferença de 10 pontos; faltam casos",
+        "B é melhor, porque seu erro padrão é maior e isso indica um modelo mais flexível, que vai acertar mais em novos casos",
+        "Os dois são iguais, porque a diferença é de apenas 2 casos em 20 e 2 casos não pesam numa amostra de tamanho qualquer"
       ]
     },
     {
@@ -132,9 +132,9 @@
       "pergunta": "Você percebe que fez `git push` de um `.env` com a chave da API para um repositório público há 10 minutos. Qual é o primeiro passo?",
       "opcoes": [
         "Apagar o `.env` e fazer um commit novo, porque assim o arquivo some do GitHub",
-        "Reescrever o histórico com `git push --force` para ninguém ver a chave",
-        "Tornar o repositório privado e continuar usando a mesma chave",
-        "Revogar a chave no Console, criar outra, conferir o Usage e só depois limpar o repositório"
+        "Reescrever o histórico com `git push --force` para ninguém mais ver a chave",
+        "Tornar o repositório privado e continuar usando a mesma chave por segurança",
+        "Revogar a chave no Console e criar outra; limpar o repositório vem depois"
       ]
     },
     {
@@ -142,10 +142,10 @@
       "capitulo": "6.7",
       "pergunta": "Seu script pede um JSON com schema à API e extrai campos de um release de resultados. Em uma execução, `json.loads` falha com 'JSON cortado'. Qual é a explicação e o que fazer?",
       "opcoes": [
-        "A saída estruturada falhou em obedecer ao schema; troque de modelo, pois a garantia de formato não vale no Haiku",
-        "O JSON cortado indica que o texto do release continha uma injeção de prompt; descarte o documento",
-        "Provavelmente o `stop_reason` foi `max_tokens`: a resposta foi cortada; aumente `max_tokens`, tente de novo e sempre confira o `stop_reason` antes de usar o JSON",
-        "O modelo não consegue gerar JSON longo; desligue a saída estruturada e peça JSON no prompt"
+        "A saída estruturada falhou em obedecer ao schema; troque de modelo, pois a garantia de formato não vale no Haiku nem no Sonnet",
+        "O JSON cortado indica que o texto do release continha uma injeção de prompt; descarte esse documento e tente outro release",
+        "Provavelmente o `stop_reason` foi `max_tokens`, cortando a resposta; aumente `max_tokens` e confira o `stop_reason` antes de usar o JSON",
+        "O modelo não consegue gerar JSON longo; desligue a saída estruturada e peça JSON no prompt, com o schema descrito em texto"
       ]
     },
     {
@@ -153,7 +153,7 @@
       "capitulo": "6.9",
       "pergunta": "Seu prompt de sistema tem 10.000 tokens fixos e cada pergunta tem 200 tokens. Você faz 50 chamadas em menos de 5 minutos no Haiku 5.5, com `cache_control` no prefixo fixo (escrita 1,25× e leitura 0,1× do preço de entrada). Quanto custa a entrada das 50 chamadas?",
       "opcoes": [
-        "Cerca de US$ 0,0072, contra US$ 0,051 sem cache (86% menos)",
+        "Cerca de US$ 0,0072, contra US$ 0,051 sem cache (uma economia de 86%)",
         "Cerca de US$ 0,051, porque o cache só ajuda em prompts acima de 100 mil tokens",
         "Cerca de US$ 0,0051, porque as 50 chamadas leem do cache a 0,1× do preço",
         "Cerca de US$ 0,0255, porque o cache dá 50% de desconto, como o lote"
@@ -164,10 +164,10 @@
       "capitulo": "6.12",
       "pergunta": "Seu script em lote começa a receber erros 429 com o código `enforced_spend_limit_reached`. O que você faz?",
       "opcoes": [
-        "Aplica backoff exponencial com jitter até a chamada passar, como em qualquer 429",
-        "Não repete: o limite mensal de gastos foi atingido; confira o Usage e decida se sobe o limite (respeitando o teto do curso) ou espera o mês virar",
-        "Troca a chave por outra do mesmo workspace, que tem um limite próprio",
-        "Aumenta o `max_retries` do SDK para 10, para o SDK insistir por você"
+        "Aplica backoff exponencial com jitter até a chamada passar, como em qualquer 429, esperando o `retry-after`",
+        "Não repete: o limite mensal de gastos foi atingido; confira o Usage e decida se sobe o limite ou espera o mês virar",
+        "Troca a chave por outra do mesmo workspace, porque cada chave tem o seu limite próprio de gastos mensais, e o erro some",
+        "Aumenta o `max_retries` do SDK para 10, para o SDK insistir por você até o limite de gastos voltar ao normal"
       ]
     }
   ]

@@ -6,10 +6,10 @@
       {
         "pergunta": "Você digita `python` no terminal, sem nome de arquivo, e aparece o prompt `>>>`. O que é isso?",
         "opcoes": [
-          "Um script salvo no disco",
-          "Um notebook Jupyter",
-          "O REPL, que executa cada linha na hora e não guarda nada",
-          "O instalador do Python"
+          "Um script salvo no disco, que roda de uma vez do começo ao fim",
+          "Um notebook Jupyter aberto no navegador",
+          "O REPL, que executa cada linha na hora",
+          "O instalador do pip, que baixa pacotes"
         ],
         "correta": 2,
         "explicacao": "O prompt `>>>` indica o REPL (ler, avaliar, imprimir, repetir). Nada fica salvo. Um script é um arquivo `.py` rodado com `python arquivo.py`, e um notebook é um `.ipynb` aberto no VS Code ou no Jupyter."
@@ -17,10 +17,10 @@
       {
         "pergunta": "Por que o curso usa o Python oficial com venv, e não o Anaconda que já está no seu computador?",
         "opcoes": [
-          "Porque cada projeto fica isolado e reproduzível, e é o que bibliotecas de IA e servidores usam; misturar pip e conda no mesmo ambiente dá erros",
-          "Porque o Anaconda é pago e não funciona no Windows",
-          "Porque o Anaconda não roda Jupyter",
-          "Porque o Python oficial é mais rápido que o do Anaconda"
+          "Porque cada projeto fica isolado e reproduzível, e é o padrão dos servidores",
+          "Porque o Anaconda é pago para uso pessoal e não funciona no Windows 11 nem no macOS",
+          "Porque o Anaconda não roda notebooks Jupyter, só o editor Spyder e o prompt dele",
+          "Porque o Python oficial executa os laços cerca de 3 vezes mais rápido que o do Anaconda"
         ],
         "correta": 0,
         "explicacao": "O Anaconda funciona e continua instalado, mas o curso padroniza no venv por reprodutibilidade e compatibilidade com o ecossistema de produção. A regra é: um ambiente, uma ferramenta. A velocidade do interpretador não é o motivo."
@@ -28,10 +28,10 @@
       {
         "pergunta": "No VS Code, o que a linha `# %%` faz num arquivo `.py`?",
         "opcoes": [
-          "Comenta o resto do arquivo",
-          "Importa o Jupyter",
-          "Define a versão do Python",
-          "Marca o início de uma célula que você roda separadamente, como num notebook"
+          "Comenta o resto do arquivo, do ponto da linha em diante",
+          "Importa o módulo Jupyter para dentro do script antes de rodar",
+          "Define a versão do Python que o VS Code usa para o arquivo",
+          "Marca o início de uma célula que roda à parte"
         ],
         "correta": 3,
         "explicacao": "Para o Python, `# %%` é só um comentário. Para o VS Code com a extensão Jupyter, é o marcador de célula, e aparecem os botões Run Cell. Comentar o arquivo inteiro seria feito com outro mecanismo."
@@ -39,10 +39,10 @@
       {
         "pergunta": "Num notebook, você apagou a célula que criava `x`, mas `x` ainda funciona nas outras. Por quê?",
         "opcoes": [
-          "O notebook salvou `x` no disco",
-          "O kernel guarda o estado enquanto estiver aberto, então `x` ainda existe na memória",
-          "O Python cria variáveis automaticamente",
-          "Foi um erro do VS Code"
+          "O notebook salvou `x` em um arquivo no disco assim que a célula foi rodada",
+          "O kernel guarda o estado enquanto está aberto, então `x` segue na memória",
+          "O Python recria `x` sozinho, com o último valor que ele teve, quando alguém o usa",
+          "Foi um erro da extensão do VS Code, que não apagou a célula de fato"
         ],
         "correta": 1,
         "explicacao": "O kernel mantém as variáveis vivas até ser reiniciado. É útil e perigoso: o notebook pode funcionar na sua máquina e falhar do zero. Reinicie o kernel e rode tudo (Restart e Run All) para confirmar."
@@ -50,10 +50,10 @@
       {
         "pergunta": "O que o comando `py -0p` mostra no Windows?",
         "opcoes": [
-          "Os pacotes instalados no ambiente ativo",
-          "A versão do pip",
-          "Os scripts que estão rodando",
-          "Os Pythons que o lançador `py` conhece, com o caminho de cada um"
+          "Os pacotes instalados no ambiente ativo, com o caminho de cada um",
+          "A versão do pip e o caminho do seu executável",
+          "Os scripts `.py` que estão rodando agora, com o caminho de cada um",
+          "Os Pythons que o `py` conhece, com o caminho de cada um"
         ],
         "correta": 3,
         "explicacao": "`-0p` lista (`-0`) os Pythons instalados com o caminho (`p`). Os pacotes de um ambiente são listados por `pip list` ou `pip freeze`."
@@ -61,10 +61,10 @@
       {
         "pergunta": "Num script (arquivo `.py`), você escreve só `saldo` numa linha e roda. O que acontece, comparado com o REPL?",
         "opcoes": [
-          "Mostra o valor de `saldo`, igual ao REPL",
-          "Dá erro de sintaxe",
-          "Não mostra nada: só o REPL e as células exibem o valor de uma expressão solta; no script é preciso `print`",
-          "Salva o valor em um arquivo"
+          "Mostra o valor de `saldo` no terminal, igual ao REPL, desde que haja um `import sys`",
+          "Dá `SyntaxError`, porque uma expressão solta não é permitida num arquivo `.py`",
+          "Não mostra nada: só o REPL e as células exibem o valor; no script é preciso `print`",
+          "Salva o valor em um arquivo temporário e o descarta ao fim da execução"
         ],
         "correta": 2,
         "explicacao": "O REPL e as células do notebook mostram automaticamente o valor da última expressão. No script, a linha é avaliada e o resultado é descartado, a menos que você use `print`."
@@ -85,10 +85,10 @@
       {
         "pergunta": "Por que `0.1 + 0.2 == 0.3` dá `False`?",
         "opcoes": [
-          "Erro de sintaxe do Python",
-          "O `float` guarda a fração em binário, que só aproxima 0,1; o resultado é 0.30000000000000004",
-          "O Python arredonda para baixo",
-          "O operador `==` só vale para inteiros"
+          "É um erro de sintaxe do Python, que exige parênteses na soma",
+          "O `float` guarda a fração em binário, e 0,1 é só aproximado",
+          "O Python arredonda o resultado para baixo na quinta casa decimal",
+          "O operador `==` só vale para inteiros e para textos, não para decimais"
         ],
         "correta": 1,
         "explicacao": "O `float` é aproximado, como 1/3 em decimal. Para comparar, use `math.isclose`; para centavos exatos, `Decimal` criado a partir de texto."
@@ -99,7 +99,7 @@
           "`Decimal(0.1)`",
           "`Decimal(1/10)`",
           "`Decimal(\"0.1\")`",
-          "`float(\"0.1\")`"
+          "`Decimal(float(\"0.1\"))`"
         ],
         "correta": 2,
         "explicacao": "Passar um texto garante o valor exato. `Decimal(0.1)` já recebe o `float` impreciso e carrega o erro junto."
@@ -107,10 +107,10 @@
       {
         "pergunta": "O que acontece com `a = [1, 2]; b = a; b.append(3); print(a)`?",
         "opcoes": [
-          "Imprime `[1, 2]`",
-          "Dá erro",
-          "Imprime `[3]`",
-          "Imprime `[1, 2, 3]`, porque `a` e `b` apontam para a mesma lista"
+          "Imprime `[1, 2]`, porque `b = a` cria uma cópia independente",
+          "Dá erro, porque `append` não existe para listas copiadas",
+          "Imprime `[3]`, porque `append` troca o conteúdo da lista",
+          "Imprime `[1, 2, 3]`, porque `a` e `b` são a mesma lista"
         ],
         "correta": 3,
         "explicacao": "Uma variável é uma etiqueta; `b = a` cola uma segunda etiqueta na mesma lista. Para ter uma cópia independente, `a.copy()`."
@@ -118,10 +118,10 @@
       {
         "pergunta": "O valor de uma série do Banco Central vem como `\"13.75\"`. O que fazer antes de calcular com ele?",
         "opcoes": [
-          "Nada: o Python converte sozinho",
-          "Somar 0 a ele",
-          "Convertê-lo com `float(...)`, porque vem como texto",
-          "Trocar o ponto por vírgula"
+          "Nada: o Python converte o texto em número sozinho ao somar",
+          "Somar 0 a ele para forçar a conversão em número",
+          "Convertê-lo com `float(...)`, pois vem como texto",
+          "Trocar o ponto por vírgula, como no formato brasileiro"
         ],
         "correta": 2,
         "explicacao": "O JSON do SGS traz o valor como `str`. `\"13.75\" + 1` dá `TypeError`. Se viesse com vírgula decimal (`\"13,75\"`), aí sim seria preciso trocar a vírgula por ponto antes do `float`."
@@ -140,10 +140,10 @@
       {
         "pergunta": "Quanto vale `int(3.99)`?",
         "opcoes": [
-          "4",
-          "3.99",
-          "Dá erro",
-          "3, porque `int` trunca em vez de arredondar"
+          "4, porque `int` arredonda para o inteiro mais próximo",
+          "3.99, porque `int` mantém as casas decimais",
+          "Dá erro, porque `int` só aceita texto como argumento",
+          "3, pois `int` trunca a parte decimal"
         ],
         "correta": 3,
         "explicacao": "`int` corta a parte decimal. Para arredondar, use `round(3.99)`, que dá 4."
@@ -175,10 +175,10 @@
       {
         "pergunta": "Por que `texto.strip()` não muda a variável `texto`?",
         "opcoes": [
-          "Porque o método está quebrado",
-          "Porque `strip` só funciona em listas",
-          "Porque textos são imutáveis: os métodos devolvem um texto novo, que você precisa guardar",
-          "Porque falta o `print`"
+          "Porque o método `strip` está com defeito nas versões anteriores ao Python 3.12",
+          "Porque `strip` só funciona em listas de textos, e não em textos soltos",
+          "Porque textos são imutáveis: os métodos devolvem um texto novo",
+          "Porque falta um `print`, que é quem grava o novo valor na variável"
         ],
         "correta": 2,
         "explicacao": "Strings não mudam no lugar. Escreva `limpo = texto.strip()`."
@@ -187,9 +187,9 @@
         "pergunta": "Como converter `\"19/06/2025\"` em uma data do Python?",
         "opcoes": [
           "`datetime.strptime(\"19/06/2025\", \"%d/%m/%Y\")`",
-          "`int(\"19/06/2025\")`",
-          "`datetime(\"19/06/2025\")`",
-          "`\"19/06/2025\".to_date()`"
+          "`int(\"19/06/2025\".replace(\"/\", \"-\"))`",
+          "`datetime.fromisoformat(\"19/06/2025\", \"%d/%m/%Y\")`",
+          "`\"19/06/2025\".to_date(\"%d/%m/%Y\")`"
         ],
         "correta": 0,
         "explicacao": "`strptime` lê o texto segundo o formato dia/mês/ano. `strftime` faz o caminho inverso, data para texto."
@@ -197,10 +197,10 @@
       {
         "pergunta": "`f\"{1234567.891:,.2f}\"` dá `1,234,567.89`. Como obter o formato brasileiro `1.234.567,89`?",
         "opcoes": [
-          "O Python já entrega assim",
-          "Trocar os símbolos com um marcador temporário: vírgula, ponto e marcador",
-          "Usar `:.2f` sem a vírgula",
-          "Multiplicar por 1000"
+          "O Python já entrega assim se o sistema estiver em português",
+          "Trocar os símbolos usando um marcador temporário no meio",
+          "Usar `:.2f` sem a vírgula, porque o ponto vira separador de milhar",
+          "Multiplicar por 1000 e depois dividir por 1000 com `round`"
         ],
         "correta": 1,
         "explicacao": "O formato de f-string é americano. Trocar `,` por X, `.` por `,` e X por `.` evita desfazer a primeira troca. O `locale` faz isso, mas depende do sistema."
@@ -208,10 +208,10 @@
       {
         "pergunta": "Ao abrir um arquivo com acentos, o texto aparece como `Ã§Ã£`. Qual é a causa mais provável?",
         "opcoes": [
-          "O arquivo está corrompido",
-          "O Windows não suporta acentos",
-          "A codificação usada na leitura não é a do arquivo; use `encoding=\"utf-8\"`",
-          "Faltou fechar o arquivo"
+          "O arquivo está corrompido e precisa ser salvo de novo no Excel",
+          "O Windows não suporta acentos em arquivos de texto abertos pelo Python",
+          "A codificação da leitura não é a do arquivo; use `encoding=\"utf-8\"`",
+          "Faltou fechar o arquivo com `close()` antes de ler o texto"
         ],
         "correta": 2,
         "explicacao": "Letras como ç e ã ocupam 2 bytes em UTF-8; lidas com outra codificação, viram símbolos estranhos. A regra do curso é sempre declarar `encoding=\"utf-8\"`."
@@ -221,9 +221,9 @@
       {
         "pergunta": "Qual coleção você usaria para descobrir quais ações estão em duas carteiras ao mesmo tempo?",
         "opcoes": [
-          "Lista, com um laço duplo",
-          "Tupla",
-          "Dicionário",
+          "Lista, com um laço duplo comparando os itens",
+          "Tupla, que compara posição a posição",
+          "Dicionário, com o ticker como chave",
           "Conjunto (`set`), com a interseção `&`"
         ],
         "correta": 3,
@@ -232,10 +232,10 @@
       {
         "pergunta": "`d = {\"data\": \"01/06/2025\"}`. Qual expressão devolve `None` em vez de dar erro quando a chave não existe?",
         "opcoes": [
-          "`d[\"valor\"]`",
-          "`d.valor`",
+          "`d[\"valor\"] or None`",
+          "`d.valor or None`",
           "`d.get(\"valor\")`",
-          "`d(\"valor\")`"
+          "`d.lookup(\"valor\")`"
         ],
         "correta": 2,
         "explicacao": "`d[\"valor\"]` levanta `KeyError`. `.get` devolve `None`, ou o padrão que você passar como segundo argumento."
@@ -243,10 +243,10 @@
       {
         "pergunta": "O que faz `[float(p[\"valor\"]) for p in pontos]`?",
         "opcoes": [
-          "Cria uma lista nova com o valor de cada ponto convertido para `float`",
-          "Altera a lista `pontos` no lugar",
-          "Imprime os valores",
-          "Soma os valores"
+          "Cria uma lista nova com os valores convertidos para `float`",
+          "Altera a lista `pontos` no lugar, trocando cada valor por um `float`",
+          "Imprime os valores convertidos, um por linha, sem criar lista",
+          "Soma os valores de todos os pontos e devolve um único `float`"
         ],
         "correta": 0,
         "explicacao": "É uma compreensão de lista: uma lista nova a partir de outra. A original não muda."
@@ -254,10 +254,10 @@
       {
         "pergunta": "A inflação mensal foi de 1,0% e depois 2,0%. Qual é a inflação acumulada?",
         "opcoes": [
-          "3,00%",
-          "2,00%",
-          "1,50%",
-          "3,02%"
+          "3,00%, a soma das duas taxas",
+          "2,00%, a maior das duas taxas",
+          "1,50%, a média das duas taxas",
+          "3,02%, pela composição"
         ],
         "correta": 3,
         "explicacao": "A composição é 1,01 × 1,02 - 1 = 0,0302, ou 3,02%. Somar dá 3,00%, que ignora a inflação sobre a inflação."
@@ -265,10 +265,10 @@
       {
         "pergunta": "`copia = original` e depois `copia.append(4)`. O que acontece com `original`?",
         "opcoes": [
-          "Nada",
-          "Também ganha o 4, porque são o mesmo objeto; para copiar, use `original.copy()`",
-          "Dá erro",
-          "Fica vazia"
+          "Nada: `copia` é uma cópia independente de `original`",
+          "Também ganha o 4: os dois nomes são o mesmo objeto",
+          "Dá erro, porque `append` não funciona em uma cópia",
+          "Fica vazia, porque os itens passam para `copia`"
         ],
         "correta": 1,
         "explicacao": "Atribuir não copia, só cria outra etiqueta. `.copy()` faz uma cópia rasa."
@@ -276,9 +276,9 @@
       {
         "pergunta": "Qual destas NÃO pode ser chave de um dicionário?",
         "opcoes": [
-          "`\"PETR4\"`",
-          "`432`",
-          "`(2025, 6)`",
+          "`\"PETR4.SA\"`",
+          "`432.5`",
+          "`(2025, 6, \"jun\")`",
           "`[2025, 6]`"
         ],
         "correta": 3,
@@ -287,10 +287,10 @@
       {
         "pergunta": "Em `data, valor = (\"01/02/2025\", 1.31)`, o que ocorre?",
         "opcoes": [
-          "Erro, pois há duas variáveis",
-          "`data` recebe a tupla toda",
-          "A tupla é desempacotada: `data` recebe o texto e `valor` recebe 1.31",
-          "Cria um dicionário"
+          "Erro, pois há duas variáveis para um único valor do lado direito",
+          "`data` recebe a tupla toda, e `valor` fica sem valor definido (`None`)",
+          "Desempacota a tupla: `data` recebe o texto e `valor` recebe 1.31",
+          "Cria um dicionário com as chaves `data` e `valor`"
         ],
         "correta": 2,
         "explicacao": "Desempacotar distribui os itens nas variáveis, na ordem. É o mecanismo do `for i, (t, p) in enumerate(zip(...))`."
@@ -311,9 +311,9 @@
       {
         "pergunta": "Um laço `while saldo < 2000:` nunca termina. Qual é o motivo mais provável?",
         "opcoes": [
-          "`while` não funciona com números decimais",
-          "Nada dentro do bloco altera `saldo` (ou a condição)",
-          "Falta o `else`",
+          "`while` não funciona com números decimais como o `saldo`",
+          "Nada dentro do bloco altera `saldo` nem a condição",
+          "Falta um `else` no fim do laço para ele encerrar",
           "O Python limita laços a 1000 voltas"
         ],
         "correta": 1,
@@ -322,10 +322,10 @@
       {
         "pergunta": "Para que serve o `max_passos` no laço `for passo in range(1, max_passos + 1)` do agente do 7.3?",
         "opcoes": [
-          "Para deixar o código mais curto",
-          "Para contar o número de ferramentas",
-          "Para impedir que o agente fique chamando o modelo indefinidamente, gastando tokens",
-          "Para o Python saber o tipo do laço"
+          "Para deixar o código do laço mais curto e fazê-lo rodar mais rápido que um `while`",
+          "Para contar o número de ferramentas que o agente pode chamar",
+          "Para impedir que o agente chame o modelo sem parar, gastando tokens",
+          "Para o Python saber que o laço é do tipo `for` e não `while`"
         ],
         "correta": 2,
         "explicacao": "O limite de passos é um freio de custo e de segurança: se o modelo nunca parar de pedir ferramentas, o laço termina mesmo assim."
@@ -333,10 +333,10 @@
       {
         "pergunta": "O que `continue` faz dentro de um `for`?",
         "opcoes": [
-          "Sai do laço",
-          "Reinicia o laço do começo",
-          "Encerra o programa",
-          "Pula o resto desta volta e segue para o próximo item"
+          "Sai do laço e segue com a primeira linha depois do bloco `for`",
+          "Reinicia o laço do começo, com o primeiro item da lista",
+          "Encerra o programa e mostra o último valor lido",
+          "Pula o resto desta volta e vai para o próximo item"
         ],
         "correta": 3,
         "explicacao": "`break` sai do laço; `continue` só pula a volta atual."
@@ -356,9 +356,9 @@
         "pergunta": "Qual valor é considerado falso em `if x:`?",
         "opcoes": [
           "`[]` (lista vazia)",
-          "`\"0\"`",
-          "`\"False\"`",
-          "`-1`"
+          "`\"0\"` (texto com zero)",
+          "`\"False\"` (texto)",
+          "`-1` (número negativo)"
         ],
         "correta": 0,
         "explicacao": "Falsos: `0`, `0.0`, `\"\"`, `[]`, `{}`, `None` e `False`. O texto `\"0\"` e o número `-1` são verdadeiros."
@@ -390,10 +390,10 @@
       {
         "pergunta": "Por que `def f(item, lista=[])` é perigoso?",
         "opcoes": [
-          "Listas não podem ser argumentos",
-          "O Python não aceita `[]`",
-          "Deixa o programa lento",
-          "A lista padrão é criada uma só vez e compartilhada entre as chamadas"
+          "Listas não podem ser usadas como argumentos de funções em Python",
+          "O Python não aceita `[]` como valor padrão e dá erro ao definir",
+          "Deixa o programa lento, porque a lista é recriada a cada chamada",
+          "A lista padrão é criada uma vez e vale para todas as chamadas"
         ],
         "correta": 3,
         "explicacao": "O valor padrão é avaliado na definição. O padrão correto é `lista=None` e criar a lista dentro: `if lista is None: lista = []`."
@@ -401,10 +401,10 @@
       {
         "pergunta": "O que `juro_real(**{\"selic\": 15.0, \"inflacao\": 5.35})` faz?",
         "opcoes": [
-          "Passa um único argumento do tipo dicionário",
-          "Dá erro",
+          "Passa um único argumento do tipo dicionário para `juro_real`",
+          "Dá erro, porque `**` só vale na definição da função",
           "Espalha o dicionário como `selic=15.0, inflacao=5.35`",
-          "Multiplica os valores"
+          "Multiplica os valores do dicionário um pelo outro"
         ],
         "correta": 2,
         "explicacao": "`**` desempacota o dicionário em argumentos nomeados, como o `**extras` do `client.messages.create` do agente."
@@ -413,9 +413,9 @@
         "pergunta": "Em `def resumo(valores, casas=2, *, em_percentual=False)`, como chamar `em_percentual`?",
         "opcoes": [
           "Só por nome: `resumo(x, em_percentual=True)`",
-          "Só por posição",
-          "De qualquer forma",
-          "Não é possível"
+          "Só por posição, como `resumo(x, 2, True)`",
+          "De qualquer forma, por nome ou por posição",
+          "Não é possível, pois `em_percentual` fica bloqueado"
         ],
         "correta": 0,
         "explicacao": "Tudo depois do `*` é obrigatoriamente nomeado. Isso evita chamadas ambíguas como `resumo(x, 2, True)`."
@@ -423,10 +423,10 @@
       {
         "pergunta": "Qual é a diferença entre `*args` e `**kwargs`?",
         "opcoes": [
-          "Nenhuma",
-          "`*args` junta os argumentos posicionais extras numa tupla; `**kwargs`, os nomeados extras num dicionário",
-          "`*args` é para números e `**kwargs` para textos",
-          "`**kwargs` só existe em classes"
+          "Nenhuma: são dois nomes para a mesma coisa, e só mudam por convenção entre autores",
+          "`*args` junta os posicionais extras numa tupla; `**kwargs`, os nomeados num dicionário",
+          "`*args` junta os argumentos extras numa lista; `**kwargs`, os nomeados numa tupla",
+          "`**kwargs` só existe em métodos de classes, e `*args` só em funções soltas"
         ],
         "correta": 1,
         "explicacao": "Os dois coletam argumentos a mais. O que muda é a forma como chegam: tupla ou dicionário."
@@ -434,10 +434,10 @@
       {
         "pergunta": "Dentro de `def f(): taxa = 0.5`, existe `taxa` fora da função, com 0,10. Depois de chamar `f()`, quanto vale a de fora?",
         "opcoes": [
-          "0,5",
-          "Dá erro",
-          "0,10: a de dentro é uma variável local nova",
-          "None"
+          "0,5: a atribuição altera a variável de fora",
+          "Dá erro: não se pode usar o mesmo nome dentro e fora",
+          "0,10: a de dentro é local e nova",
+          "None: `f()` apaga a variável de fora ao terminar"
         ],
         "correta": 2,
         "explicacao": "Atribuir a um nome dentro da função cria uma variável local. A de fora não muda."
@@ -458,10 +458,10 @@
       {
         "pergunta": "Ao ler um traceback, onde está a informação sobre o tipo e a mensagem do erro?",
         "opcoes": [
-          "Na primeira linha",
-          "No meio",
-          "Na última linha; as de cima mostram onde, da chamada mais externa à mais interna",
-          "Numa janela separada"
+          "Na primeira linha, logo depois da palavra `Traceback`",
+          "No meio, na linha `File ...` mais interna da lista",
+          "Na última linha; as de cima dizem onde ocorreu",
+          "Num arquivo `error.log` criado ao lado do script"
         ],
         "correta": 2,
         "explicacao": "Leia de baixo para cima: a última linha diz o quê; as linhas `File ...` dizem onde."
@@ -469,10 +469,10 @@
       {
         "pergunta": "Por que `except Exception:` (ou `except:`) em volta de todo o programa é má ideia?",
         "opcoes": [
-          "Porque engole também os seus bugs, e o programa segue com dados errados",
-          "Porque o Python não aceita",
-          "Porque é lento",
-          "Porque exige `finally`"
+          "Porque engole também os seus bugs e segue com dados errados",
+          "Porque o Python não aceita `except` sem tipo e dá `SyntaxError` ao carregar",
+          "Porque é lento: cada `try` duplica o tempo de execução do programa",
+          "Porque exige `finally` em seguida, e o programa não roda sem ele"
         ],
         "correta": 0,
         "explicacao": "Capture só o tipo que você sabe tratar (`ValueError`, `KeyError`, `ConnectionError`). O resto deve subir e aparecer."
@@ -480,9 +480,9 @@
       {
         "pergunta": "Qual bloco roda sempre, com ou sem exceção?",
         "opcoes": [
-          "`else`",
-          "`except`",
-          "`try`",
+          "O bloco `else`",
+          "O bloco `except`",
+          "O bloco `try` em si",
           "`finally`"
         ],
         "correta": 3,
@@ -491,10 +491,10 @@
       {
         "pergunta": "Numa chamada de API que falha por rede, o que faz sentido repetir com espera crescente?",
         "opcoes": [
-          "Qualquer erro, inclusive `ValueError` de um bug",
-          "Só erros temporários, como `ConnectionError` ou limite de taxa, com número máximo de tentativas",
-          "Todos, infinitamente",
-          "Nenhum, nunca"
+          "Qualquer erro, inclusive o `ValueError` de um bug, desde que haja espera entre as tentativas",
+          "Só erros temporários (`ConnectionError`, limite de taxa), com máximo de tentativas",
+          "Todos os erros, sem limite de tentativas, até a chamada dar certo",
+          "Nenhum: toda chamada que falha deve parar o programa na hora"
         ],
         "correta": 1,
         "explicacao": "Repetir um `ValueError` dá o mesmo resultado. O limite de tentativas evita laços infinitos e custo sem fim."
@@ -502,10 +502,10 @@
       {
         "pergunta": "`resposta[\"valor\"]` levanta `KeyError`. Qual alternativa NÃO levanta exceção quando a chave falta?",
         "opcoes": [
-          "`resposta[\"valor\"]`",
-          "`resposta.valor`",
-          "`resposta(\"valor\")`",
-          "`resposta.get(\"valor\", \"sem valor\")`"
+          "`resposta[\"valor\"] or \"sem valor\"`",
+          "`resposta.valor or \"sem valor\"`",
+          "`resposta(\"valor\", \"sem valor\")`",
+          "`resposta.get(\"valor\", \"n/d\")`"
         ],
         "correta": 3,
         "explicacao": "`.get` devolve o padrão. Use `try`/`except KeyError` quando a ausência for um problema real que você quer tratar."
@@ -513,10 +513,10 @@
       {
         "pergunta": "Para que serve `class SerieVazia(Exception): ...`?",
         "opcoes": [
-          "Para criar uma função",
-          "Para esconder erros",
-          "Para dar nome ao problema do seu domínio e permitir `except SerieVazia`",
-          "Para acelerar o código"
+          "Para criar uma função que devolve a lista de erros do programa",
+          "Para esconder os erros do usuário, sem mostrar o traceback",
+          "Para dar nome a um problema do domínio e poder capturá-lo",
+          "Para acelerar o código, porque a classe pula as checagens do `try`"
         ],
         "correta": 2,
         "explicacao": "Uma exceção própria deixa o código chamador capturar o caso específico sem depender do texto da mensagem."
@@ -524,10 +524,10 @@
       {
         "pergunta": "Com espera inicial de 1 s dobrando a cada falha, quanto tempo se espera em 3 falhas seguidas (antes da 4ª tentativa)?",
         "opcoes": [
-          "7 s",
-          "3 s",
-          "6 s",
-          "4 s"
+          "7 s (1 + 2 + 4)",
+          "3 s (1 + 1 + 1)",
+          "6 s (1 + 2 + 3)",
+          "4 s (a última espera)"
         ],
         "correta": 0,
         "explicacao": "1 + 2 + 4 = 7 s. A espera dobra: 1, 2, 4."
@@ -537,10 +537,10 @@
       {
         "pergunta": "Por que montar o caminho com `Path(__file__).resolve().parent / \"dados\"` em vez de `\"dados/x.json\"`?",
         "opcoes": [
-          "É mais curto",
-          "Porque o caminho relativo depende da pasta de onde você rodou o comando; ancorar no arquivo funciona de qualquer lugar",
-          "O Windows exige",
-          "Porque `Path` é mais rápido"
+          "É mais curto e deixa a leitura do arquivo cerca de 10 vezes mais rápida",
+          "Porque o caminho relativo depende da pasta de onde você roda o comando",
+          "O Windows exige caminhos absolutos para qualquer arquivo aberto pelo Python",
+          "Porque `Path` lê arquivos mais rápido que `open`, e o caminho relativo é lento"
         ],
         "correta": 1,
         "explicacao": "Caminhos relativos são resolvidos a partir do diretório atual do terminal. Isso gera `FileNotFoundError` quando você roda o script de outra pasta."
@@ -548,10 +548,10 @@
       {
         "pergunta": "O que o modo `\"w\"` faz ao abrir um arquivo que já existe?",
         "opcoes": [
-          "Acrescenta ao final",
-          "Dá erro",
+          "Acrescenta ao final, sem apagar o conteúdo antigo",
+          "Dá erro, porque o arquivo já existe e não pode ser aberto",
           "Apaga o conteúdo anterior e começa de novo",
-          "Só lê"
+          "Só lê o conteúdo, sem permitir gravação nenhuma"
         ],
         "correta": 2,
         "explicacao": "`\"w\"` trunca o arquivo. Para acrescentar (como num log), use `\"a\"`."
@@ -559,10 +559,10 @@
       {
         "pergunta": "Para um CSV que o Excel brasileiro deve abrir direito, o que usar?",
         "opcoes": [
-          "Separador `,` e `encoding=\"ascii\"`",
-          "JSON",
-          "Nenhuma configuração",
-          "Separador `;`, vírgula decimal e `encoding=\"utf-8-sig\"`"
+          "Separador `,`, ponto decimal e `encoding=\"latin-1\"` para os acentos",
+          "JSON com `ensure_ascii=False`, que o Excel abre como planilha",
+          "Nenhuma configuração: o Excel detecta separador e codificação sozinho",
+          "Separador `;`, vírgula decimal e `utf-8-sig`"
         ],
         "correta": 3,
         "explicacao": "O Excel brasileiro espera `;` (a vírgula é o decimal) e o `utf-8-sig` marca o arquivo como UTF-8, preservando os acentos."
@@ -570,10 +570,10 @@
       {
         "pergunta": "Qual é a vantagem do JSON Lines para um log de chamadas de API?",
         "opcoes": [
-          "Ser menor que CSV",
-          "Ser aceito pelo Excel",
-          "Acrescentar uma linha por evento sem reler o arquivo, e uma linha ruim não estraga as outras",
-          "Criptografar os dados"
+          "Ser menor que o CSV, porque comprime os campos repetidos",
+          "Ser aceito pelo Excel como planilha, sem nenhuma conversão",
+          "Acrescenta uma linha por evento sem reler o arquivo todo",
+          "Criptografar os dados de cada linha de modo automático"
         ],
         "correta": 2,
         "explicacao": "Um objeto por linha permite `open(..., \"a\")` e leitura linha a linha. É o formato do log do 9.3."
@@ -582,9 +582,9 @@
         "pergunta": "O que `json.dumps(obj, ensure_ascii=False)` faz de diferente do padrão?",
         "opcoes": [
           "Mantém os acentos como estão em vez de escapá-los como `\\u00e7`",
-          "Deixa mais rápido",
-          "Remove acentos",
-          "Valida o JSON"
+          "Deixa a gravação mais rápida, porque pula a checagem dos tipos",
+          "Remove os acentos e troca cada letra por sua versão sem til",
+          "Valida o JSON e levanta erro se houver caracteres não ASCII"
         ],
         "correta": 0,
         "explicacao": "Por padrão, caracteres não ASCII viram sequências `\\uXXXX`. Com `False`, o arquivo fica legível."
@@ -592,10 +592,10 @@
       {
         "pergunta": "Por que usar `with open(...) as f:`?",
         "opcoes": [
-          "Para ler mais rápido",
-          "Para abrir vários arquivos",
-          "É obrigatório para JSON",
-          "Para garantir o fechamento do arquivo ao sair do bloco, mesmo se houver erro"
+          "Para ler o arquivo mais rápido, porque o `with` usa um buffer maior",
+          "Para abrir vários arquivos ao mesmo tempo, o que `open` sozinho não faz",
+          "É obrigatório para ler JSON: sem ele `json.load` dá erro",
+          "Fecha o arquivo ao sair do bloco, mesmo se houver erro"
         ],
         "correta": 3,
         "explicacao": "O `with` é o gerenciador de contexto: fecha o arquivo sozinho, inclusive em caso de exceção."
@@ -603,10 +603,10 @@
       {
         "pergunta": "Um CSV de um órgão público abre com `UnicodeDecodeError: ... byte 0xe7`. O que tentar?",
         "opcoes": [
-          "Reinstalar o Python",
+          "Reinstalar o Python e rodar o script outra vez",
           "`encoding=\"latin-1\"` (ou `cp1252`)",
-          "Trocar `;` por `,`",
-          "Abrir em modo `\"w\"`"
+          "Trocar `;` por `,` no arquivo antes de ler",
+          "Abrir o arquivo em modo `\"w\"` e ler de novo"
         ],
         "correta": 1,
         "explicacao": "O byte `0xe7` é o `ç` em latin-1/cp1252, não UTF-8. Declarar a codificação certa resolve."
@@ -616,10 +616,10 @@
       {
         "pergunta": "O que `if __name__ == \"__main__\":` garante?",
         "opcoes": [
-          "Que o arquivo só pode ser importado",
-          "Que o Python 3.14 seja usado",
-          "Que o arquivo seja salvo",
-          "Que o bloco só rode quando o arquivo é executado diretamente, e não quando importado por outro"
+          "Que o arquivo só possa ser importado por outro módulo e nunca executado",
+          "Que a versão do Python usada seja a 3.14 ou mais nova para o bloco rodar",
+          "Que o arquivo seja salvo no disco antes de o bloco ser executado",
+          "Que o bloco só rode quando o arquivo é executado, e não quando importado"
         ],
         "correta": 3,
         "explicacao": "Ao rodar `python arquivo.py`, `__name__` vale `\"__main__\"`. Em `import arquivo`, vale `\"arquivo\"`. É o ponto de entrada do programa, como o `mcp.run(...)` do 7.10."
@@ -627,10 +627,10 @@
       {
         "pergunta": "Você instalou o pandas, mas o script acusa `ModuleNotFoundError: No module named 'pandas'`. Qual é a causa mais provável?",
         "opcoes": [
-          "O pandas foi removido do PyPI",
-          "O Python 3.14 não suporta pandas",
-          "Você instalou em outro ambiente ou o ambiente do projeto não está ativo/selecionado",
-          "Falta reiniciar o Windows"
+          "O pandas foi removido do PyPI em 2025 e só existe em versões antigas",
+          "O Python 3.14 não suporta pandas, que só roda até a versão 3.11",
+          "Instalou em outro ambiente, ou o do projeto não está ativo",
+          "Falta reiniciar o Windows para o `pip` registrar o novo módulo"
         ],
         "correta": 2,
         "explicacao": "Cada ambiente tem os seus pacotes. Confira `(venv)` no prompt, o interpretador do VS Code e `Get-Command python`."
@@ -638,10 +638,10 @@
       {
         "pergunta": "No `uv`, qual é a função do arquivo `uv.lock`?",
         "opcoes": [
-          "Registrar as versões exatas de todas as dependências, para recriar o mesmo ambiente com `uv sync`",
-          "Guardar sua senha",
-          "Listar só o que você pediu para instalar",
-          "Bloquear o projeto contra edições"
+          "Registrar as versões exatas de todas as dependências",
+          "Guardar a senha e o token do índice de pacotes que o `uv` consulta",
+          "Listar só os pacotes que você pediu, sem as dependências deles",
+          "Bloquear o projeto contra edições por outras pessoas no Git"
         ],
         "correta": 0,
         "explicacao": "O `pyproject.toml` guarda o que você pediu (com um piso de versão); o `uv.lock`, a árvore exata. Os dois vão para o Git; o `.venv`, não."
@@ -671,10 +671,10 @@
       {
         "pergunta": "Por que o `.venv` entra no `.gitignore`?",
         "opcoes": [
-          "Porque contém senhas",
-          "Porque o Git não suporta pastas ocultas",
-          "Porque o Python proíbe",
-          "Porque é grande, específico da máquina e pode ser recriado a partir de `requirements.txt` ou `uv.lock`"
+          "Porque contém as senhas e as chaves de API usadas pelo projeto, que vazariam",
+          "Porque o Git não suporta pastas ocultas com ponto no nome, como `.venv`",
+          "Porque o Python proíbe que a pasta do ambiente vá para um repositório",
+          "Porque é grande, é da sua máquina e se recria a partir de `uv.lock`"
         ],
         "correta": 3,
         "explicacao": "O que se versiona é a receita (arquivo de dependências), não o resultado."
@@ -682,10 +682,10 @@
       {
         "pergunta": "Qual regra o curso adota sobre `pip` e `uv`?",
         "opcoes": [
-          "Usar os dois no mesmo ambiente, sempre",
-          "Nunca usar `pip`",
-          "Um ambiente, uma ferramenta: não alternar `pip` e `uv add` no mesmo projeto",
-          "Nunca usar `venv`"
+          "Usar `pip` e `uv add` juntos no mesmo ambiente, para ter mais opções",
+          "Nunca usar `pip`, nem em projetos que usam `requirements.txt`",
+          "Um ambiente, uma ferramenta: não misturar `pip` e `uv add`",
+          "Nunca usar `venv`: o `uv` dispensa qualquer ambiente virtual"
         ],
         "correta": 2,
         "explicacao": "Misturar gerenciadores dentro do mesmo ambiente leva a inconsistências entre o que está instalado e o que está registrado."
@@ -695,10 +695,10 @@
       {
         "pergunta": "Em `class Titulo:`, para que serve o primeiro parâmetro `self` dos métodos?",
         "opcoes": [
-          "Representa o próprio objeto; o Python o passa automaticamente na chamada",
-          "Para o nome da classe",
-          "Para um valor padrão",
-          "Para herdar de outra classe"
+          "Representa o próprio objeto; o Python o passa sozinho na chamada",
+          "Guarda o nome da classe, para o método saber a quem pertence",
+          "Guarda um valor padrão, que é usado quando o chamador não passa o argumento",
+          "Marca que a classe herda de outra, definida logo acima dela"
         ],
         "correta": 0,
         "explicacao": "Em `tesouro.valor_em(2)`, o Python entrega `tesouro` como `self` e `2` como `anos`. É por `self.` que o método lê e grava os atributos do objeto."
@@ -706,10 +706,10 @@
       {
         "pergunta": "O que o decorador `@dataclass` faz?",
         "opcoes": [
-          "Salva a classe em disco",
-          "Torna a classe imutável",
-          "Cria um banco de dados",
-          "Gera automaticamente `__init__`, `__repr__` e `__eq__` a partir dos campos anotados"
+          "Salva a classe em disco, para ela ser carregada nas próximas execuções",
+          "Torna a classe imutável, bloqueando a troca de qualquer campo",
+          "Cria um banco de dados SQLite com uma tabela para cada campo",
+          "Gera `__init__`, `__repr__` e `__eq__` a partir dos campos anotados"
         ],
         "correta": 3,
         "explicacao": "É a forma curta de escrever classes que são, sobretudo, dados."
@@ -717,10 +717,10 @@
       {
         "pergunta": "Como declarar um campo de lista com padrão vazio numa `dataclass`?",
         "opcoes": [
-          "`historico: list = []`",
+          "`historico: list = field(default=[])`",
           "`historico: list = field(default_factory=list)`",
-          "`historico: list = None`",
-          "Não é possível"
+          "`historico: list = field(default=None)`",
+          "Não é possível, porque dataclass não aceita campos do tipo lista"
         ],
         "correta": 1,
         "explicacao": "`= []` levanta `ValueError: mutable default`. `default_factory` cria uma lista nova para cada objeto."
@@ -728,10 +728,10 @@
       {
         "pergunta": "`class TituloIsento(Titulo):` significa que...",
         "opcoes": [
-          "`TituloIsento` não tem métodos",
-          "`Titulo` herda de `TituloIsento`",
-          "As duas são a mesma classe",
-          "`TituloIsento` herda os atributos e métodos de `Titulo` e pode acrescentar ou trocar"
+          "`TituloIsento` não tem métodos próprios e não herda nada de outra classe",
+          "`Titulo` herda de `TituloIsento`, que passa a ser a classe-mãe",
+          "As duas são a mesma classe, e o segundo nome é só um apelido",
+          "`TituloIsento` herda os atributos e métodos de `Titulo` e pode trocá-los"
         ],
         "correta": 3,
         "explicacao": "É herança. `isinstance(lci, Titulo)` é verdadeiro. Se a relação for \"tem um\" (carteira tem posições), prefira composição."
@@ -739,10 +739,10 @@
       {
         "pergunta": "Para que serve `__repr__`?",
         "opcoes": [
-          "Cria o objeto",
-          "Apaga o objeto",
+          "Cria o objeto na memória e preenche os atributos iniciais",
+          "Apaga o objeto da memória quando ele deixa de ser usado",
           "Define como o objeto aparece no `print` e no REPL",
-          "Compara dois objetos"
+          "Compara dois objetos e diz se são iguais, campo a campo"
         ],
         "correta": 2,
         "explicacao": "Sem ele, você vê `<__main__.Titulo object at 0x...>`. O `__init__` é que cria o objeto."
@@ -750,10 +750,10 @@
       {
         "pergunta": "No 7.10, `@mcp.tool()` aparece sobre uma função. O que é isso?",
         "opcoes": [
-          "Um decorador: recebe a função e a registra como ferramenta do servidor",
-          "Um comentário",
-          "Uma classe",
-          "Um erro de sintaxe"
+          "Um decorador: recebe a função e a registra como ferramenta",
+          "Um comentário especial que o servidor MCP lê para achar funções",
+          "Uma classe que o servidor MCP instancia para cada ferramenta",
+          "Um erro de sintaxe, pois o `@` só é permitido em operações de matrizes"
         ],
         "correta": 0,
         "explicacao": "Decoradores modificam ou registram a função logo abaixo. Você precisa reconhecê-los, não necessariamente escrevê-los."
@@ -761,10 +761,10 @@
       {
         "pergunta": "Quando faz sentido criar uma classe em vez de só funções e dicionários?",
         "opcoes": [
-          "Sempre",
-          "Quando dados e as operações sobre eles andam juntos (posição, carteira, conta, cliente de API)",
-          "Nunca, o Python não precisa",
-          "Só em programas com mais de 1.000 linhas"
+          "Sempre que o programa tiver mais de duas funções, para organizar o código",
+          "Quando dados e operações andam juntos (posição, carteira, conta)",
+          "Nunca: o Python foi feito para funções, e classes só servem em Java",
+          "Só em programas com mais de 1.000 linhas ou mais de 3 arquivos"
         ],
         "correta": 1,
         "explicacao": "Se você só precisa de uma função, escreva uma função. Se só agrupa campos, uma `dataclass` ou dicionário basta."
@@ -774,10 +774,10 @@
       {
         "pergunta": "O que acontece quando você executa `dobro(\"ab\")` numa função anotada com `x: int`?",
         "opcoes": [
-          "`TypeError` imediato",
-          "O Python converte para inteiro",
-          "Roda e devolve `\"abab\"`: o Python ignora as dicas de tipo na execução",
-          "O programa não inicia"
+          "`TypeError` imediato na chamada, porque `\"ab\"` não é do tipo `int`",
+          "O Python tenta converter `\"ab\"` para inteiro e dá `ValueError`",
+          "Roda e devolve `\"abab\"`: dicas de tipo não valem na execução",
+          "O programa não inicia: o Python checa as anotações ao carregar o arquivo"
         ],
         "correta": 2,
         "explicacao": "Dicas de tipo são para ferramentas (editor, verificadores) e bibliotecas (SDK do MCP, pydantic). A multiplicação de texto por 2 é válida."
@@ -796,10 +796,10 @@
       {
         "pergunta": "O que `ruff check --fix` faz?",
         "opcoes": [
-          "Reescreve todo o código no estilo padrão",
-          "Roda os testes",
-          "Corrige automaticamente os problemas marcados como corrigíveis com segurança",
-          "Atualiza o Python"
+          "Reescreve todo o código no estilo padrão e reformata as linhas longas",
+          "Roda os testes do projeto e mostra os que falharam",
+          "Corrige sozinho os problemas marcados como seguros de corrigir",
+          "Atualiza o Python e os pacotes do `pyproject.toml`"
         ],
         "correta": 2,
         "explicacao": "Quem reformata é `ruff format`. Correções \"inseguras\" (como remover uma variável não usada) exigem sua decisão."
@@ -807,10 +807,10 @@
       {
         "pergunta": "Por que o `ruff` não removeu sozinho a linha `x = 5` (variável não usada) no `--fix` comum?",
         "opcoes": [
-          "A correção é \"insegura\": remover uma atribuição pode apagar um efeito colateral, então é você quem decide",
-          "Porque não achou",
-          "Porque `x` é um nome proibido",
-          "Porque o `format` já faz isso"
+          "É uma correção \"insegura\": remover a atribuição pode apagar um efeito colateral",
+          "Porque não achou o problema, já que `x = 5` só é detectado por `ruff format`",
+          "Porque `x` é um nome reservado pelo Python e `ruff` o ignora de propósito",
+          "Porque o `ruff format` já remove variáveis não usadas, e o `check` não repete"
         ],
         "correta": 0,
         "explicacao": "Ele apontou o problema (`F841`) e avisou que há 1 correção insegura disponível."
@@ -818,10 +818,10 @@
       {
         "pergunta": "No `Annotated[int, Field(description=\"...\")]` do servidor do 7.10, para que serve a descrição?",
         "opcoes": [
-          "Para o Python ignorar o tipo",
-          "Para o `ruff`",
-          "É só comentário",
-          "Para o SDK montar o schema que o modelo lê e entender o que cada parâmetro significa"
+          "Para o Python ignorar o tipo `int` e aceitar texto ou número como argumento",
+          "Para o `ruff` checar o tamanho das linhas e o estilo da função",
+          "É só um comentário, que o Python descarta antes de executar o código",
+          "Para o SDK montar o schema que o modelo lê e entender cada parâmetro"
         ],
         "correta": 3,
         "explicacao": "Aqui as anotações têm efeito real: viram a descrição da ferramenta enviada ao modelo."
@@ -829,10 +829,10 @@
       {
         "pergunta": "Onde se coloca a configuração do `ruff` de um projeto?",
         "opcoes": [
-          "No `requirements.txt`",
+          "No `requirements.txt`, numa seção `[ruff]` no começo",
           "Na seção `[tool.ruff]` do `pyproject.toml`",
-          "No `.env`",
-          "Dentro de cada arquivo `.py`"
+          "No `.env`, como a variável `RUFF_LINE_LENGTH`",
+          "Dentro de cada arquivo `.py`, num comentário no topo"
         ],
         "correta": 1,
         "explicacao": "`[tool.ruff]` para opções gerais (como `line-length`) e `[tool.ruff.lint]` para as regras."
@@ -840,10 +840,10 @@
       {
         "pergunta": "Por que rodar `ruff check` e `ruff format` antes de aceitar código gerado por IA?",
         "opcoes": [
-          "Porque garante que o código está correto",
-          "Porque o Claude exige",
-          "Porque acelera o código",
-          "Porque é um filtro barato para imports mortos, variáveis esquecidas e estilo; não substitui ler e testar"
+          "Porque o `ruff` prova que a lógica está correta, o que dispensa testar e ler o código",
+          "Porque o Claude Code exige essa checagem antes de aceitar cada código",
+          "Porque acelera o código, já que remove laços e imports lentos",
+          "Porque é um filtro barato para imports mortos e estilo; não substitui ler e testar"
         ],
         "correta": 3,
         "explicacao": "Ferramentas de estilo não provam correção lógica. Elas apenas limpam o ruído para você revisar o que importa."
@@ -853,10 +853,10 @@
       {
         "pergunta": "Qual é a diferença entre `A * B` e `A @ B` em arrays do NumPy?",
         "opcoes": [
-          "Nenhuma",
+          "Nenhuma: são dois símbolos para a mesma operação",
           "`@` é elemento a elemento; `*` é produto de matrizes",
-          "`*` é elemento a elemento; `@` é produto de matrizes",
-          "`*` só vale para escalares"
+          "`*` é elemento a elemento; `@` é produto matricial",
+          "`*` só vale para escalares, e `@` só para vetores"
         ],
         "correta": 2,
         "explicacao": "Confundir os dois é erro frequente. O produto $`X'X`$ usa `@`."
@@ -865,9 +865,9 @@
         "pergunta": "O que `m.mean(axis=0)` devolve para uma matriz de 200 linhas e 3 colunas?",
         "opcoes": [
           "Três médias, uma por coluna",
-          "Uma média única",
-          "200 médias, uma por linha",
-          "Um erro"
+          "Uma média única de todos os 600 valores",
+          "200 médias, uma por cada linha",
+          "Um erro, pois falta o argumento `axis=1`"
         ],
         "correta": 0,
         "explicacao": "O eixo indicado é o que \"desaparece\". `axis=0` colapsa as linhas, deixando uma média por coluna."
@@ -875,10 +875,10 @@
       {
         "pergunta": "Para o modelo $`y = X\\beta + \\varepsilon`$, qual código calcula $`\\hat\\beta`$ de forma estável, sem inverter a matriz explicitamente?",
         "opcoes": [
-          "`np.linalg.inv(X.T @ X) @ X.T @ y`",
+          "`np.linalg.inv(X.T @ X) @ (X.T @ y)`",
           "`np.linalg.solve(X.T @ X, X.T @ y)`",
-          "`X.T @ y`",
-          "`np.mean(y)`"
+          "`np.linalg.det(X.T @ X) @ X.T @ y`",
+          "`np.mean(y) * np.ones(X.shape[1])`"
         ],
         "correta": 1,
         "explicacao": "O sistema $`X'X\\,b = X'y`$ resolvido com `solve` dá o mesmo resultado e é numericamente mais estável. `lstsq` é ainda mais robusto."
@@ -886,10 +886,10 @@
       {
         "pergunta": "Por que a coluna de 1s entra na matriz $`X`$?",
         "opcoes": [
-          "Para acelerar a conta",
-          "Para evitar divisão por zero",
+          "Para acelerar a conta, evitando um laço sobre as linhas",
+          "Para evitar divisão por zero ao inverter a matriz",
           "Para estimar o intercepto $`\\beta_0`$",
-          "Por convenção do NumPy, sem efeito"
+          "Por convenção do NumPy, sem efeito sobre as estimativas"
         ],
         "correta": 2,
         "explicacao": "Multiplicar o coeficiente do intercepto por 1 em todas as observações dá a constante do modelo. Sem a coluna, a reta passa pela origem."
@@ -897,10 +897,10 @@
       {
         "pergunta": "`np.linalg.inv(X.T @ X)` levanta `LinAlgError: Singular matrix`. Qual é a causa mais provável?",
         "opcoes": [
-          "Poucas observações com certeza",
-          "O NumPy está desatualizado",
-          "Os dados são float",
-          "Colunas perfeitamente colineares em $`X`$ (posto menor que o número de colunas)"
+          "Poucas observações: a matriz precisa ter pelo menos 1.000 linhas",
+          "O NumPy está desatualizado e não inverte matrizes de ordem 3 ou maior",
+          "Os dados são `float` e a inversão exige números inteiros",
+          "Colunas perfeitamente colineares em $`X`$ (posto incompleto)"
         ],
         "correta": 3,
         "explicacao": "Uma coluna combinação linear de outras (como todas as dummies mais o intercepto) torna $`X'X`$ singular. Confira `np.linalg.matrix_rank(X)`."
@@ -908,10 +908,10 @@
       {
         "pergunta": "Por que a vetorização é tão mais rápida que um laço `for` em Python?",
         "opcoes": [
-          "Porque usa mais núcleos sempre",
-          "Porque ignora erros",
-          "Porque o NumPy opera sobre blocos de memória homogêneos com código compilado, em vez de objetos Python um a um",
-          "Porque usa menos memória sempre"
+          "Porque divide o laço automaticamente entre todos os núcleos do processador",
+          "Porque ignora as checagens de tipo e de erro que o laço do Python faz",
+          "Porque o NumPy opera sobre blocos de memória homogêneos com código compilado",
+          "Porque usa menos memória, já que guarda cada número em 1 byte em vez de 8"
         ],
         "correta": 2,
         "explicacao": "O laço em Python processa cada número como objeto, com sobrecarga a cada passo; o NumPy faz o mesmo trabalho em C sobre a bandeja inteira."
@@ -919,10 +919,10 @@
       {
         "pergunta": "`precos.std()` e `pandas.Series.std()` dão números ligeiramente diferentes para os mesmos dados. Por quê?",
         "opcoes": [
-          "O NumPy usa `ddof=0` (populacional) por padrão e o pandas, `ddof=1` (amostral)",
-          "Um deles está errado",
-          "O pandas arredonda",
-          "Os tipos são diferentes"
+          "O NumPy usa `ddof=0` (populacional) por padrão e o pandas, `ddof=1`",
+          "Um deles está errado, e o do pandas tem um bug conhecido de arredondamento",
+          "O pandas arredonda o resultado para 6 casas decimais antes de mostrar",
+          "Os tipos são diferentes: `float32` no NumPy e `float64` no pandas"
         ],
         "correta": 0,
         "explicacao": "Ambos estão certos para o que calculam. Em estatística amostral, use `np.std(x, ddof=1)`."
@@ -932,10 +932,10 @@
       {
         "pergunta": "A API do SGS devolve `{\"data\": \"01/06/2025\", \"valor\": \"15.00\"}`. O que é preciso fazer antes de analisar?",
         "opcoes": [
-          "Nada, o pandas já entende",
-          "Trocar o ponto por vírgula",
-          "Salvar em CSV",
-          "Converter `data` com `pd.to_datetime(..., format=\"%d/%m/%Y\")` e `valor` com `pd.to_numeric`"
+          "Nada: o pandas já reconhece sozinho a data e o número escritos como texto",
+          "Trocar o ponto por vírgula em `valor` e deixar `data` como está",
+          "Salvar em CSV e reabrir o arquivo com `pd.read_csv` sem opções",
+          "Converter `data` com `pd.to_datetime` e `valor` com `pd.to_numeric`"
         ],
         "correta": 3,
         "explicacao": "Os dois campos chegam como texto, e a data é dia/mês/ano. Sem conversão, `resample` e contas não funcionam."
@@ -943,10 +943,10 @@
       {
         "pergunta": "No pandas 3, o que acontece com `df[df[\"preco\"] > 50][\"preco\"] = 0`?",
         "opcoes": [
-          "Altera o `df` normalmente",
-          "Não altera o original (e avisa com `ChainedAssignmentError`): use `df.loc[df[\"preco\"] > 50, \"preco\"] = 0`",
-          "Apaga a coluna",
-          "Cria uma coluna nova"
+          "Altera o `df` normalmente, como já fazia no pandas 2, sem nenhum aviso",
+          "Não altera o original (`ChainedAssignmentError`); use `.loc` num só passo",
+          "Apaga a coluna `preco` inteira, porque a atribuição encadeada recria o `df`",
+          "Cria uma coluna nova chamada `preco` ao lado da original"
         ],
         "correta": 1,
         "explicacao": "Com Copy-on-Write, cada passo intermediário se comporta como cópia. A atribuição precisa ser feita num único `.loc`."
@@ -965,10 +965,10 @@
       {
         "pergunta": "O que faz `serie_diaria.resample(\"MS\").last()`?",
         "opcoes": [
-          "Soma tudo",
-          "Ordena a série",
-          "Agrupa por mês (início do mês) e fica com o último valor de cada mês",
-          "Remove datas repetidas"
+          "Soma todos os valores de cada mês e devolve uma série de totais mensais",
+          "Ordena a série pelo último valor de cada mês, do maior ao menor",
+          "Agrupa por mês (início) e fica com o último valor de cada mês",
+          "Remove datas repetidas e mantém só o último registro de cada data"
         ],
         "correta": 2,
         "explicacao": "`MS` é o início do mês, e `.last()` pega o último valor. Para a Selic de fim de mês, é o que você quer."
@@ -977,9 +977,9 @@
         "pergunta": "Por que as 11 primeiras linhas de `fator.rolling(12).apply(np.prod, raw=True)` são `NaN`?",
         "opcoes": [
           "Não há 12 meses de história para formar a janela",
-          "Erro de leitura",
-          "O `np.prod` falhou",
-          "O índice está em ordem inversa"
+          "Erro de leitura do arquivo, que perdeu as 11 primeiras linhas",
+          "O `np.prod` falhou porque os fatores são menores que 1 nessas linhas",
+          "O índice está em ordem inversa, e a janela começa pelo fim da série"
         ],
         "correta": 0,
         "explicacao": "A janela móvel de 12 só se completa na 12ª observação. É o comportamento esperado."
@@ -987,10 +987,10 @@
       {
         "pergunta": "A inflação acumulada em 12 meses a partir de variações mensais $`v_t`$ é calculada como...",
         "opcoes": [
-          "A soma dos $`v_t`$",
+          "A soma dos 12 valores $`v_t`$, que é a taxa acumulada exata",
           "O produto dos fatores $`(1 + v_t/100)`$ menos 1, vezes 100",
-          "A média dos $`v_t`$ vezes 12",
-          "O maior $`v_t`$"
+          "A média dos $`v_t`$ vezes 12, depois dividida por 100",
+          "O maior $`v_t`$ do período, que é o pico da inflação"
         ],
         "correta": 1,
         "explicacao": "A composição captura juros sobre juros. A soma simples subestima levemente."
@@ -998,10 +998,10 @@
       {
         "pergunta": "No JSON do IBGE (agregados), onde estão os números do IPCA por mês?",
         "opcoes": [
-          "Na raiz da lista",
-          "Em `variavel`",
-          "Dentro de `resultados[0][\"series\"][0][\"serie\"]`, um dicionário de `\"AAAAMM\"` para valor",
-          "Em `unidade`"
+          "Na raiz da lista, em `lista[0][\"serie\"]`, no primeiro item",
+          "Em `variavel`, que traz o nome e o valor de cada mês",
+          "Em `resultados[0][\"series\"][0][\"serie\"]`",
+          "Em `unidade`, que traz o período e o valor em porcentagem"
         ],
         "correta": 2,
         "explicacao": "A resposta é aninhada: variável, resultados, séries por localidade e só então o dicionário período para valor, com valores em texto."
@@ -1011,10 +1011,10 @@
       {
         "pergunta": "Qual é a diferença entre `Figure` e `Axes` no matplotlib?",
         "opcoes": [
-          "São sinônimos",
-          "O `Axes` é o arquivo salvo",
-          "A `Figure` guarda só texto",
-          "A `Figure` é a moldura inteira; o `Axes` é uma tela de desenho (com eixos) dentro dela"
+          "São sinônimos: duas formas de se referir ao mesmo objeto",
+          "O `Axes` é o arquivo salvo em disco, e a `Figure` é o que se vê na tela",
+          "A `Figure` guarda só os textos do gráfico, e o `Axes` guarda os números",
+          "A `Figure` é a moldura inteira; o `Axes` é um quadro dentro dela"
         ],
         "correta": 3,
         "explicacao": "Uma figura pode ter vários `Axes` (subgráficos). Cada `plot`, `bar` e `set_title` pertence a um `Axes`."
@@ -1022,10 +1022,10 @@
       {
         "pergunta": "O que o backend `Agg` faz?",
         "opcoes": [
-          "Abre janelas interativas",
-          "Gera 3D",
-          "Só desenha em arquivo, sem janela: ideal para scripts e servidores",
-          "Aumenta a resolução"
+          "Abre janelas interativas, com zoom, botões para salvar e barra de ferramentas",
+          "Gera gráficos em 3D a partir das colunas dos dados",
+          "Só desenha em arquivo, sem janela: serve a scripts e servidores",
+          "Aumenta a resolução da imagem para 300 dpi ao salvar o arquivo"
         ],
         "correta": 2,
         "explicacao": "Com `Agg`, `plt.show()` não mostra nada. Use `savefig`, ou remova o `Agg` para ter janela."
@@ -1033,10 +1033,10 @@
       {
         "pergunta": "Por que gráficos de barras devem começar no zero?",
         "opcoes": [
-          "Porque o comprimento da barra representa o valor; cortar o eixo exagera as diferenças",
-          "Por estética",
-          "Porque o matplotlib exige",
-          "Porque facilita a legenda"
+          "Porque o comprimento da barra representa o valor; cortar o eixo exagera",
+          "Por estética: barras que partem do zero ficam mais simétricas no gráfico",
+          "Porque o matplotlib exige e dá erro quando o eixo começa em outro valor",
+          "Porque facilita a legenda e deixa o rótulo de cada barra mais legível"
         ],
         "correta": 0,
         "explicacao": "Linhas podem não começar no zero (a inclinação é o que importa), mas barras comparam comprimentos."
@@ -1044,9 +1044,9 @@
       {
         "pergunta": "Selic (% ao ano) e IPCA em 12 meses (% ao ano) vão para o mesmo gráfico. Qual é a melhor escolha?",
         "opcoes": [
-          "Dois eixos y com escalas diferentes",
-          "Um gráfico de pizza",
-          "Uma barra para cada",
+          "Dois eixos y, um para a Selic e outro para o IPCA",
+          "Um gráfico de pizza, com uma fatia para cada série",
+          "Uma barra para cada série, com o último valor de cada uma",
           "Um só eixo y, já que a unidade é a mesma"
         ],
         "correta": 3,
@@ -1055,10 +1055,10 @@
       {
         "pergunta": "Como o script do capítulo identifica a série sem usar legenda?",
         "opcoes": [
-          "Não identifica",
-          "Escreve o nome da série, na cor dela, junto ao fim da linha com `ax.text`",
-          "Usa só cores diferentes",
-          "Usa o título do eixo x"
+          "Não identifica: o leitor deduz a série pela ordem em que as linhas aparecem",
+          "Escreve o nome da série, na cor dela, ao fim da linha com `ax.text`",
+          "Usa só cores diferentes, uma por série, sem nenhum texto no gráfico",
+          "Usa o título do eixo x para nomear as duas séries ao mesmo tempo"
         ],
         "correta": 1,
         "explicacao": "Rótulo direto evita depender só da cor (importante para daltonismo) e evita o vai-e-volta com a legenda."
@@ -1066,10 +1066,10 @@
       {
         "pergunta": "`fig.savefig(\"g.png\")` roda, mas nenhuma janela aparece. O que significa?",
         "opcoes": [
-          "Erro",
-          "O matplotlib quebrou",
-          "O Windows bloqueou",
-          "Normal: `savefig` grava o arquivo; para a janela é `plt.show()` (sem o backend `Agg`)"
+          "Erro: o `savefig` só funciona se a janela do gráfico já tiver sido aberta antes",
+          "O matplotlib quebrou, e é preciso reinstalá-lo no ambiente",
+          "O Windows bloqueou a janela por falta de permissão de vídeo",
+          "Normal: `savefig` grava o arquivo; a janela vem de `plt.show()`"
         ],
         "correta": 3,
         "explicacao": "São ações diferentes: salvar e exibir."
@@ -1091,9 +1091,9 @@
         "pergunta": "O paralelismo com `asyncio` reduz o custo em dólares da API?",
         "opcoes": [
           "Não: cada chamada paga os mesmos tokens; só o tempo diminui",
-          "Sim, pela metade",
-          "Sim, por usar cache",
-          "Depende do sistema operacional"
+          "Sim, pela metade, porque cada chamada paralela custa 50% menos",
+          "Sim, porque o `asyncio` ativa o cache de prompt automaticamente",
+          "Depende do sistema operacional e do número de núcleos do computador"
         ],
         "correta": 0,
         "explicacao": "Para economizar tokens use cache, modelo menor ou a Batch API (50% de desconto, 6.10)."
@@ -1101,10 +1101,10 @@
       {
         "pergunta": "O que acontece quando você escreve `consultar_serie(432, 0)` sem `await`?",
         "opcoes": [
-          "Executa a função normalmente",
-          "Cria um objeto de corrotina, mas não executa nada (e o Python avisa que nunca foi esperada)",
-          "Dá `SyntaxError`",
-          "Executa em segundo plano"
+          "Executa a função normalmente, só que sem esperar a resposta da API terminar",
+          "Cria um objeto de corrotina, mas não executa nada (e o Python avisa)",
+          "Dá `SyntaxError`, porque `async def` só pode ser chamada com `await`",
+          "Executa em segundo plano, numa thread nova, e some o resultado"
         ],
         "correta": 1,
         "explicacao": "Chamar uma `async def` só cria a corrotina. É preciso `await` dentro de outra corrotina, ou `asyncio.run`."
@@ -1112,10 +1112,10 @@
       {
         "pergunta": "Por que `time.sleep(1)` dentro de uma corrotina é um problema?",
         "opcoes": [
-          "Não é um problema",
-          "Dá erro de sintaxe",
-          "Ele trava o laço de eventos inteiro, e as outras tarefas ficam paradas; use `await asyncio.sleep(1)`",
-          "Só funciona no Windows"
+          "Não é um problema: `time.sleep` cede a vez às outras tarefas da corrotina",
+          "Dá erro de sintaxe, porque corrotinas não aceitam chamadas síncronas",
+          "Ele trava o laço de eventos inteiro; use `await asyncio.sleep(1)`",
+          "Só funciona no Windows, e no Linux a espera dura o dobro do tempo"
         ],
         "correta": 2,
         "explicacao": "`asyncio.sleep` cede a vez; `time.sleep` bloqueia a thread. O mesmo vale para `urllib` e `requests`: use `asyncio.to_thread`."
@@ -1123,10 +1123,10 @@
       {
         "pergunta": "Qual é a função do `asyncio.Semaphore(4)` numa classificação em lote?",
         "opcoes": [
-          "Garante a ordem dos resultados",
-          "Reduz o custo",
-          "Cria 4 threads",
-          "Limita a 4 as chamadas simultâneas, para respeitar o limite de taxa da API"
+          "Garante a ordem dos resultados, como se as 4 chamadas rodassem em fila única",
+          "Reduz o custo por chamada em 4 vezes, dividindo os tokens",
+          "Cria 4 threads, uma para cada chamada simultânea da API",
+          "Limita a 4 as chamadas simultâneas, por causa do limite de taxa"
         ],
         "correta": 3,
         "explicacao": "É o freio do paralelismo (erro 429 no capítulo 6.12). A ordem dos resultados já é garantida pelo `gather`."
@@ -1134,10 +1134,10 @@
       {
         "pergunta": "Qual é a diferença prática entre `gather(..., return_exceptions=True)` e `TaskGroup`?",
         "opcoes": [
-          "Nenhuma",
-          "O `TaskGroup` é mais lento",
-          "No `gather` com `return_exceptions`, falhas viram resultados e as demais seguem; no `TaskGroup`, uma falha cancela as outras e propaga o erro",
-          "O `gather` só aceita 2 tarefas"
+          "Nenhuma: o `TaskGroup` é só outro nome do `gather` com `return_exceptions`",
+          "O `TaskGroup` é mais lento, pois roda uma tarefa de cada vez em vez de juntas",
+          "No `gather`, falhas viram resultados; no `TaskGroup`, uma falha cancela as outras",
+          "O `gather` só aceita 2 tarefas, e o `TaskGroup` aceita um número livre"
         ],
         "correta": 2,
         "explicacao": "Escolha pelo tipo de falha aceitável: lote de chamadas independentes (`gather`) ou tarefas que só valem juntas (`TaskGroup`)."
@@ -1145,10 +1145,10 @@
       {
         "pergunta": "Num notebook do VS Code, como chamar uma corrotina `principal()`?",
         "opcoes": [
-          "`await principal()` direto na célula, porque o laço já está rodando",
-          "`asyncio.run(principal())` sempre",
-          "`principal()`",
-          "Não é possível"
+          "`await principal()` direto na célula, pois o laço já está rodando",
+          "`asyncio.run(principal())`, igual a um script, mesmo dentro do notebook",
+          "`principal()` sem `await`, e o notebook espera o resultado",
+          "Não é possível: notebooks não aceitam corrotinas, só scripts `.py`"
         ],
         "correta": 0,
         "explicacao": "`asyncio.run` dentro de um laço ativo dá `RuntimeError: asyncio.run() cannot be called from a running event loop`."

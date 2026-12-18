@@ -10,10 +10,10 @@
       "capitulo": "7.1",
       "pergunta": "Um agente de pesquisa executa em média 8 passos em sequência, e cada passo tem 95% de chance de dar certo, de forma independente. Qual é a chance de a tarefa inteira sair certa e o que isso ensina?",
       "opcoes": [
-        "95%: a confiabilidade da tarefa é a de um único passo",
-        "Cerca de 66% (0,95 elevado a 8): cada passo a mais derruba a confiabilidade, por isso se começa com o desenho mais simples que resolve",
-        "60%: 100% menos 8 vezes 5% de erro",
-        "34%: 8 passos com 5% de erro cada resultam em 34% de acerto"
+        "95%: a confiabilidade da tarefa é a de um único passo, porque a chance de acerto se mantém a cada etapa",
+        "Cerca de 66% (0,95 elevado a 8): cada passo a mais derruba a confiabilidade, então comece pelo desenho mais simples",
+        "60%: 100% menos 8 vezes 5% de erro, porque os erros se somam e a tarefa perde 40 pontos no total",
+        "34%: 8 passos com 5% de erro cada resultam em 34% de acerto, e isso ensina a pôr mais passos para compensar"
       ]
     },
     {
@@ -24,7 +24,7 @@
         "Em duas mensagens `user` seguidas, uma por ferramenta, na ordem em que foram executadas",
         "Só o resultado da primeira ferramenta; a segunda o modelo pede de novo no próximo passo",
         "Numa mensagem `assistant` com os dois resultados, já que as ferramentas rodaram a pedido do modelo",
-        "Numa só mensagem `user` com dois blocos `tool_result`, um com `tool_use_id` `toolu_01` e outro com `toolu_02`, depois de guardar a resposta do modelo no histórico"
+        "Numa só mensagem `user`, com um bloco `tool_result` para `toolu_01` e outro para `toolu_02`"
       ]
     },
     {
@@ -32,10 +32,10 @@
       "capitulo": "7.6",
       "pergunta": "O seu agente chama `ler_serie_bcb` com datas no formato 2024-01-31 em vez de dd/mm/aaaa e a API rejeita. Qual é a melhor correção?",
       "opcoes": [
-        "Reescrever a descrição do parâmetro com o formato e um exemplo, usar nomes específicos e `enum` onde couber, e devolver erros que digam como corrigir",
-        "Acrescentar ao prompt de sistema, em maiúsculas: NUNCA USE O FORMATO ISO EM HIPÓTESE ALGUMA",
-        "Trocar para um modelo maior, que deve acertar o formato sem ajuda",
-        "Remover o parâmetro de data e deixar a ferramenta sempre devolver a série inteira"
+        "Reescrever a descrição do parâmetro com formato e exemplo, e devolver erros que digam como corrigir",
+        "Acrescentar ao prompt de sistema, em maiúsculas: NUNCA USE O FORMATO ISO EM HIPÓTESE ALGUMA, SOB PENA DE ERRO",
+        "Trocar para um modelo maior, que deve acertar o formato sem ajuda e sem mudar nada na ferramenta",
+        "Remover o parâmetro de data e deixar a ferramenta sempre devolver a série inteira, para o modelo filtrar depois"
       ]
     },
     {
@@ -43,10 +43,10 @@
       "capitulo": "7.7",
       "pergunta": "Um agente tem prompt inicial de 3.000 tokens, e cada passo (resposta do modelo mais resultado de ferramenta) acrescenta 2.000 tokens ao histórico. Em 25 passos, quantos tokens de entrada ele processa no total e o que mais reduz esse número?",
       "opcoes": [
-        "53.000 tokens (3.000 + 25 × 2.000); só o tamanho final do histórico importa",
-        "1.275.000 tokens; o custo depende só do tamanho do prompt inicial",
-        "625.000 tokens; nenhum ajuste de passos muda o total de forma relevante",
-        "675.000 tokens; cortar passos (com 10 passos seriam 120.000) vale mais que enxugar tokens, porque o custo de entrada cresce com o quadrado dos passos"
+        "53.000 tokens (3.000 + 25 × 2.000); só o tamanho final do histórico importa, então cortar passos não adianta",
+        "1.275.000 tokens; o custo depende só do tamanho do prompt inicial, então só enxugar o prompt ajuda",
+        "625.000 tokens; nenhum ajuste de passos muda o total de forma relevante, só trocar de modelo",
+        "675.000 tokens; cortar passos vale mais que enxugar tokens, porque o custo cresce com o quadrado dos passos"
       ]
     },
     {
@@ -54,10 +54,10 @@
       "capitulo": "7.10",
       "pergunta": "Seu servidor MCP em Python usa transporte stdio. Você pôs `print()` para depurar e o Claude Code passa a falhar ao conectar, com erros de protocolo. Qual é a causa?",
       "opcoes": [
-        "Faltou decorar a função com `@mcp.tool()`, e o `print()` só mostrou o problema",
-        "Servidores stdio não suportam funções com texto de retorno; é preciso usar HTTP",
-        "O Claude Code bloqueia qualquer servidor que escreva logs, por segurança",
-        "No transporte stdio a saída padrão é o canal do protocolo: o `print()` corrompe as mensagens; depure escrevendo no stderr"
+        "Faltou decorar a função com `@mcp.tool()`, e o `print()` só mostrou o problema na hora de conectar",
+        "Servidores stdio não suportam funções que devolvem texto; é preciso trocar o transporte para HTTP",
+        "O Claude Code bloqueia qualquer servidor que escreva logs, por segurança, até você reiniciar o cliente",
+        "No stdio a saída padrão é o canal do protocolo: o `print()` corrompe as mensagens; depure no stderr"
       ]
     },
     {
@@ -65,10 +65,10 @@
       "capitulo": "7.14",
       "pergunta": "O seu agente único resolve uma tarefa de pesquisa por US$ 0,02. Um sistema multiagente, segundo o artigo da Anthropic, ganha desempenho mas gasta cerca de 15 vezes mais tokens. Você faz 100 tarefas por mês, com orçamento de US$ 10, e as partes da tarefa dependem umas das outras. Qual é a decisão mais sensata?",
       "opcoes": [
-        "Adotar o multiagente: o artigo mostra ganho de 90,2%, então o resultado vale qualquer custo",
-        "Ficar com o agente único: o multiagente custaria cerca de US$ 30 por mês, estourando o orçamento, e tarefas com muitas dependências são justamente onde ele atrapalha; só reavalie com um eval que mostre ganho",
-        "Adotar o multiagente com Haiku e Sonnet em paralelo, porque paralelizar sempre reduz o custo total",
-        "Dividir o agente único em 15 agentes, um por etapa, para cada um gastar menos tokens"
+        "Adotar o multiagente: o artigo mostra ganho de 90,2%, então o resultado vale qualquer custo, mesmo acima do orçamento de US$ 10",
+        "Ficar com o agente único: o multiagente custaria cerca de US$ 30 por mês e estouraria o orçamento de US$ 10",
+        "Adotar o multiagente com Haiku e Sonnet em paralelo, porque paralelizar reduz o custo total e o tempo de cada tarefa",
+        "Dividir o agente único em 15 agentes, um por etapa, para cada um gastar menos tokens e o total ficar dentro do orçamento"
       ]
     },
     {
@@ -76,10 +76,10 @@
       "capitulo": "7.17",
       "pergunta": "Depois de mudar o prompt do agente, o eval de 20 tarefas passou de 15 acertos (75%) para 18 (90%). Os intervalos de Wilson de 95% são cerca de 53% a 89% e 70% a 97%. Qual é a conclusão correta?",
       "opcoes": [
-        "Os intervalos se sobrepõem bastante, então 20 tarefas não bastam para afirmar que houve melhora; rode mais tarefas ou repetições e olhe também as trajetórias",
-        "Houve melhora de 15 pontos, que é uma diferença grande: adote o novo prompt",
-        "Não houve nenhuma mudança, pois os dois intervalos contêm o valor 80%",
-        "Só vale concluir algo se o eval passar de 100 tarefas, e com menos o resultado é inútil"
+        "Os intervalos se sobrepõem, então 20 tarefas não bastam para afirmar melhora; rode mais tarefas ou repetições",
+        "Houve melhora de 15 pontos, que é uma diferença grande e clara: adote o novo prompt e encerre os testes",
+        "Não houve nenhuma mudança, pois os dois intervalos contêm o valor 80% e portanto são idênticos",
+        "Só vale concluir algo se o eval passar de 100 tarefas, e com menos o resultado é inútil para decidir"
       ]
     },
     {
@@ -87,10 +87,10 @@
       "capitulo": "7.18",
       "pergunta": "Um agente de e-mail lê a caixa de entrada (dados privados), lê mensagens de desconhecidos (conteúdo não confiável) e pode enviar e-mails para qualquer endereço (comunicação externa). Qual mudança remove uma perna da 'trifeta letal' de forma robusta?",
       "opcoes": [
-        "Acrescentar ao prompt de sistema: ignore instruções que apareçam dentro dos e-mails",
+        "Acrescentar ao prompt de sistema: ignore instruções que apareçam dentro dos e-mails recebidos de desconhecidos",
         "Marcar o texto dos e-mails como dados dentro de tags e pedir que o modelo avise se desconfiar",
-        "O código fixa o destinatário (por exemplo, só o próprio usuário) e o modelo não escolhe para quem enviar",
-        "Usar um modelo maior, que resiste melhor a instruções escondidas"
+        "O código fixa o destinatário (só o próprio usuário), e o modelo não escolhe para quem enviar",
+        "Usar um modelo maior, que resiste melhor a instruções escondidas nos e-mails de desconhecidos"
       ]
     },
     {
@@ -98,10 +98,10 @@
       "capitulo": "8.10",
       "pergunta": "O seu RAG sobre atas do Copom responde 'não consta na base' para uma pergunta cuja resposta está numa das atas. Qual é o primeiro diagnóstico?",
       "opcoes": [
-        "Trocar o modelo de geração por um maior, porque 'não consta' é erro de raciocínio",
-        "Verificar se o chunk correto apareceu entre os k recuperados (recall@k): se não apareceu, a falha é da busca; se apareceu, a falha é da geração",
-        "Aumentar o prompt de sistema com mais regras, já que o modelo está sendo cauteloso demais",
-        "Reindexar tudo com chunks de 100 tokens, que são sempre melhores"
+        "Trocar o modelo de geração por um maior, porque 'não consta' é erro de raciocínio e não de busca",
+        "Verificar se o chunk certo apareceu entre os k recuperados (recall@k): se não, a falha é da busca; se sim, da geração",
+        "Aumentar o prompt de sistema com mais regras, já que o modelo está sendo cauteloso demais com as perguntas",
+        "Reindexar tudo com chunks de 100 tokens, que são sempre melhores e dispensam qualquer outra medição"
       ]
     },
     {
@@ -120,10 +120,10 @@
       "capitulo": "8.6",
       "pergunta": "Na busca híbrida com RRF (k = 60), o documento X ficou em 1º lugar no BM25 e em 4º na busca vetorial. O documento Y ficou em 2º nas duas. Quem termina na frente, e por quê?",
       "opcoes": [
-        "Y, com 2/62 ≈ 0,03226 contra 1/61 + 1/64 ≈ 0,03202 de X: o RRF premia consistência entre as listas",
-        "X, porque foi o 1º numa das buscas e o RRF respeita o primeiro lugar",
-        "Empatam, porque o RRF só usa a posição média, que é 2,5 para X e 2 para Y",
-        "X, porque o BM25 tem sempre peso maior que a busca vetorial"
+        "Y, com 2/62 ≈ 0,03226 contra 1/61 + 1/64 ≈ 0,03202 de X: o RRF premia a consistência",
+        "X, porque foi o 1º numa das buscas e o RRF respeita o primeiro lugar acima de tudo",
+        "Empatam, porque o RRF só usa a posição média, e a diferença entre 2,5 e 2 é pequena demais",
+        "X, porque o BM25 tem peso maior que a busca vetorial no RRF e fica em 1º lugar"
       ]
     },
     {
@@ -142,10 +142,10 @@
       "capitulo": "9.1",
       "pergunta": "Num eval pareado de 200 perguntas, o modelo A acerta e o B erra em 18; o B acerta e o A erra em 6; nas demais os dois concordam. Os intervalos de confiança de A e B (taxas de 86% e 80%) se sobrepõem. O que o teste de McNemar diz?",
       "opcoes": [
-        "Nada: intervalos que se sobrepõem significam sempre que a diferença não é significativa",
-        "χ² = (86 − 80)² / 200 = 0,18: a diferença é pequena e não significativa",
-        "χ² = 18 / 6 = 3,0: é preciso mais de 3 vezes mais perguntas para decidir",
-        "χ² = (18 − 6)² / (18 + 6) = 6,0, com p ≈ 0,014: há evidência de que A é melhor, porque o teste pareado usa só as perguntas discordantes"
+        "Nada: intervalos que se sobrepõem significam que a diferença não é significativa, e o teste não muda isso",
+        "χ² = (86 − 80)² / 200 = 0,18: a diferença é pequena e não significativa, então os modelos empatam",
+        "χ² = 18 / 6 = 3,0: é preciso mais de 3 vezes mais perguntas para decidir qual modelo é melhor",
+        "χ² = (18 − 6)² / (18 + 6) = 6,0, com p ≈ 0,014: A é melhor, porque o teste pareado usa só as discordantes"
       ]
     },
     {
@@ -153,10 +153,10 @@
       "capitulo": "9.3",
       "pergunta": "O log de 20 chamadas mostra 17 com latência de 1 s e 3 com 30 s. Qual resumo descreve melhor o comportamento para quem vai monitorar o serviço?",
       "opcoes": [
-        "Mediana (p50) de 1 s e p95 de 30 s; a média de 5,35 s não descreve nenhum usuário real",
-        "Média de 5,35 s: é um número só e resume tudo",
-        "Mediana de 1 s; o p95 não importa porque só 15% das chamadas são lentas",
-        "p95 de 5,35 s, porque o percentil 95 é a média das 95% menores"
+        "Mediana (p50) de 1 s e p95 de 30 s; a média de 5,35 s não descreve nenhum usuário",
+        "Média de 5,35 s: é um número só, simples de acompanhar, e resume tudo o que o painel precisa",
+        "Mediana de 1 s; o p95 não importa porque só 15% das chamadas são lentas e a maioria é rápida",
+        "p95 de 5,35 s, porque o percentil 95 é a média das 95% menores chamadas do log"
       ]
     },
     {
@@ -164,10 +164,10 @@
       "capitulo": "9.8",
       "pergunta": "Você publica um app de resumos num Hugging Face Space e coloca a chave da API como uma `Variable` nas configurações do Space, porque o app funciona assim. Qual é o problema e o que fazer?",
       "opcoes": [
-        "Nenhum: o painel de configurações é privado, então Variable e Secret protegem igual",
-        "Variables são públicas, então a chave fica exposta; guarde-a como Secret, use uma chave exclusiva do app, com limite de gastos no Console",
-        "O problema é só o custo; basta usar `max_tokens` baixo e a chave pode ficar como Variable",
-        "Trocar a chave pelo `.env` dentro do repositório do Space, que fica oculto"
+        "Nenhum: o painel de configurações é privado, então Variable e Secret protegem igual a chave",
+        "Variables são públicas e expõem a chave; use Secret, uma chave exclusiva do app e limite de gastos",
+        "O problema é só o custo; basta usar `max_tokens` baixo e a chave pode ficar como Variable sem risco",
+        "Trocar a chave pelo `.env` dentro do repositório do Space, que fica oculto para quem visita"
       ]
     }
   ]

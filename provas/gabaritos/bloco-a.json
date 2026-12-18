@@ -4,7 +4,7 @@
     {
       "id": "a01",
       "correta": 2,
-      "explicacao": "De `curso-ia`, `..` sobe para `cursos` e o segundo `..` sobe para `gusta`; dali, `Downloads\\ipca.csv`. As outras opções procuram `Downloads` dentro da pasta atual ou na pasta do usuário sem a subpasta."
+      "explicacao": "De `curso-ia`, `..` sobe para `cursos` e o segundo `..` sobe para `gusta`; dali, `Downloads\\ipca.csv`. As outras opções procuram `Downloads` dentro da pasta atual ou dentro de `cursos`, e `Downloads` fica direto na pasta do usuário."
     },
     {
       "id": "a02",
