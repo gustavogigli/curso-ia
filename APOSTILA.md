@@ -13363,3 +13363,137 @@ Faça o quiz do capítulo 5.4 no site (aba Quiz) ou leia as perguntas em `quizze
 
 - [1] Anthropic, Prompting best practices (seções sobre tags XML, formato e prefill): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - Tutorial interativo da Anthropic, capítulos 4 e 5 (separar dados de instruções; formatar saída): https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+## 5.5 Raciocínio passo a passo e o "thinking" dos modelos atuais
+
+### Por que isso importa
+
+"Pense passo a passo" foi, por anos, o truque mais famoso de prompt. Em 2026, os modelos que você usa já pensam por conta própria, e o controle mudou. Quem aplica receita velha pode gastar mais e ganhar menos. Este capítulo mostra o que mudou e quando ainda vale pedir raciocínio.
+
+### Analogia
+
+> [!TIP]
+> Numa prova de econometria, você pode responder de cabeça ou fazer as contas no rascunho. Para "qual é o sinal esperado do coeficiente?", a cabeça basta. Para "calcule o estimador de MQO com estes dados", o rascunho evita erro. O raciocínio do modelo é o rascunho: custa tempo e tokens, e só compensa quando a conta é difícil.
+
+### Conceito
+
+**Chain-of-thought** (cadeia de raciocínio) é o modelo escrever os passos intermediários antes da resposta. Funciona porque o modelo prevê uma palavra por vez (3.1): ao escrever os passos, ele gera contexto que ajuda a próxima palavra. Você já viu a ideia no 3.7.
+
+**O que mudou.** Dois fatos da documentação atual:
+
+1. **Thinking adaptativo.** Nos modelos 4.6 em diante, o modelo decide sozinho se e quanto pensar, ativado na API por `thinking: {type: "adaptive"}`, e o controle de profundidade é o parâmetro `effort` (esforço). A Anthropic afirma que o thinking adaptativo supera o antigo "extended thinking" manual em avaliações internas. [1]
+2. **Orçamento manual removido.** O parâmetro `budget_tokens`, que fixava quantos tokens o modelo podia gastar pensando, retorna erro 400 do Claude 4.7 em diante. [1]
+
+**Padrões por modelo (conferido em 18/12/2026).** Segundo a página de boas práticas, no Opus 5.5 o thinking está sempre ligado; no Sonnet 5.5 e no Haiku 5.5, quando você não escreve nada, o thinking vem ligado por padrão, e a resposta pode começar com blocos de `thinking`. Por isso, no código, selecione blocos pelo `type`, nunca pela posição. [1] Os níveis mais baixos de esforço têm restrições nos modelos 5.5. Detalhes de parâmetros ficam para o módulo 6; aqui o foco é como você escreve o prompt.
+
+**Quando ainda vale pedir raciocínio no prompt.**
+
+| Situação | O que fazer |
+| --- | --- |
+| Pergunta simples, resposta direta | Nada; deixe o modelo decidir |
+| Conta com várias etapas (variação composta, deflacionar, juro real) | Peça para mostrar os passos e conferir o resultado |
+| Quer auditar como chegou lá | Peça `<analise>` e `<resposta>` (5.4) |
+| Pensamento desligado ou modelo sem thinking | Peça raciocínio manual, com a resposta final em `<resposta>` |
+| Quer que ele confira o próprio trabalho | "Antes de terminar, verifique a resposta contra estes critérios" |
+
+**Prefira instruções gerais a roteiros.** O guia diz que "pense com cuidado" muitas vezes supera um plano passo a passo escrito por você, porque o raciocínio do modelo costuma ser melhor que o roteiro que você prescreveria. [1] Isto vale também para o artigo sobre engenharia de contexto: instruções muito prescritivas tornam o prompt frágil. [2]
+
+**Instrução de gatilho.** Ao contrário, se o modelo pensa demais em tarefas simples, o guia dá um modelo de frase: o thinking acrescenta latência e deve ser usado só quando melhora a qualidade; em dúvida, responda direto. [1] Em alguns modelos, a forma mais confiável é baixar o `effort` em vez de pedir por texto.
+
+**Cuidado com a verificação duplicada.** O guia avisa que o Opus 5 verifica bem sem receber pedido, e que instruções de "confira de novo" herdadas de prompts antigos causam verificação em excesso. [1] Moral: ao migrar de modelo, enxugue e retest (5.9).
+
+**Raciocínio visível não é prova.** O texto de raciocínio é uma narrativa gerada, útil para depurar, mas não é garantia de que a conta está certa. Confira os números você mesmo, ou melhor, peça para o modelo usar uma ferramenta de cálculo (o módulo 7 mostra tool use).
+
+### Exemplo numérico
+
+Problema: juro real. Uma NTN-B rende IPCA mais 6,00% ao ano (valores ilustrativos), e a inflação esperada é 4,50% ao ano. Qual a taxa nominal aproximada e exata?
+
+$$
+(1 + i) = (1 + r)(1 + \pi) \;\Rightarrow\; i = (1{,}06)(1{,}045) - 1 = 1{,}1077 - 1 = 10{,}77\%
+$$
+
+Variáveis: $`i`$ é a taxa nominal; $`r`$ é a taxa real (6,00%); $`\pi`$ é a inflação (4,50%). Aproximação de Fisher: $`i \approx r + \pi = 10{,}50\%`$. A diferença de 0,27 ponto percentual é o termo cruzado $`r \cdot \pi = 0{,}06 \times 0{,}045 = 0{,}0027`$. Uma resposta direta de modelo sem raciocínio pode devolver 10,50% e passar batida. Pedir "mostre a conta e diga se é exata ou aproximada" faz o modelo explicar a diferença.
+
+Custo do raciocínio: se o thinking gastar 800 tokens de saída no Haiku 5.5 (US$ 0,50 por milhão), são 800 x 0,50 / 1.000.000 = US$ 0,0004. Tokens de thinking contam como saída. Em escala, 10.000 chamadas custam US$ 4. No 6.4 você verá o campo `usage` que mostra isso.
+
+### Mão na massa
+
+1. No Claude.ai, abra uma conversa nova. Se houver seletor de modelo, escolha um modelo rápido (Haiku). Se houver opção de "pensamento estendido" ou "raciocínio", deixe desligada primeiro. A interface muda com frequência; descreva o que vê no chat do seu plano.
+2. Envie o prompt direto:
+
+```text
+Uma NTN-B paga IPCA + 6,00% ao ano. A inflação esperada é 4,50% ao ano. Qual é a taxa nominal equivalente? Responda só com o número.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "IPCA + 6,00% ao ano": taxa real; a parte nominal depende da inflação.
+> - "Responda só com o número": impede o modelo de mostrar a conta; serve de linha de base.
+
+3. Agora envie a versão que pede raciocínio auditável:
+
+```text
+Uma NTN-B paga IPCA + 6,00% ao ano. A inflação esperada é 4,50% ao ano. Qual é a taxa nominal equivalente?
+
+Resolva com cuidado. Escreva o raciocínio dentro de <analise> e a resposta final, com duas casas decimais, dentro de <resposta>. No fim da análise, diga se a aproximação r + pi dá o mesmo valor e por quê.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Resolva com cuidado": instrução geral, sem roteiro de passos.
+> - `<analise>` e `<resposta>`: separa o que é auditoria do que o programa lê.
+> - "diga se a aproximação... dá o mesmo valor": faz o modelo conferir a si mesmo.
+
+4. Confira à mão: 1,06 x 1,045 = 1,1077.
+5. Se o seu plano tem a opção de raciocínio estendido, ligue e repita o prompt direto. Compare o tempo de resposta e o conteúdo.
+
+**O que você deve ver:**
+
+```text
+Prompt direto: 10,77% (ou 10,50% se o modelo usar a aproximação).
+Prompt com raciocínio: <analise> com a conta (1,06 x 1,045 = 1,1077) e a nota de que
+r + pi = 10,50%, diferença de 0,27 p.p.; <resposta>10,77%</resposta>.
+```
+
+O resultado exato pode variar. O objetivo é perceber quando mostrar a conta ajuda. No módulo 6 você vai ver os blocos de `thinking` na resposta da API e medir o custo em tokens.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Erro 400 ao usar `budget_tokens` | Parâmetro removido do Claude 4.7 em diante | Use `thinking: {type: "adaptive"}` e `effort` |
+| Resposta da API começa com bloco `thinking` e o código quebra | Código pega o primeiro bloco | Filtre blocos por `type == "text"` |
+| Modelo pensa demais em tarefa simples | Esforço alto ou prompt que incentiva | Baixe o `effort` ou use a instrução de "responda direto" |
+| Conta errada mesmo com raciocínio visível | Texto de raciocínio não é prova | Confira à mão ou use ferramenta de cálculo |
+| Prompt antigo com "pense passo a passo" e 10 passos fixos | Roteiro prescritivo de modelos antigos | Troque por "resolva com cuidado" e teste |
+| Verificações redundantes | Pedidos de conferir herdados de modelos antigos | Retire e compare nos seus casos de teste |
+
+### Exercícios
+
+1. **Básico.** Rode o prompt direto e o com `<analise>` para a conta da NTN-B e anote as diferenças.
+2. **Intermediário.** Escolha 3 contas: deflacionar R$ 1.000 de jan/2020 para dez/2025 com IPCA acumulado de 40% (valor ilustrativo), calcular o juro real ex-post e a variação percentual de um lucro. Rode direto e com raciocínio; marque os acertos.
+3. **Desafio.** Escreva um prompt que peça uma estimativa de 5 anos de VPL de um fluxo simples, com taxa de desconto em `<premissas>`, e peça ao modelo que explique o que ele não pode afirmar. Compare sem e com instrução de verificação.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Chain-of-thought | Passos escritos ajudam a próxima palavra |
+| Thinking adaptativo | O modelo decide quanto pensar; controle por `effort` |
+| `budget_tokens` | Removido (erro 400) do Claude 4.7 em diante |
+| Quando pedir | Contas em etapas, auditoria, modelos sem thinking |
+| Instrução geral | "Resolva com cuidado" supera roteiro rígido |
+| Custo | Thinking conta como saída; 800 tokens no Haiku 5.5 = US$ 0,0004 |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices (seção "Thinking and reasoning"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- [2] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Tutorial interativo da Anthropic, capítulo "Precognition (Thinking Step by Step)" (útil como história; a técnica manual foi em parte substituída pelo thinking): https://github.com/anthropics/prompt-eng-interactive-tutorial
