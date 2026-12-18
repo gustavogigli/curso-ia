@@ -12761,3 +12761,9 @@ Faça o quiz do capítulo 4.11 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Comandos do Claude Code (documentação oficial)](https://code.claude.com/docs/en/commands): `/code-review`, `/security-review`, `/diff` e `/rewind`.
 - [Boas práticas do Claude Code (documentação oficial)](https://code.claude.com/docs/en/best-practices): como dar alvos de verificação (testes, saídas esperadas) ao agente.
 - [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): o ciclo de verificar e a diferença entre checkpoint e controle de versão.
+
+
+# Módulo 5. Prompt engineering e engenharia de contexto
+<!-- bloco: B -->
+
+Neste módulo você aprende a pedir bem. Ao final, você vai conseguir escrever prompts claros, estruturados e testados, montar o contexto de uma conversa longa ou de um projeto, e manter uma biblioteca de prompts para ler atas do Copom, releases de resultados e o Boletim Focus. Tudo roda no chat do Claude.ai e no Claude Code, pelo plano, sem chave de API: no módulo 6 você executa os mesmos prompts pela API e mede custo. Conte de 10 a 14 horas de estudo, em cerca de duas semanas. Os capítulos 5.1 a 5.7 são a técnica; o 5.8 amplia para engenharia de contexto; o 5.9 ensina a testar; o 5.10 junta tudo numa biblioteca que você vai reaproveitar até o fim do curso.
