@@ -40051,3 +40051,173 @@ Faça o quiz do capítulo 14.6 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Robert Half: guia salarial de tecnologia](https://www.roberthalf.com/br/pt/insights/guia-salarial/tecnologia): a fonte original (a cópia lida mostrava a edição 2027 sem os cargos de IA).
 - [Finsiders Brasil: IA no setor financeiro cresce, mostra pesquisa do BC](https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/).
 - [Anthropic Economic Index, março de 2026](https://www.anthropic.com/research/economic-index-march-2026-report): como a IA entra nas tarefas das ocupações.
+
+
+## 14.7 Plano de estudo contínuo depois do curso
+
+### Por que isso importa
+
+Terminar o curso não é chegar: é ter as bases para aprender sozinho o resto da vida, porque o que você viu no 3.9 e no 14.1 vai envelhecer em meses. Quem continua aprendendo costuma ter um sistema, não força de vontade. Este capítulo monta o seu: horas realistas, metas de 3, 6 e 12 meses com critério de "feito", e dois ajudantes que já estão na pasta do curso: o subagente `professor` e o `atualizador`.
+
+### Analogia
+
+> [!TIP]
+> Pense num plano de aposentadoria. Não adianta querer "juntar muito": você escolhe um aporte mensal que cabe no orçamento, automatiza e revisa de tempos em tempos. Estudo é igual: o aporte é de horas por semana, os juros compostos são as habilidades que se apoiam umas nas outras, e a revisão é a rotina mensal.
+
+### Conceito
+
+**1. Orçamento de horas realista.** Você está no 3º semestre de Economia. Planeje por período, não por semana média.
+
+| Período | Semanas | Horas por semana | Total |
+| --- | --- | --- | --- |
+| Semestre letivo (dois semestres) | 40 | 4 | 160 h |
+| Férias e recesso | 12 | 10 | 120 h |
+| **Ano** | 52 | | **280 h** |
+
+Os números são uma sugestão para o seu caso; o importante é caberem na sua vida. Um plano que você não cumpre é pior que um menor que você cumpre.
+
+**2. Divisão do tempo.** Uma regra simples: **60% construir, 20% estudar lacunas, 10% ler, 10% revisar**. Em 4 horas por semana: 2,4 h construindo, 0,8 h estudando, 0,4 h lendo (os 30 minutos de triagem do 14.2) e 0,4 h revisando.
+
+**3. As lacunas vêm das vagas, não de lista de cursos.** A saída do `compara_vagas.py` (14.6) diz o que falta. O curso não tem capítulo de SQL, por exemplo; se aparecer como lacuna, ela entra no plano.
+
+**4. Metas de 3, 6 e 12 meses.** Cada meta tem número, prazo e um jeito de saber que foi cumprida. Sugestão, que você ajusta:
+
+| Prazo | Meta | Prova de que foi cumprida |
+| --- | --- | --- |
+| 3 meses (até 18/3/2027) | Projeto final definido e com versão mínima funcionando (14.4 e `10-projeto-final.md`); seis projetos fixados no perfil; uma lacuna técnica coberta (por exemplo, SQL básico) | Repositório com README e demonstração; perfil pontuado; um exercício da lacuna comitado |
+| 6 meses (até 18/6/2027) | Projeto final publicado; 5 candidaturas a estágio ou iniciação científica enviadas; um texto curto (post ou nota) com resultado seu | Link do projeto; 5 respostas registradas; link do texto |
+| 12 meses (até 18/12/2027) | Estágio, iniciação ou pesquisa na área; um segundo projeto com usuário real ou dados reais; decisão sobre pós-graduação | Contrato ou aceite; projeto com avaliação; nota escrita com a decisão e as razões |
+
+**5. A rotina semanal.** Exemplo para 4 horas: terça e quinta, 1 h de construção de manhã; sábado, 2 h (1 h de construção, 0,5 h de estudo de lacuna, 0,5 h de leitura); domingo, 10 minutos de revisão e anotação do que aprendeu. O horário fixo vale mais que a duração.
+
+**6. Os subagentes do curso (pasta `.claude\agents\`).** Eles já existem desde o módulo 4 (capítulo 4.6). Para usá-los, abra o Claude Code dentro da pasta do curso (`cd ~\cursos\curso-ia`, `claude`).
+
+| Subagente | Para que serve | Como chamar | Limite |
+| --- | --- | --- | --- |
+| `professor` | Tira dúvidas sobre qualquer capítulo, com analogia, exemplo numérico e uma pergunta de checagem; só lê e pesquisa, não edita | `@agent-professor Explique o que é recall@k, com um exemplo numérico` | Não resolve exercícios por você: dá dicas |
+| `atualizador` | Verifica links, versões, preços e nomes de modelos do curso e propõe correções num branch `atualizacao/AAAA-MM-DD` | `@agent-atualizador Faça a verificação mensal` | Não faz merge: você revisa e abre o pull request (2.9) |
+| `corretor` | Corrige exercícios e provas, dá nota por critério e, abaixo de 70%, diz o que revisar | `@agent-corretor Corrija o meu exercício do 14.3` | Compara com as soluções do curso; a decisão de estudar é sua |
+
+Se `@agent-professor` não aparecer no autocompletar, saia (`/exit`), abra o `claude` de novo a partir da pasta do curso e confira com `Get-Content .claude\agents\professor.md -TotalCount 3`.
+
+**Uso mensal do atualizador.** Marque no calendário o dia 18 de cada mês. O subagente abre os links da apostila, do glossário e do portfólio, compara versões e preços com as páginas oficiais, corrige só o que tem fonte e escreve um relatório em `atualizacoes\AAAA-MM-DD.md`, com o que mudou, a fonte, a data e o que ele não conseguiu confirmar. Isso mantém o curso, que é o seu material de consulta, vivo.
+
+**Uso do professor como tutor.** O professor responde, mas não dá a solução de um exercício. Use-o assim: escreva a sua tentativa, peça a dica e depois peça uma pergunta nova. Para a pergunta final dele ("Para checar: ..."), responda por escrito. Aprender é recordar, não reler.
+
+**7. Revisão e esquecimento.** Reler dá sensação de domínio; testar-se dá domínio. Use os quizzes do site e os flashcards (aba Flashcards) todo mês, e refaça as provas dos blocos A a E depois de três e seis meses. Se uma questão de um módulo ainda erra, volte ao capítulo e reescreva, com as suas palavras, o resumo.
+
+**8. O que não fazer.** Não colecione cursos: um projeto terminado vale mais que três cursos pela metade. Não persiga toda novidade: aplique o funil do 14.2. Não estude sem produzir: toda semana termine com algo comitado ou anotado.
+
+### Exemplo numérico
+
+**1. O orçamento anual e o custo-hora.** 280 horas por ano, divididas em 60% construir, 20% lacunas, 10% leitura e 10% revisão:
+
+$$
+H_{\text{construir}} = 0{,}60 \times 280 = 168 \text{ h}, \quad H_{\text{lacunas}} = 0{,}20 \times 280 = 56 \text{ h}
+$$
+
+$$
+H_{\text{leitura}} = 28 \text{ h}, \quad H_{\text{revisão}} = 28 \text{ h}
+$$
+
+Os guias de projeto do curso estimam de 4 a 10 horas (o projeto 2, de 4 a 6; o 9, de 6 a 10, fora o treino). Somando testes e README, conte de 15 a 40 horas por projeto. Com 168 horas de construção, cabem de $`168/40 = 4{,}2`$ a $`168/15 = 11{,}2`$ projetos por ano, o que cobre o projeto final e um segundo projeto com folga.
+
+**2. Horas até a meta de 3 meses.** Três meses são cerca de 13 semanas. Se 3 meses caem no semestre letivo (4 h por semana), são 52 horas; se caírem no recesso (10 h por semana), 130 horas. A meta de 3 meses precisa caber: um projeto mínimo de 25 horas, 8 horas de SQL básico e 4 horas de ajuste do perfil somam 37 horas. Cabe com folga de 15 horas no cenário do semestre.
+
+**3. Custo do atualizador (equivalente em API).** O atualizador usa o Haiku 5.5 (módulo 4). Uma verificação mensal que leia 200 páginas, com 5.000 tokens de entrada cada, e escreva 100 mil tokens de relatório e correções, custaria, se fosse cobrada por token:
+
+$$
+C = \frac{1.000.000 \times 0{,}10 + 100.000 \times 0{,}50}{10^6} = 0{,}10 + 0{,}05 = 0{,}15
+$$
+
+US$ 0,15 (estimativa minha; os números de páginas e tokens são suposições). Pelo plano do Claude Code, o que pesa é o seu limite de uso, não a cobrança por token. Em 12 meses seriam cerca de US$ 1,80 de equivalente em API, muito abaixo do teto de US$ 10 por mês do curso.
+
+### Mão na massa
+
+1. **Preencha o plano.** Copie `exercicios\m14\14.7\plano-estudo.md` para `~\cursos\curso-ia\meu-plano.md`, preencha as horas, as lacunas (do 14.6), as metas de 3, 6 e 12 meses e a rotina semanal.
+
+```powershell
+cd ~\cursos\curso-ia
+Copy-Item exercicios\m14\14.7\plano-estudo.md meu-plano.md
+code meu-plano.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem destino`: copia o arquivo.
+> - `code meu-plano.md`: abre o arquivo no VS Code.
+
+**O que você deve ver:** o VS Code abre o `meu-plano.md`. Depois de preencher, comite: `git add meu-plano.md` e `git commit -m "docs: plano de estudo de 12 meses"`.
+
+2. **Peça uma revisão do plano ao Claude.**
+
+```text
+Leia meu-plano.md. Aja como um mentor de carreira em dados e IA.
+Aponte: (1) metas sem número ou sem prazo, (2) horas que não cabem no
+orçamento, (3) o que está faltando para o papel que escolhi. Não reescreva.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Leia meu-plano.md`: o Claude Code lê o arquivo da pasta atual.
+> - `Não reescreva`: você mantém o plano e recebe só a crítica.
+
+**O que você deve ver:** três listas curtas. Ajuste o plano com o que fizer sentido.
+
+3. **Chame o professor.** No Claude Code, dentro da pasta do curso:
+
+```text
+@agent-professor Me explique, com um exemplo numérico de economia, a
+diferença entre recall@k e precisão@k no RAG das atas do Copom.
+```
+
+**O que você deve ver:** uma analogia, uma explicação, um exemplo numérico, e uma pergunta de checagem no fim. Responda à pergunta por escrito no seu `meu-plano.md`, na seção de revisão.
+
+4. **Rode o atualizador pela primeira vez.** Ainda no Claude Code, peça (ele cria um branch; você não perde nada na `main`):
+
+```text
+@agent-atualizador Faça a verificação mensal: confira os links e os
+preços do módulo 14 e do 3.9. Crie o branch, o relatório e não faça merge.
+```
+
+**O que você deve ver:** um branch `atualizacao/AAAA-MM-DD`, um relatório em `atualizacoes\` e uma lista do que não foi confirmado. Revise o relatório antes de abrir o pull request.
+
+5. **Marque no calendário.** Crie eventos: dia 18 de cada mês (atualizador), toda semana (30 minutos de leitura) e cada meta com data. Anote no `meu-plano.md` o dia da primeira revisão do plano: 90 dias a partir de hoje, 18/3/2027.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `@agent-professor` não aparece | Claude Code aberto fora da pasta do curso | `/exit`, `cd ~\cursos\curso-ia`, `claude` |
+| O atualizador mudou algo sem fonte | Instrução ambígua | Revise o diff; recuse o commit sem fonte; o texto dele manda não mudar na dúvida |
+| O atualizador tentou mexer na `main` | O branch não foi criado | Confira `git branch`; peça de novo com "crie o branch primeiro" |
+| Plano de 20 horas por semana que dura 2 semanas | Meta acima do orçamento | Reduza para o que você cumpre por 8 semanas seguidas |
+| Metas do tipo "aprender mais IA" | Sem número nem prazo | Reescreva: "terminar X até Y, provado por Z" |
+| Pesquisa de novidade o tempo todo | Sem o funil do 14.2 | 30 minutos por semana, em horário fixo |
+
+### Exercícios
+
+- **Básico.** Calcule suas horas do ano com os seus números de semestre e de recesso e divida em 60/20/10/10.
+- **Intermediário.** Para a meta de 3 meses, liste as tarefas com horas estimadas e confira se cabem no seu orçamento (exemplo 2). Se não couberem, corte.
+- **Desafio.** Faça a primeira revisão do plano em 90 dias: o que cumpriu, o que falhou, o que mudou na estimativa de horas. Em 12 meses, repita a conta e escreva uma página. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Orçamento | Horas por período, não por semana média; 280 h por ano no exemplo |
+| Divisão | 60% construir, 20% lacunas, 10% ler, 10% revisar |
+| Metas | 3, 6 e 12 meses, com número, prazo e prova |
+| Professor | Dúvidas e dicas; você tenta primeiro |
+| Atualizador | Uma vez por mês, no branch, com relatório; você revisa |
+
+### Para ir além
+
+- Capítulo 4.6 do curso: criação e uso de subagentes (`professor`, `corretor`, `atualizador`).
+- Capítulo 2.9: pull requests, para revisar o que o atualizador propõe.
+- [Anthropic News](https://www.anthropic.com/news): para o seu feed (14.2).
+- [Guia do projeto final](portfolio/10-projeto-final.md): o seu próximo projeto.
