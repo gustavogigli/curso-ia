@@ -18654,3 +18654,199 @@ Faça o quiz do capítulo 7.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Escrevendo ferramentas para agentes (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): a continuação natural, base do capítulo 7.6.
 - [Documentação de effort (Anthropic)](https://platform.claude.com/docs/en/build-with-claude/effort): os valores `low` a `max` e os modelos que aceitam.
 - [Documentação do `concurrent.futures`](https://docs.python.org/3/library/concurrent.futures.html): o `ThreadPoolExecutor` usado na paralelização.
+
+
+## 7.5 ReAct, planejamento e reflexão
+
+### Por que isso importa
+
+O loop do 7.3 funciona, mas deixa o modelo improvisar: ele decide o próximo passo olhando só o que acabou de acontecer. Três técnicas tentam melhorar isso: **ReAct** (raciocinar e agir de forma intercalada, que é o que o seu loop já faz), **planejamento** (escrever o plano antes de agir) e **reflexão** (criticar a própria resposta antes de entregar). Neste capítulo você mede, com números, se elas valem o custo extra. A lição principal é de método: em agentes, "parece melhor" não basta. Você precisa medir acerto e custo, e saber o tamanho do ruído.
+
+### Analogia
+
+> [!TIP]
+> Um analista que vai calcular a margem líquida de uma empresa pode (1) sair fazendo: abre o release, anota o lucro, abre de novo, anota a receita, divide; (2) parar um minuto e escrever "preciso do lucro, da receita e de uma divisão" antes de começar; (3) depois de terminar, reler a conta antes de mandar o e-mail. O passo (1) é ReAct puro; o (2) acrescenta planejamento; o (3), reflexão. Cada um custa tempo. O (2) e o (3) só compensam quando a tarefa é grande ou arriscada o bastante para o erro sair mais caro do que o minuto gasto.
+
+### Conceito
+
+**ReAct.** O nome vem de *Reasoning and Acting* (raciocinar e agir), do artigo de Yao e colegas de 2022. A ideia: o modelo alterna **pensamento** (por que vou fazer isso?), **ação** (chamar uma ferramenta) e **observação** (o resultado), e usa a observação para o próximo pensamento. Em 2022 isso exigia um prompt cheio de exemplos e leitura de texto livre. Hoje o formato é nativo: o `tool_use` é a ação, o `tool_result` é a observação e o raciocínio acontece no bloco `thinking` ou no texto antes da chamada. O agente do 7.3 **já é um ReAct**. O que você aprende aqui é o que acrescentar por cima.
+
+**Planejamento.** Em vez de decidir passo a passo, o modelo escreve primeiro um plano numerado e depois o executa (planejar e executar, *plan-and-execute*). Duas versões:
+
+| Versão | Como funciona | Quando serve |
+| --- | --- | --- |
+| Plano no mesmo loop | O prompt de sistema diz "antes de usar ferramentas, escreva um plano"; o modelo escreve no primeiro passo e segue | Tarefas de 3 a 10 passos; barato (só alguns tokens a mais) |
+| Plano separado | Uma chamada só para planejar (às vezes com modelo maior); outra(s) para executar cada passo | Tarefas longas, onde o plano precisa ser revisado por você ou por código antes de gastar |
+
+O plano ajuda em dois momentos: evita esquecer um dado necessário ("a dívida líquida também é pedida!") e deixa **auditável** o que o agente pretendia fazer. Atrapalha quando o mundo muda no caminho (a ferramenta devolve algo inesperado) e o modelo insiste no plano antigo. Por isso o bom plano é **revisável**: o agente pode reescrevê-lo a cada observação.
+
+**Reflexão.** Depois de produzir a resposta, o modelo (ou outro) a critica e a corrige. A família de técnicas vem de trabalhos como o *Reflexion* (Shinn e colegas, 2023), em que o agente escreve em texto o que deu errado numa tentativa e usa essa nota na tentativa seguinte. O ponto crítico, comum a toda a literatura: **a reflexão funciona quando a crítica tem uma fonte de verdade externa**. Conferir um número contra o que a ferramenta devolveu, rodar um teste, comparar com a fonte: isso pega erros. Pedir apenas "revise se está bom" a um modelo que acabou de escrever a resposta muitas vezes só confirma o erro, com mais confiança. No exercício deste capítulo, o pedido de revisão manda **confrontar cada número com o resultado das ferramentas** e refazer as contas.
+
+**A pergunta que importa: quanto custa e quanto ganha?** Chame de $`A`$ a taxa de acerto de uma versão e de $`C`$ o custo médio por tarefa. O que interessa é o custo por **acerto** (custo esperado de obter uma resposta certa):
+
+$$
+\text{custo por acerto} = \frac{C}{A}
+$$
+
+onde $`C`$ é o custo médio por execução em US$ e $`A`$ é a fração de execuções corretas (entre 0 e 1). Uma versão 60% mais cara só vale se o acerto subir mais do que isso, ou se o erro evitado custar muito mais do que a diferença (num parecer para o comitê, um número errado custa mais do que centavos).
+
+**Ruído estatístico.** Com poucas execuções, a diferença entre versões pode ser sorte. Se uma versão acerta com probabilidade verdadeira $`p`$ e você a roda $`n`$ vezes, o erro-padrão da taxa medida é
+
+$$
+EP = \sqrt{\frac{p(1-p)}{n}}
+$$
+
+onde $`p`$ é a taxa de acerto verdadeira e $`n`$ é o número de execuções. Para $`p = 0{,}9`$ e $`n = 10`$: $`EP = \sqrt{0{,}09/10} = 0{,}095`$, quase 10 pontos percentuais. Ou seja, 10 de 10 contra 9 de 10 **não** é diferença estatisticamente confiável. Você tem formação em econometria: é o mesmo raciocínio do intervalo de confiança de uma proporção. Para decidir entre versões que diferem em 5 pontos, são centenas de execuções. O capítulo 7.17 monta um eval maior.
+
+### Exemplo numérico
+
+Uma execução típica do agente do 7.3 na pergunta da margem líquida (do release em `7.3/dados`) usa 3 chamadas, perto de US$ 0,0005 (conta do 7.3). Estimativa das três versões, por execução:
+
+| Versão | O que muda | Chamadas | Cálculo do custo | Custo |
+| --- | --- | --- | --- | --- |
+| Simples | nada | 3 | `(3.100 x 0,10 + 380 x 0,50) / 1.000.000` | US$ 0,00050 |
+| Plano | prompt de sistema com ~60 tokens a mais, nas 3 chamadas; ~150 tokens de saída no plano | 3 | `(3.280 x 0,10 + 530 x 0,50) / 1.000.000` | US$ 0,00059 |
+| Plano e revisão | mais uma chamada com todo o histórico (~1.500 tokens) e ~200 de saída | 4 | `0,00059 + (1.500 x 0,10 + 200 x 0,50) / 1.000.000` | US$ 0,00084 |
+
+O plano custa cerca de 18% a mais; o plano com revisão, cerca de 68% a mais. Suponha que, medidos em 100 execuções, os acertos fossem 82, 88 e 93. O custo por acerto fica
+
+| Versão | $`C`$ | $`A`$ | $`C/A`$ |
+| --- | --- | --- | --- |
+| Simples | 0,00050 | 0,82 | US$ 0,00061 |
+| Plano | 0,00059 | 0,88 | US$ 0,00067 |
+| Plano e revisão | 0,00084 | 0,93 | US$ 0,00090 |
+
+(Números **hipotéticos**, para ilustrar a conta; os seus virão do script.) Neste cenário a versão simples é a mais barata por acerto, e a revisão compra 11 pontos de acerto por 48% a mais de custo por acerto. Se um erro custar caro, vale; se for um exercício de faculdade, não.
+
+### Mão na massa
+
+1. Entre na pasta do capítulo (ambiente do módulo ativado):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.5
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\7.5`: entra na pasta do capítulo. `python teste_sem_api.py` roda o teste, que troca `agente.criar_cliente` por um cliente falso (sem rede e sem chave) e afirma o número de chamadas de cada versão.
+
+**O que você deve ver:** o teste usa um cliente falso (sem rede, sem chave). Ele confere a função de correção e roda as três versões:
+
+```text
+acertou(): ok
+simples        chamadas=1 custo=US$ 0.00027
+plano          chamadas=1 custo=US$ 0.00027
+plano+revisao  chamadas=2 custo=US$ 0.00054
+ok
+```
+
+(Com o cliente falso a resposta chega no primeiro passo, por isso 1 chamada; no agente de verdade são 3 ou mais. A linha de revisão tem uma chamada a mais.)
+
+2. Leia como o plano e a revisão são montados em `comparar.py`:
+
+```python
+SISTEMA_PLANO = agente.SISTEMA + (
+    " Antes de usar qualquer ferramenta, escreva um PLANO numerado e curto: quais dados você precisa, "
+    "de qual ferramenta, e qual conta fará no fim. Depois execute o plano passo a passo."
+)
+
+PEDIDO_REVISAO = (
+    "Revise a sua resposta: confira cada número contra o que as ferramentas devolveram e refaça as contas "
+    "de cabeça. Se houver erro, corrija. Responda com a versão final completa."
+)
+
+
+def versao_plano_e_revisao(pergunta):
+    historico = []
+    agente.rodar_agente(pergunta, sistema=SISTEMA_PLANO, historico=historico)
+    custo = agente.ULTIMO["custo"]
+    historico.append({"role": "user", "content": PEDIDO_REVISAO})
+    client = agente.criar_cliente()
+    revisao = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=4096,
+        system=SISTEMA_PLANO,
+        tools=agente.FERRAMENTAS,
+        tool_choice={"type": "none"},  # a revisão não deve chamar ferramentas
+        messages=historico,
+    )
+    custo += agente.custo_da_chamada("claude-haiku-5-5", revisao.usage)
+    return agente.texto_da_resposta(revisao), custo
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `SISTEMA_PLANO = agente.SISTEMA + (...)`: reaproveita o prompt de sistema do 7.3 e **acrescenta** a instrução de plano. O plano é só texto no prompt: nenhuma ferramenta nova.
+> - `historico = []` e `historico=historico`: o agente do 7.3 aceita uma lista de mensagens de fora e a **preenche**. Depois que `rodar_agente` volta, `historico` guarda a conversa inteira (pergunta, chamadas, resultados, resposta).
+> - `historico.append({... PEDIDO_REVISAO})`: acrescenta uma nova mensagem do usuário pedindo a revisão. O histórico enviado começa e termina com `user`, como a API exige.
+> - `tools=agente.FERRAMENTAS` com `tool_choice={"type": "none"}`: as ferramentas continuam declaradas (o histórico tem blocos `tool_use`, que exigem as definições), mas o modelo está **proibido** de chamá-las nesta etapa. Sem as definições a API recusaria o histórico.
+> - `agente.custo_da_chamada(...)`: a mesma conta de custo do 7.3 (tokens de entrada e saída vezes o preço do Haiku 5.5).
+> - `agente.ULTIMO["custo"]`: o agente do 7.3 guarda ali o custo da última execução (é um dicionário que o arquivo atualiza a cada passo).
+
+3. Rode a comparação completa. Ela faz 5 perguntas x 3 versões x 2 repetições = 30 execuções. Custo estimado: cerca de US$ 0,02 a 0,03 (30 execuções de ~US$ 0,0006 a 0,0008). Pode levar alguns minutos.
+
+```powershell
+python comparar.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O script imprime o log de cada passo (como no 7.3), então a saída é longa. O que importa está nas últimas linhas, após `=== RESULTADO ===`.
+> - `acertou(resposta, esperados)` troca vírgula por ponto e confere se **todos** os textos esperados aparecem. É uma correção automática simples: `"13.3"` para o crescimento do lucro, `"12.7"` para a margem, e assim por diante. As respostas esperadas vêm do release fictício (lucro 612 contra 540; receita 4.820 contra 4.310).
+> - `REPETICOES = 2` repete cada pergunta, porque o modelo não responde igual duas vezes. Com 10 execuções por versão, lembre do erro-padrão de quase 10 pontos.
+
+**O que você deve ver** (os números variam):
+
+```text
+=== RESULTADO ===
+simples         acertos 9/10  custo US$ 0.0054
+plano           acertos 10/10  custo US$ 0.0063
+plano+revisao   acertos 10/10  custo US$ 0.0089
+```
+
+É provável que as três versões fiquem **empatadas** em acerto nessas 5 perguntas fáceis (o Haiku 5.5 acerta contas de uma linha). Se for o caso, a conclusão é útil: nestas perguntas, o plano e a revisão só custaram mais. Confira também a mensagem da pergunta 5 (dívida líquida dividida pelo EBITDA anualizado): é a mais propensa a erro, porque o enunciado exige multiplicar o EBITDA por 4.
+
+4. Para ver o texto do plano, faça o exercício intermediário: o log do 7.3 mostra só as chamadas de ferramenta, e o plano é texto escrito pelo modelo no primeiro passo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'agente'` | Você rodou fora da pasta `7.5` (o script acha o `agente.py` do 7.3 pelo caminho do próprio arquivo) | Rode `python comparar.py` de dentro de `exercicios\m07\7.5` |
+| `anthropic.BadRequestError` na etapa de revisão | A API recusou o histórico (por exemplo, `tools` ausente enquanto o histórico tem blocos `tool_use`) | Mantenha `tools=agente.FERRAMENTAS` e use `tool_choice={"type": "none"}`; leia a mensagem do erro, que diz o campo problemático |
+| As três versões empatam em 10/10 | Perguntas fáceis demais para detectar diferença | É resultado válido. Para ver diferença, use perguntas difíceis (várias fontes, contas encadeadas) e mais execuções |
+| Acerto cai com o plano | O modelo seguiu o plano mesmo depois de um resultado inesperado | Peça no prompt: "se uma ferramenta devolver algo inesperado, reescreva o plano" |
+| A revisão "corrige" um número certo para um errado | Revisão sem fonte de verdade, só opinião do modelo | Exija conferir contra os resultados das ferramentas (como no `PEDIDO_REVISAO`) ou recalcule com a calculadora |
+| `Parei depois de 10 passos sem uma resposta final.` | Plano grande demais, ferramenta falhando | Veja os `Erro:` no log; melhore a mensagem de erro (7.6) |
+
+### Exercícios
+
+**Básico.** Rode `python comparar.py` uma vez e anote a tabela final. Calcule o custo por acerto ($`C/A`$) de cada versão. Qual versão ganhou em acerto? E em custo por acerto?
+
+**Intermediário.** Escreva `plano_separado(pergunta)`: uma primeira chamada ao Haiku 5.5, sem ferramentas, que devolve um plano numerado de até 5 passos (imprima-o); depois passe o plano ao `agente.rodar_agente` dentro da pergunta (`f"{pergunta}\n\nSiga este plano:\n{plano}"`). Some o custo das duas partes. Compare com `versao_plano` em duas perguntas.
+
+**Desafio.** Calcule o tamanho de amostra necessário para distinguir 90% de 95% de acerto: com $`EP = \sqrt{p(1-p)/n}`$ e $`p = 0{,}92`$, ache $`n`$ para que o erro-padrão seja de 1,5 ponto percentual. Quanto custaria rodar essa amostra em cada versão (use os custos que você mediu)? Escreva três linhas: quando faz sentido pagar por essa medição antes de colocar um agente em produção.
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Técnica | O que é | Quando compensa | Cuidado |
+| --- | --- | --- | --- |
+| ReAct | Raciocínio, ação e observação intercalados | Sempre: é o loop do 7.3 | Nada a acrescentar |
+| Plano no mesmo loop | Plano numerado antes de agir | Tarefas de 3 a 10 passos com vários dados | O plano pode ficar obsoleto: deixe reescrever |
+| Plano separado | Uma chamada só para planejar | Tarefas longas ou que você quer aprovar antes | Mais uma chamada, mais custo |
+| Reflexão com fonte de verdade | Conferir a resposta contra o que as ferramentas devolveram | Erro caro (parecer, relatório) | Revisão sem fonte de verdade tende a confirmar o erro |
+| Medição | Acerto, custo e custo por acerto ($`C/A`$) | Antes de adotar qualquer técnica | Poucas execuções dão ruído de ~10 pontos |
+
+### Para ir além
+
+- [ReAct: Synergizing Reasoning and Acting in Language Models (Yao et al., 2022)](https://arxiv.org/abs/2210.03629): o artigo original; leia o resumo e a figura 1.
+- [Reflexion: Language Agents with Verbal Reinforcement Learning (Shinn et al., 2023)](https://arxiv.org/abs/2303.11366): a reflexão em texto como memória entre tentativas.
+- [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o avaliador e otimizador do 7.4 é a reflexão com outro nome.
+- [Documentação de effort](https://platform.claude.com/docs/en/build-with-claude/effort): aumentar o esforço é outra forma de "pensar mais" antes de agir, sem escrever plano.
