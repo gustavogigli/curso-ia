@@ -20443,3 +20443,260 @@ Faça o quiz do capítulo 7.11 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Subagentes no Claude Code (documentação)](https://code.claude.com/docs/en/sub-agents): formato do arquivo, campos (`tools`, `model` e outros), invocação e isolamento de contexto.
 - [Effective context engineering for AI agents (Anthropic)](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): a seção sobre arquiteturas de subagentes explica por que contexto limpo ajuda.
 - [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o padrão orquestrador e trabalhadores é a versão em código do que você fez aqui.
+
+
+## 7.12 Claude Agent SDK e agentes hospedados (Managed Agents)
+
+### Por que isso importa
+
+No 7.3 você escreveu o loop do agente à mão: 70 linhas entre chamar o modelo, executar ferramentas, somar custo e parar. O Claude Agent SDK entrega esse loop pronto, o mesmo que roda dentro do Claude Code, mais permissões, sessões e ferramentas de arquivo. Você vai reescrever o agente do 7.3 nele, comparar linhas e controle, e conhecer a terceira opção: deixar a Anthropic hospedar o agente (Managed Agents, em beta). Saber os três caminhos evita escolher o mais pesado quando o simples bastava.
+
+### Analogia
+
+> [!TIP]
+> Montar um agente é como ter um escritório. No 7.3 você alugou a sala vazia e comprou cada móvel: o loop, o controle de custo, o tratamento de erro. O Agent SDK é um escritório mobiliado dentro do seu prédio: mesas, arquivo e câmeras de segurança já estão lá, mas a chave e a conta de luz continuam suas. Managed Agents é um coworking: a Anthropic aluga a sala, liga a luz e cuida do cofre, e você paga por hora de uso. Quanto mais pronto o espaço, menos controle você tem sobre cada detalhe.
+
+### Conceito
+
+**Três caminhos para o mesmo agente.**
+
+| | SDK `anthropic` (7.3) | Claude Agent SDK | Managed Agents (beta) |
+| --- | --- | --- | --- |
+| Quem roda o loop | Seu código | O SDK, num processo na sua máquina | A Anthropic, na nuvem dela |
+| Ferramentas prontas | Nenhuma | Ler, escrever, editar arquivos, Bash, busca, subagentes | Bash, arquivos, web, tudo num sandbox |
+| Controle | Total | Alto (permissões, hooks, teto de turnos e de custo) | Médio (você configura, ela executa) |
+| Como é cobrado | Tokens | Tokens | Tokens mais uma tarifa por hora de sessão em execução |
+| Pacote | `anthropic` 2.22.0 | `claude-agent-sdk` 0.2.199 | `anthropic` (rotas `beta`) |
+| Bom para | Aprender, agentes pequenos e previsíveis | Agentes que mexem em arquivos e comandos, no seu computador ou servidor | Tarefas longas e assíncronas sem infraestrutura sua |
+
+**O que é o Agent SDK.** Segundo a documentação oficial (code.claude.com/docs/en/agent-sdk), é "o Claude Code como biblioteca": Python e TypeScript, com o mesmo loop de agente, as mesmas ferramentas e o mesmo gerenciamento de contexto. Por baixo, o pacote Python executa o binário do Claude Code como subprocesso e conversa com ele. Você recebe um fluxo de mensagens (`AssistantMessage` com blocos de texto e `ToolUseBlock`, e no fim um `ResultMessage` com custo e número de turnos). O pacote é MIT, mantido pela Anthropic, e a documentação diz que o uso é regido pelos Termos Comerciais da Anthropic.
+
+**Autenticação, um ponto que confunde.** O Claude Code que você usa no terminal entra com o seu plano. O Agent SDK em scripts usa **chave de API** (`ANTHROPIC_API_KEY`), cobrada por token: a documentação avisa que terceiros não podem oferecer login do claude.ai nem os limites do plano nos seus produtos. Para você isso significa: tudo neste capítulo entra nos seus US$ 10 do mês.
+
+**Como as suas ferramentas entram.** O SDK trata ferramentas como servidores MCP (capítulo 7.9). Para ferramentas suas, você as embrulha com o decorador `@tool` e as junta num servidor em processo com `create_sdk_mcp_server`; o nome visto pelo modelo vira `mcp__<servidor>__<ferramenta>`. Quatro opções de `ClaudeAgentOptions` fazem o trabalho de "agente pequeno e seguro":
+
+| Opção | O que faz | Por que usar aqui |
+| --- | --- | --- |
+| `tools=[]` | Remove as ferramentas embutidas (Bash, Read, Write...) | O agente só tem as 3 ferramentas do 7.3 |
+| `allowed_tools=[...]` | Lista o que roda sem pedir permissão | Sem isso, cada chamada esperaria um "sim" |
+| `max_turns` | Teto de passos | É o `max_passos` do 7.3 |
+| `max_budget_usd` | Teto de custo em dólares | O 7.3 não tinha; aqui é uma linha |
+| `setting_sources=[]` | Não carrega CLAUDE.md, skills nem configurações da sua máquina | Execução reproduzível, sem surpresas |
+
+**Managed Agents em visão geral.** É um "harness" (arcabouço de execução) hospedado: você descreve um agente uma vez e a Anthropic roda o loop dentro de um sandbox (ambiente isolado) em nuvem, ou num sandbox seu. Quatro conceitos, todos na página platform.claude.com/docs/en/managed-agents/overview:
+
+| Conceito | O que é |
+| --- | --- |
+| Agent | Modelo, prompt de sistema, ferramentas, servidores MCP e skills; criado uma vez e referenciado por ID |
+| Environment | Onde as sessões rodam (contêiner em nuvem, com rede liberada ou limitada) |
+| Session | Uma execução do agente num ambiente, para uma tarefa |
+| Event | As mensagens entre você e o agente (sua mensagem, uso de ferramenta, status) |
+
+A documentação marca o recurso como **beta**: todo endpoint exige o cabeçalho `managed-agents-2026-04-01` (o SDK `anthropic` já o envia sozinho) e o serviço não é elegível para Zero Data Retention nem para HIPAA. A página de preços (platform.claude.com/docs/en/about-claude/pricing, lida em 18/12/2026) cobra tokens mais **US$ 0,08 por hora de sessão**, contada só enquanto a sessão está no estado `running`. Como é beta, **releia a página antes de contar com o valor**.
+
+**Quando usar cada um.** Se o agente cabe em 3 ferramentas de função e você quer entender tudo: o loop do 7.3. Se precisa de arquivos, comandos e subagentes, e você mesmo hospeda: Agent SDK. Se a tarefa dura minutos ou horas, ninguém vai ficar com um terminal aberto e você não quer manter servidor: Managed Agents.
+
+### Exemplo numérico
+
+Mesma pergunta nos dois primeiros caminhos: "Qual era a meta da Selic em 31/01/2025 e em 31/01/2024?" Contagem de linhas **de código** (sem comentários e sem linhas em branco) do que cada versão precisa para o loop, do início da função de montagem até o fim:
+
+| Versão | Linhas | O que está incluído |
+| --- | --- | --- |
+| `rodar_agente` do 7.3 | 70 | Loop, execução de ferramentas, custo, teto de passos, tratamento de `tool_use` |
+| `montar_opcoes` + `consumir` + `rodar_agente_sdk` | 46 | Ferramentas, opções, leitura do fluxo; o loop não aparece |
+
+O SDK economiza cerca de um terço das linhas, mas o ganho real é outro: teto de custo (`max_budget_usd`), permissões e sessões que você não escreveu. O preço é opacidade: o loop e o prompt interno são do SDK, e você não vê o `usage` de cada passo, só o total.
+
+Custo estimado de uma execução (Haiku 5.5, US$ 0,10 por MTok de entrada e US$ 0,50 por MTok de saída). Suponha 3 turnos com entradas de 2.500, 2.800 e 3.100 tokens (o Agent SDK envia mais contexto de base que o 7.3: cerca de 2.000 tokens) e 150 tokens de saída em cada:
+
+$$
+C = \frac{(2.500 + 2.800 + 3.100) \times 0{,}10 + (3 \times 150) \times 0{,}50}{1.000.000} = \frac{840 + 225}{1.000.000} \approx 0{,}0011
+$$
+
+Cerca de US$ 0,001, o dobro da versão à mão (US$ 0,0005, capítulo 7.3). **É uma estimativa**: o número real vem do `total_cost_usd` que o script imprime. Compare os dois e anote.
+
+Managed Agents, mesma conta mais a hora: 20.000 tokens de entrada, 3.000 de saída e 3 minutos de sessão:
+
+$$
+C = \frac{20.000 \times 0{,}10 + 3.000 \times 0{,}50}{1.000.000} + \frac{3}{60} \times 0{,}08 = 0{,}0035 + 0{,}0040 = 0{,}0075
+$$
+
+Cerca de US$ 0,0075. Com tokens baratos, a **hora de sessão pesa mais que os tokens**; uma sessão que fique 5 horas em `running` (por exemplo, num laço de ferramenta que não termina) custa US$ 0,40 só de tempo. O tempo `idle`, esperando a sua próxima mensagem, não é cobrado.
+
+### Mão na massa
+
+1. Ative o ambiente do módulo, instale o SDK e entre na pasta:
+
+```powershell
+cd ~\cursos\agentes
+.\.venv\Scripts\Activate.ps1
+pip install claude-agent-sdk
+cd ~\cursos\curso-ia\exercicios\m07\7.12
+ls
+```
+
+**O que você deve ver:** a instalação termina com `Successfully installed claude-agent-sdk-0.2.199` (mais pacotes como `mcp` e `anyio`). O `ls` lista `agente_sdk.py`, `managed_agent.py`, `servidor_falso.py`, `teste_managed_falso.py` e `testes_sem_chave.py`.
+
+2. Rode os testes sem chave. Eles sobem um servidor HTTP falso que imita a API e apontam o SDK para ele, então nada é cobrado:
+
+```powershell
+python testes_sem_chave.py
+```
+
+**O que você deve ver:**
+
+```text
+ok: ferramenta direto
+ok: consumir mensagens falsas
+ok: fluxo completo com API falsa; custo estimado pelo SDK: 0.000335
+todos os testes passaram
+```
+
+(O número do custo vem das contagens de tokens inventadas pelo servidor falso: o importante é que o SDK calculou um custo.)
+
+3. Leia o bloco que adapta uma ferramenta do 7.3 ao SDK:
+
+```python
+def criar_ferramenta(definicao: dict):
+    nome = definicao["name"]
+
+    @tool(nome, definicao["description"], definicao["input_schema"])
+    async def ferramenta(args):
+        texto = await asyncio.to_thread(base.executar_ferramenta, nome, args)
+        return {
+            "content": [{"type": "text", "text": texto}],
+            "is_error": texto.startswith("Erro:"),
+        }
+
+    return ferramenta
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `@tool(nome, descrição, schema)`: um **decorador** (módulo 10) que registra a função como ferramenta. Nome, descrição e schema são exatamente os do 7.3: o SDK reaproveita o seu trabalho.
+> - `async def` e `await`: o SDK é assíncrono (várias coisas acontecem ao mesmo tempo sem travar). Você só precisa saber que `await` significa "espere isto terminar".
+> - `asyncio.to_thread(base.executar_ferramenta, ...)`: roda a função antiga (síncrona, usa `urllib`) numa linha de execução separada, para não travar o SDK enquanto o Banco Central responde.
+> - O dicionário devolvido tem o formato de resultado de ferramenta do MCP: uma lista `content` e a marca `is_error`, igual ao `tool_result` do 7.2.
+
+4. Leia as opções, onde o agente vira "pequeno e seguro":
+
+```python
+def montar_opcoes(max_turnos: int = 10, teto_usd: float = 0.50, env: dict | None = None) -> ClaudeAgentOptions:
+    ferramentas = [criar_ferramenta(d) for d in base.FERRAMENTAS]
+    servidor = create_sdk_mcp_server(name=NOME_SERVIDOR, version="1.0.0", tools=ferramentas)
+    return ClaudeAgentOptions(
+        model=MODELO,
+        system_prompt=base.SISTEMA,
+        mcp_servers={NOME_SERVIDOR: servidor},
+        allowed_tools=[f"mcp__{NOME_SERVIDOR}__{d['name']}" for d in base.FERRAMENTAS],
+        tools=[],
+        setting_sources=[],
+        max_turns=max_turnos,
+        max_budget_usd=teto_usd,
+        env=env or {},
+    )
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `create_sdk_mcp_server(...)`: junta as três ferramentas num servidor MCP que vive dentro do seu próprio processo, sem rede.
+> - `system_prompt=base.SISTEMA`: o mesmo prompt de sistema do 7.3, sem o prompt padrão do Claude Code.
+> - `allowed_tools=[...]`: pré-aprova as três ferramentas. Sem essa lista o SDK pediria permissão a cada uso.
+> - `tools=[]`: tira Bash, Read, Write e o resto. Um agente de análise não precisa mexer nos seus arquivos.
+> - `setting_sources=[]`: não lê `CLAUDE.md`, skills nem configurações do seu computador.
+> - `max_turns` e `max_budget_usd`: os tetos de passos e de dólares. O segundo não existia no 7.3.
+> - `env`: variáveis de ambiente extras para o processo do SDK. Os testes usam para apontar para a API falsa.
+
+5. Rode de verdade, com custo estimado de cerca de US$ 0,001 a US$ 0,005 (veja a conta acima):
+
+```powershell
+python agente_sdk.py "Qual era a meta da Selic em 31/01/2025 e em 31/01/2024?"
+```
+
+**O que você deve ver** (os números de tokens e de custo variam; o formato é este):
+
+```text
+  ferramenta mcp__fin__serie_bcb({'codigo': 432, 'data_inicial': '31/01/2025', 'data_final': '31/01/2025'})
+  ferramenta mcp__fin__serie_bcb({'codigo': 432, 'data_inicial': '31/01/2024', 'data_final': '31/01/2024'})
+A meta da Selic era 13,25% a.a. em 31/01/2025 e 11,75% a.a. em 31/01/2024 (fonte: SGS 432).
+
+turnos=3 entrada=... saída=... cache_leitura=...
+custo estimado pelo SDK: US$ 0.00...
+```
+
+Anote o custo e compare com o `python ..\7.3\agente.py` da mesma pergunta.
+
+6. Teste o teto: peça uma tarefa que exige muitos passos com `max_turnos` baixo. Em `agente_sdk.py`, troque `max_turnos: int = 10` por `2` e rode de novo.
+
+**O que você deve ver:** o agente para antes da resposta completa e o programa termina com um erro do SDK, `ResultError` (a mensagem inclui o subtipo `error_max_turns`). Isso é o comportamento esperado: é o `max_passos` do 7.3, só que o SDK levanta uma exceção em vez de devolver o texto "Parei depois de N passos". Num programa real, você captura `ResultError` com `try/except` (o módulo 10 ensina) e trata o caso. **Confira no seu Windows** o texto exato da mensagem, que depende da versão do SDK.
+
+7. **Managed Agents (só leitura por enquanto).** Abra `managed_agent.py` e leia `criar_agente`, `criar_ambiente` e `rodar_sessao`. Rode o teste com servidor falso, que mostra as requisições e o cabeçalho beta:
+
+```powershell
+python teste_managed_falso.py
+```
+
+**O que você deve ver:**
+
+```text
+POST /v1/sessions | beta: managed-agents-2026-04-01 | versão: 2026-10-21
+GET /v1/sessions/sesn_01/events/stream | beta: managed-agents-2026-04-01 | versão: 2026-10-21
+POST /v1/sessions/sesn_01/events | beta: managed-agents-2026-04-01 | versão: 2026-10-21
+custo estimado (3 min, 20 mil + 3 mil tokens): US$ 0.0075
+ok
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `client.beta.agents.create(...)`, `client.beta.environments.create(...)`, `client.beta.sessions.create(...)`: as três etapas do conceito (agente, ambiente, sessão), cada uma devolvendo um ID.
+> - `"type": "agent_toolset_20260401"`: o conjunto de ferramentas embutidas do agente hospedado (bash, arquivos, web). O exemplo desliga `web_search` e `web_fetch` para reduzir a superfície.
+> - `events.stream(...)` e `events.send(...)`: você abre o fluxo de eventos, envia uma mensagem `user.message` e lê `agent.message` até chegar `session.status_idle`.
+> - O cabeçalho de versão `2026-10-21` e o `Authorization: Bearer` são enviados pelo SDK `anthropic` 2.22.0; por isso o teste os mostra.
+
+> [!WARNING]
+> Não rode `managed_agent.py` de verdade antes de ler a página de preços e de definir um limite de gastos no Console (capítulo 6.2). Cada sessão cobra tokens **e** tempo em execução. Se rodar, confira o custo real na aba Usage do Console e apague os agentes e ambientes de teste depois.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'claude_agent_sdk'` | Ambiente virtual errado ou pacote não instalado | Ative `~\cursos\agentes` e rode `pip install claude-agent-sdk` |
+| O SDK roda mas o agente "não tem" suas ferramentas | O nome na lista `allowed_tools` não é `mcp__fin__<nome>` | Confira o prefixo `mcp__` + servidor + `__` + ferramenta |
+| O agente pede permissão a cada passo | Ferramenta fora de `allowed_tools` | Acrescente o nome completo à lista |
+| `CLIConnectionError` ou erro de autenticação | Sem `ANTHROPIC_API_KEY` no ambiente, ou terminal aberto antes de criar a variável | Reabra o terminal; confira com `$env:ANTHROPIC_API_KEY.Length` (só o tamanho, nunca imprima a chave) |
+| Custo maior que o do 7.3 | O SDK envia mais contexto de base e usa o prompt do CLI | Normal; compare o `total_cost_usd` e use `max_budget_usd` |
+| `ResultError` com `error_max_turns` | O agente passou de `max_turns` sem terminar | Aumente o teto ou simplifique a tarefa; capture a exceção para responder com elegância |
+| `max_budget_usd` não parou na hora exata | O teto é checado entre passos, não no meio de uma resposta | Use um teto com folga (o gasto pode passar um pouco) |
+| Erro 401 ou "invalid x-api-key" em Managed Agents | Chave de outra organização ou sem acesso ao beta | Confira o Console; o recurso vem ligado por padrão nas contas de API |
+
+### Exercícios
+
+- **Básico.** Rode `python testes_sem_chave.py` e, em seguida, a versão real do `agente_sdk.py` com a pergunta da Selic. Anote turnos, tokens e custo, e compare com o 7.3 em uma tabela de duas linhas.
+- **Intermediário.** Crie uma segunda pergunta que use `calculadora` e `serie_bcb` juntas ("quanto a Selic subiu em pontos percentuais entre 31/01/2024 e 31/01/2025?"). Rode nos dois agentes cinco vezes cada e calcule o custo médio. Qual é mais barato? Por quê?
+- **Desafio.** Adicione ao SDK uma quarta ferramenta, `ler_arquivo` com a trava de pasta do 7.3 mas agora **sem** `tools=[]`: libere só a ferramenta embutida `Read`: troque `tools=[]` por `tools=["Read"]`, acrescente `"Read"` a `allowed_tools`, aponte `cwd` para a pasta `dados` do 7.3 e use `disallowed_tools=["Bash", "Write", "Edit"]` como cinto e suspensório. Mostre que o agente lê o release de exemplo e **não** consegue gravar arquivos. Documente o que o `tools=[]` protegia.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| Agent SDK | O loop do Claude Code como biblioteca Python/TypeScript; roda na sua máquina |
+| Suas ferramentas | `@tool` + `create_sdk_mcp_server`; nome final `mcp__servidor__ferramenta` |
+| Tetos | `max_turns` (passos) e `max_budget_usd` (dólares) |
+| Isolamento | `tools=[]` e `setting_sources=[]` deixam o agente só com o que você deu |
+| Autenticação | Chave de API em scripts; o login do plano é do Claude Code interativo |
+| Managed Agents | Agente hospedado em sandbox da Anthropic, em beta; tokens mais tarifa por hora |
+| Escolha | À mão para aprender, SDK para agentes de arquivos e comandos, hospedado para tarefas longas |
+
+### Para ir além
+
+- [Agent SDK: visão geral](https://code.claude.com/docs/en/agent-sdk/overview), a página oficial com a comparação entre SDK, CLI, Client SDK e Managed Agents.
+- [Agent SDK: o loop do agente](https://code.claude.com/docs/en/agent-sdk/agent-loop), como o Claude planeja, chama ferramentas e decide terminar.
+- [Managed Agents: visão geral](https://platform.claude.com/docs/en/managed-agents/overview), conceitos, beta e cabeçalho.
+- [claude-agent-sdk no PyPI](https://pypi.org/project/claude-agent-sdk/), versão e licença atuais.
+- [Exemplos de agentes (claude-agent-sdk-demos)](https://github.com/anthropics/claude-agent-sdk-demos), aplicações de demonstração da Anthropic.
