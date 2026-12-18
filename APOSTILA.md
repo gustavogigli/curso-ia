@@ -27196,3 +27196,10 @@ Faça o quiz do capítulo 9.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Streamlit: Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud) e [como publicar um app](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy): o passo a passo oficial.
 - [Streamlit: gerenciamento de segredos](https://docs.streamlit.io/develop/concepts/connections/secrets-management): `st.secrets` e `secrets.toml`.
 - [Gradio: compartilhando seu app](https://www.gradio.app/guides/sharing-your-app): hospedagem no Hugging Face, `share=True` e autenticação básica.
+
+
+# Módulo 10. Python
+
+<!-- bloco: D -->
+
+Você já rodou Python do módulo 6 ao 9: um `for` que manda no agente, um `async` que atende o servidor MCP, um NumPy que mede similaridade, um log em JSON Lines. Agora você aprende a linguagem de verdade, sem pressa e sem mágica, com exemplos de economia e finanças em todo capítulo: o juro real de Fisher, o VPL, a inflação acumulada, a Selic e o IPCA do Banco Central. Ao final, você escreve funções, trata erros, lê e grava arquivos, organiza projetos com `venv` e `uv`, faz uma regressão por MQO em matrizes e confere com a fórmula $`(X'X)^{-1}X'y`$, analisa séries reais com pandas, desenha o gráfico da Selic contra a inflação e entende por que o código dos agentes é cheio de `await`. Tempo estimado: 25 a 35 horas, em 15 capítulos de uma a três horas cada. Pré-requisitos: o ambiente do bloco A e os módulos 6 a 9 (você vai reencontrar o código deles, agora entendendo cada linha). Custo em API: praticamente zero (o único exercício pago, opcional, no 10.15, custa cerca de US$ 0,00015).
