@@ -4400,3 +4400,10 @@ Faça o quiz do capítulo 1.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [about_PSReadLine (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/psreadline/about/about_psreadline): onde fica o arquivo de histórico e quais palavras ele tenta não gravar.
 - [about_PSReadLine_Functions (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/psreadline/about/about_psreadline_functions): a lista completa de atalhos de teclado (Ctrl+R, Ctrl+L, Esc e muitos outros).
 
+
+# Módulo 2. Git e GitHub
+
+<!-- bloco: A -->
+
+Neste módulo você aprende a guardar o histórico do seu trabalho com o Git e a publicá-lo no GitHub. Ao final, você vai conseguir: registrar versões de um projeto com commits bem escritos, trabalhar em branches (versões paralelas) e juntá-las, resolver um conflito sem pânico, desfazer erros com segurança, abrir issues e pull requests, entender um workflow do GitHub Actions e colocar o próprio curso no ar em `https://<usuario>.github.io/curso-ia/`, que vira o primeiro projeto do seu portfólio. Tudo é feito no PowerShell, primeiro numa pasta de treino (`$HOME\treino-git`), onde errar não custa nada, e depois no repositório do curso. São 13 capítulos; reserve de 12 a 16 horas no total, em sessões de 1 a 2 horas, com os exercícios incluídos.
+
