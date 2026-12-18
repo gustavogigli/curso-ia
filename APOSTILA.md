@@ -14295,3 +14295,9 @@ Faça o quiz do capítulo 5.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - Banco Central, Relatório Focus de 11/12/2026: https://www.bcb.gov.br/content/focus/focus/R20261211.pdf
 - Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - Anthropic, tutorial interativo de prompt engineering (para treinar a base): https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+# Módulo 6. APIs de modelos
+<!-- bloco: B -->
+
+Até aqui você usou a IA por telas. Neste módulo seus próprios programas passam a conversar com o modelo: você cria a conta no Console, configura créditos e limite de gastos, guarda a chave com segurança e escreve seus primeiros programas em Python para a API do Claude. Ao final, você faz chamadas com histórico, streaming, saída em JSON validada, leitura de PDFs e imagens, cache de prompt e processamento em lote com 50% de desconto, calcula o custo de cada chamada antes de gastar e trata erros e limites com novas tentativas. Também conhece as alternativas (OpenAI, Gemini com camada grátis, OpenRouter e Ollama) e entrega dois projetos de portfólio: um chatbot de terminal e um resumidor de releases de resultados de empresas da B3. Conte com 25 a 35 horas, e menos de US$ 1 de API para os exercícios do módulo.
