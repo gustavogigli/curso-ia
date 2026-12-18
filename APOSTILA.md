@@ -37106,3 +37106,152 @@ Faça o quiz do capítulo 12.13 no site (aba Quiz) ou leia as perguntas em `quiz
 <!-- bloco: E -->
 
 Aqui você sai do uso de modelos prontos e passa a mexer neles e a entender o que acontece por dentro. Você vai escolher entre prompt, RAG e fine-tuning com contas de custo, ajustar um modelo aberto com LoRA no Colab grátis (com a matemática de posto baixo e de quantização em 4 bits), rodar modelos no seu próprio notebook com Ollama e LM Studio, ler imagens, PDFs e áudio, e compreender RLHF, DPO, modelos de raciocínio e a pesquisa de interpretabilidade. Fecha com o método de ler artigos científicos, aplicado a "Attention Is All You Need". Conte de 20 a 30 horas, distribuídas em duas a três semanas; quase tudo roda de graça, e os poucos exercícios que usam API custam centavos com o Haiku 5.5.
+
+
+## 13.1 Prompt, RAG ou fine-tuning: quando usar cada um
+
+### Por que isso importa
+
+Quando um modelo "não faz o que você quer", existem três remédios: melhorar o prompt (módulo 5), dar documentos a ele na hora (RAG, módulo 8) ou mudar os próprios pesos (fine-tuning, ajuste fino). Os três custam muito diferente. Escolher o errado é a forma mais comum de gastar semanas e dinheiro à toa. Neste capítulo você aprende a ordem certa de tentativa e a conta que decide.
+
+### Analogia
+
+> [!TIP]
+> Imagine que você contratou um analista júnior brilhante para a mesa de renda fixa.
+> - **Prompt**: o briefing das 9h da manhã. "Hoje o foco é Copom, responda em tópicos, use o nosso modelo de relatório." Barato, muda todo dia, some quando a conversa acaba.
+> - **RAG**: a biblioteca ao lado da mesa. Ele não decorou as atas do Copom, mas consulta a ata certa antes de responder. Conhecimento novo sem treinar ninguém.
+> - **Fine-tuning**: mandar o analista para um treinamento de meses. Ele volta com outro jeito de escrever e de raciocinar, e passa a fazer sozinho o que antes exigia um briefing de duas páginas. Caro, demorado, e o que ele aprendeu fica difícil de atualizar.
+
+### Conceito
+
+**O que cada técnica muda.**
+
+| Técnica | O que muda | Onde o conhecimento mora | Quando atualiza |
+| --- | --- | --- | --- |
+| Prompt | as instruções e exemplos desta chamada | na janela de contexto | a cada chamada |
+| RAG | os documentos entregues nesta chamada | num banco externo | quando você atualiza o banco |
+| Fine-tuning | os pesos do modelo | dentro do modelo | só retreinando |
+
+**A regra geral: suba a escada só quando o degrau de baixo falhar.**
+
+1. Escreva um conjunto de testes (evals, capítulo 9.1) antes de tudo. Sem medida, você não sabe se melhorou.
+2. Melhore o prompt: instruções claras, exemplos (5.3), formato de saída (5.4), raciocínio (13.8). Resolve a maioria dos casos.
+3. Se faltam **fatos** (dados da sua empresa, atas recentes, regras internas), use RAG. Fatos mudam, e é muito mais fácil trocar um documento do que retreinar.
+4. Se faltam **comportamento, estilo ou formato** que o prompt não segura de forma confiável (tom da casa, JSON exato, uma tarefa estreita em volume enorme), considere fine-tuning.
+
+**Fine-tuning ensina como, não o quê.** Ajustar um modelo com 500 trechos de ata não faz ele "saber" as atas de forma confiável: ele aprende o estilo e pode até inventar com mais confiança. Para fatos, RAG. Para forma, fine-tuning. O erro clássico é querer "ensinar a base da empresa" ao modelo por ajuste fino.
+
+**Tabela de decisão.**
+
+| Sintoma | Causa provável | Remédio |
+| --- | --- | --- |
+| Resposta ignora regras que você escreveu | prompt vago ou longo demais | reescrever o prompt, pôr exemplos (módulo 5) |
+| O modelo não sabe de um fato recente ou privado | conhecimento não está nos pesos | RAG (módulo 8) ou colar o documento |
+| Cada resposta precisa de 20 mil tokens de contexto fixo | custo de entrada repetido | prompt caching (6.9) ou RAG |
+| Formato de saída quebra de vez em quando | restrição fraca | saída estruturada com schema (6.7) |
+| Tom ou formato consistente em milhões de chamadas, e o prompt de 1.500 tokens custa caro | comportamento fixo e repetido | fine-tuning |
+| Quer um modelo pequeno e barato que imite um grande numa tarefa estreita | capacidade vs custo | fine-tuning de modelo aberto com respostas do modelo grande (destilação) |
+| Dados não podem sair da empresa | privacidade | modelo aberto local (13.4), com ou sem fine-tuning |
+| O modelo erra raciocínio em problemas difíceis | falta de "pensar" | modelo de raciocínio e esforço maior (13.8) |
+
+**Custos de cada caminho.**
+
+- **Prompt**: sem custo fixo; paga por token a cada chamada. Prompt caching reduz o custo da parte repetida (a leitura do cache custa 10% do preço de entrada; consulte o capítulo 6.9 para a escrita do cache).
+- **RAG**: custo de montar (embeddings, banco vetorial, avaliação) e custo por chamada menor, porque só os trechos relevantes entram.
+- **Fine-tuning**: custo de preparar dados (o maior, em horas suas), de treinar (GPU alugada ou grátis no Colab para modelos pequenos), de avaliar e de **hospedar**. Um modelo seu precisa rodar em algum lugar, e GPU ociosa custa. Há também custo de manutenção: cada nova versão do modelo-base exige retreinar.
+
+> [!WARNING]
+> Nem todo modelo permite ajuste fino. Para os modelos Claude, a documentação da API da Anthropic que consultei em 18/12/2026 não traz um endpoint de fine-tuning. Se você precisa ajustar pesos, o caminho é um modelo aberto (capítulos 13.2 a 13.4). Confira a documentação do seu provedor antes de planejar.
+
+### Exemplo numérico
+
+Você tem uma base de conhecimento de 60.000 tokens (resumos de 40 atas do Copom) e 10.000 perguntas por mês. Cada pergunta tem 100 tokens e cada resposta, 300 tokens. Modelo: Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada, US$ 0,50 de saída).
+
+**A) Prompt com tudo, sem cache.** Cada chamada: 60.100 tokens de entrada.
+
+$$
+\text{custo} = 10{.}000\times\left(\frac{60{.}100\times 0{,}10}{10^6}+\frac{300\times 0{,}50}{10^6}\right)=10{.}000\times 0{,}00616=61{,}60\ \text{dólares}
+$$
+
+**B) Prompt com tudo, com cache.** Se a parte fixa (60.000 tokens) é lida do cache a 10% do preço, a entrada efetiva é 6.000 + 100 tokens: US$ 7,60 por mês (conta simplificada: ignora a escrita do cache, que custa um pouco mais que a entrada normal e acontece de tempos em tempos).
+
+**C) RAG.** Cinco trechos de 400 tokens mais a pergunta: 2.100 tokens de entrada. Custo: 10.000 × (2.100 × 0,10 + 300 × 0,50) / 10⁶ = **US$ 3,60 por mês**, ou 5,8% da opção A.
+
+**D) Fine-tuning.** Suponha um prompt de 1.500 tokens (instruções e exemplos) que, depois do ajuste, cai para 100. A economia por chamada é 1.400 × 0,10 / 10⁶ = US$ 0,00014. Se preparar e treinar custa US$ 25 (suposição: GPU alugada e tempo), o ponto de equilíbrio é 25 / 0,00014 ≈ **178.571 chamadas**. Com 10.000 chamadas por mês, são 18 meses, e você ainda paga para hospedar o modelo. Nesse volume, o ajuste fino não compensa **pelo preço**; só compensaria por qualidade, latência ou privacidade.
+
+A lição: em Haiku 5.5, o prompt longo já é barato. Fine-tuning vence em volumes de milhões de chamadas, ou quando o ganho é qualidade que nenhum prompt consegue.
+
+### Mão na massa
+
+1. Abra o PowerShell e vá para a pasta de exercícios do curso:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.1
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python custos_prompt_rag_ft.py
+```
+
+**O que você deve ver:**
+
+```text
+A) prompt com tudo, sem cache : US$    61.60 por mes
+B) prompt com tudo, com cache : US$     7.60 por mes
+C) RAG (5 trechos de 400 tok) : US$     3.60 por mes
+C custa 5.8% de A
+
+Economia por chamada com fine-tuning: US$ 0.000140
+Equilibrio: 178,571 chamadas
+```
+
+O script não chama API nenhuma: é só aritmética. Custo: zero.
+
+2. Abra o arquivo no VS Code e troque `chamadas = 10_000` por `chamadas = 5_000_000`. Rode de novo. A opção C passa a custar US$ 1.800 por mês, e o equilíbrio do fine-tuning (178.571 chamadas) é atingido em cerca de um dia e meio. É assim que volume muda a decisão.
+
+> [!NOTE]
+> **Lendo o código**
+> - `10_000`: o sublinhado separa milhares e não muda o valor, só ajuda a ler.
+> - `def custo(tokens_entrada, tokens_saida, n_chamadas)`: uma função (capítulo 10.6) que devolve o custo em dólares; as outras contas reutilizam a mesma função.
+> - `f"{a:8.2f}"`: formata `a` com 2 casas decimais, ocupando 8 caracteres, para as colunas alinharem.
+
+3. Aplique o método ao seu caso: pegue uma tarefa do curso (por exemplo, classificar a postura de um trecho de comunicado do Copom em "restritivo", "neutro" ou "expansionista") e responda por escrito: (a) qual o teste de acerto? (b) o prompt com 3 exemplos já passa de 95%? (c) se não, o erro é de fato ou de formato? Só depois de (c) escolha RAG ou fine-tuning. O capítulo 13.3 faz exatamente essa tarefa com fine-tuning.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| "Vou fazer fine-tuning para o modelo saber a base de dados da empresa" | confundir conhecimento com comportamento | usar RAG; o ajuste fino memoriza mal e fica desatualizado |
+| Fine-tuning feito e a qualidade piorou em outras tarefas | esquecimento catastrófico: o ajuste empurrou os pesos para longe do comportamento geral | misturar dados gerais, usar LoRA com posto baixo (13.2), avaliar fora da tarefa |
+| Ajuste "perfeito" no seu conjunto, ruim na vida real | exemplos de treino e teste são parecidos demais (vazamento) | separar teste por frase ou documento, não por linha embaralhada |
+| Custo do RAG maior que o esperado | trechos grandes demais ou muitos trechos por pergunta | reduzir `k` e o tamanho dos chunks (8.4); medir com evals |
+| Decisão tomada sem números | nenhum conjunto de testes | montar evals primeiro (9.1 e 9.2) |
+
+### Exercícios
+
+1. **Básico.** No script, mude o preço de entrada para o do Sonnet 5.5 (US$ 2 por milhão de entrada, US$ 10 de saída) e reveja A, B e C. Quanto custa o RAG por mês? E quantas chamadas pagam um fine-tuning de US$ 25?
+2. **Intermediário.** Para cada situação, diga prompt, RAG ou fine-tuning e justifique em duas frases: (a) assistente que responde sobre o regulamento interno de um banco, que muda todo mês; (b) gerar sempre um JSON de 12 campos a partir de notas fiscais, em 3 milhões de documentos por mês; (c) resumir uma ata do Copom no tom da sua equipe, 20 vezes por mês.
+3. **Desafio.** Escreva uma função `escolher(volume_mensal, base_muda, formato_rigido, dados_sensiveis)` que devolve uma recomendação em texto, e teste-a com 5 cenários. Depois discuta: que variáveis importantes ficaram de fora? (dica: latência, qualidade medida, custo de hospedagem.)
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Escada de decisão | evals, depois prompt, depois RAG (fatos), depois fine-tuning (forma) |
+| Fine-tuning | ensina comportamento, estilo e formato; é ruim para fatos |
+| RAG | conhecimento atualizável, custo por chamada baixo |
+| Custo do fine-tuning | dados, treino, hospedagem e manutenção, não só a GPU |
+| Equilíbrio | economia por chamada × volume precisa pagar o custo fixo |
+| Claude | sem fine-tuning na API documentada; use modelos abertos para ajustar pesos |
+
+### Para ir além
+
+- [Anthropic: documentação de engenharia de prompts e guias de desenvolvimento](https://platform.claude.com/docs/en/build-with-claude/overview)
+- [Preços da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)
+- [Hugging Face PEFT (fine-tuning eficiente)](https://huggingface.co/docs/peft)
+- [Artigo "Building effective agents", da Anthropic](https://www.anthropic.com/engineering/building-effective-agents)
