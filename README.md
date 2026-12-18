@@ -21,6 +21,7 @@ Depois do módulo 2, o site também fica publicado no GitHub Pages.
 | [provas/](provas/) | Provas por bloco e prova final (gabaritos em `provas/gabaritos/`) |
 | [portfolio/](portfolio/) | Guias dos 10 projetos de portfólio e do perfil do GitHub |
 | [glossario.md](glossario.md) | Glossário com os termos de cada capítulo |
+| [notas/](notas/) | Notas de apoio, como a avaliação das skills da comunidade |
 | `.claude/agents/` | Subagentes do Claude Code: `professor`, `corretor`, `atualizador` |
 | [CLAUDE.md](CLAUDE.md) | Regras do projeto para o Claude Code |
 

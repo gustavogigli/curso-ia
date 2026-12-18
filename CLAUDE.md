@@ -76,7 +76,7 @@ Analogias usam `> [!TIP]`; cuidados e riscos usam `> [!WARNING]`; perigo real (a
 
 "O que você deve ver" vem como um bloco ```text logo depois de `**O que você deve ver:**`.
 
-Blocos de código sempre com a linguagem: ```powershell, ```python, ```text, ```json, ```bash (só quando for Git Bash).
+Blocos de código sempre com a linguagem: ```powershell, ```python, ```text, ```json, ```yaml, ```html, ```markdown, ```bash (só quando for Git Bash).
 
 ### Matemática
 
