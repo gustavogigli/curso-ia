@@ -1,0 +1,763 @@
+{
+  "modulo": 13,
+  "titulo": "Tópicos avançados",
+  "capitulos": {
+    "13.1": [
+      {
+        "pergunta": "Você tem uma base de 60.000 tokens de documentos que mudam todo mês e quer um assistente que responda sobre eles. Qual é o melhor primeiro passo?",
+        "opcoes": [
+          "Fazer fine-tuning do modelo com os documentos",
+          "Treinar um modelo do zero",
+          "Colocar os documentos no prompt ou usar RAG, com um conjunto de testes para medir",
+          "Aumentar o número de épocas do pré-treino"
+        ],
+        "correta": 2,
+        "explicacao": "Fatos que mudam pedem conhecimento entregue na hora (prompt ou RAG), que é fácil de atualizar. Fine-tuning ensina comportamento e estilo, memoriza fatos de forma pouco confiável e exige retreinar a cada mudança."
+      },
+      {
+        "pergunta": "Para que o fine-tuning é mais adequado?",
+        "opcoes": [
+          "Fixar formato, tom ou uma tarefa estreita que o prompt não segura de forma confiável",
+          "Ensinar ao modelo as atas do Copom mais recentes",
+          "Substituir a necessidade de avaliar o modelo",
+          "Garantir que o modelo nunca alucine"
+        ],
+        "correta": 0,
+        "explicacao": "O ajuste fino muda o comportamento (como responder). Para fatos novos, RAG. E nenhuma técnica dispensa evals nem elimina alucinação."
+      },
+      {
+        "pergunta": "No exemplo do capítulo, por que o RAG custou US$ 3,60 por mês e o prompt com tudo sem cache US$ 61,60?",
+        "opcoes": [
+          "Porque o RAG usa um modelo mais barato",
+          "Porque o RAG não gera tokens de saída",
+          "Porque o RAG não cobra a pergunta",
+          "Porque o RAG envia só 2.100 tokens de entrada por chamada, em vez de 60.100"
+        ],
+        "correta": 3,
+        "explicacao": "O modelo é o mesmo (Haiku 5.5) e a saída é a mesma (300 tokens). A diferença está só na entrada: trechos relevantes em vez da base inteira."
+      },
+      {
+        "pergunta": "Um fine-tuning custa US$ 25 e economiza US$ 0,00014 por chamada. Em quantas chamadas ele se paga?",
+        "opcoes": [
+          "Cerca de 1.786",
+          "Cerca de 178.571",
+          "Cerca de 17.857",
+          "Cerca de 3.500"
+        ],
+        "correta": 1,
+        "explicacao": "25 / 0,00014 = 178.571. Com 10 mil chamadas por mês seriam 18 meses, fora o custo de hospedar o modelo. Os outros valores erram a ordem de grandeza da divisão."
+      },
+      {
+        "pergunta": "Qual destas situações justifica considerar um modelo aberto local, com ou sem fine-tuning?",
+        "opcoes": [
+          "Você quer o maior desempenho possível em raciocínio difícil",
+          "Você tem 50 chamadas por mês",
+          "Os dados são confidenciais e não podem sair da empresa",
+          "Você quer evitar escrever testes"
+        ],
+        "correta": 2,
+        "explicacao": "Privacidade é um dos motivos clássicos. Para raciocínio de ponta, os modelos pagos seguem melhores; com 50 chamadas por mês a API custa centavos; e testes são sempre necessários."
+      },
+      {
+        "pergunta": "Qual é a ordem recomendada de tentativa?",
+        "opcoes": [
+          "Fine-tuning, depois RAG, depois prompt",
+          "Evals, depois prompt, depois RAG se faltarem fatos, depois fine-tuning se faltar comportamento",
+          "RAG, depois fine-tuning, sem medir",
+          "Prompt, depois pré-treinar um modelo próprio"
+        ],
+        "correta": 1,
+        "explicacao": "Cada degrau é mais caro e mais difícil de desfazer que o anterior. Suba só quando o de baixo falhar, medindo com evals."
+      }
+    ],
+    "13.2": [
+      {
+        "pergunta": "Na fórmula h = Wx + (α/r)·BAx do LoRA, quais pesos são treinados?",
+        "opcoes": [
+          "Apenas A e B",
+          "Apenas W",
+          "W, A e B",
+          "Apenas o fator α/r"
+        ],
+        "correta": 0,
+        "explicacao": "W fica congelada. A e B são os fatores finos de posto r. O fator α/r é um escalar fixo, não um peso treinável."
+      },
+      {
+        "pergunta": "Para uma matriz 4096 × 4096 e r = 16, quantos parâmetros o LoRA treina?",
+        "opcoes": [
+          "16.777.216",
+          "65.536",
+          "1.048.576",
+          "131.072"
+        ],
+        "correta": 3,
+        "explicacao": "r(d+k) = 16 × (4096 + 4096) = 131.072, ou 0,78% de 16.777.216 (o ajuste completo, que é a primeira opção)."
+      },
+      {
+        "pergunta": "Por que B é inicializada com zeros?",
+        "opcoes": [
+          "Para que o gradiente seja sempre zero",
+          "Para que BA = 0 no início e o modelo comece exatamente igual ao original",
+          "Para economizar memória",
+          "Para o posto ser 1"
+        ],
+        "correta": 1,
+        "explicacao": "Com B = 0 a atualização inicial é nula. O gradiente de B não é zero (depende de A), então o treino anda; a inicialização só garante o ponto de partida correto."
+      },
+      {
+        "pergunta": "O que o merge de um adaptador LoRA faz?",
+        "opcoes": [
+          "Quantiza o modelo para 4 bits",
+          "Aumenta o posto r",
+          "Calcula W + (α/r)BA uma vez, eliminando a latência extra na inferência",
+          "Apaga a matriz W original"
+        ],
+        "correta": 2,
+        "explicacao": "Depois da fusão o modelo tem o tamanho original e roda sem o desvio extra. Não altera o posto nem quantiza."
+      },
+      {
+        "pergunta": "Quanta memória ocupam só os pesos de um modelo de 7 bilhões de parâmetros em 4 bits?",
+        "opcoes": [
+          "Cerca de 14 GB",
+          "Cerca de 28 GB",
+          "Cerca de 3,5 GB",
+          "Cerca de 0,9 GB"
+        ],
+        "correta": 2,
+        "explicacao": "7 × 10⁹ × 4 bits ÷ 8 = 3,5 GB. 14 GB é bf16 e 28 GB é fp32."
+      },
+      {
+        "pergunta": "Qual destas é uma das três ideias do QLoRA?",
+        "opcoes": [
+          "Dupla quantização: quantizar também as constantes de escala dos blocos",
+          "Treinar sem nenhum adaptador",
+          "Usar apenas 1 bit por peso",
+          "Eliminar o otimizador"
+        ],
+        "correta": 0,
+        "explicacao": "O QLoRA usa NF4, dupla quantização e otimizadores paginados, e mantém os adaptadores LoRA em 16 bits sobre a base de 4 bits."
+      },
+      {
+        "pergunta": "Quantizando o bloco (0,12; -0,05; 0,31; -0,28) em 4 bits absmax, qual é a escala s?",
+        "opcoes": [
+          "0,31 / 15 ≈ 0,0207",
+          "0,31 × 7 = 2,17",
+          "0,12 / 7 ≈ 0,0171",
+          "0,31 / 7 ≈ 0,0443"
+        ],
+        "correta": 3,
+        "explicacao": "A escala é o maior valor absoluto dividido por 2^(b-1) - 1 = 7 em 4 bits. Dividir por 15 usaria o intervalo sem sinal, e usar 0,12 estouraria os valores maiores."
+      }
+    ],
+    "13.3": [
+      {
+        "pergunta": "Por que o script usa fp16=True com o modelo carregado em float32 na GPU T4 do Colab?",
+        "opcoes": [
+          "Porque fp16 é sempre mais preciso que bf16",
+          "Porque a T4 não tem bf16, e esse é o caminho seguro de precisão mista",
+          "Porque float32 não cabe na T4",
+          "Porque o LoRA exige fp16"
+        ],
+        "correta": 1,
+        "explicacao": "A T4 não suporta bf16. Um modelo de 0,6B em float32 cabe folgado, e o fp16 misto acelera. fp16 não é mais preciso que bf16."
+      },
+      {
+        "pergunta": "O que acontece com os arquivos criados numa sessão grátis do Colab quando ela termina?",
+        "opcoes": [
+          "Ficam guardados por 30 dias",
+          "São enviados ao seu e-mail",
+          "Somem; é preciso salvar o adaptador no Drive ou baixá-lo",
+          "Ficam no GitHub automaticamente"
+        ],
+        "correta": 2,
+        "explicacao": "A sessão é efêmera. O adaptador LoRA é pequeno e deve ser copiado antes de sair."
+      },
+      {
+        "pergunta": "Por que o conjunto de teste do exercício foi separado por frase, e não embaralhando linhas?",
+        "opcoes": [
+          "Para o teste ficar maior",
+          "Para evitar vazamento: variações da mesma frase no treino e no teste inflam o acerto",
+          "Porque o TRL exige",
+          "Para reduzir o tempo de treino"
+        ],
+        "correta": 1,
+        "explicacao": "Se a mesma frase (com outro prefixo) aparece nos dois conjuntos, o modelo só decora. Frases inéditas no teste medem generalização."
+      },
+      {
+        "pergunta": "No formato prompt-completion, sobre o que o TRL calcula a perda por padrão?",
+        "opcoes": [
+          "Apenas sobre a completion (a resposta do assistente)",
+          "Sobre o prompt inteiro",
+          "Sobre o prompt e a completion igualmente",
+          "Sobre nenhum token"
+        ],
+        "correta": 0,
+        "explicacao": "O objetivo é ensinar a responder, não a repetir o enunciado."
+      },
+      {
+        "pergunta": "O que faz merge_and_unload() depois de PeftModel.from_pretrained?",
+        "opcoes": [
+          "Apaga o modelo base",
+          "Treina o adaptador por mais uma época",
+          "Quantiza o modelo para 4 bits",
+          "Funde o adaptador na matriz W e devolve o modelo comum, sem adaptador"
+        ],
+        "correta": 3,
+        "explicacao": "Calcula W + (α/r)BA. É a etapa que torna o modelo ajustado independente da biblioteca de adaptadores."
+      },
+      {
+        "pergunta": "Por que testar o caminho PEFT + TRL com um modelo minúsculo de pesos aleatórios antes do Colab?",
+        "opcoes": [
+          "Porque o modelo minúsculo aprende melhor",
+          "Para provar que o código roda e salva o adaptador sem gastar tempo de GPU",
+          "Porque o Colab não aceita modelos reais",
+          "Para dispensar a avaliação final"
+        ],
+        "correta": 1,
+        "explicacao": "O teste valida a lógica (dados, LoRA, treino, salvamento). Ele não aprende nada útil, então não substitui a avaliação no modelo real."
+      }
+    ],
+    "13.4": [
+      {
+        "pergunta": "Qual é a conta aproximada da memória dos pesos de um modelo quantizado?",
+        "opcoes": [
+          "Parâmetros × 8 ÷ bits",
+          "Apenas o número de camadas",
+          "Parâmetros × bits por peso ÷ 8",
+          "Parâmetros ÷ bits"
+        ],
+        "correta": 2,
+        "explicacao": "Bits viram bytes dividindo por 8. A quantização Q4_K_M usa cerca de 4,85 bits efetivos por peso."
+      },
+      {
+        "pergunta": "Um modelo de 9 bilhões de parâmetros em Q4_K_M tem a conta ingênua de 5,5 GB, mas o Ollama lista 6,6 a 7,6 GB. Por quê?",
+        "opcoes": [
+          "A conta ingênua está errada por um fator de dois",
+          "O Ollama infla o tamanho de propósito",
+          "O arquivo inclui componentes extras (como o codificador de imagem) e metadados",
+          "Q4_K_M usa 16 bits"
+        ],
+        "correta": 2,
+        "explicacao": "Por isso o número da página do modelo é o que vale para escolher. A conta serve para ordem de grandeza."
+      },
+      {
+        "pergunta": "Por que a velocidade de geração em CPU é limitada pela largura de banda da memória?",
+        "opcoes": [
+          "Cada token gerado precisa ler todos os pesos da memória",
+          "Porque a CPU não sabe multiplicar matrizes",
+          "Porque o contexto é sempre pequeno",
+          "Porque o modelo é recarregado do disco a cada token"
+        ],
+        "correta": 0,
+        "explicacao": "tokens/s ≈ largura de banda ÷ tamanho do modelo. Com 50 GB/s e 6,6 GB, no máximo cerca de 7,6 tokens/s."
+      },
+      {
+        "pergunta": "Qual endereço usa o Ollama para a API local por padrão?",
+        "opcoes": [
+          "http://localhost:1234/v1",
+          "https://api.ollama.com",
+          "http://localhost:8080/chat",
+          "http://localhost:11434"
+        ],
+        "correta": 3,
+        "explicacao": "O Ollama escuta na porta 11434. A porta 1234 é a padrão do servidor do LM Studio."
+      },
+      {
+        "pergunta": "Qual destas é uma boa razão para rodar um modelo local em vez de usar a API do Haiku 5.5?",
+        "opcoes": [
+          "Economizar dinheiro em qualquer volume",
+          "Privacidade dos dados e funcionamento offline",
+          "Obter qualidade superior à dos modelos de ponta",
+          "Ter respostas mais rápidas em qualquer computador"
+        ],
+        "correta": 1,
+        "explicacao": "Gerar 1 milhão de tokens a ~7,6 tokens/s leva cerca de 36 horas; no Haiku 5.5 custa US$ 0,50 e leva minutos. Local vale pela privacidade, pelo offline e pelo aprendizado."
+      },
+      {
+        "pergunta": "Para rodar o mesmo código com a biblioteca openai contra um servidor local do Ollama, o que você troca?",
+        "opcoes": [
+          "A linguagem de programação",
+          "O formato das mensagens para XML",
+          "O base_url (para http://localhost:11434/v1) e o nome do modelo",
+          "Nada: a biblioteca detecta o servidor sozinha"
+        ],
+        "correta": 2,
+        "explicacao": "Ollama e LM Studio expõem endpoints compatíveis com a OpenAI. A chave pode ser qualquer texto, mas o argumento é obrigatório."
+      },
+      {
+        "pergunta": "Com 16 GB de RAM, qual destas escolhas é a mais segura?",
+        "opcoes": [
+          "gemma4:26b, que tem 16 a 19 GB",
+          "qwen3.5:9b ou gemma4:e4b, com folga de cerca de 30% para o sistema",
+          "Qualquer modelo, porque o Windows usa disco como memória sem perda",
+          "O maior modelo disponível, para melhor qualidade"
+        ],
+        "correta": 1,
+        "explicacao": "O arquivo, o KV cache e a folga precisam caber na RAM. O gemma4:26b passa dos 16 GB; usar disco como memória deixa tudo muito lento."
+      }
+    ],
+    "13.5": [
+      {
+        "pergunta": "Quantos tokens custa uma imagem de 1.000 × 1.000 pixels, segundo a fórmula da documentação?",
+        "opcoes": [
+          "1.296",
+          "1.000",
+          "3.571",
+          "36"
+        ],
+        "correta": 0,
+        "explicacao": "⌈1000/28⌉ × ⌈1000/28⌉ = 36 × 36 = 1.296. A fórmula divide a imagem em quadrados de 28 pixels."
+      },
+      {
+        "pergunta": "Como a API trata um PDF enviado como bloco document?",
+        "opcoes": [
+          "Só envia o texto",
+          "Só envia imagens, sem texto",
+          "Resume o PDF antes de enviar",
+          "Converte cada página em imagem e envia também o texto extraído"
+        ],
+        "correta": 3,
+        "explicacao": "As duas formas chegam ao modelo, por isso a cobrança inclui texto (1.500 a 3.000 tokens por página) e imagem (até 1.568)."
+      },
+      {
+        "pergunta": "Um release de 40 páginas custa mais caro por token do que um recorte de 21 páginas. Por quê?",
+        "opcoes": [
+          "Porque o preço sobe a cada página",
+          "O PDF inteiro passa de 100 mil tokens e cai na faixa mais cara do Haiku 5.5",
+          "Porque PDFs longos usam outro modelo",
+          "Porque o recorte é gratuito"
+        ],
+        "correta": 1,
+        "explicacao": "Acima de 100 mil tokens de entrada o Haiku 5.5 cobra US$ 0,50 por milhão em vez de US$ 0,10. Recortar as páginas que importam reduz muito o custo."
+      },
+      {
+        "pergunta": "Qual é a ordem recomendada dos blocos na mensagem?",
+        "opcoes": [
+          "O texto antes do arquivo",
+          "Sempre dois textos antes da imagem",
+          "O arquivo (imagem ou documento) antes do texto da pergunta",
+          "A ordem não tem nenhuma influência segundo a documentação"
+        ],
+        "correta": 2,
+        "explicacao": "A documentação diz que o Claude funciona melhor com as imagens antes do texto."
+      },
+      {
+        "pergunta": "Um PDF tem camada de texto e tabelas simples. Qual ferramenta é a mais barata e exata para extrair os números?",
+        "opcoes": [
+          "Mandar cada página como imagem ao modelo maior",
+          "Fotografar a tela e pedir OCR ao modelo",
+          "Extrair o texto com uma biblioteca como PyMuPDF",
+          "Resumir com o Opus 5.5"
+        ],
+        "correta": 2,
+        "explicacao": "O texto extraído é exato e grátis. Visão é mais cara e pode errar um dígito; use-a para gráficos, escaneados e layouts complexos."
+      },
+      {
+        "pergunta": "Qual defesa barata contra erros de leitura de números por visão?",
+        "opcoes": [
+          "Conferir identidades contábeis, como soma dos segmentos igual ao total",
+          "Pedir ao modelo para ter certeza",
+          "Usar imagens menores",
+          "Confiar na primeira resposta se ela vier em JSON"
+        ],
+        "correta": 0,
+        "explicacao": "Identidades contábeis são verificações independentes. JSON organiza a saída, mas não garante que os dígitos estejam certos."
+      },
+      {
+        "pergunta": "Por que um file_id da Files API nunca deve vir de um usuário final?",
+        "opcoes": [
+          "Porque o file_id expira em 1 minuto",
+          "Porque o file_id é secreto e criptografado",
+          "Porque a Files API só aceita imagens",
+          "Os arquivos pertencem à workspace inteira, então um id alheio daria acesso ao arquivo de outro usuário"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação avisa que qualquer chave da workspace acessa qualquer arquivo. Guarde a associação usuário-arquivo no seu servidor."
+      }
+    ],
+    "13.6": [
+      {
+        "pergunta": "Qual destas combinações descreve o pipeline de um agente de voz com o Claude?",
+        "opcoes": [
+          "O Claude recebe o áudio direto pela Messages API",
+          "Transcrição (STT), Claude por texto, síntese de voz (TTS)",
+          "Só TTS",
+          "Só STT"
+        ],
+        "correta": 1,
+        "explicacao": "A Messages API aceita texto, imagem e PDF. Para voz com Claude você monta o pipeline, o que também dá controle sobre o texto no meio."
+      },
+      {
+        "pergunta": "Qual a vantagem de rodar o Whisper localmente com faster-whisper?",
+        "opcoes": [
+          "Sempre é mais preciso que qualquer API",
+          "Não precisa de nenhum download",
+          "Custo zero por minuto e os áudios não saem do computador",
+          "Funciona sem nenhum processamento"
+        ],
+        "correta": 2,
+        "explicacao": "Local é grátis e privado, mas usa seu hardware e baixa os pesos na primeira vez. A precisão depende do tamanho do modelo."
+      },
+      {
+        "pergunta": "Transcrever 8 horas de áudio com o Scribe v3 (US$ 0,20 por hora) custa quanto?",
+        "opcoes": [
+          "US$ 16,00",
+          "US$ 1,60",
+          "US$ 0,16",
+          "US$ 160,00"
+        ],
+        "correta": 1,
+        "explicacao": "8 × 0,20 = US$ 1,60. As demais opções erram a ordem de grandeza."
+      },
+      {
+        "pergunta": "Por que modelos de áudio mudam de nome e saem de linha com frequência, e o que isso exige de você?",
+        "opcoes": [
+          "Os provedores trocam modelos rapidamente; confira a página de preços e o status antes de usar",
+          "Isso não acontece com áudio",
+          "Basta fixar o nome do modelo uma vez",
+          "Só ocorre com modelos gratuitos"
+        ],
+        "correta": 0,
+        "explicacao": "Na pesquisa do capítulo, o whisper-1 e o gpt-4o-mini-transcribe já estavam marcados como descontinuados."
+      },
+      {
+        "pergunta": "Qual destas é uma boa prática ao usar vozes sintéticas?",
+        "opcoes": [
+          "Clonar a voz de um diretor para dar autenticidade",
+          "Esconder que é IA",
+          "Gravar ligações sem avisar",
+          "Avisar que a voz é de IA e nunca clonar a voz de alguém sem autorização"
+        ],
+        "correta": 3,
+        "explicacao": "Clonar sem autorização é fraude e crime em muitos lugares, e gravar voz é dado pessoal na LGPD."
+      },
+      {
+        "pergunta": "Por que a latência é o requisito crítico de um agente de voz?",
+        "opcoes": [
+          "Porque o áudio ocupa muita memória",
+          "Pausas maiores que cerca de 1 segundo soam artificiais, e o pipeline soma o tempo de cada etapa",
+          "Porque o texto não pode ser longo",
+          "Porque o TTS é sempre instantâneo"
+        ],
+        "correta": 1,
+        "explicacao": "Por isso se usa streaming em todas as etapas, detecção de fim de fala e interrupção do agente."
+      }
+    ],
+    "13.7": [
+      {
+        "pergunta": "O que o modelo de recompensa do RLHF aprende?",
+        "opcoes": [
+          "A gerar novas respostas",
+          "A tokenizar o texto",
+          "Dar notas às respostas de modo a concordar com as preferências humanas em comparações",
+          "A comprimir os pesos"
+        ],
+        "correta": 2,
+        "explicacao": "Ele é treinado com pares (vencedora, perdedora) por Bradley-Terry: P = σ(r_w − r_l). Gerar respostas é o papel da política."
+      },
+      {
+        "pergunta": "Para que serve a penalidade KL (β) no RLHF?",
+        "opcoes": [
+          "Acelerar o treino",
+          "Aumentar o tamanho do contexto",
+          "Manter o modelo perto do de referência e limitar o reward hacking",
+          "Substituir o modelo de recompensa"
+        ],
+        "correta": 2,
+        "explicacao": "Sem o freio, o modelo explora falhas da nota (respostas longas, bajuladoras). β grande muda pouco o modelo."
+      },
+      {
+        "pergunta": "O que o DPO elimina em relação ao RLHF com PPO?",
+        "opcoes": [
+          "O modelo de recompensa explícito e o laço de amostragem com RL",
+          "O modelo de referência",
+          "Os dados de preferência",
+          "O pré-treino"
+        ],
+        "correta": 0,
+        "explicacao": "O DPO usa uma perda supervisionada sobre pares de preferência fixos. Ainda precisa de pares e da referência."
+      },
+      {
+        "pergunta": "Com β = 0,1, log π_θ/π_ref = +1,0 para a resposta boa e −1,0 para a ruim, qual é a margem?",
+        "opcoes": [
+          "2,0",
+          "0,0",
+          "−0,2",
+          "0,2"
+        ],
+        "correta": 3,
+        "explicacao": "margem = β × (1,0 − (−1,0)) = 0,1 × 2 = 0,2. A perda é −ln σ(0,2) ≈ 0,598."
+      },
+      {
+        "pergunta": "Se o modelo é igual à referência, qual é a perda do DPO?",
+        "opcoes": [
+          "0",
+          "ln 2 ≈ 0,693",
+          "1",
+          "Infinita"
+        ],
+        "correta": 1,
+        "explicacao": "A margem é zero, σ(0) = 0,5 e −ln 0,5 = ln 2. Se a perda inicial for outra, algo está errado no cálculo."
+      },
+      {
+        "pergunta": "Qual é a fase de aprendizado por reforço do Constitutional AI?",
+        "opcoes": [
+          "Humanos rotulam todo conteúdo nocivo",
+          "O modelo é treinado sem nenhum princípio",
+          "Um modelo julga pares de respostas segundo princípios escritos, e esses julgamentos de IA treinam o modelo de recompensa (RLAIF)",
+          "Os princípios são removidos"
+        ],
+        "correta": 2,
+        "explicacao": "A página da Anthropic descreve duas fases: críticas e revisões supervisionadas, e depois RL com feedback de IA. A entrada humana são os princípios."
+      },
+      {
+        "pergunta": "Qual risco do alinhamento por preferências o capítulo destaca?",
+        "opcoes": [
+          "O modelo fica incapaz de gerar texto",
+          "A bajulação: pessoas preferem respostas que concordam com elas, e o modelo aprende isso",
+          "As preferências sempre refletem a verdade",
+          "O modelo ignora o prompt"
+        ],
+        "correta": 1,
+        "explicacao": "Preferência não é verdade. O avaliador pode errar, e o modelo otimiza o que ele aprova."
+      }
+    ],
+    "13.8": [
+      {
+        "pergunta": "O que é computação na hora da resposta (test-time compute)?",
+        "opcoes": [
+          "Gastar mais processamento a cada pergunta, por exemplo gerando raciocínio ou várias amostras",
+          "Treinar o modelo por mais épocas",
+          "Aumentar o número de parâmetros",
+          "Comprimir o prompt"
+        ],
+        "correta": 0,
+        "explicacao": "O treino gasta computação uma vez. O test-time compute é gasto em cada resposta, e pode fazer um modelo menor superar um maior em problemas difíceis."
+      },
+      {
+        "pergunta": "Nos modelos Claude 5.5, como se controla a quantidade de raciocínio?",
+        "opcoes": [
+          "Com temperature",
+          "Com budget_tokens",
+          "Com o número de camadas",
+          "Com output_config effort (low a max); não existe mais budget_tokens"
+        ],
+        "correta": 3,
+        "explicacao": "O raciocínio é adaptativo e o esforço é a intenção. budget_tokens deu lugar ao effort, e max_tokens é um teto total."
+      },
+      {
+        "pergunta": "Como os tokens de raciocínio são cobrados?",
+        "opcoes": [
+          "Como tokens de entrada",
+          "Como tokens de saída",
+          "Não são cobrados",
+          "Pela metade do preço da saída"
+        ],
+        "correta": 1,
+        "explicacao": "Por isso o raciocínio aumenta a conta de saída. O campo usage.output_tokens_details.thinking_tokens mostra quantos foram."
+      },
+      {
+        "pergunta": "Na simulação de votação, com p = 0,6 e N = 15, a acurácia da maioria chegou a cerca de 0,986. Qual condição faz a votação funcionar?",
+        "opcoes": [
+          "O modelo sempre acertar",
+          "N ser par",
+          "Os erros serem independentes e espalhados entre respostas diferentes",
+          "As respostas serem todas iguais"
+        ],
+        "correta": 2,
+        "explicacao": "Se o modelo erra sempre do mesmo jeito, a maioria repete o erro. E o custo cresce N vezes."
+      },
+      {
+        "pergunta": "Em qual tarefa o raciocínio estendido tende a valer menos a pena?",
+        "opcoes": [
+          "Preço de um título com cupons",
+          "Depuração de código com várias etapas",
+          "Extração simples de campos de um texto",
+          "Planejamento com restrições"
+        ],
+        "correta": 2,
+        "explicacao": "Tarefas simples não se beneficiam do rascunho e só acrescentam custo e latência."
+      },
+      {
+        "pergunta": "Por que a cadeia de raciocínio escrita não é prova de transparência?",
+        "opcoes": [
+          "O modelo pode produzir um argumento plausível que não corresponde ao que realmente fez por dentro",
+          "Porque ela é sempre vazia",
+          "Porque nunca é cobrada",
+          "Porque só existe em modelos pequenos"
+        ],
+        "correta": 0,
+        "explicacao": "Na pesquisa da Anthropic, um caso mostrou um argumento plausível para concordar com uma dica errada. Verifique o resultado, não o discurso."
+      },
+      {
+        "pergunta": "Como o DeepSeek-R1 incentivou o raciocínio, segundo o artigo?",
+        "opcoes": [
+          "Só com exemplos escritos por humanos",
+          "Aumentando o vocabulário",
+          "Removendo a atenção",
+          "Aprendizado por reforço com recompensas verificáveis, sem exemplos de raciocínio escritos por humanos"
+        ],
+        "correta": 3,
+        "explicacao": "O resumo do artigo diz que o raciocínio pode ser incentivado por RL puro em tarefas com resposta checável, e que depois é possível destilar para modelos menores."
+      }
+    ],
+    "13.9": [
+      {
+        "pergunta": "Por que olhar neurônio por neurônio não revela conceitos?",
+        "opcoes": [
+          "Os neurônios são sempre aleatórios",
+          "Cada conceito se espalha por muitos neurônios e cada neurônio participa de muitos conceitos",
+          "Os modelos não têm neurônios",
+          "Há um neurônio por conceito, mas escondido"
+        ],
+        "correta": 1,
+        "explicacao": "É a polissemia dos neurônios, consequência da superposição."
+      },
+      {
+        "pergunta": "O que é superposição?",
+        "opcoes": [
+          "Sobrepor duas camadas",
+          "Aumentar o número de camadas",
+          "Guardar mais conceitos do que dimensões, em direções quase perpendiculares",
+          "Quantizar pesos"
+        ],
+        "correta": 2,
+        "explicacao": "Como os conceitos são esparsos, o modelo aceita pequena interferência e comprime mais conceitos do que dimensões."
+      },
+      {
+        "pergunta": "Qual é o papel da penalidade ℓ1 no autoencoder esparso?",
+        "opcoes": [
+          "Aumentar o erro de reconstrução de propósito",
+          "Deixar poucas features ativas por exemplo, o que as torna mais parecidas com conceitos",
+          "Substituir o decodificador",
+          "Tornar todas as features ativas"
+        ],
+        "correta": 1,
+        "explicacao": "Com λ = 0 o SAE reconstrói bem mas usa muitas unidades ao mesmo tempo. A penalidade (ideia do Lasso) troca um pouco de fidelidade por esparsidade."
+      },
+      {
+        "pergunta": "Por que os pesquisadores ativam features artificialmente?",
+        "opcoes": [
+          "Para testar causalidade: se amplificar a feature muda o comportamento, ela participa da decisão",
+          "Para treinar o modelo de novo",
+          "Para economizar memória",
+          "Para traduzir o modelo"
+        ],
+        "correta": 0,
+        "explicacao": "É a diferença entre correlação e causa. Exemplo da Anthropic: o Golden Gate Claude, e a feature de e-mails de golpe."
+      },
+      {
+        "pergunta": "O que a pesquisa de 2025 mostrou sobre como o Claude escreve rimas?",
+        "opcoes": [
+          "Ele escolhe a rima só no último token",
+          "Ele copia rimas da internet palavra por palavra",
+          "Ele não considera a rima",
+          "Ele planeja a palavra final da rima antes de escrever a linha"
+        ],
+        "correta": 3,
+        "explicacao": "O planejamento antecipado foi uma surpresa: os pesquisadores esperavam não encontrá-lo."
+      },
+      {
+        "pergunta": "Qual limitação os próprios autores admitem?",
+        "opcoes": [
+          "O método explica 100% do modelo",
+          "O método captura só uma fração da computação e entender um prompt curto ainda leva horas de trabalho humano",
+          "O método só funciona em modelos de 1 milhão de parâmetros",
+          "Ninguém conseguiu ativar nenhuma feature"
+        ],
+        "correta": 1,
+        "explicacao": "Eles dizem que mesmo em prompts curtos só parte da computação é capturada, e que escalar exigirá melhorar o método, possivelmente com ajuda de IA."
+      },
+      {
+        "pergunta": "Por que um economista deve desconfiar da explicação que o modelo dá sobre o próprio raciocínio?",
+        "opcoes": [
+          "Porque modelos nunca explicam nada",
+          "Porque a explicação é sempre verdadeira",
+          "Porque a explicação pode ser plausível sem refletir os mecanismos internos reais",
+          "Porque explicações custam caro"
+        ],
+        "correta": 2,
+        "explicacao": "A interpretabilidade busca observar o mecanismo em vez de confiar no relato do modelo; num caso, o modelo concordou com uma dica errada com argumento plausível."
+      }
+    ],
+    "13.10": [
+      {
+        "pergunta": "Qual é o objetivo da primeira passada na leitura de um paper?",
+        "opcoes": [
+          "Reimplementar o método",
+          "Conferir todas as provas",
+          "Saber o tema, o problema e a afirmação principal em poucos minutos, lendo resumo, introdução, títulos, figuras e conclusão",
+          "Ler as referências"
+        ],
+        "correta": 2,
+        "explicacao": "A primeira passada é uma triagem de 5 a 10 minutos. A reconstrução (reimplementar e conferir) é a terceira."
+      },
+      {
+        "pergunta": "Qual é a vantagem da auto-atenção sobre a recorrência, segundo a Tabela 1 do artigo?",
+        "opcoes": [
+          "O(1) operações sequenciais e caminho máximo O(1) entre quaisquer posições",
+          "Custo menor sempre, para qualquer n",
+          "Não usa multiplicação de matrizes",
+          "Memória constante"
+        ],
+        "correta": 0,
+        "explicacao": "O custo é O(n²·d), que perde para a recorrência quando n > d. O ganho está no paralelismo e em ligar qualquer par de posições em um passo."
+      },
+      {
+        "pergunta": "O modelo base do artigo tem N = 6, d_modelo = 512, h = 8. Qual é d_k?",
+        "opcoes": [
+          "8",
+          "512",
+          "4096",
+          "64"
+        ],
+        "correta": 3,
+        "explicacao": "d_k = d_modelo / h = 512 / 8 = 64."
+      },
+      {
+        "pergunta": "A conta do capítulo dá 63,1 milhões de parâmetros e o artigo diz 65 milhões. Como interpretar?",
+        "opcoes": [
+          "A conta está obviamente errada e o artigo está certo",
+          "Os números batem de perto; a diferença vem de detalhes de implementação não descritos",
+          "O artigo mentiu",
+          "Os parâmetros não podem ser contados"
+        ],
+        "correta": 1,
+        "explicacao": "Reproduzir contas mostra que os números quase fecham. Desvios pequenos são comuns e valem uma anotação, não uma acusação."
+      },
+      {
+        "pergunta": "Qual é um sinal de alerta ao ler um paper?",
+        "opcoes": [
+          "Ter código disponível",
+          "Reportar limitações",
+          "Resultado em um único benchmark, sem ablações nem barras de erro",
+          "Comparar com vários baselines fortes"
+        ],
+        "correta": 2,
+        "explicacao": "As outras opções são boas práticas. Um só benchmark e a ausência de ablações enfraquecem a evidência, como na econometria."
+      },
+      {
+        "pergunta": "Para que serve a codificação posicional senoidal no artigo?",
+        "opcoes": [
+          "Normalizar as camadas",
+          "Dar à atenção informação de ordem, já que ela trata a sequência como conjunto",
+          "Substituir o softmax",
+          "Comprimir o vocabulário"
+        ],
+        "correta": 1,
+        "explicacao": "O programa do capítulo mostra que o produto interno entre posições à mesma distância é igual, então o padrão depende da distância relativa."
+      },
+      {
+        "pergunta": "Qual é o uso correto de um assistente de IA ao ler um paper?",
+        "opcoes": [
+          "Gerar um mapa das afirmações e depois conferir cada número importante no PDF",
+          "Aceitar o resumo como definitivo",
+          "Citar o resumo gerado como se fosse o paper",
+          "Nunca ler o original"
+        ],
+        "correta": 0,
+        "explicacao": "O modelo pode errar números ou inventar seções. Ele serve de mapa, não substitui a leitura."
+      }
+    ]
+  }
+}
