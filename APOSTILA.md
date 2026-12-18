@@ -15270,3 +15270,224 @@ Faça o quiz do capítulo 6.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Pensamento (thinking) estendido e adaptativo](https://platform.claude.com/docs/en/build-with-claude/thinking)
 - [Ambientes virtuais no VS Code](https://code.visualstudio.com/docs/python/environments)
 - [Modelos disponíveis](https://platform.claude.com/docs/en/about-claude/models/overview)
+
+
+## 6.5 Conversas com vários turnos e prompt de sistema
+
+### Por que isso importa
+
+O modelo não lembra de nada entre uma chamada e outra. A "conversa" que você vê no site do Claude é uma ilusão montada por quem programou: a cada pergunta, o programa reenvia o histórico inteiro. Entender isso explica por que conversas longas ficam caras, por que o modelo "esquece" quando você corta o histórico e como dar a ele uma personalidade fixa com o **prompt de sistema**. É a base do seu projeto de portfólio 2, o chatbot de terminal.
+
+### Analogia
+
+> [!TIP]
+> Imagine um consultor com amnésia total que só lê o que está na mesa. A cada pergunta, você entrega uma **pasta** com a transcrição de tudo o que já foi dito e um **cartão de instruções** no topo ("responda sempre como tutor de macroeconomia, em 5 frases"). Ele lê tudo, responde e esquece. A pasta é o histórico (`messages`); o cartão é o prompt de sistema (`system`). Quanto mais gorda a pasta, mais tempo ele leva lendo e mais você paga pela leitura.
+
+### Conceito
+
+**Papéis.** A lista `messages` alterna entre dois papéis (`role`):
+
+| Papel | Quem fala | Observação |
+| --- | --- | --- |
+| `user` | Você (ou seu programa) | A primeira mensagem tem de ser `user` |
+| `assistant` | O modelo | Você pode até escrever turnos do `assistant` à mão (útil para exemplos, capítulo 5.3) |
+
+**O prompt de sistema** é um argumento à parte, `system="..."`, e não uma mensagem da lista. Ele define o papel, o tom, as regras e o formato. É o lugar certo para instruções que valem para a conversa toda (capítulo 5.2). Para instruções que mudam no meio do caminho, os modelos 5.5 também aceitam mensagens com `role: "system"` no meio da lista, mas nunca como a primeira.
+
+**O ciclo da conversa.**
+
+1. Acrescente a mensagem do usuário à lista.
+2. Envie a lista **inteira** com `client.messages.create(...)`.
+3. Acrescente a resposta do modelo à lista, como `assistant`.
+4. Volte ao passo 1.
+
+Um detalhe: devolva a resposta do modelo **sem mexer** (`resposta.content`, a lista de blocos inteira, incluindo o bloco `thinking` quando existir). Para texto simples tanto faz, mas no módulo 7 (ferramentas) isso passa a ser obrigatório, e criar o hábito agora evita um erro difícil depois.
+
+**O custo cresce com o tamanho da conversa.** Cada turno reenvia tudo o que veio antes, e tudo isso é cobrado de novo como entrada. Se $`u`$ é o tamanho médio de cada pergunta, $`r`$ é o tamanho médio da resposta que volta ao histórico, $`s`$ é o tamanho do prompt de sistema e $`n`$ é o número do turno, a entrada do turno $`n`$ é:
+
+$$
+E_n = s + n \cdot u + (n - 1) \cdot r
+$$
+
+Somando do turno 1 ao turno $`N`$ (use $`\sum_{n=1}^{N} n = N(N+1)/2`$):
+
+$$
+E_{total} = N \cdot s + u \cdot \frac{N(N+1)}{2} + r \cdot \frac{N(N-1)}{2}
+$$
+
+O termo dominante cresce com $`N^2`$: dobrar o tamanho da conversa **quadruplica** o custo de entrada. Isso não assusta no Haiku (a entrada custa só US$ 0,10 por milhão), mas explica por que existem o cache (6.9) e as técnicas de resumo de histórico (7.7).
+
+**Limites.** A janela de contexto do Haiku 5.5 é de 1 milhão de tokens (capítulo 3.3), então o limite não é físico. O que pesa é o preço: quando uma única chamada passa de 100 mil tokens de prompt, o Haiku 5.5 cobra **cinco vezes mais** sobre tudo (entrada US$ 0,50 e saída US$ 2,50 por milhão).
+
+**Estratégias para conversas longas** (você implementa algumas no módulo 7): cortar as mensagens mais antigas, pedir ao modelo um resumo e recomeçar com o resumo, e usar cache de prompt.
+
+### Exemplo numérico
+
+Uma conversa de $`N = 10`$ turnos com um tutor de macroeconomia. Medidas: prompt de sistema $`s = 120`$ tokens, cada pergunta $`u = 60`$ tokens, cada resposta devolvida ao histórico $`r = 180`$ tokens.
+
+$$
+E_{total} = 10 \times 120 + 60 \times \frac{10 \times 11}{2} + 180 \times \frac{10 \times 9}{2}
+$$
+
+$$
+E_{total} = 1.200 + 60 \times 55 + 180 \times 45 = 1.200 + 3.300 + 8.100 = 12.600 \text{ tokens}
+$$
+
+Sem memória (cada pergunta isolada), seriam só $`10 \times (120 + 60) = 1.800`$ tokens. A memória multiplicou a entrada por 7. Saída: suponha 300 tokens por turno, contando o raciocínio, ou 3.000 no total.
+
+$$
+C = \frac{12.600 \times 0{,}10 + 3.000 \times 0{,}50}{1.000.000} = \frac{1.260 + 1.500}{1.000.000} = 0{,}00276
+$$
+
+US$ 0,00276 pela conversa toda. Barato. Mas com $`N = 100`$ turnos: $`E_{total} = 12.000 + 60 \times 5.050 + 180 \times 4.950 = 1.206.000`$ tokens de entrada, ou US$ 0,12 só de entrada (e o último turno já teria quase 24.000 tokens de entrada numa única chamada). Dez vezes mais turnos, 96 vezes mais entrada. Esse é o efeito quadrático.
+
+### Mão na massa
+
+Custo estimado do exercício: uma conversa de 10 turnos como a do exemplo custa cerca de US$ 0,003. Você pode conversar dezenas de turnos por menos de um centavo de dólar.
+
+1. No VS Code, na pasta `~\cursos\api-claude` (ambiente ativado, passo 4 do 6.4), crie `chat_terminal.py` com o código abaixo (também está em `exercicios/m06/6.5/chat_terminal.py`):
+
+```python
+import anthropic
+
+PRECO_ENTRADA = 0.10  # US$ por milhão de tokens (Haiku 5.5, prompts até 100 mil)
+PRECO_SAIDA = 0.50
+
+SISTEMA = (
+    "Você é um tutor de macroeconomia para um estudante de Economia do 3º semestre. "
+    "Responda em português do Brasil, em no máximo 5 frases, com um exemplo numérico "
+    "quando fizer sentido. Se não souber um dado, diga que não sabe."
+)
+
+client = anthropic.Anthropic()
+historico = []  # lista de mensagens: a API não guarda nada entre chamadas
+custo_total = 0.0
+
+print("Chat com o Haiku 5.5. Digite /limpar para esquecer a conversa e sair para encerrar.")
+
+while True:
+    pergunta = input("\nVocê: ").strip()
+    if pergunta.lower() == "sair":
+        break
+    if pergunta == "/limpar":
+        historico = []
+        print("Conversa apagada.")
+        continue
+    if pergunta == "":
+        continue
+
+    historico.append({"role": "user", "content": pergunta})
+
+    resposta = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=2048,
+        system=SISTEMA,
+        messages=historico,
+    )
+
+    texto = ""
+    for bloco in resposta.content:
+        if bloco.type == "text":
+            texto += bloco.text
+
+    print("\nClaude:", texto)
+
+    # Guarda a resposta inteira (todos os blocos), como a documentação recomenda.
+    historico.append({"role": "assistant", "content": resposta.content})
+
+    uso = resposta.usage
+    custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+    custo_total += custo
+    print(f"[mensagens no histórico: {len(historico)} | entrada {uso.input_tokens} tokens | "
+          f"saída {uso.output_tokens} tokens | turno US$ {custo:.6f} | acumulado US$ {custo_total:.6f}]")
+
+print(f"\nTotal da conversa: US$ {custo_total:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `SISTEMA = ( "..." "..." )`: um texto longo quebrado em várias linhas. Textos entre aspas consecutivos dentro de parênteses são colados em um só.
+> - `historico = []`: uma lista vazia, que vai guardar a conversa. É a "pasta" da analogia.
+> - `custo_total = 0.0`: um acumulador, para somar o custo de todos os turnos.
+> - `while True:`: repete para sempre o bloco indentado, até alguém mandar parar com `break`.
+> - `input("\nVocê: ")`: mostra o texto e espera você digitar e apertar Enter. `\n` é uma quebra de linha. `.strip()` tira espaços das pontas.
+> - `if pergunta.lower() == "sair": break`: se você digitou "sair" (em qualquer caixa), sai do laço.
+> - `continue`: pula o resto e volta ao começo do laço.
+> - `historico.append({...})`: acrescenta um item no fim da lista.
+> - `system=SISTEMA`: passa o prompt de sistema como argumento separado.
+> - `messages=historico`: envia a lista inteira, a cada turno.
+> - `texto += bloco.text`: junta o texto de cada bloco de texto; `+=` soma ao que já existe.
+> - `"content": resposta.content`: devolve ao histórico os blocos exatamente como vieram.
+> - `len(historico)`: o número de itens da lista.
+> - O módulo 10 explica laços, listas e `input` a fundo.
+
+2. Rode e converse:
+
+```powershell
+python chat_terminal.py
+```
+
+**O que você deve ver** (suas respostas serão diferentes):
+
+```text
+Chat com o Haiku 5.5. Digite /limpar para esquecer a conversa e sair para encerrar.
+
+Você: O que é o Copom?
+
+Claude: O Copom (Comitê de Política Monetária) é o grupo do Banco Central que
+define a meta da taxa Selic a cada reunião, 8 vezes por ano. Se a inflação está
+acima da meta, ele tende a subir a Selic, o que encarece o crédito e esfria a
+demanda. Exemplo: com a Selic em 14% a.a., um financiamento de R$ 10.000 a juros
+de 20% ao ano rende R$ 2.000 de juros no ano.
+[mensagens no histórico: 2 | entrada 78 tokens | saída 266 tokens | turno US$ 0.000141 | acumulado US$ 0.000141]
+```
+
+3. Teste a memória. Pergunte "E quantas vezes por ano ele se reúne?" (a palavra "ele" só faz sentido com o histórico). Observe como `entrada` cresce de um turno para o outro, enquanto a sua pergunta é curta.
+
+4. Teste o esquecimento: digite `/limpar` e repita "E quantas vezes por ano ele se reúne?". Sem o histórico, o modelo não sabe quem é "ele" e vai pedir contexto.
+
+5. Mude o prompt de sistema para "Você é um economista cético que sempre questiona premissas" e repita a pergunta sobre o Copom. Veja como o mesmo modelo muda de tom com 1 linha.
+
+> [!NOTE]
+> Este script é a semente do **projeto 2** (chatbot de terminal). Guarde-o: no guia `portfolio/02-chatbot-terminal.md` você o transforma num projeto publicável.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `BadRequestError: 400 ... messages: first message must use the "user" role` | O histórico começa com `assistant` | A primeira mensagem tem de ser do usuário |
+| `400 ... roles must alternate` ou erro de papéis | Duas mensagens `user` seguidas (resposta anterior não foi acrescentada) | Sempre acrescente a resposta do modelo antes da próxima pergunta |
+| O modelo "esquece" o que você disse | Você enviou só a última pergunta | Envie a lista `historico` inteira |
+| A entrada cresce e o custo sobe a cada turno | Efeito normal: o histórico é reenviado | Use `/limpar`, resuma o histórico ou use cache (6.9) |
+| `UnicodeDecodeError` ou acento quebrado no `input` | Terminal sem UTF-8 (raro no Windows Terminal) | Use o Windows Terminal; teste `python -X utf8 chat_terminal.py` |
+| `Ctrl+C` mostra um erro longo (`KeyboardInterrupt`) | Você interrompeu o programa | É normal; digite `sair` da próxima vez |
+
+### Exercícios
+
+1. **Básico.** Mude o prompt de sistema para um analista de renda fixa que responde só com tópicos. Pergunte "O que acontece com o preço de um título prefixado quando a Selic sobe?" e anote o formato da resposta.
+2. **Intermediário.** Use a fórmula $`E_{total}`$ do capítulo para prever a entrada total de uma conversa de 20 turnos com $`s = 120`$, $`u = 60`$ e $`r = 180`$. Rode uma conversa de 20 turnos no chat e compare com a soma das entradas impressas. Quanto deu de diferença, em %?
+3. **Desafio.** Limite a memória: antes de cada chamada, mande ao modelo só as **últimas 5 mensagens** do histórico (`messages=historico[-5:]`). Por que 5 e não 6? Quando você chama a API, o histórico termina numa mensagem do usuário (uma quantidade ímpar de mensagens); pegando um número ímpar, o primeiro item continua sendo do usuário, como a API exige. Verifique que o custo por turno deixa de crescer. Que informação o modelo perde com isso? Proponha (sem programar) uma forma melhor de não perder o essencial.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| API sem estado | O servidor não guarda a conversa |
+| `messages` | Lista alternada de `user` e `assistant`; você reenvia tudo |
+| `system` | Argumento separado com papel, tom e regras |
+| Devolver a resposta | Acrescente `resposta.content` ao histórico sem mexer |
+| Custo | Entrada cresce com $`N^2`$; a fórmula é $`E_{total}`$ |
+| Limite de preço | Prompt acima de 100 mil tokens no Haiku 5.5 custa 5x |
+| Estratégias | Cortar, resumir, usar cache |
+
+### Para ir além
+
+- [Trabalhando com mensagens: vários turnos e prompt de sistema (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
+- [Referência da Messages API](https://platform.claude.com/docs/en/api/messages)
+- [Preços e o limite de 100 mil tokens do Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing)
