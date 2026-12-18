@@ -35165,3 +35165,199 @@ Faça o quiz do capítulo 12.4 no site (aba Quiz) ou leia as perguntas em `quizz
 - [micrograd, de Andrej Karpathy (código aberto, licença MIT)](https://github.com/karpathy/micrograd)
 - [Neural Networks: Zero to Hero, de Andrej Karpathy (vídeos gratuitos; o primeiro constrói o micrograd)](https://karpathy.ai/zero-to-hero.html)
 - [Dive into Deep Learning: backpropagation (gratuito)](https://d2l.ai/chapter_multilayer-perceptrons/backprop.html)
+
+
+## 12.5 PyTorch: tensores e autograd
+
+### Por que isso importa
+
+O mini-autograd do capítulo anterior funciona, mas trata um número por vez. Para treinar redes de verdade você precisa de uma biblioteca que faça as mesmas contas em blocos de milhões de números, em CPU ou GPU. O PyTorch é essa biblioteca: é o que está por baixo da maior parte da pesquisa em IA e de modelos como o Llama. Quem entende `Valor` entende o PyTorch: a ideia é idêntica.
+
+### Analogia
+
+> [!TIP]
+> Um tensor é como uma planilha de Excel que **grava um vídeo** de tudo que foi feito com ela. Cada fórmula que você aplica é gravada. Quando você diz "agora me diga como a célula final muda se eu mexer na célula inicial", a planilha passa o vídeo de trás para frente e responde. O NumPy é a planilha sem a gravação; o PyTorch é a planilha com gravação e, se você tiver uma GPU, com um motor de corrida debaixo do capô.
+
+### Conceito
+
+**Tensor.** Um array multidimensional de números, igual ao `ndarray` do NumPy, com três atributos que importam:
+
+| Atributo | O que é | Exemplo |
+| --- | --- | --- |
+| `shape` | as dimensões | `(2, 3)`: 2 linhas, 3 colunas |
+| `dtype` | o tipo numérico | `torch.float32` (padrão), `torch.int64` (índices) |
+| `device` | onde mora | `cpu` ou `cuda` (GPU NVIDIA) |
+
+Um escalar tem 0 dimensões; um vetor, 1; uma matriz, 2; um lote de matrizes (como na atenção do 12.9), 3 ou 4. O padrão do PyTorch é `float32` (4 bytes por número), enquanto o NumPy usa `float64`. Misturar os dois causa erro de tipo, um dos tropeços mais comuns.
+
+**Operações que você vai usar o tempo todo.**
+
+| Operação | Sintaxe | Observação |
+| --- | --- | --- |
+| soma, produto elemento a elemento | `a + b`, `a * b` | exige formas compatíveis (broadcasting) |
+| multiplicação de matrizes | `a @ b` | $`(m\times n)(n\times h)`$ |
+| transposta | `a.T` ou `a.transpose(0, 1)` | |
+| redução | `a.sum(dim=0)`, `a.mean()` | `dim` é o eixo que some |
+| mudar forma | `a.view(2, 3)`, `a.reshape(...)` | o total de elementos tem de bater |
+| amostrar | `torch.randn(2, 3)` | normal padrão |
+
+**Autograd.** Se um tensor é criado com `requires_grad=True`, o PyTorch grava cada operação feita com ele (o grafo do 12.4). Ao chamar `.backward()` num escalar (a perda), ele percorre o grafo de trás para frente e **acumula** em `.grad` de cada tensor-folha a derivada da perda. As quatro regras de convivência:
+
+1. `loss.backward()` preenche `.grad` dos parâmetros.
+2. `.grad` **acumula**: dois `backward()` seguidos somam. Por isso o laço de treino chama `optimizer.zero_grad()` antes de cada passo.
+3. `with torch.no_grad():` desliga a gravação (para avaliar ou gerar texto, mais rápido e com menos memória).
+4. `.detach()` devolve uma cópia do tensor solta do grafo; `.item()` extrai um escalar como número do Python.
+
+**Módulos e otimizadores.** Você não vai escrever `W` e `b` à mão. `nn.Linear(n, h)` cria `W` (guardado como $`h\times n`$, ele calcula $`\mathbf{x}\mathbf{W}^\top+\mathbf{b}`$) e `b` já com `requires_grad=True`. `nn.Sequential` encadeia camadas. Um **otimizador** (`torch.optim.SGD`, `torch.optim.Adam`) recebe os parâmetros e, em `step()`, aplica a regra de atualização do 12.3.
+
+**GPU.** `x.to("cuda")` move o tensor para a placa de vídeo. Uma GPU faz milhares de multiplicações em paralelo, e é por isso que o treino é nela. Você não precisa de GPU neste módulo: todos os exercícios rodam em CPU, e o 12.12 ensina como usar uma GPU grátis no Google Colab.
+
+### Exemplo numérico
+
+O grafo do 12.4: $`L=(\text{ReLU}(wx+b)-y)^2`$ com $`x=2`$, $`w=3`$, $`b=-1`$, $`y=3`$. À mão: $`L=4`$, $`\partial L/\partial w=8`$, $`\partial L/\partial b=4`$. O PyTorch tem de devolver os mesmos números.
+
+**Acúmulo.** Se você rodar o `backward()` uma segunda vez sem zerar, `w.grad` vira $`8+8=16`$.
+
+**Gradiente de uma função vetorial.** Para $`f(\mathbf{v})=\sum_i v_i^2`$, a derivada é $`2v_i`$. Com $`\mathbf{v}=(1,-2,3)`$ o gradiente é $`(2,-4,6)`$.
+
+### Mão na massa
+
+Este passo instala o PyTorch. Quem mantém: a **PyTorch Foundation** (sob a Linux Foundation; o projeto nasceu na Meta). Licença BSD. Você baixa o pacote do PyPI e do site oficial, e o código é aberto.
+
+1. No Windows, o comando oficial do site pytorch.org (seletor "Stable, Windows, Pip, Python, CPU") instala a versão **só para CPU**, que tem uns 200 MB e é suficiente para o curso. Com o ambiente do módulo ativado:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install torch`: instala o PyTorch (a versão que este capítulo usa é a 2.16.0, a mais nova em 18/12/2026).
+> - `--index-url https://download.pytorch.org/whl/cpu`: manda o `pip` procurar o pacote no repositório oficial do PyTorch, na variante de CPU, em vez do PyPI. A página do seletor também mostra `torchvision` e `torchaudio`; não precisamos deles.
+
+**O que você deve ver:** as linhas de download (cerca de 200 MB) e, no fim, algo como `Successfully installed ... torch-2.16.0+cpu ...`.
+
+2. Confira a instalação:
+
+```powershell
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python -c "..."`: roda uma linha de Python sem criar arquivo.
+> - `torch.cuda.is_available()`: `True` se há uma GPU NVIDIA com driver; na versão CPU é `False`.
+
+**O que você deve ver:**
+
+```text
+2.16.0+cpu False
+```
+
+Se aparecer outro número de versão no começo, tudo bem: o código do curso não depende de detalhes finos da versão.
+
+3. Copie e rode o programa do capítulo:
+
+```powershell
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.5\tensores.py .
+python tensores.py
+```
+
+**O que você deve ver** (a primeira linha mostra `2.16.0+cpu` no seu Windows):
+
+```text
+torch 2.16.0+cu132
+forma: torch.Size([2, 3]) | tipo: torch.float32 | ndim: 2
+zeros: [[0.0, 0.0], [0.0, 0.0]] | aleatorio: torch.Size([2, 2])
+a @ W =
+ tensor([[ 4.,  5.],
+        [10., 11.]])
+broadcasting a + [10, 20, 30] =
+ tensor([[11., 22., 33.],
+        [14., 25., 36.]])
+soma por coluna: [5.0, 7.0, 9.0] | media geral: 3.5
+de volta ao numpy: ndarray float32
+de numpy (float64) para torch: torch.float64
+L = 4.0 | dL/dw = 8.0 | dL/db = 4.0
+sem zerar, dL/dw = 16.0
+depois de zero_(), dL/dw = 0.0
+com no_grad, requires_grad = False
+grad de soma(v^2): [2.0, -4.0, 6.0]
+```
+
+O trecho central é o autograd:
+
+```python
+x = torch.tensor(2.0)
+y = torch.tensor(3.0)
+w = torch.tensor(3.0, requires_grad=True)
+b = torch.tensor(-1.0, requires_grad=True)
+L = (torch.relu(w * x + b) - y) ** 2
+L.backward()
+print(w.grad.item(), b.grad.item())
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `requires_grad=True`: pede ao PyTorch que grave o grafo a partir deste tensor e guarde o gradiente. Só `w` e `b` (os parâmetros) precisam; `x` e `y` são dados.
+> - `torch.relu(w * x + b)`: a mesma conta de `Valor`, mas agora com tensores.
+> - `L.backward()`: o `retropropagar()` do capítulo anterior. Preenche `w.grad` e `b.grad`.
+> - `.item()`: converte um tensor de 1 elemento em número comum do Python.
+
+Confira o acúmulo, que o programa mostra: `sem zerar, dL/dw = 16.0`. Em redes grandes, esquecer o `zero_grad()` faz o gradiente de cada lote ser somado ao dos anteriores e o treino desanda sem dar erro nenhum.
+
+4. Escreva sempre o código para escolher o dispositivo sozinho (ele roda igual no notebook e no Colab):
+
+```python
+dispositivo = "cuda" if torch.cuda.is_available() else "cpu"
+x = torch.randn(4, 3).to(dispositivo)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"cuda" if ... else "cpu"`: usa a GPU quando existe e cai para a CPU quando não existe.
+> - `.to(dispositivo)`: move o tensor. Modelo e dados precisam estar no mesmo dispositivo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ERROR: Could not find a version that satisfies the requirement torch` | Versão do Python sem pacote, ou `--index-url` digitado errado | Confira `python --version` (use 3.14, 3.13 ou 3.12) e o endereço do comando |
+| `RuntimeError: Can't call numpy() on Tensor that requires grad` | Convertendo um tensor com gradiente | Use `t.detach().numpy()` |
+| `RuntimeError: element 0 of tensors does not require grad` | `backward()` em algo fora do grafo (por exemplo dentro de `no_grad`) | Garanta que a perda foi calculada com parâmetros `requires_grad=True` |
+| `RuntimeError: mat1 and mat2 shapes cannot be multiplied (2x3 and 2x2)` | Dimensões do `@` não batem | Imprima `.shape` de cada tensor |
+| `expected scalar type Float but found Double` | Mistura de `float32` e `float64` (comum vindo do NumPy) | `torch.tensor(x, dtype=torch.float32)` ou `.float()` |
+| `AssertionError: Torch not compiled with CUDA enabled` | Pediu `cuda` numa instalação de CPU | Use o seletor de dispositivo do passo 4 |
+| O gradiente cresce a cada passo | Faltou `optimizer.zero_grad()` | Zere antes de cada `backward()` |
+
+### Exercícios
+
+1. **Básico.** Crie `torch.tensor([[1., 2.], [3., 4.]])` e calcule, sem laços, a soma de cada linha, a média de cada coluna e a transposta. Anote as formas.
+2. **Intermediário.** Reproduza o neurônio do 12.1 (sigmoid, $`z=0{,}5`$) com `requires_grad=True` em `w` e `b`, calcule a entropia cruzada com $`y=1`$ e confira $`\partial L/\partial z=-0{,}3775`$ (use `z.retain_grad()` para ver o gradiente de um tensor intermediário).
+3. **Desafio.** Faça a regressão do 12.3 ($`x=(1,2,3)`$, $`y=(2,3,5)`$) no PyTorch com um laço de gradiente descendente escrito por você (sem `torch.optim`): `w`, `b` com `requires_grad`, `backward`, atualização dentro de `torch.no_grad()` e `.grad.zero_()`. Confirme que chega a 1,5 e 0,3333.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Tensor | array com `shape`, `dtype` (padrão `float32`) e `device` |
+| Autograd | `requires_grad=True` grava o grafo; `backward()` preenche `.grad` |
+| Acúmulo | `.grad` soma; zere a cada passo |
+| `no_grad` | desliga a gravação em avaliação e geração |
+| `nn.Module` e otimizador | guardam os parâmetros e aplicam a atualização |
+| Instalação no Windows | `pip install torch --index-url https://download.pytorch.org/whl/cpu` |
+| GPU | `.to("cuda")`; o código deve escolher o dispositivo sozinho |
+
+### Para ir além
+
+- [Instalação do PyTorch (seletor oficial)](https://pytorch.org/get-started/locally/)
+- [PyTorch: tutorial de autograd](https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html)
+- [PyTorch: tutorial de tensores](https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html)
