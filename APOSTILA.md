@@ -29828,3 +29828,324 @@ Faça o quiz do capítulo 10.11 no site (aba Quiz) ou leia as perguntas em `quiz
 
 - [Documentação do ruff](https://docs.astral.sh/ruff/) e a [página de configuração](https://docs.astral.sh/ruff/configuration/).
 - [Módulo `typing`](https://docs.python.org/3/library/typing.html), a referência das dicas de tipo.
+
+
+## 10.12 NumPy essencial
+
+### Por que isso importa
+
+Você já usou o NumPy no 8.2: `np.dot`, `np.linalg.norm` e a multiplicação de matrizes `@` calcularam a similaridade de cosseno entre embeddings. Aqui você aprende a biblioteca de verdade, e ela é a ponte entre o que você sabe de álgebra linear e econometria e o código. O NumPy é a base do pandas, do scikit-learn e do PyTorch: um laço de um milhão de somas em Python puro demora segundos, e em NumPy, milissegundos. No fim, você calcula uma regressão por MQO em matrizes e confere com a fórmula $`(X'X)^{-1}X'y`$.
+
+### Analogia
+
+> [!TIP]
+> Uma lista do Python é uma **caixa de sapatos com itens variados**: cada item é um objeto com etiqueta própria, e para somar você abre um por um. Um array do NumPy é uma **bandeja de ovos**: todos do mesmo tipo, alinhados na memória, e o NumPy opera na bandeja inteira de uma vez, como uma prensa. Por isso é rápido, e por isso exige que o conteúdo seja homogêneo.
+
+### Conceito
+
+**Array.** `np.array([38.42, 38.90, 37.85])` cria um array. Atributos: `.shape` (dimensões), `.dtype` (tipo dos elementos: `float64`, `int64`...), `.ndim` (número de eixos). Um vetor tem forma `(n,)`; uma matriz de 200 linhas e 3 colunas, `(200, 3)`. Por convenção importa-se como `import numpy as np`.
+
+**Vetorização.** Operações valem para o array inteiro, sem laço: `precos[1:] / precos[:-1] - 1` calcula todos os retornos simples de uma vez. Funções universais (`np.log`, `np.sqrt`, `np.exp`) também. O retorno logarítmico do período é $`r_t = \ln(P_t / P_{t-1})`$ e o somatório deles é $`\ln(P_T/P_0)`$, propriedade que o script confere.
+
+**Criar arrays.**
+
+| Função | Cria |
+| --- | --- |
+| `np.zeros((3, 2))`, `np.ones(5)` | Matriz de zeros, vetor de uns |
+| `np.arange(0, 10, 2)` | Como o `range`, mas array |
+| `np.linspace(0, 1, 5)` | 5 pontos igualmente espaçados |
+| `np.eye(3)` | Matriz identidade 3 por 3 |
+| `np.column_stack([a, b])` | Junta vetores como colunas |
+| `rng.normal(size=100)` | Normais pseudoaleatórias |
+
+**Números aleatórios.** Use o gerador moderno: `rng = np.random.default_rng(seed=42)` e depois `rng.normal(...)`, `rng.uniform(...)`. A **semente** (`seed`) torna o resultado reproduzível: mesma semente, mesmos números.
+
+**Indexação.** `a[0]`, `a[-1]`, `a[1:4]` como nas listas. Em matrizes, `m[linha, coluna]`; `m[:, 0]` é a primeira coluna. **Máscara booleana:** `precos[precos > 39]` devolve só os elementos que cumprem a condição; `(retornos < 0).sum()` conta quantos são verdadeiros (`True` vale 1).
+
+**Eixos.** `m.mean(axis=0)` calcula a média **ao longo das linhas**, resultando uma média por coluna; `axis=1` dá uma por linha. Regra: o eixo indicado é o que "desaparece".
+
+**Broadcasting.** Arrays de formas diferentes combinam quando as dimensões são iguais ou 1: `r - r.mean(axis=0)` subtrai de cada linha o vetor de médias por coluna (centralizar os dados). Sem laço, sem cópias manuais.
+
+**Álgebra linear** (`np.linalg` e o operador `@`):
+
+| Operação | NumPy | Notação |
+| --- | --- | --- |
+| Produto de matrizes | `A @ B` | $`AB`$ |
+| Transposta | `A.T` | $`A'`$ |
+| Inversa | `np.linalg.inv(A)` | $`A^{-1}`$ |
+| Resolver $`Ax = b`$ | `np.linalg.solve(A, b)` | $`x = A^{-1}b`$ |
+| Mínimos quadrados | `np.linalg.lstsq(X, y)` | $`\min \|y - Xb\|^2`$ |
+| Posto, número de condição | `np.linalg.matrix_rank`, `np.linalg.cond` | |
+| Norma | `np.linalg.norm(v)` | $`\|v\|`$ |
+
+Cuidado: `*` é produto **elemento a elemento**; `@` é o produto de matrizes.
+
+**MQO em matrizes.** No modelo $`y = X\beta + \varepsilon`$, com $`y`$ ($`n \times 1`$), $`X`$ ($`n \times k`$, com uma coluna de 1s para o intercepto) e $`\beta`$ ($`k \times 1`$), o estimador de mínimos quadrados minimiza a soma dos quadrados dos resíduos e satisfaz as **equações normais**:
+
+$$
+X'X\,\hat{\beta} = X'y \quad\Rightarrow\quad \hat{\beta} = (X'X)^{-1}X'y
+$$
+
+Em código, três caminhos que dão o mesmo número: a fórmula com `inv`, o sistema com `solve` (sem inverter explicitamente, mais estável) e `lstsq` (usa uma decomposição numérica, a que os pacotes de estatística usam). A variância estimada é $`\widehat{\mathrm{Var}}(\hat\beta) = \hat\sigma^2 (X'X)^{-1}`$, com $`\hat\sigma^2 = \hat\varepsilon'\hat\varepsilon / (n-k)`$; o erro-padrão de cada coeficiente é a raiz da diagonal. O $`R^2 = 1 - \text{SQR}/\text{SQT}`$.
+
+**Multicolinearidade.** Se uma coluna de $`X`$ é combinação linear de outras, $`X'X`$ é singular (não tem inversa), o posto de $`X`$ é menor que $`k`$ e `inv` falha. `lstsq` ainda devolve uma solução (a de menor norma), mas os coeficientes individuais deixam de ter sentido.
+
+### Exemplo numérico
+
+Quatro pontos: $`x = (1, 2, 3, 4)`$ e $`y = (2, 3, 5, 6)`$. A matriz $`X`$ tem uma coluna de 1s e a coluna de $`x`$:
+
+$$
+X'X = \begin{pmatrix} 4 & 10 \\ 10 & 30 \end{pmatrix}, \quad
+X'y = \begin{pmatrix} 16 \\ 47 \end{pmatrix}, \quad
+(X'X)^{-1} = \frac{1}{20}\begin{pmatrix} 30 & -10 \\ -10 & 4 \end{pmatrix}
+$$
+
+O determinante é $`4 \times 30 - 10 \times 10 = 20`$. Então:
+
+$$
+\hat\beta = \frac{1}{20}\begin{pmatrix} 30 \times 16 - 10 \times 47 \\ -10 \times 16 + 4 \times 47 \end{pmatrix}
+= \frac{1}{20}\begin{pmatrix} 10 \\ 28 \end{pmatrix} = \begin{pmatrix} 0{,}5 \\ 1{,}4 \end{pmatrix}
+$$
+
+Confere com a regressão simples: inclinação $`S_{xy}/S_{xx} = 7/5 = 1{,}4`$ e intercepto $`\bar y - 1{,}4\bar x = 4 - 3{,}5 = 0{,}5`$. O script repete a conta com o NumPy e acha `[0.5 1.4]`.
+
+### Mão na massa
+
+1. Instale as bibliotecas no ambiente de estudo e rode o primeiro script (se ainda não fez o passo 8 do capítulo 10.9):
+
+```powershell
+~\cursos\venv-m10\Scripts\Activate.ps1
+pip install numpy==2.5.5
+cd ~\cursos\curso-ia\exercicios\m10\10.12
+python numpy_basico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install numpy==2.5.5`: instala o NumPy na versão do curso (projeto de código aberto, mantido por uma comunidade com apoio de fundações e empresas).
+> - `cd ...\10.12` e `python numpy_basico.py`: entram na pasta e rodam o script lido a seguir.
+
+2. Arrays, vetorização e máscaras:
+
+```python
+precos = np.array([38.42, 38.90, 37.85, 39.10, 40.25])
+print(precos, precos.dtype, precos.shape)
+
+retornos = precos[1:] / precos[:-1] - 1
+print(np.round(retornos * 100, 2))
+log_ret = np.diff(np.log(precos))
+print("soma dos log-retornos:", round(log_ret.sum(), 4), "= log(P_final/P_inicial):", round(np.log(precos[-1] / precos[0]), 4))
+print("média:", precos.mean().round(3), "desvio (amostral):", precos.std(ddof=1).round(3))
+
+print(precos[precos > 39])
+print("dias de queda:", (retornos < 0).sum())
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.array([...])`: cria o array a partir de uma lista; o `dtype` sai `float64`.
+> - `precos[1:] / precos[:-1] - 1`: divide cada preço pelo anterior (os arrays deslocados em uma posição) e subtrai 1: os retornos simples, sem laço. `np.round(..., 2)` arredonda o array inteiro.
+> - `np.diff(np.log(precos))`: log de cada preço e depois as diferenças consecutivas: os retornos logarítmicos.
+> - `precos.std(ddof=1)`: desvio padrão **amostral** (divide por $`n-1`$). O padrão do NumPy é `ddof=0` (populacional); o pandas usa `ddof=1`.
+> - `precos[precos > 39]`: máscara booleana; só entram os elementos onde a condição é verdadeira. `(retornos < 0).sum()`: conta os `True`.
+
+3. Matrizes, eixos, broadcasting, covariância e velocidade:
+
+```python
+r = np.array([[0.01, 0.02, -0.01],
+              [0.00, -0.01, 0.02],
+              [0.02, 0.01, 0.00],
+              [-0.01, 0.03, 0.01]])
+print(r.shape, r.mean(axis=0), r.mean(axis=1))
+
+centrado = r - r.mean(axis=0)
+print(np.allclose(centrado.mean(axis=0), 0))
+
+cov = np.cov(r, rowvar=False)
+pesos = np.array([0.5, 0.3, 0.2])
+var_carteira = pesos @ cov @ pesos
+print("variância da carteira:", round(float(var_carteira), 6), "desvio:", round(float(np.sqrt(var_carteira)), 4))
+
+rng = np.random.default_rng(seed=1)
+x = rng.normal(size=1_000_000)
+t0 = time.perf_counter()
+soma = 0.0
+for v in x:
+    soma += v * v
+t_laco = time.perf_counter() - t0
+t0 = time.perf_counter()
+soma_np = float(x @ x)
+t_np = time.perf_counter() - t0
+print("mesmo resultado:", np.isclose(soma, soma_np), "| laço mais lento que NumPy:", t_laco > t_np)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `r`: 4 dias (linhas) por 3 ativos (colunas): forma `(4, 3)`. `r.mean(axis=0)`: a média de cada ativo; `axis=1`: a média de cada dia.
+> - `r - r.mean(axis=0)`: broadcasting, subtrai de cada linha o vetor de médias; as colunas ficam com média zero. `np.allclose(a, b)` compara com tolerância (nunca compare `float` com `==`, capítulo 10.2).
+> - `np.cov(r, rowvar=False)`: matriz de covariância dos ativos (`rowvar=False` diz que as variáveis estão nas colunas).
+> - `pesos @ cov @ pesos`: a variância da carteira $`w'\Sigma w`$ da teoria de portfólio. Um vetor, uma matriz, um vetor: o resultado é um número.
+> - `rng = np.random.default_rng(seed=1)`: o gerador reprodutível. `x @ x` é o produto interno: a soma dos quadrados, feita em código compilado.
+> - `time.perf_counter()`: relógio de alta precisão para medir tempos. Os tempos variam por máquina; o importante é a comparação.
+
+**O que você deve ver:**
+
+```text
+[38.42 38.9  37.85 39.1  40.25] float64 (5,)
+[ 1.25 -2.7   3.3   2.94]
+soma dos log-retornos: 0.0465 = log(P_final/P_inicial): 0.0465
+média: 38.904 desvio (amostral): 0.894
+[39.1  40.25]
+dias de queda: 1
+(4, 3) [0.005  0.0125 0.005 ] [0.00666667 0.00333333 0.01       0.01      ]
+True
+variância da carteira: 2.6e-05 desvio: 0.0051
+mesmo resultado: True | laço mais lento que NumPy: True
+```
+
+4. Agora o MQO. Rode `mqo.py`:
+
+```powershell
+python mqo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python mqo.py`: roda o script, lido nos passos seguintes. Tudo é reproduzível pela semente 42.
+
+5. O exemplo de 4 pontos e os dados simulados (log do salário explicado por anos de estudo e experiência, com coeficientes verdadeiros 0,8, 0,10 e 0,02):
+
+```python
+x_pequeno = np.array([1.0, 2.0, 3.0, 4.0])
+y_pequeno = np.array([2.0, 3.0, 5.0, 6.0])
+X_pequeno = np.column_stack([np.ones(4), x_pequeno])
+print("X'X =", (X_pequeno.T @ X_pequeno).tolist(), "| X'y =", (X_pequeno.T @ y_pequeno).tolist())
+print("beta =", np.linalg.solve(X_pequeno.T @ X_pequeno, X_pequeno.T @ y_pequeno))
+
+rng = np.random.default_rng(seed=42)
+n = 200
+estudo = rng.uniform(8, 20, size=n)
+experiencia = rng.uniform(0, 30, size=n)
+erro = rng.normal(0, 0.3, size=n)
+y = 0.8 + 0.10 * estudo + 0.02 * experiencia + erro
+
+X = np.column_stack([np.ones(n), estudo, experiencia])
+print("X:", X.shape, "y:", y.shape)
+
+beta_inv = np.linalg.inv(X.T @ X) @ X.T @ y
+beta_solve = np.linalg.solve(X.T @ X, X.T @ y)
+beta_lstsq, *_ = np.linalg.lstsq(X, y, rcond=None)
+
+np.set_printoptions(precision=4, suppress=True)
+print("inv   :", beta_inv)
+print("solve :", beta_solve)
+print("lstsq :", beta_lstsq)
+print("iguais:", np.allclose(beta_inv, beta_solve) and np.allclose(beta_solve, beta_lstsq))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.column_stack([np.ones(4), x_pequeno])`: monta $`X`$ com a coluna de 1s (intercepto) e a de $`x`$. `.tolist()` converte para lista, só para imprimir mais limpo.
+> - `X.T @ X` e `X.T @ y`: $`X'X`$ e $`X'y`$. `.T` é a transposta.
+> - `rng.uniform(8, 20, size=n)`: 200 valores uniformes entre 8 e 20; `rng.normal(0, 0.3, size=n)`: o erro $`\varepsilon \sim N(0, 0{,}3^2)`$.
+> - `y = 0.8 + 0.10 * estudo + ...`: o processo gerador dos dados; você conhece o verdadeiro $`\beta`$ e pode ver o quanto o MQO chega perto.
+> - `np.linalg.inv(X.T @ X) @ X.T @ y`: a fórmula $`(X'X)^{-1}X'y`$ ao pé da letra.
+> - `np.linalg.solve(X.T @ X, X.T @ y)`: resolve $`X'X\,b = X'y`$ sem calcular a inversa.
+> - `beta_lstsq, *_ = np.linalg.lstsq(...)`: `lstsq` devolve quatro itens; `*_` junta os três que você não usa (capítulo 10.4: desempacotar).
+> - `np.set_printoptions(precision=4, suppress=True)`: imprime com 4 casas e sem notação científica.
+
+6. Resíduos, erros-padrão, $`R^2`$ e a multicolinearidade:
+
+```python
+resid = y - X @ beta_solve
+k = X.shape[1]
+sigma2 = resid @ resid / (n - k)
+var_beta = sigma2 * np.linalg.inv(X.T @ X)
+ep = np.sqrt(np.diag(var_beta))
+r2 = 1 - (resid @ resid) / np.sum((y - y.mean()) ** 2)
+print("erro-padrão:", ep)
+print("estatística t:", beta_solve / ep)
+print("R2:", round(float(r2), 4), "| sigma:", round(float(np.sqrt(sigma2)), 4))
+
+X_ruim = np.column_stack([X, 2 * X[:, 1]])
+print("posto de X_ruim:", np.linalg.matrix_rank(X_ruim), "de", X_ruim.shape[1], "colunas")
+try:
+    np.linalg.inv(X_ruim.T @ X_ruim)
+    print("inv não reclamou (mas o resultado seria lixo numérico)")
+except np.linalg.LinAlgError as erro:
+    print("LinAlgError:", erro)
+beta_min, _, posto, _ = np.linalg.lstsq(X_ruim, y, rcond=None)
+print("lstsq ainda responde, com posto", posto, "->", beta_min)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `resid = y - X @ beta_solve`: resíduos $`\hat\varepsilon = y - X\hat\beta`$. `resid @ resid` é a soma dos quadrados dos resíduos (SQR).
+> - `sigma2 = resid @ resid / (n - k)`: estimador não viesado da variância do erro, com $`n-k`$ graus de liberdade.
+> - `np.diag(var_beta)`: a diagonal da matriz de variâncias; `np.sqrt` dá os erros-padrão. `beta_solve / ep` é a estatística $`t`$ de cada coeficiente (contra zero).
+> - `r2`: $`1 - \text{SQR}/\text{SQT}`$, com SQT a soma dos quadrados totais.
+> - `X[:, 1]`: a segunda coluna (estudo). `2 * X[:, 1]` a duplica: uma coluna perfeitamente colinear.
+> - `try ... except np.linalg.LinAlgError`: o tratamento do capítulo 10.7. A inversa de uma matriz singular não existe.
+> - `beta_min, _, posto, _ = ...`: `_` é o nome convencional para o que você ignora.
+
+**O que você deve ver:**
+
+```text
+X'X = [[4.0, 10.0], [10.0, 30.0]] | X'y = [16.0, 47.0]
+beta = [0.5 1.4]
+X: (200, 3) y: (200,)
+inv   : [0.6602 0.1101 0.0189]
+solve : [0.6602 0.1101 0.0189]
+lstsq : [0.6602 0.1101 0.0189]
+iguais: True
+erro-padrão: [0.0976 0.0062 0.0024]
+estatística t: [ 6.763  17.6115  7.7319]
+R2: 0.6483 | sigma: 0.2986
+posto de X_ruim: 3 de 4 colunas
+LinAlgError: Singular matrix
+lstsq ainda responde, com posto 3 -> [0.6602 0.022  0.0189 0.044 ]
+```
+
+Interpretação: cada ano de estudo adiciona cerca de 11% ao salário (0,1101 em log), perto dos 10% verdadeiros: a diferença de 0,0101 é pouco mais de um erro-padrão (0,0062). O $`\hat\sigma = 0{,}2986`$ recupera o 0,3 do erro simulado. Na última linha, com a coluna duplicada, o posto cai para 3 e o `inv` falha; o `lstsq` divide o efeito do estudo entre as duas colunas (0,022 e 0,044), e só a soma $`0{,}022 + 2 \times 0{,}044 = 0{,}110`$ tem sentido.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: operands could not be broadcast together with shapes (4,3) (4,)` | Formas incompatíveis | Confira `.shape`; use `v[:, None]` para transformar em coluna |
+| `ValueError: shapes (200,3) and (200,) not aligned` | Produto de matrizes com dimensões que não casam | $`(n \times k)(k \times m)`$: confira com `.shape` e transponha onde faltar |
+| `LinAlgError: Singular matrix` | Colunas colineares em $`X`$ (ex.: dummies de todas as categorias mais o intercepto) | Remova a coluna redundante; confira `np.linalg.matrix_rank` |
+| `a * b` deu resultado de "matriz errado" | `*` é elemento a elemento | Use `a @ b` |
+| Média ou desvio diferente do pandas/Excel | `ddof` diferente | `std(ddof=1)` para amostral |
+| `TypeError` ao somar lista com número: `[1, 2] + 1` | Lista não é array | `np.array([1, 2]) + 1` |
+| Resultados diferentes a cada rodada | Gerador sem semente | `np.random.default_rng(seed=42)` |
+| `np.linalg.LinAlgError` não aparece e os coeficientes são gigantes | Quase colinearidade (a inversa existe, mas é instável) | Olhe `np.linalg.cond(X)`; valores acima de $`10^{10}`$ são um alerta; use `lstsq` |
+
+### Exercícios
+
+1. **Básico.** `retornos_simples(precos)`: devolve o array de retornos simples, sem laço.
+2. **Intermediário.** `beta_mqo(X, y)` com `np.linalg.solve` e `r_quadrado(y, y_previsto)`.
+3. **Desafio.** `mqo_completo(X, y)`: devolve `(beta, erros_padrao, estatisticas_t)`. Depois monte um $`X`$ com intercepto, estudo e experiência e interprete os resultados como num curso de econometria.
+
+Arquivos em `exercicios/m10/10.12/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Array | Bandeja homogênea; `shape`, `dtype` |
+| Vetorização | Operação no array inteiro, sem laço |
+| Máscara booleana | `a[a > x]` filtra; `(a > x).sum()` conta |
+| `axis` | O eixo indicado é o que desaparece |
+| Broadcasting | Formas compatíveis se combinam sozinhas |
+| `@` x `*` | Produto de matrizes x elemento a elemento |
+| MQO | `solve(X.T @ X, X.T @ y)`; `lstsq` é o mais estável |
+
+### Para ir além
+
+- [NumPy: o básico para iniciantes](https://numpy.org/doc/stable/user/absolute_beginners.html), no site oficial.
+- [`numpy.linalg.lstsq`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html).
