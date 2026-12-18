@@ -8079,3 +8079,299 @@ Faça o quiz do capítulo 2.11 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Managing releases in a repository (GitHub Docs)](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository): criar releases pelo site e pelo `gh`.
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): a relação entre tipos de commit e SemVer.
 
+
+## 2.12 GitHub Actions: automação e integração contínua
+
+### Por que isso importa
+
+O GitHub pode rodar comandos sozinho toda vez que algo acontece no repositório: um push, um pull request, um horário marcado. É assim que o site deste curso vai ser publicado sem você fazer nada além de `git push`, e é assim que equipes garantem que nenhum PR quebra o projeto. Ler um workflow é uma habilidade básica de quem trabalha com código.
+
+### Analogia
+
+Pense num estagiário muito disciplinado no departamento de pesquisa de uma corretora. Ele tem uma folha de instruções pregada na mesa:
+
+> "Toda vez que alguém entregar uma versão nova do relatório: pegue uma mesa limpa, baixe a versão, instale a calculadora, rode a planilha que gera o PDF, confira se o PDF saiu e, se sim, publique no site da corretora."
+
+Ele segue a folha ao pé da letra, sempre numa mesa limpa, e anota tudo num diário. Se alguma etapa falha, ele para e põe um X vermelho no relatório.
+
+No GitHub Actions, a folha é o **workflow** (um arquivo YAML), a entrega é o **evento**, a mesa limpa é o **runner** (uma máquina virtual nova a cada execução) e o diário é o **log**.
+
+### Conceito
+
+**Integração contínua** (CI, continuous integration) é a prática de verificar automaticamente cada mudança (gerar, testar) assim que ela chega, em vez de descobrir problemas semanas depois. **Entrega contínua** (CD, continuous delivery/deployment) é publicar automaticamente o que passou nas verificações. O workflow do curso faz as duas coisas: gera o site e o publica.
+
+**Vocabulário:**
+
+| Termo | O que é | Na analogia |
+| --- | --- | --- |
+| Workflow (fluxo de trabalho) | Arquivo YAML em `.github/workflows/` | A folha de instruções |
+| Event (evento) | O que dispara o workflow: `push`, `pull_request`, horário, botão | A entrega do relatório |
+| Job (tarefa) | Grupo de passos que roda numa mesma máquina | Uma etapa grande |
+| Runner (executor) | A máquina virtual que roda o job, por exemplo `ubuntu-latest` | A mesa limpa |
+| Step (passo) | Um comando (`run`) ou uma ação pronta (`uses`) | Cada linha da folha |
+| Action (ação) | Passo reutilizável publicado por alguém, como `actions/checkout` | Uma ferramenta pronta |
+
+**YAML em 4 regras.** YAML é um formato de texto para configurações.
+
+1. `chave: valor`, com espaço depois dos dois-pontos.
+2. A hierarquia é dada pela **indentação com espaços** (nunca Tab). Dois espaços por nível é o comum.
+3. Itens de lista começam com `- `.
+4. `|` depois de uma chave abre um bloco de várias linhas.
+
+**Anatomia de um workflow.** Este é o exemplo do curso, `exercicios/m02/verificar-site.yml`, que você vai instalar no Mão na massa:
+
+```yaml
+name: Verificar site
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v7
+
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Gerar o site
+        run: |
+          rm -f site/index.html
+          python build.py
+
+      - name: Conferir se o site foi gerado
+        run: |
+          test -s site/index.html
+          echo "OK: site/index.html tem $(wc -c < site/index.html) bytes"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `name: Verificar site`: o nome que aparece na aba Actions.
+> - `on:`: os eventos. `pull_request` roda em todo PR; `workflow_dispatch` cria um botão **Run workflow** para rodar à mão.
+> - `permissions: contents: read`: o workflow só pode ler o repositório. Dê sempre o mínimo de permissão.
+> - `jobs:` e `verificar:`: um job chamado `verificar`.
+> - `runs-on: ubuntu-latest`: roda numa máquina Linux nova. Por isso os comandos dos passos são de Linux (`rm`, `test`), não do PowerShell.
+> - `steps:`: a lista de passos, em ordem.
+> - `uses: actions/checkout@v7`: ação oficial que baixa o repositório para a máquina. O `@v7` fixa a versão principal.
+> - `uses: actions/setup-python@v7` com `with: python-version: '3.14'`: instala o Python 3.14. A versão vai entre aspas para o YAML não ler como número.
+> - `run: |`: comandos de terminal, um por linha. `rm -f site/index.html` apaga o site antigo, para provar que o `build.py` gera um novo.
+> - `test -s site/index.html`: dá erro se o arquivo não existir ou estiver vazio. Um erro em qualquer comando faz o passo, o job e o workflow falharem (X vermelho).
+> - `echo ... $(wc -c < site/index.html)`: imprime no log o tamanho do arquivo em bytes.
+
+**O workflow real do curso.** O arquivo `.github/workflows/pages.yml` gera e publica o site no GitHub Pages. A estrutura é esta (abra o seu com `code .github\workflows\pages.yml`; nomes de passos e versões podem diferir em detalhes):
+
+```yaml
+name: Publicar site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python build.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `on: push: branches: [main]`: roda a cada push na `main` (inclusive o merge de um PR). Pushes em outras branches não publicam nada.
+> - `permissions`: `pages: write` deixa publicar no Pages; `id-token: write` deixa o workflow provar ao Pages que é ele mesmo. A documentação do Pages exige essas duas no job de publicação.
+> - `concurrency: group: pages`: se dois pushes chegarem juntos, as publicações não rodam ao mesmo tempo.
+> - Job `build`: baixa o repositório, instala o Python, roda `python build.py` (que gera `site/index.html`) e empacota a pasta `site/`.
+> - `actions/upload-pages-artifact@v5` com `path: site/`: transforma a pasta num artefato (pacote) que o Pages aceita. Sem `path`, o padrão seria `_site/`. Desde a versão 4, arquivos ocultos (que começam com ponto) ficam fora do pacote.
+> - Job `build` (geração) e job `deploy` (publicação): o `deploy` tem `needs: build`, então só começa se o `build` passar.
+> - `environment: github-pages`: o ambiente de publicação que o GitHub cria para o Pages; `url` mostra o endereço do site na tela da execução.
+> - `actions/deploy-pages@v5` com `id: deployment`: publica o artefato. O `id` permite que o `url` acima leia o endereço gerado.
+
+**Versões das actions** (conferidas nas páginas oficiais de cada uma em 18/12/2026):
+
+| Action | Versão principal atual | O que faz |
+| --- | --- | --- |
+| `actions/checkout` | v7 | Baixa o repositório no runner |
+| `actions/setup-python` | v7 | Instala uma versão do Python |
+| `actions/upload-pages-artifact` | v5 | Empacota a pasta do site para o Pages |
+| `actions/deploy-pages` | v5 | Publica o pacote no GitHub Pages |
+
+Os exemplos da documentação do GitHub Pages ainda aparecem com versões anteriores (`checkout@v6`, `upload-pages-artifact@v4`, `deploy-pages@v4`). Versões principais anteriores continuam funcionando por um tempo; o importante é o par `upload-pages-artifact` e `deploy-pages` ser compatível, e as versões atuais são.
+
+**Onde ver as execuções.** Aba **Actions** do repositório: cada linha é uma execução (run), com ✓ verde, X vermelho ou bolinha amarela (rodando). Clique numa execução, depois num job, e veja o log de cada passo. Num PR, as verificações aparecem no fim da aba Conversation.
+
+**Limites do plano grátis** (documentação de cobrança do GitHub, conferida em 18/12/2026):
+
+| Situação | Custo |
+| --- | --- |
+| Repositório **público**, runners padrão do GitHub | **Grátis**, e não gasta a cota |
+| Repositório privado, plano GitHub Free | Inclui US$ 12 de uso por mês |
+| Repositório privado, plano GitHub Pro (ou Student Pack) | Inclui US$ 18 de uso por mês |
+| Armazenamento de artefatos | 500 MB no Free, 1 GB no Pro |
+| Passou da cota sem forma de pagamento cadastrada | O uso é bloqueado até o mês seguinte |
+
+A cota é expressa em dinheiro, não em minutos. Preços por minuto de runner padrão de 2 núcleos: Linux US$ 0,006, Windows US$ 0,010, macOS US$ 0,062.
+
+### Exemplo numérico
+
+**Quantos minutos cabem na cota privada.** No plano Free, com runner Linux:
+
+$$
+\text{minutos} = \frac{\text{cota (dólares)}}{\text{preço por minuto (dólares)}} = \frac{12}{0{,}006} = 2.000\ \text{minutos por mês}
+$$
+
+No Pro: $`18 / 0{,}006 = 3.000`$ minutos. Com runner Windows no Free: $`12 / 0{,}010 = 1.200`$ minutos. Com macOS: $`12 / 0{,}062 \approx 193`$ minutos. Por isso quase todo workflow usa `ubuntu-latest`.
+
+**Quanto o curso gastaria se fosse privado.** Suponha que cada execução do `pages.yml` use cerca de 2 minutos somando os dois jobs, e que você faça 60 pushes na `main` por mês:
+
+$$
+60 \times 2 = 120\ \text{minutos} \quad\Rightarrow\quad 120 \times 0{,}006 = 0{,}72\ \text{dólar}
+$$
+
+São US$ 0,72, ou 6% da cota de US$ 12. Como o repositório é público, o custo real é zero. Esse é um dos motivos de o curso ser público.
+
+### Mão na massa
+
+**Parte A. Ler o workflow real do curso**
+
+1. Abra o arquivo no VS Code:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+code .github\workflows\pages.yml
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.github\workflows\`: a pasta onde o GitHub procura workflows. O ponto no começo de `.github` faz dela uma pasta "oculta" para alguns programas.
+
+**O que você deve ver:** o arquivo YAML. Encontre nele: o evento (`on`), os dois jobs (`build` e `deploy`), o passo que roda `python build.py` e as quatro actions da tabela de versões. Anote as versões que o seu arquivo usa.
+
+2. No navegador, abra a aba **Actions** do seu `curso-ia`.
+
+**O que você deve ver:** uma lista de execuções, uma para cada push na `main` desde o capítulo 2.5. Como o Pages ainda não está ativado, elas provavelmente estão com X vermelho. Clique na mais recente: o job `build` deve estar com ✓ verde e o `deploy` com X. Clique em `build` e abra o passo `Run python build.py` para ver o log da geração do site. O `deploy` falhou só porque o Pages está desligado; o capítulo 2.13 resolve.
+
+**Parte B. Instalar o workflow de verificação, via pull request**
+
+3. Crie uma branch e copie o workflow de exemplo para a pasta de workflows:
+
+```powershell
+git switch main
+git pull
+git switch -c ci-verificar-site
+Copy-Item exercicios\m02\verificar-site.yml .github\workflows\verificar-site.yml
+git add .github\workflows\verificar-site.yml
+git commit -m "ci: verifica se o site é gerado em pull requests"
+git push -u origin ci-verificar-site
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem destino`: copia o arquivo de exemplo para a pasta que o GitHub lê.
+> - `ci:`: tipo de commit para integração contínua (capítulo 2.8).
+> - `push -u origin ci-verificar-site`: envia a branch, como no capítulo 2.9.
+
+**O que você deve ver:** o commit `[ci-verificar-site ...] ci: verifica se o site é gerado em pull requests` com `1 file changed, 35 insertions(+)`, e o push terminando com `* [new branch] ci-verificar-site -> ci-verificar-site`.
+
+4. No site, abra o PR (**Compare & pull request** → **Create pull request**). Role até o fim da aba Conversation.
+
+**O que você deve ver:** uma caixa de verificações com `Verificar site / verificar (pull_request)` e uma bolinha amarela. Em um ou dois minutos ela vira ✓ verde, e a caixa diz que todas as verificações passaram. Clique em **Details** e abra o passo `Conferir se o site foi gerado`: a última linha do log é `OK: site/index.html tem ... bytes`, com o tamanho do seu site.
+
+5. Faça o merge do PR, apague a branch no site e atualize o seu computador:
+
+```powershell
+git switch main
+git pull
+git branch -d ci-verificar-site
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch main` e `pull`: trazem para o seu computador o merge feito no site.
+> - `branch -d`: apaga a branch local, já incorporada.
+
+**O que você deve ver:** o `pull` traz `.github/workflows/verificar-site.yml`; a branch local é apagada.
+
+6. Rode o workflow à mão. Na aba **Actions**, clique em **Verificar site** na lista da esquerda. Clique em **Run workflow**, mantenha `Branch: main` e confirme.
+
+**O que você deve ver:** uma execução nova, disparada por `workflow_dispatch`, que termina com ✓ em cerca de um minuto. O botão só aparece porque o workflow agora está na `main`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O workflow não aparece na aba Actions | Arquivo fora de `.github/workflows/` ou sem extensão `.yml`/`.yaml` | Confira o caminho exato com `Get-ChildItem .github\workflows` |
+| `Invalid workflow file` com número de linha | Erro de YAML, quase sempre indentação ou Tab | Abra o arquivo no VS Code, troque Tabs por espaços e alinhe os níveis |
+| `python: can't open file '.../build.py': [Errno 2] No such file or directory` | Faltou o passo `actions/checkout` antes | O checkout precisa ser o primeiro passo |
+| `Process completed with exit code 1` no passo de conferência | `site/index.html` não foi gerado | Leia o log do passo `Gerar o site`; rode `python build.py` no seu computador para reproduzir |
+| O botão **Run workflow** não aparece | Falta `workflow_dispatch` no `on`, ou o workflow ainda não está na branch padrão | Faça o merge na `main` e recarregue a página |
+| `deploy` falha com erro de Pages não encontrado | GitHub Pages não ativado | Capítulo 2.13 |
+| Comando de PowerShell falha no runner (`Get-ChildItem` etc.) | `ubuntu-latest` usa bash | Use comandos de Linux, ou `runs-on: windows-latest` (mais caro em repositório privado) |
+
+### Exercícios
+
+1. **Básico.** No `pages.yml` do seu curso, responda: quais eventos disparam o workflow? Quantos jobs existem e qual depende de qual? Que versão de `actions/deploy-pages` ele usa?
+2. **Intermediário.** Numa branch, mude o passo de conferência do `verificar-site.yml` para `test -s site/indice.html` (nome errado), abra um PR e veja a verificação falhar. Leia o log e encontre a linha do erro. Corrija na mesma branch, dê `git push` e veja o PR ficar verde. Feche o PR sem merge ou faça o merge da versão corrigida.
+3. **Desafio.** Calcule quantos minutos por mês caberiam na cota do plano Pro se o seu workflow rodasse em `windows-latest` num repositório privado, e quantas execuções de 3 minutos isso permite. Compare com `ubuntu-latest`. Depois, acrescente ao `verificar-site.yml` um passo que imprima a versão do Python (`python --version`) e confirme no log que é 3.14.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | Ponto-chave |
+| --- | --- |
+| CI / CD | Verificar / publicar automaticamente cada mudança |
+| Workflow | Arquivo YAML em `.github/workflows/` |
+| `on` | Eventos: `push`, `pull_request`, `workflow_dispatch` |
+| `jobs` / `runs-on` | Tarefas e a máquina onde rodam (`ubuntu-latest`) |
+| `steps` | `uses` (ação pronta) ou `run` (comandos) |
+| `needs` | Um job espera o outro |
+| `pages.yml` | checkout → setup-python → `python build.py` → upload-pages-artifact (`site/`) → deploy-pages |
+| Versões atuais | checkout v7, setup-python v7, upload-pages-artifact v5, deploy-pages v5 |
+| Custo | Grátis em repositório público; privado: US$ 12 (Free) ou US$ 18 (Pro) por mês |
+
+### Para ir além
+
+- [Workflow syntax for GitHub Actions (GitHub Docs)](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax): referência de todas as chaves.
+- [Using custom workflows with GitHub Pages (GitHub Docs)](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages): o modelo do `pages.yml` e as permissões.
+- [GitHub Actions billing (GitHub Docs)](https://docs.github.com/en/billing/concepts/product-billing/github-actions): cota, preços e o que é grátis.
+- [actions/checkout](https://github.com/actions/checkout), [actions/setup-python](https://github.com/actions/setup-python), [actions/upload-pages-artifact](https://github.com/actions/upload-pages-artifact) e [actions/deploy-pages](https://github.com/actions/deploy-pages): página oficial de cada action, com as opções e as versões.
+
