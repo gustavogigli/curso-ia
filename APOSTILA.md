@@ -7464,3 +7464,322 @@ Faça o quiz do capítulo 2.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Creating an issue (GitHub Docs)](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue): as formas de abrir uma issue.
 - [gh pr create (GitHub CLI)](https://cli.github.com/manual/gh_pr_create): o atalho pelo terminal.
 
+
+## 2.10 Desfazer coisas com segurança
+
+### Por que isso importa
+
+Você vai errar: apagar uma linha sem querer, commitar o arquivo errado, escrever a mensagem com erro de digitação, enviar algo que quebrou o site. O Git tem um comando para cada situação, e quase tudo tem volta. Saber qual usar, e qual **não** usar, é o que separa um susto de cinco segundos de uma tarde perdida.
+
+### Analogia
+
+Pense num livro de atas, como as do Copom.
+
+- **Rascunho na mesa** (pasta de trabalho): você pode amassar e jogar fora quando quiser. É o `git restore`.
+- **Errata** (`git revert`): a ata já foi publicada. Você não arranca a página; publica uma nova dizendo "onde se lê X, leia-se Y". Quem já tem uma cópia continua com uma história coerente.
+- **Arrancar páginas** (`git reset`): só é aceitável no seu caderno pessoal, antes de publicar. Se a ata já circulou e você arranca a página do original, as cópias dos outros passam a contar uma história que não bate com a sua.
+- **Câmera de segurança** (`git reflog`): grava todo lugar por onde você passou no caderno, até as páginas arrancadas. Se você se arrepender, a gravação mostra onde estava.
+
+### Conceito
+
+**Notação `HEAD~n`.** `HEAD` é o commit atual. `HEAD~1` é o anterior (o pai), `HEAD~2` o avô, e assim por diante. Você também pode usar um hash curto no lugar.
+
+**Os comandos, área por área:**
+
+| Comando | Mexe em | Efeito | Reversível? |
+| --- | --- | --- | --- |
+| `git restore <arquivo>` | Pasta de trabalho | Descarta mudanças não adicionadas; o arquivo volta à versão do staging | **Não**: o que você descartou não estava em commit nenhum |
+| `git restore --staged <arquivo>` | Staging | Tira do palco; a mudança continua na pasta | Sim, é só `git add` de novo |
+| `git commit --amend` | Último commit | Substitui o último commit por um novo (mensagem corrigida ou arquivo esquecido) | Sim, pelo reflog |
+| `git revert <commit>` | Histórico (para frente) | Cria um commit **novo** que desfaz o commit indicado | Sim, é só mais um commit |
+| `git reset --soft <commit>` | Histórico | Move a branch para trás; mudanças ficam no staging | Sim, pelo reflog |
+| `git reset --mixed <commit>` (padrão) | Histórico e staging | Move a branch; mudanças ficam na pasta, fora do staging | Sim, pelo reflog |
+| `git reset --hard <commit>` | Histórico, staging e pasta | Move a branch e **sobrescreve** a pasta | Commits sim, pelo reflog; mudanças não commitadas **não** |
+
+O que cada `reset` faz com as três áreas, quando você volta um commit (`HEAD~1`):
+
+| | Histórico | Staging | Pasta de trabalho |
+| --- | --- | --- | --- |
+| `--soft` | Volta 1 | Mantém as mudanças do commit desfeito | Mantém |
+| `--mixed` | Volta 1 | Esvazia | Mantém |
+| `--hard` | Volta 1 | Esvazia | **Apaga** as mudanças |
+
+> [!CAUTION]
+> `git reset --hard` e `git restore <arquivo>` apagam mudanças que nunca estiveram num commit. Elas não vão para a Lixeira e o reflog não as guarda. Antes de rodar qualquer um dos dois, faça `git status` e `git diff` e pergunte-se: "tem alguma coisa aqui que eu quero?". Na dúvida, faça um commit antes; commit sempre dá para recuperar.
+
+**`git reflog`, a rede de segurança.** O reflog registra cada vez que o `HEAD` se moveu no **seu** repositório local: commits, resets, merges, trocas de branch. Cada entrada tem um nome no formato `HEAD@{n}`, onde `n` é quantos movimentos atrás. Um commit "perdido" por um `reset --hard` continua guardado e aparece no reflog. Para recuperar, você aponta de volta para ele. Por padrão, entradas de commits que ainda estão em alguma branch ficam 90 dias; entradas de commits que ficaram fora de todas as branches, 30 dias.
+
+**A regra de ouro.** Nunca reescreva histórico que já foi enviado a um remoto compartilhado. `--amend`, `reset` (e o `rebase` do capítulo 2.11) criam commits novos no lugar dos antigos. Se os antigos já estão no GitHub, o próximo `git push` é recusado, e forçar o envio (`git push --force`) apaga o histórico de quem já tinha baixado. Para desfazer algo que já está no remoto, use `git revert`.
+
+**Situação → comando seguro:**
+
+| Situação | Já fez push? | Comando seguro |
+| --- | --- | --- |
+| Estraguei um arquivo e quero a versão do último commit | Não se aplica | `git restore <arquivo>` (cuidado: descarta as mudanças) |
+| Dei `git add` no arquivo errado | Não se aplica | `git restore --staged <arquivo>` |
+| Mensagem do último commit com erro | Não | `git commit --amend -m "mensagem certa"` |
+| Esqueci um arquivo no último commit | Não | `git add <arquivo>` e `git commit --amend --no-edit` |
+| Quero desfazer o último commit, mas manter o trabalho | Não | `git reset --soft HEAD~1` |
+| Quero jogar fora o último commit e as mudanças | Não | `git reset --hard HEAD~1` (confira antes) |
+| Um commit já enviado quebrou algo | **Sim** | `git revert <hash>` e `git push` |
+| Mensagem errada num commit já enviado | **Sim** | Deixe como está; o custo de reescrever é maior |
+| Fiz reset ou amend e me arrependi | Não importa | `git reflog` e `git reset --hard "HEAD@{n}"` |
+| Commitei na `main` o que era para uma branch | Não | `git branch nova-branch` (guarda o commit) e `git reset --hard HEAD~1` na `main` |
+
+### Exemplo numérico
+
+**Contando com `HEAD~n`.** O histórico tem estes commits, do mais novo ao mais antigo: `C8`, `C7`, `C6`, `C5`. Com `HEAD` em `C8`:
+
+| Referência | Commit |
+| --- | --- |
+| `HEAD` | `C8` |
+| `HEAD~1` | `C7` |
+| `HEAD~3` | `C5` |
+
+`git reset --soft HEAD~3` desfaz 3 commits (`C8`, `C7`, `C6`) e deixa as mudanças dos três juntas no staging. Um `git commit` em seguida junta os 3 em 1: é assim que se "espreme" commits locais antes de enviar.
+
+**Prazo da rede de segurança.** Você roda `git reset --hard HEAD~1` em 18/12/2026, e o commit descartado fica fora de todas as branches. O prazo padrão para entradas assim é de 30 dias:
+
+$$
+\text{data limite} = 18/12/2026 + 30\ \text{dias} = 17/01/2027
+$$
+
+Até lá, `git reflog` mostra o commit e você o recupera. Depois, o Git pode apagá-lo na próxima limpeza automática. Na prática: o reflog salva arrependimentos de horas ou dias, não de meses.
+
+**Revert não apaga, soma.** Com 70 commits no histórico, reverter 1 deixa 71 commits: o original continua lá, e o novo desfaz o efeito dele. Num `reset` de 1 commit, ficariam 69, e quem já tinha o 70º ficaria com uma história diferente da sua.
+
+### Mão na massa
+
+Tudo na pasta de treino. Comece limpo:
+
+```powershell
+Set-Location $HOME\treino-git\relatorio-ipca
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `status --short`: versão compacta do status; uma linha por arquivo, com duas colunas de letras (staging e pasta). Saída vazia quer dizer pasta limpa.
+
+**O que você deve ver:** nenhuma linha. Se aparecer algo, faça commit antes de continuar.
+
+1. **Descartar uma mudança na pasta (`restore`).**
+
+```powershell
+Add-Content -Path relatorio-inflacao.md -Value 'LINHA ERRADA'
+git status --short
+git restore relatorio-inflacao.md
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content`: estraga o arquivo de propósito.
+> - ` M` (espaço e M): modificado na pasta, fora do staging.
+> - `restore`: volta o arquivo à versão do staging, que aqui é igual à do último commit.
+
+**O que você deve ver:**
+
+```text
+ M relatorio-inflacao.md
+```
+
+E depois do `restore`, nada. A `LINHA ERRADA` sumiu de vez.
+
+2. **Tirar do staging (`restore --staged`).**
+
+```powershell
+Add-Content -Path dados-ipca.csv -Value 'linha de teste'
+git add dados-ipca.csv
+git status --short
+git restore --staged dados-ipca.csv
+git status --short
+git restore dados-ipca.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `M ` (M e espaço): modificado e no staging.
+> - `restore --staged`: tira do staging; a mudança continua na pasta (volta a ` M`).
+> - O último `restore` descarta a linha de teste.
+
+**O que você deve ver:**
+
+```text
+M  dados-ipca.csv
+ M dados-ipca.csv
+```
+
+Repare na posição do `M`: na coluna da esquerda é staging; na da direita, pasta.
+
+3. **Corrigir a mensagem do último commit (`--amend`).** Faça um commit com erro de digitação e corrija:
+
+```powershell
+Add-Content -Path dados-ipca.csv -Value '2024-10,0.56'
+git commit -am "feat(dados): inclui IPCA de outbro"
+git commit --amend -m "feat(dados): inclui IPCA de outubro de 2024"
+git log --oneline -2
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `2024-10,0.56`: IPCA de outubro de 2024.
+> - `--amend -m`: substitui o último commit por um igual, com a mensagem nova. O hash muda.
+
+**O que você deve ver** (hashes diferentes):
+
+```text
+[main 44c48bf] feat(dados): inclui IPCA de outbro
+ 1 file changed, 1 insertion(+)
+[main 68112ba] feat(dados): inclui IPCA de outubro de 2024
+ Date: Fri Dec 18 14:05:30 2026 -0300
+ 1 file changed, 1 insertion(+)
+68112ba feat(dados): inclui IPCA de outubro de 2024
+e34a17f fix(dados): corrige IPCA de julho de 2024
+```
+
+O commit com `outbro` não aparece mais no log. Ele ainda existe no reflog.
+
+4. **Desfazer com um commit novo (`revert`).** Finja que o commit de outubro já foi enviado e precisa ser desfeito:
+
+```powershell
+git revert --no-edit HEAD
+git log --oneline -3
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `revert HEAD`: cria um commit que faz o contrário do `HEAD` (aqui, remove a linha de outubro).
+> - `--no-edit`: aceita a mensagem padrão `Revert "..."` sem abrir o editor.
+
+**O que você deve ver:**
+
+```text
+[main eba52b7] Revert "feat(dados): inclui IPCA de outubro de 2024"
+ 1 file changed, 1 deletion(-)
+eba52b7 Revert "feat(dados): inclui IPCA de outubro de 2024"
+68112ba feat(dados): inclui IPCA de outubro de 2024
+e34a17f fix(dados): corrige IPCA de julho de 2024
+```
+
+Os dois commits ficam no histórico: o erro e a errata.
+
+5. **Os três `reset`.** O revert ainda não foi enviado, então dá para tirá-lo com `reset`. Veja a diferença entre os modos:
+
+```powershell
+git reset --soft HEAD~1
+git status --short
+git reset
+git status --short
+git restore dados-ipca.csv
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `reset --soft HEAD~1`: tira o commit de revert do histórico; a mudança dele fica no staging (`M `).
+> - `reset` sem opções: é o `--mixed` com `HEAD`; tira do staging, mantém na pasta (` M`).
+> - `restore`: descarta a mudança. Resultado final: como se o revert nunca tivesse existido.
+
+**O que você deve ver:**
+
+```text
+M  dados-ipca.csv
+Unstaged changes after reset:
+M	dados-ipca.csv
+ M dados-ipca.csv
+```
+
+E nada no último `status`. O CSV voltou a ter outubro.
+
+6. **O `--hard` e o resgate pelo reflog.** Crie um commit descartável, apague-o com `--hard` e traga-o de volta:
+
+```powershell
+Add-Content -Path relatorio-inflacao.md -Value 'Rascunho que vou jogar fora'
+git commit -am "docs: rascunho descartável"
+git reset --hard HEAD~1
+git reflog -3
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `reset --hard HEAD~1`: volta a branch um commit e reescreve a pasta. O rascunho some do arquivo.
+> - `reflog -3`: os 3 últimos movimentos do `HEAD`.
+
+**O que você deve ver:**
+
+```text
+[main 19ad9e6] docs: rascunho descartável
+ 1 file changed, 1 insertion(+)
+HEAD is now at 68112ba feat(dados): inclui IPCA de outubro de 2024
+68112ba HEAD@{0}: reset: moving to HEAD~1
+19ad9e6 HEAD@{1}: commit: docs: rascunho descartável
+68112ba HEAD@{2}: reset: moving to HEAD
+```
+
+`HEAD@{1}` é o commit que você "apagou". Recupere:
+
+```powershell
+git reset --hard "HEAD@{1}"
+Get-Content relatorio-inflacao.md -Tail 1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `reset --hard "HEAD@{1}"`: leva a branch de volta para onde o `HEAD` estava um movimento atrás.
+> - As aspas são obrigatórias no PowerShell: sem elas, `{1}` é lido como um bloco de código do PowerShell, e não como texto para o Git.
+> - `Get-Content -Tail 1`: mostra a última linha do arquivo.
+
+**O que você deve ver:**
+
+```text
+HEAD is now at 19ad9e6 docs: rascunho descartável
+Rascunho que vou jogar fora
+```
+
+Voltou. Agora descarte de vez, já que era um rascunho mesmo: `git reset --hard HEAD~1`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `! [rejected] main -> main (non-fast-forward)` depois de `--amend` ou `reset` | Você reescreveu commits que já estavam no GitHub | Se ninguém mais usa o repositório, você pode alinhar com `git pull --no-rebase` e resolver. Em projeto compartilhado, desfaça com `git reset --hard origin/main` (perde o amend) e use `revert` |
+| `error: Your local changes would be overwritten by revert` | Pasta suja antes do revert | Faça commit ou descarte as mudanças antes |
+| Revert de um commit de merge pede `-m` | Um merge tem dois pais e o Git precisa saber qual manter | `git revert -m 1 <hash>` mantém o lado da branch onde o merge foi feito |
+| Rodei `reset --hard` e perdi mudanças que não estavam em commit | `--hard` sobrescreve a pasta | Não há volta pelo Git. Confira se o VS Code ainda tem o conteúdo (Ctrl+Z na aba aberta ou Timeline no Explorer) |
+| `ScriptBlock should only be specified as a value of the Command parameter.` | `HEAD@{1}` sem aspas no PowerShell; as chaves viram bloco de código | Use aspas: `"HEAD@{1}"` |
+| Commitei na `main` em vez de numa branch | Esqueceu o `switch -c` | `git branch minha-branch`, depois `git reset --hard HEAD~1` na `main`, depois `git switch minha-branch` |
+
+### Exercícios
+
+1. **Básico.** Para cada situação, diga o comando seguro: (a) apaguei um parágrafo do relatório, não fiz `add`, quero de volta; (b) fiz `git add .` e entrou o `rascunho.tmp` (sem `.gitignore`); (c) a mensagem do último commit, ainda não enviado, diz `fevereito`; (d) um commit enviado ontem colocou um número errado no CSV.
+2. **Intermediário.** No projeto de treino, faça 3 commits pequenos (novembro `0.39`, dezembro `0.52` e uma frase no relatório). Junte os 3 num commit só com `git reset --soft HEAD~3` e um novo commit. Mostre o `git log --oneline -3` antes e depois.
+3. **Desafio.** Simule um desastre: crie uma branch `perigo`, faça 2 commits, volte à `main`, apague a branch com `git branch -D perigo` e rode `git reset --hard HEAD~2` na `main`. Agora recupere tudo usando só o `git reflog`: recrie a branch `perigo` e volte a `main` ao estado original. Explique cada `HEAD@{n}` que você usou.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Comando | Use quando | Seguro depois do push? |
+| --- | --- | --- |
+| `git restore <arq>` | Descartar mudança na pasta | Não se aplica (local); apaga para sempre |
+| `git restore --staged <arq>` | Tirar do staging | Não se aplica |
+| `git commit --amend` | Corrigir o último commit | Não |
+| `git revert <hash>` | Desfazer com um commit novo | **Sim** |
+| `git reset --soft HEAD~n` | Desfazer commits, manter no staging | Não |
+| `git reset --mixed HEAD~n` | Desfazer commits, manter na pasta | Não |
+| `git reset --hard HEAD~n` | Desfazer commits e mudanças | Não; cuidado |
+| `git reflog` | Achar commits "perdidos" | Só local |
+| Regra de ouro | Nunca reescreva histórico já enviado a um remoto compartilhado | |
+
+### Para ir além
+
+- [git restore (git-scm.com)](https://git-scm.com/docs/git-restore): todas as opções.
+- [git reset (git-scm.com)](https://git-scm.com/docs/git-reset): os modos e exemplos de uso.
+- [git reflog (git-scm.com)](https://git-scm.com/docs/git-reflog): a sintaxe `HEAD@{n}` e os prazos.
+- [Pro Git em português, capítulo 7 (Ferramentas do Git)](https://git-scm.com/book/pt-br/v2): a seção sobre reset explica as três áreas com diagramas.
+
