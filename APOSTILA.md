@@ -32730,3 +32730,234 @@ Faça o quiz do capítulo 11.7 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, métricas e avaliação: https://scikit-learn.org/stable/modules/model_evaluation.html
 - Documentação do scikit-learn, ajuste do limiar de decisão: https://scikit-learn.org/stable/modules/classification_threshold.html
 - Fawcett (2006), "An introduction to ROC analysis", Pattern Recognition Letters (busque pelo título no Google Acadêmico).
+
+
+## 11.8 Árvores de decisão
+
+### Por que isso importa
+
+Até aqui os modelos eram lineares: um coeficiente por variável, efeito constante. A realidade de crédito é cheia de regras do tipo "se tem atraso **e** a dívida passa de metade da renda, o risco dispara". Uma **árvore de decisão** (decision tree) aprende regras assim sozinha, captura não linearidades e interações sem você especificá-las e produz um modelo que se lê como um fluxograma. Ela também é o tijolo de dois dos modelos mais usados em dados tabulares: a random forest (11.9) e o gradient boosting (11.10).
+
+### Analogia
+
+> [!TIP]
+> Pense no jogo dos **20 perguntas**. Você tenta descobrir o objeto com perguntas de sim ou não, e a estratégia vencedora é fazer primeiro a pergunta que mais reduz a incerteza ("é um animal?"), depois a próxima, e assim por diante. Uma árvore de decisão joga exatamente esse jogo com os dados: em cada passo escolhe a pergunta (variável e ponto de corte) que melhor separa inadimplentes de adimplentes. A "incerteza" é medida por uma **impureza**.
+
+### Conceito
+
+**Estrutura.** A árvore parte da raiz, que contém todas as observações. Em cada **nó** faz uma pergunta do tipo $`x_j \le c`$ ("atrasos $`\le 0{,}5`$?") e envia as observações para o ramo esquerdo (sim) ou direito (não). Os nós finais são as **folhas**, e cada folha prevê a classe mais frequente (ou a proporção de positivos, como probabilidade) entre as observações que caíram nela. Para regressão, a folha prevê a média de $`y`$.
+
+**Impureza de um nó.** Seja $`p_k`$ a proporção da classe $`k`$ no nó. Duas medidas:
+
+| Medida | Fórmula | Nó puro | Nó 50/50 (2 classes) |
+| --- | --- | --- | --- |
+| Gini | $`G = 1 - \sum_k p_k^2`$ | 0 | 0,5 |
+| Entropia | $`H = -\sum_k p_k \log_2 p_k`$ | 0 | 1 |
+
+(Na entropia, $`0 \log 0 = 0`$.) Ambas valem zero para um nó puro e são máximas quando as classes estão misturadas igualmente. Na prática dão árvores muito parecidas; o scikit-learn usa Gini por padrão (`criterion="gini"`; também aceita `"entropy"`).
+
+**Escolha do corte.** Para cada variável $`j`$ e cada ponto de corte candidato $`c`$, divida o nó em esquerda ($`n_E`$ observações) e direita ($`n_D`$), com $`n = n_E + n_D`$. A impureza ponderada do corte é:
+
+$$
+I(j, c) = \frac{n_E}{n}\,G_E + \frac{n_D}{n}\,G_D
+$$
+
+O **ganho** é $`G_{pai} - I(j, c)`$. A árvore escolhe o corte de maior ganho. Para $`H`$, o ganho se chama **ganho de informação**. Para regressão, usa-se a soma dos quadrados dos resíduos em cada lado no lugar da impureza.
+
+**Algoritmo guloso.** Escolhe-se o melhor corte do nó (sem olhar para frente), divide-se e repete-se recursivamente em cada filho (CART, Classification And Regression Trees). Sem limite, a árvore continua até todas as folhas ficarem puras: **decora o treino**, o sobreajuste máximo do 11.3.
+
+**Controles de complexidade (hiperparâmetros).**
+
+| Parâmetro | O que faz |
+| --- | --- |
+| `max_depth` | Profundidade máxima |
+| `min_samples_leaf` | Mínimo de observações por folha |
+| `min_samples_split` | Mínimo para tentar dividir um nó |
+| `ccp_alpha` | Poda por custo-complexidade: remove ramos cujo ganho não paga o número de folhas |
+
+**Pontos fortes e fracos.**
+
+| Fortes | Fracos |
+| --- | --- |
+| Interpretável (regras legíveis) | **Alta variância**: mudar poucos dados muda a árvore inteira |
+| Captura não linearidade e interação | Prevê em degraus; não extrapola fora do intervalo do treino |
+| Dispensa padronizar variáveis | Cortes favorecem variáveis com muitos valores distintos |
+| Aceita valores faltantes (`NaN`) na maioria das versões do scikit-learn | Instável: por isso é combinada em florestas e boosting |
+
+Em econometria, a árvore é um modelo cheio de **interações automáticas**: o equivalente a incluir todos os termos cruzados e as dummies de limiar, escolhidos pelos dados.
+
+### Exemplo numérico
+
+**Gini e entropia à mão.** Dez clientes, quatro inadimplentes. O corte é "atrasos $`\ge 1`$":
+
+| Cliente | A | B | C | D | E | F | G | H | I | J |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Atrasos | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 2 | 3 | 4 |
+| Inadimplente | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 |
+
+- Raiz: proporções 4/10 e 6/10. $`G = 1 - (0{,}4^2 + 0{,}6^2) = 1 - 0{,}52 = 0{,}48`$. $`H = -(0{,}4\log_2 0{,}4 + 0{,}6\log_2 0{,}6) = 0{,}971`$.
+- Esquerda (sem atraso, A a E): 5 clientes, 0 inadimplentes. $`G_E = 0`$, $`H_E = 0`$.
+- Direita (com atraso, F a J): 5 clientes, 4 inadimplentes, 1 adimplente: $`p = (0{,}8;\ 0{,}2)`$. $`G_D = 1 - (0{,}64 + 0{,}04) = 0{,}32`$. $`H_D = -(0{,}8\log_2 0{,}8 + 0{,}2\log_2 0{,}2) = 0{,}722`$.
+- Impureza ponderada (Gini): $`\frac{5}{10}\cdot 0 + \frac{5}{10}\cdot 0{,}32 = 0{,}16`$. **Ganho:** $`0{,}48 - 0{,}16 = 0{,}32`$.
+- Entropia ponderada: $`0{,}5 \cdot 0 + 0{,}5 \cdot 0{,}722 = 0{,}361`$. **Ganho de informação:** $`0{,}971 - 0{,}361 = 0{,}61`$.
+- Um corte inútil que deixasse 2 inadimplentes e 3 adimplentes em cada lado teria Gini ponderado de $`0{,}48`$ (o mesmo da raiz) e ganho zero.
+
+**Comparando dois cortes** num nó de 100 clientes com 40 inadimplentes ($`G_{pai} = 0{,}48`$). Corte A separa (35 inad., 5 adimp.) de (5 inad., 55 adimp.): Gini ponderado $`= 0{,}40 \cdot 0{,}2188 + 0{,}60 \cdot 0{,}1528 = 0{,}179`$ (ganho 0,301). Corte B separa (30 inad., 20 adimp.) de (10 inad., 40 adimp.): $`= 0{,}50 \cdot 0{,}48 + 0{,}50 \cdot 0{,}32 = 0{,}40`$ (ganho 0,08). A escolhe-se A: separa muito melhor.
+
+**Árvore em 3.000 clientes sintéticos** (variáveis: razão dívida/renda, atrasos e renda; 70% treino). Árvore de profundidade 2:
+
+```text
+|--- atrasos <= 0.50
+|   |--- divida_renda <= 0.40
+|   |   |--- class: 0
+|   |--- divida_renda >  0.40
+|   |   |--- class: 0
+|--- atrasos >  0.50
+|   |--- divida_renda <= 0.50
+|   |   |--- class: 0
+|   |--- divida_renda >  0.50
+|   |   |--- class: 1
+```
+
+A regra aprendida: só se classifica como inadimplente quem tem atraso **e** dívida acima de 50% da renda, a interação que embutimos nos dados. Veja o efeito da profundidade (AUC no treino e no teste):
+
+| `max_depth` | Folhas | AUC treino | AUC teste |
+| --- | --- | --- | --- |
+| 2 | 4 | 0,730 | 0,737 |
+| 4 | 15 | 0,787 | 0,735 |
+| 6 | 43 | 0,836 | 0,717 |
+| 10 | 153 | 0,931 | 0,638 |
+| sem limite | 393 | 1,000 | 0,593 |
+
+A árvore sem limite tem AUC de treino 1,000 (decorou) e de teste 0,593, quase um palpite. Exigir pelo menos 40 observações por folha (`min_samples_leaf=40`) dá 40 folhas e AUC de teste 0,750, o melhor da tabela. **O hiperparâmetro de complexidade é o que separa um bom modelo de um desastre.**
+
+### Mão na massa
+
+1. Crie `arvore.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score
+
+def gini(contagens):
+    p = np.array(contagens) / np.sum(contagens)
+    return 1 - np.sum(p ** 2)
+
+def entropia(contagens):
+    p = np.array(contagens) / np.sum(contagens)
+    p = p[p > 0]
+    return -np.sum(p * np.log2(p))
+
+# Nó raiz: 10 clientes, 4 inadimplentes e 6 bons
+print("Gini raiz:", gini([4, 6]), "| entropia raiz:", round(entropia([4, 6]), 4))
+# Corte "atrasos >= 1": esquerda (sem atraso) 5 clientes (0 inad., 5 bons), direita 5 (4 inad., 1 bom)
+esq, dir_ = [0, 5], [4, 1]
+g = 5/10 * gini(esq) + 5/10 * gini(dir_)
+print("Gini ponderado após o corte:", round(g, 4), "| ganho:", round(gini([4, 6]) - g, 4))
+e = 5/10 * entropia(esq) + 5/10 * entropia(dir_)
+print("Entropia ponderada:", round(e, 4), "| ganho de informação:", round(entropia([4, 6]) - e, 4))
+# Corte ruim: esquerda 5 (2 inad., 3 bons), direita 5 (2 inad., 3 bons)
+print("Gini do corte inútil:", gini([2, 3]))
+
+# Dados sintéticos de crédito
+rng = np.random.default_rng(21)
+n = 3000
+div = rng.beta(2, 5, n); atr = rng.poisson(0.5, n); renda = rng.lognormal(1.8, 0.4, n)
+z = -2.5 + 3.0 * div + 0.9 * atr - 0.15 * renda + 2.0 * ((div > 0.5) & (atr >= 1))   # interação
+y = rng.binomial(1, 1 / (1 + np.exp(-z)))
+X = np.column_stack([div, atr, renda]); nomes = ["divida_renda", "atrasos", "renda_mil"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+raso = DecisionTreeClassifier(max_depth=2, random_state=0).fit(X_tr, y_tr)
+print("\n" + export_text(raso, feature_names=nomes))
+for prof in [2, 4, 6, 10, None]:
+    t = DecisionTreeClassifier(max_depth=prof, random_state=0).fit(X_tr, y_tr)
+    print(f"max_depth={str(prof):4s} folhas={t.get_n_leaves():4d} AUC treino={roc_auc_score(y_tr, t.predict_proba(X_tr)[:,1]):.3f} AUC teste={roc_auc_score(y_te, t.predict_proba(X_te)[:,1]):.3f}")
+t = DecisionTreeClassifier(min_samples_leaf=40, random_state=0).fit(X_tr, y_tr)
+print("min_samples_leaf=40: folhas", t.get_n_leaves(), "AUC teste", round(roc_auc_score(y_te, t.predict_proba(X_te)[:,1]), 3))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `p = p[p > 0]`: filtra com uma máscara booleana; descarta proporções zero para evitar $`\log 0`$.
+> - `5/10 * gini(esq)`: peso do lado (5 de 10 observações) vezes a impureza dele; é a fórmula $`I(j, c)`$.
+> - `export_text(arvore, feature_names=nomes)`: imprime a árvore como regras de texto.
+> - `DecisionTreeClassifier(max_depth=prof, random_state=0)`: `random_state` fixa o desempate entre cortes iguais. `max_depth=None` significa sem limite.
+> - `t.get_n_leaves()`: número de folhas, medida de complexidade.
+> - `predict_proba(...)[:, 1]`: numa árvore, é a fração de positivos da folha em que a observação caiu.
+
+2. Rode:
+
+```powershell
+python arvore.py
+```
+
+**O que você deve ver:**
+
+```text
+Gini raiz: 0.48 | entropia raiz: 0.971
+Gini ponderado após o corte: 0.16 | ganho: 0.32
+Entropia ponderada: 0.361 | ganho de informação: 0.61
+Gini do corte inútil: 0.48
+
+|--- atrasos <= 0.50
+|   |--- divida_renda <= 0.40
+|   |   |--- class: 0
+|   |--- divida_renda >  0.40
+|   |   |--- class: 0
+|--- atrasos >  0.50
+|   |--- divida_renda <= 0.50
+|   |   |--- class: 0
+|   |--- divida_renda >  0.50
+|   |   |--- class: 1
+
+max_depth=2    folhas=   4 AUC treino=0.730 AUC teste=0.737
+max_depth=4    folhas=  15 AUC treino=0.787 AUC teste=0.735
+max_depth=6    folhas=  43 AUC treino=0.836 AUC teste=0.717
+max_depth=10   folhas= 153 AUC treino=0.931 AUC teste=0.638
+max_depth=None folhas= 393 AUC treino=1.000 AUC teste=0.593
+min_samples_leaf=40: folhas 40 AUC teste 0.75
+```
+
+3. Troque `criterion` para entropia (`DecisionTreeClassifier(max_depth=2, criterion="entropy")`) e veja se a árvore de profundidade 2 muda. Em geral os cortes são os mesmos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| AUC de treino 1,000 e de teste baixa | Árvore sem limite decorou o treino | Defina `max_depth`, `min_samples_leaf` ou `ccp_alpha` |
+| A árvore muda muito ao trocar a semente ou poucos dados | Alta variância | Use floresta (11.9) ou boosting (11.10) |
+| `ValueError: could not convert string to float` | Colunas de texto (categorias) | Codifique com `OneHotEncoder` (11.11) |
+| Árvore de regressão prevê constante fora do intervalo do treino | Árvores não extrapolam | Use modelo linear para tendência ou modele as variações |
+| Todas as folhas preveem classe 0 | Classe rara e previsão pela classe majoritária | Use `predict_proba`, `class_weight="balanced"` ou ajuste o limiar (11.7) |
+| Importância altíssima para uma variável-código (ID, data) | Muitos valores distintos favorecem cortes | Remova identificadores; confira com importância por permutação (11.9) |
+
+### Exercícios
+
+1. **Básico.** Calcule Gini e entropia para nós com proporções 30/70, 50/50 e 0/100. Depois, num nó com 100 clientes e 40 inadimplentes, compare o corte A (35 e 5 | 5 e 55) com o corte B (30 e 20 | 10 e 40) pelo ganho de Gini.
+2. **Intermediário.** Use `cost_complexity_pruning_path` para obter valores de `ccp_alpha` e escolha o melhor por validação cruzada (AUC). Quantas folhas tem a árvore podada, e qual é sua AUC de teste?
+3. **Desafio.** Escreva uma função `melhor_corte(x, y)` que, para uma variável numérica, testa todos os pontos médios entre valores consecutivos e devolve o corte de menor Gini ponderado. Aplique às três variáveis do capítulo e compare com a raiz da árvore do scikit-learn.
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.8/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula | Lembre |
+| --- | --- | --- |
+| Gini | $`1 - \sum p_k^2`$ | 0 = nó puro; 0,5 = 50/50 |
+| Entropia | $`-\sum p_k\log_2 p_k`$ | 0 = puro; 1 = 50/50 |
+| Ganho de um corte | $`G_{pai} - \frac{n_E}{n}G_E - \frac{n_D}{n}G_D`$ | A árvore escolhe o maior |
+| Algoritmo | Guloso e recursivo (CART) | Sem limite, decora o treino |
+| Complexidade | `max_depth`, `min_samples_leaf`, `ccp_alpha` | O hiperparâmetro decide |
+| Fraqueza | Alta variância | Cura: florestas e boosting |
+
+### Para ir além
+
+- Documentação do scikit-learn, árvores de decisão: https://scikit-learn.org/stable/modules/tree.html
+- *An Introduction to Statistical Learning*, capítulo 8 (métodos baseados em árvores): https://www.statlearning.com/
