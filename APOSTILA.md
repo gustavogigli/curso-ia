@@ -33626,3 +33626,254 @@ Faça o quiz do capítulo 11.11 no site (aba Quiz) ou leia as perguntas em `quiz
 
 - Documentação do scikit-learn, pipelines e estimadores compostos: https://scikit-learn.org/stable/modules/compose.html
 - Documentação do scikit-learn, validação cruzada (para ver como o pipeline é reajustado em cada dobra): https://scikit-learn.org/stable/modules/cross_validation.html
+
+
+## 11.12 Aprendizado não supervisionado: k-means e PCA
+
+### Por que isso importa
+
+Até aqui sempre havia um alvo $`y`$ para prever. Muitos problemas de economia e finanças não têm rótulo: como agrupar clientes de um banco por comportamento? Quantos fatores realmente movem a curva de juros? O **aprendizado não supervisionado** procura estrutura nos dados sem resposta pronta. Dois métodos cobrem a maior parte do uso: o **k-means** (agrupar) e a **PCA**, análise de componentes principais (resumir muitas variáveis em poucas). A PCA é puro álgebra linear que você já domina: autovetores e autovalores da matriz de covariância.
+
+### Analogia
+
+> [!TIP]
+> **k-means:** você chega a uma cidade nova e quer abrir $`k`$ agências de banco de modo que cada morador fique perto de alguma. Você sorteia $`k`$ pontos, cada morador escolhe a agência mais próxima, depois você move cada agência para o centro dos seus moradores, e repete até ninguém mudar de agência. **PCA:** uma foto 3D de uma mesa comprida; tirada de frente, mostra o comprimento (a direção em que a mesa **mais varia**) e quase nada da espessura. A PCA acha o melhor ângulo para "fotografar" os dados em poucas dimensões, perdendo o mínimo de informação.
+
+### Conceito
+
+**k-means.** Dados $`n`$ pontos $`x_i \in \mathbb{R}^p`$ e um número $`k`$ de grupos, busca-se atribuir cada ponto a um grupo $`C_j`$ e escolher centróides $`\mu_j`$ que minimizam a **inércia** (soma dos quadrados dentro dos grupos):
+
+$$
+J = \sum_{j=1}^{k}\sum_{x_i \in C_j}\|x_i - \mu_j\|^2
+$$
+
+O algoritmo de Lloyd alterna dois passos até convergir:
+
+1. **Atribuição:** cada ponto vai para o centróide mais próximo (distância euclidiana).
+2. **Atualização:** cada centróide vira a média dos pontos do seu grupo (a média é o ponto que minimiza a soma dos quadrados das distâncias, por isso é o passo certo).
+
+Cada passo não aumenta $`J`$, então converge, mas pode parar num **mínimo local**: a solução depende do ponto de partida. Por isso o scikit-learn roda várias inicializações (`n_init`) e usa o **k-means++**, que espalha os centróides iniciais, e fica com a de menor inércia.
+
+Limitações do k-means: assume grupos redondos de tamanho parecido; é sensível a escala (**padronize**); precisa que você escolha $`k`$; e é afetado por outliers.
+
+**Como escolher $`k`$.**
+
+- **Cotovelo (elbow):** a inércia sempre cai com $`k`$ maior; procure onde a queda perde força.
+- **Silhouette:** para cada ponto, seja $`a`$ a distância média aos pontos do seu grupo e $`b`$ a distância média ao grupo vizinho mais próximo. A silhouette é $`s = \frac{b - a}{\max(a, b)}`$, entre $`-1`$ e $`1`$ (perto de 1: bem separado). A média de $`s`$ é a nota do agrupamento.
+- **Utilidade:** o melhor $`k`$ é o que gera grupos acionáveis para o negócio. Os critérios numéricos são guias, não verdade.
+
+**PCA.** Seja $`X_c`$ a matriz $`n \times p`$ **centralizada** (cada coluna menos sua média). A matriz de covariância é:
+
+$$
+S = \frac{1}{n-1}X_c'X_c \quad (p \times p)
+$$
+
+Busca-se o vetor unitário $`w`$ (com $`w'w = 1`$) que maximiza a variância dos pontos projetados, $`Var(X_c w) = w'Sw`$. Pelo método dos multiplicadores de Lagrange, com $`\mathcal{L} = w'Sw - \lambda(w'w - 1)`$:
+
+1. Derive e iguale a zero: $`2Sw - 2\lambda w = 0`$.
+2. Logo:
+
+$$
+S\,w = \lambda\,w
+$$
+
+**$`w`$ é um autovetor de $`S`$ e $`\lambda`$ o autovalor correspondente.** Como $`w'Sw = \lambda w'w = \lambda`$, a variância ao longo de $`w`$ é o próprio autovalor, e para maximizar escolhe-se o maior. O primeiro componente principal (PC1) é o autovetor do maior autovalor; o segundo, o do segundo maior (ortogonal ao primeiro, pois $`S`$ é simétrica), e assim por diante. Os **escores** (as novas coordenadas) são $`Z = X_c W`$, com $`W`$ as colunas dos autovetores escolhidos.
+
+$$
+\text{variância explicada pelo PC}_j = \frac{\lambda_j}{\lambda_1 + \dots + \lambda_p}
+$$
+
+Você mantém os primeiros $`q`$ componentes que juntos explicam, por exemplo, 95% da variância. Na prática o scikit-learn calcula via **SVD** ($`X_c = U\Sigma V'`$): as colunas de $`V`$ são os autovetores, e $`\lambda_j = \sigma_j^2/(n-1)`$, com $`\sigma_j`$ os valores singulares (mais estável numericamente que diagonalizar $`S`$).
+
+**Cuidados com a PCA.** (1) Padronize as variáveis quando estiverem em unidades diferentes; sem isso a PCA só enxerga a variável de maior escala (a de variância maior). (2) Componentes são combinações lineares, difíceis de nomear, a menos que os pesos tenham leitura clara. (3) A PCA é linear e vê apenas variância, não relevância para algum $`y`$. (4) É útil para visualizar, remover colinearidade e reduzir ruído antes de um modelo supervisionado (regressão por componentes principais).
+
+**Economia: a curva de juros.** As variações diárias dos juros de 3 meses a 10 anos andam juntas. A PCA mostra que três fatores explicam quase tudo: **nível** (todos os vencimentos sobem e descem juntos), **inclinação** (curtos e longos em sentidos opostos) e **curvatura** (o meio contra as pontas). Esse resultado clássico (Litterman e Scheinkman, 1991) é a base da gestão de risco de renda fixa e dos modelos de estrutura a termo, como o de Nelson-Siegel.
+
+### Exemplo numérico
+
+**k-means à mão.** Seis pontos em duas dimensões (pense em renda em R$ mil e razão dívida/renda de seis clientes): $`P = \{(2,1), (3,1{,}5), (2{,}5,2), (8,7), (9,8), (8{,}5,7{,}5)\}`$, $`k = 2`$, com centróides iniciais **ruins** de propósito: $`\mu_1 = (2,1)`$ e $`\mu_2 = (3,1{,}5)`$ (ambos no grupo de baixo).
+
+- **Iteração 1, atribuição:** $`(2,1)`$ está no centróide 1 (distância 0). $`(3, 1{,}5)`$ está no centróide 2 (distância 0). $`(2{,}5, 2)`$: distância 1,118 ao centróide 1 e 0,707 ao 2, fica com o 2. Os três pontos de cima estão muito mais perto do 2. Grupos: $`\{(2,1)\}`$ e os outros cinco.
+- **Iteração 1, atualização:** $`\mu_1 = (2, 1)`$; $`\mu_2 = \left(\frac{3+2{,}5+8+9+8{,}5}{5},\ \frac{1{,}5+2+7+8+7{,}5}{5}\right) = (6{,}2;\ 5{,}2)`$. Inércia: 80,6.
+- **Iteração 2, atribuição:** agora $`(3, 1{,}5)`$ e $`(2{,}5, 2)`$ estão mais perto de $`\mu_1`$. Grupos corretos: $`\{(2,1), (3,1{,}5), (2{,}5,2)\}`$ e $`\{(8,7), (9,8), (8{,}5,7{,}5)\}`$. Centróides: $`(2{,}5;\ 1{,}5)`$ e $`(8{,}5;\ 7{,}5)`$. Inércia: 2,0.
+- **Iteração 3:** nada muda: convergiu.
+
+**PCA à mão.** Cinco observações de duas variáveis: $`(2,1), (3,3), (4,3), (5,5), (6,8)`$. As médias são 4 e 4; centralizadas: $`(-2,-3), (-1,-1), (0,-1), (1,1), (2,4)`$.
+
+- Variâncias: $`S_{11} = (4+1+0+1+4)/4 = 2{,}5`$; $`S_{22} = (9+1+1+1+16)/4 = 7`$. Covariância: $`S_{12} = (6+1+0+1+8)/4 = 4`$. Então $`S = \begin{pmatrix}2{,}5 & 4\\4 & 7\end{pmatrix}`$.
+- Autovalores: a equação característica é $`\lambda^2 - 9{,}5\lambda + 1{,}5 = 0`$ (traço 9,5 e determinante $`2{,}5 \cdot 7 - 16 = 1{,}5`$), com raízes $`\lambda_1 = 9{,}3394`$ e $`\lambda_2 = 0{,}1606`$.
+- Variância explicada: $`9{,}3394/9{,}5 = 98{,}3\%`$ pelo PC1 e $`1{,}7\%`$ pelo PC2.
+- Autovetor do PC1: de $`(2{,}5 - 9{,}3394)w_1 + 4w_2 = 0`$ sai $`w_2 = 1{,}7098\,w_1`$; normalizando ($`w_1^2 + w_2^2 = 1`$): $`w = (0{,}5048;\ 0{,}8632)`$.
+- Escore da primeira observação no PC1: $`(-2)(0{,}5048) + (-3)(0{,}8632) = -3{,}5992`$.
+
+As duas variáveis são quase colineares, então uma só dimensão (PC1) guarda 98,3% da informação.
+
+**Curva de juros sintética** (500 variações diárias em 8 vencimentos, geradas a partir de nível, inclinação e curvatura no formato Nelson-Siegel, com um pouco de ruído). A PCA explica 96,2%, 3,0% e 0,3% da variância nos três primeiros componentes: **99,5% com 3**. Os pesos:
+
+| Vencimento (anos) | 0,25 | 0,5 | 1 | 2 | 3 | 5 | 7 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PC1 | 0,38 | 0,38 | 0,37 | 0,36 | 0,35 | 0,34 | 0,33 | 0,32 |
+| PC2 | 0,52 | 0,42 | 0,24 | 0,00 | $`-0{,}15`$ | $`-0{,}32`$ | $`-0{,}40`$ | $`-0{,}46`$ |
+| PC3 | 0,40 | 0,11 | $`-0{,}12`$ | $`-0{,}53`$ | $`-0{,}44`$ | $`-0{,}13`$ | 0,20 | 0,54 |
+
+PC1 tem todos os pesos positivos e quase iguais: **nível**. PC2 troca de sinal entre curtos e longos: **inclinação**. PC3 é positivo nas pontas e negativo no meio: **curvatura**. (O sinal de cada componente é arbitrário: $`w`$ e $`-w`$ são o mesmo autovetor.)
+
+**Clientes de banco** (1.500 clientes em 3 grupos verdadeiros; variáveis: renda em R$ mil, uso do limite e número de compras; padronizadas). Resultado do k-means para diversos $`k`$:
+
+| $`k`$ | Inércia | Silhouette |
+| --- | --- | --- |
+| 2 | 1395,6 | 0,637 |
+| 3 | 627,7 | 0,604 |
+| 4 | 530,0 | 0,506 |
+| 5 | 436,6 | 0,380 |
+| 6 | 362,2 | 0,341 |
+
+A inércia despenca de $`k=2`$ para $`k=3`$ (cotovelo em 3, o número verdadeiro) e depois desacelera. A silhouette, porém, prefere $`k = 2`$ porque dois dos três grupos verdadeiros estão relativamente próximos. **Os critérios divergem, e o analista decide** pelo que faz sentido para o negócio.
+
+### Mão na massa
+
+1. Crie `nao_sup.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+from sklearn.metrics import silhouette_score
+from sklearn.preprocessing import StandardScaler
+
+# k-means à mão: 6 pontos em 2D, k=2
+P = np.array([[2.0, 1.0], [3.0, 1.5], [2.5, 2.0], [8.0, 7.0], [9.0, 8.0], [8.5, 7.5]])
+C = np.array([[2.0, 1.0], [3.0, 1.5]])               # centróides iniciais (ruins, de propósito)
+for it in range(1, 4):
+    d = np.linalg.norm(P[:, None, :] - C[None, :, :], axis=2)
+    lab = d.argmin(axis=1)
+    C = np.array([P[lab == k].mean(axis=0) for k in range(2)])
+    inercia = sum(((P[lab == k] - C[k])**2).sum() for k in range(2))
+    print(f"iter {it}: rótulos={lab} centróides={np.round(C, 3).tolist()} inércia={inercia:.3f}")
+
+# PCA à mão: 2 variáveis, 5 observações
+X = np.array([[2.0, 1.0], [3.0, 3.0], [4.0, 3.0], [5.0, 5.0], [6.0, 8.0]])
+Xc = X - X.mean(axis=0)
+S = Xc.T @ Xc / (len(X) - 1)
+print("\ncovariância S =\n", S)
+val, vec = np.linalg.eigh(S)
+val, vec = val[::-1], vec[:, ::-1]
+print("autovalores:", np.round(val, 4), "| fração da variância:", np.round(val / val.sum(), 4))
+print("autovetor 1:", np.round(vec[:, 0], 4))
+print("escore da obs. 1 no PC1:", np.round(Xc[0] @ vec[:, 0], 4))
+pca = PCA().fit(X)
+print("sklearn variância explicada:", np.round(pca.explained_variance_ratio_, 4), "| componentes:", np.round(pca.components_[0], 4))
+
+# Curva de juros sintética no formato Nelson-Siegel (nível, inclinação, curvatura), 8 vencimentos
+rng = np.random.default_rng(2)
+T = 500
+venc = np.array([0.25, 0.5, 1, 2, 3, 5, 7, 10])
+lam = 0.6
+inc = (1 - np.exp(-lam * venc)) / (lam * venc)          # carga da inclinação
+cur = inc - np.exp(-lam * venc)                          # carga da curvatura
+dn, di, dc = rng.normal(0, 0.10, T), rng.normal(0, 0.07, T), rng.normal(0, 0.07, T)
+dY = (dn[:, None] + di[:, None] * inc + dc[:, None] * cur + rng.normal(0, 0.01, (T, 8)))  # variações diárias
+pca = PCA().fit(dY)
+print("\nvariância explicada por PC:", np.round(pca.explained_variance_ratio_[:4], 3))
+print("acumulada 3 PCs:", pca.explained_variance_ratio_[:3].sum().round(3))
+for i in range(3):
+    print(f"PC{i+1} (cargas por vencimento):", np.round(pca.components_[i], 2))
+
+# Clientes de banco: k-means com padronização, escolha de k por silhouette
+n = 1500
+g = rng.integers(0, 3, n)
+centros = np.array([[3, 0.2, 2], [8, 0.4, 10], [20, 0.1, 25]])        # renda mil, uso do limite, nº de compras
+Xc2 = centros[g] + rng.normal(0, [1.5, 0.08, 3], (n, 3))
+Z = StandardScaler().fit_transform(Xc2)
+for k in range(2, 7):
+    km = KMeans(n_clusters=k, n_init=10, random_state=0).fit(Z)
+    print(f"k={k}: inércia={km.inertia_:8.1f} silhouette={silhouette_score(Z, km.labels_):.3f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `P[:, None, :] - C[None, :, :]`: truque de *broadcasting* (o NumPy "estica" os eixos) que calcula a diferença entre **todos** os pares ponto-centróide de uma vez; resulta num array $`6 \times 2 \times 2`$. `np.linalg.norm(..., axis=2)` tira a norma ao longo do último eixo, dando a matriz $`6 \times 2`$ de distâncias.
+> - `d.argmin(axis=1)`: para cada ponto (linha), o índice do centróide mais próximo.
+> - `P[lab == k].mean(axis=0)`: média dos pontos cujo rótulo é $`k`$ (uma máscara booleana escolhe as linhas).
+> - `np.linalg.eigh(S)`: autovalores e autovetores de uma matriz **simétrica**, em ordem crescente; `[::-1]` inverte para a ordem decrescente.
+> - `Xc[0] @ vec[:, 0]`: o produto escalar da observação com o primeiro autovetor, o escore no PC1.
+> - `PCA().fit(X)`: a PCA do scikit-learn (centraliza sozinha); `.explained_variance_ratio_` e `.components_` trazem a variância explicada e os autovetores (um por linha).
+> - `KMeans(n_clusters=k, n_init=10, random_state=0)`: 10 inicializações (k-means++), fica com a melhor; `.inertia_` é $`J`$ e `.labels_` os grupos.
+> - `rng.normal(0, [1.5, 0.08, 3], (n, 3))`: ruído com desvio diferente em cada uma das 3 colunas.
+
+2. Rode:
+
+```powershell
+python nao_sup.py
+```
+
+**O que você deve ver:**
+
+```text
+iter 1: rótulos=[0 1 1 1 1 1] centróides=[[2.0, 1.0], [6.2, 5.2]] inércia=80.600
+iter 2: rótulos=[0 0 0 1 1 1] centróides=[[2.5, 1.5], [8.5, 7.5]] inércia=2.000
+iter 3: rótulos=[0 0 0 1 1 1] centróides=[[2.5, 1.5], [8.5, 7.5]] inércia=2.000
+
+covariância S =
+ [[2.5 4. ]
+ [4.  7. ]]
+autovalores: [9.3394 0.1606] | fração da variância: [0.9831 0.0169]
+autovetor 1: [0.5048 0.8632]
+escore da obs. 1 no PC1: -3.5993
+sklearn variância explicada: [0.9831 0.0169] | componentes: [0.5048 0.8632]
+
+variância explicada por PC: [0.962 0.03  0.003 0.001]
+acumulada 3 PCs: 0.995
+PC1 (cargas por vencimento): [0.38 0.38 0.37 0.36 0.35 0.34 0.33 0.32]
+PC2 (cargas por vencimento): [ 0.52  0.42  0.24  0.   -0.15 -0.32 -0.4  -0.46]
+PC3 (cargas por vencimento): [ 0.4   0.11 -0.12 -0.53 -0.44 -0.13  0.2   0.54]
+k=2: inércia=  1395.6 silhouette=0.637
+k=3: inércia=   627.7 silhouette=0.604
+k=4: inércia=   530.0 silhouette=0.506
+k=5: inércia=   436.6 silhouette=0.380
+k=6: inércia=   362.2 silhouette=0.341
+```
+
+(O sinal dos componentes pode vir invertido em outras versões ou máquinas; o que importa é o formato: PC1 sem troca de sinal, PC2 com uma, PC3 com duas.)
+
+3. Troque o `StandardScaler` por nada (use `Xc2` direto no k-means) e veja o que acontece com a silhouette: a variável de maior escala (número de compras) passa a dominar as distâncias.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| K-means separa só pela variável de maior escala | Variáveis não padronizadas | `StandardScaler` antes |
+| Grupos diferentes a cada execução | Inicialização aleatória e mínimo local | Fixe `random_state` e use `n_init` alto |
+| PC1 explica quase tudo, mas é só a variável de maior escala | PCA sem padronizar | Padronize (PCA sobre a matriz de correlação) |
+| `FutureWarning` ou erro sobre `n_init` | Versões antigas do scikit-learn mudaram o padrão | Passe `n_init=10` explicitamente |
+| Silhouette alta, mas grupos sem sentido de negócio | O critério mede geometria, não utilidade | Perfile cada grupo (médias das variáveis originais) |
+| Sinais dos componentes diferentes do livro | O sinal do autovetor é arbitrário | Compare a forma, não o sinal |
+| K-means em dados com categorias (estado, sexo) | Distância euclidiana não faz sentido para texto | Codifique com cuidado ou use outros métodos (k-modes, clustering hierárquico) |
+
+### Exercícios
+
+1. **Básico.** Rode o k-means à mão com centróides iniciais $`(2,1)`$ e $`(9,8)`$ sobre os mesmos seis pontos. Quantas iterações até estabilizar? Compare com o caso de centróides ruins.
+2. **Intermediário.** Nos dados dos clientes, rode a PCA sobre os dados brutos e sobre os padronizados. Compare a variância explicada e o PC1 nos dois casos. Por que a primeira dá 97% ao PC1?
+3. **Desafio.** Na curva de juros, reconstrua as variações originais com 1, 2 e 3 componentes ($`\hat{X} = Z_q W_q' + \bar{X}`$) e calcule o RMSE de reconstrução. Depois rode o k-means (k = 2, 3, 4) sobre os três escores e veja a silhouette.
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.12/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| k-means | Minimiza $`J = \sum\sum\lVert x - \mu_j \rVert^2`$ | Atribuir, atualizar; mínimo local |
+| Escolha de $`k`$ | Cotovelo, silhouette $`\frac{b-a}{\max(a,b)}`$ | Guias; o negócio decide |
+| PCA | Autovetores de $`S = X_c'X_c/(n-1)`$ | $`Sw = \lambda w`$; variância = $`\lambda`$ |
+| Variância explicada | $`\lambda_j/\sum\lambda`$ | Mantenha até ~95% |
+| Padronizar | Antes de k-means e PCA | Escala domina as distâncias |
+| Curva de juros | Nível, inclinação, curvatura | 3 PCs explicam quase tudo |
+
+### Para ir além
+
+- Documentação do scikit-learn: as seções "Clustering" e "Decomposing signals in components" do guia do usuário (links não conferidos; procure no menu lateral de https://scikit-learn.org/stable/modules/linear_model.html).
+- *An Introduction to Statistical Learning*, capítulo 12 (aprendizado não supervisionado): https://www.statlearning.com/
