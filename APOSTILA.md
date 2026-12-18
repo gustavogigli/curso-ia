@@ -15491,3 +15491,219 @@ Faça o quiz do capítulo 6.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Trabalhando com mensagens: vários turnos e prompt de sistema (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
 - [Referência da Messages API](https://platform.claude.com/docs/en/api/messages)
 - [Preços e o limite de 100 mil tokens do Haiku 5.5](https://platform.claude.com/docs/en/about-claude/pricing)
+
+
+## 6.6 Streaming
+
+### Por que isso importa
+
+Uma resposta longa leva segundos para ser gerada. Sem streaming, o usuário olha para uma tela parada até o último token ficar pronto. Com streaming, o texto aparece palavra por palavra, como no site do Claude. Além da experiência melhor, há um motivo técnico: respostas muito longas (com `max_tokens` alto) podem estourar o tempo limite de uma conexão HTTP comum, e o SDK exige streaming nesses casos.
+
+### Analogia
+
+> [!TIP]
+> Dois jeitos de receber um relatório de 20 páginas. No primeiro, o analista fecha a porta, escreve tudo e só entrega no final: você espera em silêncio. No segundo, ele **passa cada página por baixo da porta assim que escreve**: você começa a ler na página 1 enquanto ele escreve a 15. O tempo total para ele terminar é o mesmo. Mas o tempo até você começar a ler cai de minutos para segundos. Streaming é a segunda opção.
+
+### Conceito
+
+**Como funciona por dentro.** Você pede `stream` e o servidor mantém a conexão aberta, enviando uma sequência de **eventos** (o formato se chama server-sent events, SSE). A ordem é sempre esta:
+
+| Ordem | Evento | O que traz |
+| --- | --- | --- |
+| 1 | `message_start` | O esqueleto da mensagem, com `content` vazio |
+| 2 | `content_block_start` | Começa um bloco (tipo `thinking` ou `text`), com seu `index` |
+| 3 | `content_block_delta` (muitos) | Pedaços do bloco: `text_delta` com o texto novo |
+| 4 | `content_block_stop` | O bloco terminou |
+| 5 | `message_delta` | O `stop_reason` e o `usage` acumulado |
+| 6 | `message_stop` | Fim |
+
+De vez em quando chega um `ping` (só para manter a conexão viva). Se o modelo raciocinar antes de responder, há primeiro um bloco `thinking`. No Haiku 5.5 o texto do raciocínio vem omitido por padrão: você recebe um `thinking_delta` vazio e um `signature_delta`, e só depois o bloco de texto. Por isso o **tempo até a primeira palavra** inclui o tempo de raciocínio, mesmo sem você ver o raciocínio.
+
+**O SDK esconde quase tudo isso.** Em Python, `client.messages.stream(...)` abre a conexão e entrega:
+
+| O que você usa | O que faz |
+| --- | --- |
+| `with client.messages.stream(...) as stream:` | Abre e fecha a conexão com segurança |
+| `stream.text_stream` | Um iterador que devolve só os pedaços de texto |
+| `for evento in stream:` | Devolve cada evento (inclusive eventos de conveniência do SDK, como `text`) |
+| `stream.get_final_message()` | Espera terminar e devolve a mesma `Message` que `create()` devolveria, com `usage` |
+
+**Preço.** Igual ao não-streaming: mesmos tokens, mesmo custo.
+
+**Erros no meio do caminho.** Uma resposta em streaming começa com HTTP 200. Se algo falhar depois (por exemplo, sobrecarga do servidor, tipo `overloaded_error`), o erro chega **dentro do fluxo**, e o SDK levanta uma exceção `APIStatusError` no seu laço. O SDK **não** tenta de novo erros que acontecem no meio do fluxo: o seu programa precisa decidir o que fazer (6.12). Se a conexão simplesmente cair, pode não chegar nenhum evento de erro: confira se a mensagem terminou (`message_stop`).
+
+**Recusa em streaming.** Quando o modelo recusa um pedido por política de segurança, a resposta termina com `stop_reason: "refusal"` (e HTTP 200, não é erro). Teste `stop_reason` no final (`get_final_message().stop_reason`).
+
+**Quando usar.** Interface com gente esperando (chatbot, terminal): streaming. Processamento em lote sem humano olhando: não precisa, e o modo em lote (6.10) é mais barato. Respostas com `max_tokens` muito alto (dezenas de milhares): streaming, para não estourar o tempo limite.
+
+### Exemplo numérico
+
+Latência percebida. Suponha, para ilustrar (meça a sua), que o modelo gere 150 tokens por segundo depois de começar, que o tempo até o primeiro token (incluindo o raciocínio) seja 0,8 s, e que a resposta tenha 900 tokens (cerca de 650 palavras, uma análise de uma página):
+
+$$
+T_{total} = t_0 + \frac{n}{v} = 0{,}8 + \frac{900}{150} = 6{,}8 \text{ s}
+$$
+
+Sem streaming, o usuário espera **6,8 s** olhando para a tela parada. Com streaming, a primeira palavra aparece em $`t_0 = 0{,}8`$ s e o texto flui durante os 6 s seguintes. Como uma pessoa lê cerca de 4 palavras por segundo, o streaming a 150 tokens/s (cerca de 100 palavras/s) é mais rápido que a leitura: o usuário nunca espera o texto. O custo é o mesmo: 900 tokens de saída × US$ 0,50 / 1.000.000 = US$ 0,00045.
+
+### Mão na massa
+
+Custo estimado: a resposta de um parágrafo tem cerca de 250 tokens de saída (com raciocínio) e 45 de entrada: $`(45 \times 0{,}10 + 250 \times 0{,}50)/1.000.000 \approx 0{,}00013`$, ou US$ 0,00013 por execução.
+
+1. Na pasta `~\cursos\api-claude` (ambiente ativado), crie `streaming.py` (também em `exercicios/m06/6.6/streaming.py`):
+
+```python
+import time
+
+import anthropic
+
+PRECO_ENTRADA = 0.10
+PRECO_SAIDA = 0.50
+
+client = anthropic.Anthropic()
+
+inicio = time.time()
+primeira_palavra = None
+
+with client.messages.stream(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[
+        {
+            "role": "user",
+            "content": "Escreva um parágrafo de 6 linhas explicando como um corte da Selic "
+                       "afeta o preço das ações de empresas muito endividadas na B3.",
+        }
+    ],
+) as stream:
+    for pedaco in stream.text_stream:
+        if primeira_palavra is None:
+            primeira_palavra = time.time() - inicio
+        print(pedaco, end="", flush=True)
+
+    mensagem = stream.get_final_message()  # a mesma Message que create() devolveria
+
+total = time.time() - inicio
+uso = mensagem.usage
+custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+
+print()
+print(f"\nprimeira palavra após {primeira_palavra:.2f} s; resposta completa em {total:.2f} s")
+print(f"tokens: entrada {uso.input_tokens}, saída {uso.output_tokens}; custo US$ {custo:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import time`: traz o módulo de tempo. `time.time()` devolve o relógio atual em segundos.
+> - `primeira_palavra = None`: `None` é "ainda não há valor". Vamos preencher quando o primeiro pedaço chegar.
+> - `with client.messages.stream(...) as stream:`: abre a conexão em streaming e garante que ela feche ao sair do bloco. Tudo o que está indentado abaixo roda com a conexão aberta.
+> - `for pedaco in stream.text_stream:`: a cada pedaço de texto que chega, executa o bloco. O laço termina quando a resposta acaba.
+> - `if primeira_palavra is None:`: só no primeiro pedaço, guarda quanto tempo passou desde o `inicio`.
+> - `print(pedaco, end="", flush=True)`: `end=""` impede a quebra de linha entre pedaços; `flush=True` obriga o Python a mostrar na hora (sem isso, o texto pode ficar retido num buffer e aparecer de uma vez).
+> - `stream.get_final_message()`: a mensagem completa, com `usage`. Chamamos dentro do `with`, depois do laço.
+> - `{primeira_palavra:.2f}`: número com 2 casas decimais.
+
+2. Rode:
+
+```powershell
+python streaming.py
+```
+
+**O que você deve ver** (o texto aparece aos poucos; os números variam):
+
+```text
+Quando o Copom corta a Selic, o custo da dívida das empresas cai: uma companhia
+que paga CDI + 2% sobre R$ 1 bilhão passa a gastar menos em juros, e o lucro
+líquido sobe. Os investidores também descontam fluxos de caixa futuros a uma taxa
+menor, o que eleva o valor presente das ações. ...
+
+primeira palavra após 1.12 s; resposta completa em 4.35 s
+tokens: entrada 46, saída 241; custo US$ 0.000125
+```
+
+3. Veja os eventos crus. Salve como `eventos.py` (em `exercicios/m06/6.6/eventos.py`) e rode:
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+with client.messages.stream(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[{"role": "user", "content": "Em uma frase: o que é a meta de inflação?"}],
+) as stream:
+    for evento in stream:
+        if evento.type == "content_block_delta":
+            print(evento.type, "->", evento.delta.type)
+        else:
+            print(evento.type)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `for evento in stream:`: sem `.text_stream`, o laço entrega **cada evento**, do `message_start` ao `message_stop`.
+> - `evento.type`: o nome do evento. Nos `content_block_delta`, `evento.delta.type` diz o tipo do pedaço (`thinking_delta`, `signature_delta` ou `text_delta`).
+> - O SDK também inclui eventos de conveniência (por exemplo `text`), que não existem no protocolo da API; ignore-os.
+
+**O que você deve ver** (resumido; no Haiku 5.5 aparece primeiro um bloco de raciocínio vazio):
+
+```text
+message_start
+content_block_start
+content_block_delta -> thinking_delta
+content_block_delta -> signature_delta
+content_block_stop
+content_block_start
+content_block_delta -> text_delta
+text
+content_block_delta -> text_delta
+text
+content_block_stop
+message_delta
+message_stop
+```
+
+4. Compare com o modo sem streaming: rode o `primeira_chamada.py` do 6.4 com o mesmo pedido e cronometre com `Measure-Command { python primeira_chamada.py }`. Com streaming, o primeiro texto aparece antes; no total, os tempos são parecidos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O texto aparece todo de uma vez no fim | Faltou `flush=True`, ou o terminal está retendo a saída | Use `print(..., end="", flush=True)` |
+| `AttributeError: ... has no attribute 'text_stream'` | Usou `create(stream=True)` em vez de `messages.stream(...)` | Use `with client.messages.stream(...) as stream:` |
+| `ValueError: Streaming is required for operations that may take longer than 10 minutes` | `max_tokens` enorme (como 128000) com `create()` | Use `messages.stream()` e `get_final_message()` |
+| `APIStatusError` com `overloaded_error` no meio da resposta | Servidor sobrecarregado (erro dentro do fluxo) | Capture a exceção e tente de novo (6.12); o SDK não repete erros do meio do fluxo |
+| `get_final_message()` dá erro ao chamar fora do `with` | A conexão já fechou | Chame dentro do bloco `with`, depois do laço |
+| O texto vem cortado e `stop_reason` é `max_tokens` | Teto baixo (o raciocínio também gasta) | Aumente `max_tokens` |
+
+### Exercícios
+
+1. **Básico.** Rode `streaming.py` três vezes e anote `primeira palavra` e o tempo total. Qual a média de cada um? A primeira palavra é sempre a mesma?
+2. **Intermediário.** Altere o programa para pedir uma análise de 600 palavras (aumentando o `max_tokens` para 4096) e calcule a velocidade de geração: $`v = n_{saida} / (t_{total} - t_0)`$. Compare com os 150 tokens/s do exemplo. Qual o custo da execução?
+3. **Desafio.** Transforme o chat do 6.5 em streaming: dentro do laço, troque `create` por `messages.stream`, imprima os pedaços, e acrescente `mensagem.content` ao histórico usando `get_final_message()`. O custo por turno mudou?
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Streaming | A resposta chega em pedaços, via eventos SSE |
+| Ordem dos eventos | `message_start`, blocos (`start`, `delta`, `stop`), `message_delta`, `message_stop` |
+| No SDK | `with client.messages.stream(...)`, `stream.text_stream`, `get_final_message()` |
+| Custo | Igual ao modo normal |
+| Tempo até a primeira palavra | Inclui o raciocínio do modelo, mesmo omitido |
+| Erro no meio | Chega dentro do fluxo; o SDK não repete |
+| Quando usar | Interfaces com pessoas e respostas muito longas |
+
+### Para ir além
+
+- [Streaming de mensagens (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/streaming)
+- [Tratamento de erros no streaming](https://platform.claude.com/docs/en/api/handle-errors)
+- [Recusas em streaming](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals)
+- [Erros da API e tempos limite](https://platform.claude.com/docs/en/api/errors)
