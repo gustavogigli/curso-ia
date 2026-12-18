@@ -15979,3 +15979,299 @@ Faça o quiz do capítulo 6.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Saídas estruturadas (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [JSON Schema: introdução (json-schema.org)](https://json-schema.org/learn/getting-started-step-by-step)
 - [Documentação do Pydantic](https://pydantic.dev/docs/validation/latest/get-started/)
+
+
+## 6.8 Visão: imagens e PDFs, lendo um release de resultados
+
+### Por que isso importa
+
+Boa parte da informação financeira vive em PDFs e imagens: releases de resultados, apresentações de investidores, gráficos de relatórios. O Claude lê os dois formatos diretamente: texto, tabelas e figuras de cada página. Neste capítulo você vai mandar o release de resultados de uma empresa da B3 para o modelo e perguntar os números do trimestre, sempre com a conferência no final, porque ler número em PDF é exatamente o tipo de tarefa em que erros pequenos custam caro.
+
+### Analogia
+
+> [!TIP]
+> Imagine um estagiário a quem você entrega o release impresso e pergunta: "qual foi a margem EBITDA?". Ele folheia, acha a tabela e responde. Mas se a pergunta for "qual era a margem no ano anterior?" e a informação estiver num gráfico pequeno, ele pode chutar. O bom estagiário **cita a página** e diz "não consta" quando não encontra. Você vai pedir isso ao modelo, e vai conferir com o documento aberto ao lado, como faria com o estagiário.
+
+### Conceito
+
+**Imagens e PDFs entram na lista `content` como blocos.** Até aqui, `content` era um texto. Para misturar tipos, ele vira uma **lista de blocos**:
+
+| Bloco | Campos | Observação |
+| --- | --- | --- |
+| Texto | `{"type": "text", "text": "..."}` | A sua pergunta |
+| Imagem | `{"type": "image", "source": {...}}` | JPEG, PNG, GIF (só o primeiro quadro) e WEBP |
+| PDF | `{"type": "document", "source": {...}}` | PDF comum, sem senha e sem criptografia |
+
+A `source` (origem) pode ser de três tipos:
+
+| `source.type` | O que leva | Quando usar |
+| --- | --- | --- |
+| `base64` | O arquivo codificado em texto (`media_type` + `data`) | O padrão do curso: o arquivo está no seu computador |
+| `url` | Um endereço público que a API baixa | Arquivo público e estável; pode estar desabilitado na organização |
+| `file` | O `file_id` de um arquivo enviado antes pela Files API | Reusar o mesmo arquivo em muitas chamadas |
+
+**Base64** é um jeito de escrever bytes de um arquivo usando só letras e números, para caber num JSON. O arquivo fica cerca de 33% maior. No Python: `base64.standard_b64encode(bytes).decode("utf-8")`.
+
+**Ordem.** Quando possível, coloque a imagem ou o documento **antes** da pergunta. Funciona nas duas ordens, mas antes tende a dar resultado melhor.
+
+**Limites (API própria da Anthropic, 18/12/2026).**
+
+| Limite | Valor |
+| --- | --- |
+| Tamanho da requisição inteira | 128 MB |
+| Páginas de PDF por requisição | 600 (100 quando a janela de contexto é menor que 1M) |
+| Imagens por requisição | até 600 nos modelos de janela grande |
+| Dimensão máxima de imagem | 8.000 x 8.000 px |
+| Tamanho de imagem em base64 | 10 MB |
+
+**Quanto custa um PDF.** Cada página do PDF gera **dois** tipos de entrada: o texto extraído (cerca de 1.500 a 3.000 tokens por página, conforme a densidade) e a imagem da página (no máximo 1.568 tokens). Não há taxa extra: vale o preço normal de entrada. Para imagens soltas, o custo é aproximadamente:
+
+$$
+t_{img} = \left\lceil \frac{L}{28} \right\rceil \times \left\lceil \frac{A}{28} \right\rceil
+$$
+
+em que $`L`$ é a largura e $`A`$ a altura em pixels, e os colchetes $`\lceil \cdot \rceil`$ arredondam para cima. Há um teto: imagens grandes são reduzidas antes de contar (a documentação lista 1.568 tokens e lado maior de 1.568 px como limite padrão, e 4.784 tokens e 2.576 px para os modelos da geração 4.7 em diante).
+
+**Contar antes de pagar.** O método `client.messages.count_tokens(...)` aceita os mesmos blocos e devolve `input_tokens` **sem custo**. Para PDFs, é o jeito certo de saber o tamanho da conta antes de enviar (capítulo 6.11).
+
+**Boas práticas para PDFs de resultados.**
+
+1. Peça os números **com a página** de onde vieram.
+2. Dê ao modelo uma saída honesta: "se não constar, escreva 'não consta'".
+3. Pergunte uma coisa por vez, ou use saída estruturada (6.7) com o molde dos campos.
+4. Confira os números críticos no documento. O modelo lê bem, mas PDFs com gráficos, notas de rodapé e valores ajustados versus contábeis confundem até analistas.
+5. PDFs digitalizados (imagem de papel) também funcionam, mas a leitura é menos confiável.
+
+### Exemplo numérico
+
+O release do 3T25 da WEG (empresa da B3, ticker WEGE3) tem 12 páginas. Estime a entrada com o pior caso da documentação: texto 3.000 tokens e imagem 1.568 tokens por página.
+
+$$
+t_{PDF} \le 12 \times (3.000 + 1.568) = 12 \times 4.568 = 54.816 \text{ tokens}
+$$
+
+Mais a pergunta (uns 100 tokens). Custo de entrada no Haiku 5.5 (US$ 0,10 por milhão, pois está abaixo de 100 mil tokens):
+
+$$
+C_{ent} = \frac{54.900 \times 0{,}10}{1.000.000} \approx 0{,}0055
+$$
+
+Saída: uma tabela com 4 métricas e páginas, cerca de 400 tokens, mais o raciocínio, digamos 900 no total: $`900 \times 0{,}50 / 1.000.000 = 0{,}00045`$. Total: **cerca de US$ 0,006 por execução**, menos de um centavo de dólar (o valor real costuma ser menor, porque o texto de um release tem menos de 3.000 tokens por página). Para comparar, o mesmo exercício no Sonnet 5.5 (US$ 2 por milhão de entrada) custaria cerca de US$ 0,11.
+
+Para uma imagem de 1.200 x 800 pixels: $`\lceil 1200/28 \rceil \times \lceil 800/28 \rceil = 43 \times 29 = 1.247`$ tokens, ou US$ 0,000125 de entrada.
+
+### Mão na massa
+
+Custo estimado: cerca de US$ 0,006 para o PDF de 12 páginas (teto de US$ 0,01). O script conta os tokens primeiro e recusa rodar se passar de 100 mil tokens (a partir daí o Haiku 5.5 cobra 5 vezes mais).
+
+1. Baixe o release do 3T25 da WEG para a pasta do projeto:
+
+```powershell
+cd ~\cursos\api-claude
+Invoke-WebRequest -Uri "https://api.mziq.com/mzfilemanager/v2/d/50c1bd3e-8ac6-42d9-884f-b9d69f690602/9c7e8791-7ac9-052c-3e6d-408eb345df77?origin=1" -OutFile weg-3t25.pdf
+ls weg-3t25.pdf
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Invoke-WebRequest -Uri "..." -OutFile arquivo`: baixa o endereço e grava no arquivo. A URL vai entre aspas por causa do `?`.
+> - O endereço é o da plataforma de relações com investidores da WEG (documento oficial "Release de Resultados 3T25"). Plataformas assim podem trocar o endereço: se der erro, procure "WEG RI resultados 3T25" no site de relações com investidores da empresa e baixe o PDF com o nome `weg-3t25.pdf`.
+> - `ls weg-3t25.pdf`: confirma que o arquivo existe e mostra o tamanho.
+
+**O que você deve ver:** uma linha com `weg-3t25.pdf` e um tamanho em `Length` (centenas de KB a poucos MB). Abra o PDF no navegador e dê uma olhada: é o documento que o modelo vai ler.
+
+2. Crie `ler_release.py` (também em `exercicios/m06/6.8/`):
+
+```python
+import base64
+import sys
+
+import anthropic
+
+PRECO_ENTRADA = 0.10  # válido para prompts até 100 mil tokens
+PRECO_SAIDA = 0.50
+LIMITE_TOKENS = 100_000  # acima disso o Haiku 5.5 cobra 5 vezes mais: o script recusa
+
+if len(sys.argv) != 2:
+    raise SystemExit("Uso: python ler_release.py arquivo.pdf")
+
+with open(sys.argv[1], "rb") as arquivo:
+    pdf_base64 = base64.standard_b64encode(arquivo.read()).decode("utf-8")
+
+documento = {
+    "type": "document",
+    "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_base64},
+}
+pergunta = (
+    "Com base só neste release, preencha: receita operacional líquida, lucro líquido, "
+    "EBITDA e margem EBITDA do trimestre, cada um com a variação sobre o mesmo trimestre "
+    "do ano anterior. Indique a página de onde tirou cada número. "
+    "Se algo não estiver no documento, escreva 'não consta'."
+)
+mensagens = [{"role": "user", "content": [documento, {"type": "text", "text": pergunta}]}]
+
+client = anthropic.Anthropic()
+
+# Contar tokens é grátis e mostra o custo da entrada antes de pagar pela resposta.
+contagem = client.messages.count_tokens(model="claude-haiku-5-5", messages=mensagens)
+custo_entrada = contagem.input_tokens * PRECO_ENTRADA / 1_000_000
+print(f"entrada estimada: {contagem.input_tokens} tokens = US$ {custo_entrada:.4f}")
+if contagem.input_tokens > LIMITE_TOKENS:
+    raise SystemExit("Entrada acima de 100 mil tokens: o preço sobe 5x. Abortando.")
+
+resposta = client.messages.create(
+    model="claude-haiku-5-5", max_tokens=2048, messages=mensagens
+)
+
+for bloco in resposta.content:
+    if bloco.type == "text":
+        print(bloco.text)
+
+uso = resposta.usage
+custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+print(f"\ntokens: entrada {uso.input_tokens}, saída {uso.output_tokens}; custo real US$ {custo:.4f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import sys`: o módulo `sys` dá acesso aos argumentos digitados na linha de comando. `sys.argv` é a lista deles: o item 0 é o nome do script e o item 1 é o arquivo que você passou.
+> - `if len(sys.argv) != 2:`: se você não passou exatamente um arquivo, mostra o uso correto e para.
+> - `with open(sys.argv[1], "rb") as arquivo:`: abre o arquivo para leitura de **bytes** (`"rb"`). O `with` fecha o arquivo ao sair do bloco.
+> - `base64.standard_b64encode(...).decode("utf-8")`: codifica os bytes em base64 e transforma o resultado em texto comum.
+> - `documento = {...}`: o bloco `document`, com a origem em base64 e o tipo `application/pdf`.
+> - `[documento, {"type": "text", ...}]`: o `content` é uma lista: primeiro o PDF, depois a pergunta (ordem recomendada).
+> - `client.messages.count_tokens(...)`: conta os tokens da requisição sem gerar resposta e sem cobrar.
+> - `contagem.input_tokens > LIMITE_TOKENS`: se passar do limite, o programa para antes de gastar.
+
+3. Rode (o nome do PDF vai depois do nome do script):
+
+```powershell
+python ler_release.py weg-3t25.pdf
+```
+
+**O que você deve ver** (valores aproximados; confira com o PDF):
+
+```text
+entrada estimada: 38120 tokens = US$ 0.0038
+| Métrica | Valor | Variação vs 3T24 | Página |
+| --- | --- | --- | --- |
+| Receita operacional líquida | R$ 10.271,5 milhões | ... | 1 |
+| Lucro líquido | R$ 1.650,5 milhões | ... | 1 |
+| EBITDA | R$ 2.275,5 milhões | ... | 1 |
+| Margem EBITDA | 22,2% | ... | 1 |
+
+tokens: entrada 38132, saída 612; custo real US$ 0.0041
+```
+
+4. **Confira.** Segundo a leitura do release feita na preparação do curso (dezembro de 2026): receita operacional líquida R$ 10.271,5 milhões, lucro líquido R$ 1.650,5 milhões, EBITDA R$ 2.275,5 milhões com margem de 22,2%. Abra o PDF e confirme cada número e cada página citada. Se o modelo errar algo, anote: esse é o seu primeiro caso de teste para o módulo 9.
+
+5. Agora uma imagem. Abra o PDF, encontre um gráfico, recorte com `Win+Shift+S` (Ferramenta de Captura), salve como `grafico.png` na pasta do projeto e rode `ler_imagem.py` (em `exercicios/m06/6.8/`):
+
+```python
+import base64
+import sys
+
+import anthropic
+
+PRECO_ENTRADA = 0.10
+PRECO_SAIDA = 0.50
+
+if len(sys.argv) != 2:
+    raise SystemExit("Uso: python ler_imagem.py imagem.png")
+
+caminho = sys.argv[1]
+tipos = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+         ".gif": "image/gif", ".webp": "image/webp"}
+extensao = caminho[caminho.rfind("."):].lower()
+if extensao not in tipos:
+    raise SystemExit("Formato não suportado. Use png, jpg, gif ou webp.")
+
+with open(caminho, "rb") as arquivo:
+    imagem_base64 = base64.standard_b64encode(arquivo.read()).decode("utf-8")
+
+client = anthropic.Anthropic()
+resposta = client.messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {"type": "image",
+                 "source": {"type": "base64", "media_type": tipos[extensao], "data": imagem_base64}},
+                {"type": "text",
+                 "text": "Descreva este gráfico: título, eixos, tendência e os valores "
+                         "mais importantes que você consegue ler. Não invente o que não enxergar."},
+            ],
+        }
+    ],
+)
+
+for bloco in resposta.content:
+    if bloco.type == "text":
+        print(bloco.text)
+
+uso = resposta.usage
+custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+print(f"\ntokens: entrada {uso.input_tokens}, saída {uso.output_tokens}; custo US$ {custo:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `tipos = {...}`: um dicionário que traduz a extensão do arquivo para o `media_type` que a API exige.
+> - `caminho.rfind(".")`: posição do último ponto no nome; `caminho[posição:]` pega do ponto até o fim (a extensão), e `.lower()` põe em minúsculas.
+> - `if extensao not in tipos:`: se a extensão não é uma das cinco aceitas, para.
+> - `"type": "image"`: o bloco de imagem; o resto é igual ao PDF, com `media_type` de imagem.
+> - `tipos[extensao]`: busca no dicionário o tipo correspondente.
+
+```powershell
+python ler_imagem.py grafico.png
+```
+
+**O que você deve ver:** uma descrição do gráfico (título, eixos, tendência), seguida de `tokens: entrada ~1200, saída ~400; custo US$ ~0.0003`. Compare com o gráfico: ele leu os valores certos? Inventou algum?
+
+6. Opcional: o mesmo PDF por URL, sem baixar. Troque o bloco `documento` por `{"type": "document", "source": {"type": "url", "url": "https://..."}}`. Funciona só se a organização permitir busca por URL e o endereço for público e estável. O curso usa base64 por ser mais previsível.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `FileNotFoundError: ... weg-3t25.pdf` | O PDF não está na pasta onde você rodou | `ls *.pdf`; rode da pasta do projeto |
+| `400 ... The PDF specified was not valid` ou semelhante | Arquivo baixado é uma página HTML de erro, ou o PDF tem senha | Abra o arquivo no navegador; baixe de novo |
+| `400 ... Image does not match the provided media type` | `media_type` diferente da imagem real (um `.jpg` que é PNG) | Ajuste a extensão ou o `media_type` |
+| `request_too_large` (413) | Arquivo grande demais (limite de 128 MB; 10 MB por imagem em base64) | Comprima ou use a Files API |
+| O script aborta com "acima de 100 mil tokens" | PDF muito longo (centenas de páginas) | Envie só as páginas necessárias; calcule 5x o preço antes de insistir |
+| Número lido errado ou "inventado" | PDF denso, gráfico pequeno, valor ajustado versus contábil | Peça a página, dê saída "não consta", confira; use `claude-sonnet-5-5` se o Haiku errar sempre no mesmo ponto |
+| `organization_media_urls_disabled` | Busca por URL desabilitada na organização | Use base64 |
+| Acentos quebrados na tabela do terminal | Codificação do console | Use o Windows Terminal ou `python -X utf8 ler_release.py ...` |
+
+### Exercícios
+
+1. **Básico.** Rode o `ler_release.py` com a pergunta trocada por: "Qual foi o lucro líquido do trimestre? Responda só com o número e a página." Compare o custo com o da pergunta completa.
+2. **Intermediário.** Peça ao modelo para calcular a margem líquida (lucro líquido / receita líquida) a partir dos números do release, e confira a conta à mão: $`1.650{,}5 / 10.271{,}5`$. Ele acertou? Peça agora a margem EBITDA e compare com o valor impresso no release.
+3. **Desafio.** Combine com o capítulo 6.7: crie uma classe Pydantic `ResumoTrimestre` com `empresa`, `trimestre`, `receita_liquida_milhoes`, `lucro_liquido_milhoes`, `ebitda_milhoes`, `margem_ebitda_pct` e uma lista de `riscos` (texto curto). Rode com `messages.parse()` no PDF e valide com regras simples em Python (lucro menor que receita, margem entre 0 e 100).
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Blocos de conteúdo | `text`, `image` e `document` dentro da lista `content` |
+| Origem do arquivo | `base64` (padrão do curso), `url` ou `file` |
+| Ordem | Documento ou imagem antes da pergunta |
+| Custo de PDF | Texto (1.500 a 3.000 tokens/página) mais imagem (até 1.568/página) |
+| Custo de imagem | $`\lceil L/28 \rceil \times \lceil A/28 \rceil`$, com teto |
+| Contar antes | `count_tokens` é grátis |
+| Boa prática | Pedir a página, aceitar "não consta" e conferir os números |
+
+### Para ir além
+
+- [Suporte a PDF (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/pdf-support)
+- [Visão: imagens (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/vision)
+- [Contagem de tokens](https://platform.claude.com/docs/en/build-with-claude/token-counting)
+- [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
