@@ -1,0 +1,205 @@
+{
+  "id": "final",
+  "questoes": [
+    {
+      "id": "f01",
+      "correta": 1,
+      "explicacao": "Cada `..` sobe uma pasta: de `m02`, o primeiro leva a `exercicios` e o segundo a `curso-ia`, onde está `portfolio`. `cd ..\\portfolio` é o tentador: sobe só um nível e procuraria `exercicios\\portfolio`. `~` é a sua home (`C:\\Users\\gusta`), então `~\\portfolio` aponta para outro lugar, e `cd portfolio` procuraria dentro de `m02`."
+    },
+    {
+      "id": "f02",
+      "correta": 0,
+      "explicacao": "O `.gitignore` só vale para arquivos ainda não rastreados; o `.env` já está no índice, por isso o status continua mostrando mudanças. `git rm --cached` tira o arquivo do rastreamento sem apagá-lo da pasta, mas os commits antigos guardam a chave, então ela precisa ser revogada. Achar que o `.gitignore` basta é a ideia tentadora; apagar o arquivo ou renomeá-lo não limpa o histórico (e o `.env.bak` seria rastreado como arquivo novo)."
+    },
+    {
+      "id": "f03",
+      "correta": 3,
+      "explicacao": "Como a `main` não andou, o histórico é uma linha reta e o Git só move a etiqueta (fast-forward). O commit com dois pais só aparece quando as duas branches andaram, e é a ideia tentadora de quem acha que merge sempre cria commit. Conflito exige alterações divergentes nas mesmas linhas, e o merge não apaga a branch (`git branch -d` é um passo à parte)."
+    },
+    {
+      "id": "f04",
+      "correta": 0,
+      "explicacao": "`needs` declara a dependência: o `deploy` espera o `build` e não roda se ele falhar. Sem `needs`, os jobs rodam em paralelo, e a ordem no arquivo não conta, o que torna a primeira alternativa a mais tentadora. `on` define os eventos que disparam o workflow (`push`, `pull_request`) e `runs-on` escolhe a máquina (`ubuntu-latest`)."
+    },
+    {
+      "id": "f05",
+      "correta": 1,
+      "explicacao": "A perda é −ln 0,05 ≈ 2,996: quanto menor a probabilidade dada ao token certo, maior a perda. 0,95 é a chance de o token não ser aquele, um número que parece natural mas não é a perda. A própria probabilidade (0,05) não passa pelo logaritmo. E −ln P nunca é negativo para P entre 0 e 1."
+    },
+    {
+      "id": "f06",
+      "correta": 2,
+      "explicacao": "Para eventos independentes, as chances se multiplicam: 0,97^20 ≈ 0,544. Subtrair 20 × 3% dá 40%, que é a conta tentadora, mas soma os erros como se fossem exclusivos e subestima a chance de acerto. 97% vale para uma afirmação só, e 3% é a chance de erro de uma afirmação."
+    },
+    {
+      "id": "f07",
+      "correta": 1,
+      "explicacao": "12.600 / 900 = 14: o pensamento conta como saída. Acreditar que só o texto visível é cobrado é a ideia tentadora, e é justamente o que o campo `usage` desmente. Não existe tarifa reduzida de pensamento, e a resposta visível não encolhe a ponto de compensar."
+    },
+    {
+      "id": "f08",
+      "correta": 0,
+      "explicacao": "O arquivo vai junto em cada passo: 7.200 × 8 = 57.600 contra 1.800 × 8 = 14.400, uma diferença de 43.200. 5.400 é a diferença de uma só leitura, e é a tentadora porque ignora o reenvio a cada passo. 7.200 é o tamanho novo, não a diferença. E, embora o `CLAUDE.md` seja carregado no início, ele ocupa a janela de contexto que é reenviada em todo passo."
+    },
+    {
+      "id": "f09",
+      "correta": 3,
+      "explicacao": "A relação de Fisher é (1 + i) = (1 + r)(1 + π), logo i = 1,065 × 1,05 − 1 = 11,825%. A soma dá 11,5% e deixa de fora o termo cruzado de 0,325 ponto percentual: é a tentadora porque é a aproximação mais usada. 1,43% é o juro real que se obtém ao dividir, o inverso do que a pergunta pede, e 13% não vem de nenhuma fórmula."
+    },
+    {
+      "id": "f10",
+      "correta": 2,
+      "explicacao": "A API não tem estado: a entrada do turno t inclui o sistema, todas as perguntas até t e as respostas até t − 1. A soma é 8 × 200 + 40 × (8 × 9 / 2) + 160 × (8 × 7 / 2) = 1.600 + 1.440 + 4.480 = 7.520. 3.200 é a tentadora: esquece que o histórico se acumula, e o crescimento é quadrático. 1.920 ignora as respostas, e a ideia de que a API guarda a conversa é falsa."
+    },
+    {
+      "id": "f11",
+      "correta": 0,
+      "explicacao": "Preço normal: 50.000 × (80 × 0,10 + 200 × 0,50) / 10^6 = US$ 5,40. A Batch API cobra 50%: US$ 2,70, com prazo de até 24 horas. Os resultados podem vir fora de ordem, e é o `custom_id` que os liga aos pedidos. Supor a mesma ordem é a ideia tentadora e causa troca de manchetes. O desconto não depende do volume, e o lote é mais lento, não mais rápido."
+    },
+    {
+      "id": "f12",
+      "correta": 1,
+      "explicacao": "Modelos de tokenizador novo geram cerca de 30% mais tokens para o mesmo texto, e `count_tokens` conta de graça com o modelo que você vai usar. Supor que o texto é igual e a conta também é a ideia tentadora. A direção está invertida na alternativa de dividir por 1,3, e ignorar a entrada deixa de medir justamente o que mudou (entrada e saída precisam ser medidas)."
+    },
+    {
+      "id": "f13",
+      "correta": 3,
+      "explicacao": "Workflow é quando o código decide o caminho e o modelo preenche etapas; agente é quando o modelo decide o caminho. Usar LLM numa etapa não faz do sistema um agente, e é essa a ideia tentadora. Vários prompts não fazem um multiagente (que tem agentes com loops próprios), e RAG é recuperar trechos de uma base, o que o roteador não faz."
+    },
+    {
+      "id": "f14",
+      "correta": 0,
+      "explicacao": "A reflexão só ajuda quando confere contra uma fonte de verdade, como o que as ferramentas devolveram ou um verificador em código. Sem isso, o modelo reabre o mesmo raciocínio e tende a aprová-lo. Achar que reler sempre melhora é a ideia tentadora. A revisão adiciona uma chamada, então não reduz custo, e não há razão para recusas generalizadas."
+    },
+    {
+      "id": "f15",
+      "correta": 2,
+      "explicacao": "Recursos são dados que o aplicativo carrega; ferramentas são ações que o modelo decide chamar; prompts são modelos que o usuário escolhe. 'Ferramenta' é a resposta tentadora porque é o primitivo mais conhecido, mas aqui quem decide anexar é o aplicativo. Stdio é um transporte (como a conversa passa), não um primitivo."
+    },
+    {
+      "id": "f16",
+      "correta": 1,
+      "explicacao": "A entrada é n × 2.000 + 1.000 × n(n − 1)/2: com 6 passos, 12.000 + 15.000 = 27.000; com 4, 8.000 + 6.000 = 14.000, queda de 48%. O custo é quadrático nos passos, e por isso cortar passos rende mais que cortar tokens. 33% é a tentadora (linear). 17% não sai de nenhuma conta, e o prompt inicial é reenviado em cada passo, então muda com o número deles."
+    },
+    {
+      "id": "f17",
+      "correta": 3,
+      "explicacao": "Distância de cosseno é 1 menos o cosseno, então a similaridade é 0,88 e o trecho está bem próximo. Tomar a distância como similaridade é o erro tentador, que inverte o ranking mental. O Chroma usa L2 por padrão; sem `cosine` na configuração, os números não são cosseno. As outras alternativas inventam o padrão e o sinal."
+    },
+    {
+      "id": "f18",
+      "correta": 1,
+      "explicacao": "O cross-encoder lê o par pergunta-trecho em conjunto e é mais preciso, mas custa uma passada por par, então se usa em dois estágios: recuperar muito (recall) com o bi-encoder e reordenar poucos (precisão). A alternativa tentadora inverte a relação de precisão. Os limites de 30 trechos e de resultados da busca vetorial não existem: 30 é uma escolha de custo."
+    },
+    {
+      "id": "f19",
+      "correta": 2,
+      "explicacao": "Para bases pequenas (menos de cerca de 200 mil tokens), o prompt inteiro com cache costuma bastar e evita toda a infraestrutura de busca. 'Sempre melhora' é a ideia tentadora: o Contextual Retrieval reduz falhas, mas tem custo e só se mantém se a métrica subir. Chunks minúsculos pioram o contexto, e 90 mil tokens ainda cabem na faixa barata do Haiku (abaixo de 100 mil)."
+    },
+    {
+      "id": "f20",
+      "correta": 3,
+      "explicacao": "A taxa de vitória depende da ordem, o sinal clássico do viés de posição. A medida defensável é julgar nas duas ordens e contar só os casos em que o juiz concorda consigo mesmo. A média de 57% parece neutra, mas esconde que parte da escolha vem da posição. Ignorar uma ordem repete o viés, e trocar por outro juiz da mesma família mantém a autopreferência."
+    },
+    {
+      "id": "f21",
+      "correta": 2,
+      "explicacao": "No ataque indireto, o texto malicioso vem de dados de terceiros (PDF, site, e-mail), e o modelo não separa instrução de dado: tudo são tokens. O dano é proporcional à agência do sistema. Chamar de direta confunde quem é o atacante. Texto branco é lido normalmente pelo modelo, e filtro de palavras é só alarme: o atacante reformula e passa."
+    },
+    {
+      "id": "f22",
+      "correta": 3,
+      "explicacao": "Se a reidentificação ainda é possível (a tabela existe), é pseudonimização e o dado continua pessoal. 'Sem o CPF no texto' é o argumento tentador, mas a anonimização exige que a reidentificação não seja razoavelmente possível. A política de retenção da API é outro assunto, e o consentimento é só uma das dez bases legais do art. 7º."
+    },
+    {
+      "id": "f23",
+      "correta": 2,
+      "explicacao": "As tarefas escalonadas passaram antes pelo Haiku, então pagam os dois: 0,0005 + 0,3 × 0,010 = US$ 0,0035, ainda 65% abaixo de mandar tudo ao Sonnet (US$ 0,010). A média ponderada de 0,00335 é a tentadora e subestima um pouco, porque esquece o custo do Haiku nas escalonadas. Somar os preços vale só para tarefas que escalonam, e US$ 0,0005 ignora o Sonnet."
+    },
+    {
+      "id": "f24",
+      "correta": 1,
+      "explicacao": "`.copy()` copia só o dicionário externo: a lista dentro dele é o mesmo objeto, então o append em `b` aparece em `a`. A ideia tentadora é a de cópia completa; para isso existe `copy.deepcopy`. `append` não substitui, e dicionários têm `.copy()`."
+    },
+    {
+      "id": "f25",
+      "correta": 2,
+      "explicacao": "Capturar tudo esconde bugs de programação, e o resultado errado segue adiante como se fosse dado. Tratar só o que se espera (falha de rede, dado inválido) e deixar o resto aparecer é a regra. 'O programa nunca para' é a ideia tentadora, mas um programa que erra em silêncio é pior. `except:` sem tipo captura até Ctrl+C, e remover todo `try` perde o tratamento legítimo de erros esperados."
+    },
+    {
+      "id": "f26",
+      "correta": 0,
+      "explicacao": "Texto é ordenado caractere a caractere, então `01/02/2024` vem antes de `15/01/2024` (o '0' vem antes do '1'). Convertendo para data com o formato dia/mês/ano, a ordem passa a ser cronológica. A ideia de que o formato padrão basta é a tentadora e é justamente o que falha. `to_numeric` converte números, não datas, e trocar barras por hífens mantém texto e a ordem errada."
+    },
+    {
+      "id": "f27",
+      "correta": 3,
+      "explicacao": "A primeira janela completa fecha na linha 12, então as linhas 1 a 11 ficam `NaN`: 11 valores. 12 é o erro tentador de contar o tamanho da janela, e não as linhas anteriores à primeira janela completa. O pandas não preenche com zeros por padrão, e a soma móvel existe a partir da linha 12."
+    },
+    {
+      "id": "f28",
+      "correta": 1,
+      "explicacao": "Σ xy = 2 + 8 + 18 = 28, e o gradiente da perda média é −(2/n) Σ x(y − xβ) = −(2/3) × 28 ≈ −18,67. O passo é β ← β − η ∇L = 0 + 0,1 × 18,67 = 1,87, já perto do valor verdadeiro 2. Esquecer o 2/n (2,80) é o descuido tentador, e o sinal trocado afastaria β do mínimo. 0,93 esquece o fator 2 da derivada do quadrado."
+    },
+    {
+      "id": "f29",
+      "correta": 0,
+      "explicacao": "No logit, β é o efeito sobre o log das chances: e^0,69 ≈ 2, e as chances dobram. Isso não significa que a probabilidade dobre, e é a leitura tentadora: odds e probabilidade só se aproximam quando o evento é raro. 69 pontos percentuais confunde o coeficiente com um efeito na probabilidade, e 'sobem 0,69 vezes' esquece o e^."
+    },
+    {
+      "id": "f30",
+      "correta": 3,
+      "explicacao": "Gini = 1 − Σ p². Pai: 1 − 0,64 − 0,04 = 0,32. Filho esquerdo: 1 − 0,9025 − 0,0025 = 0,095. Filho direito: 1 − 0,49 − 0,09 = 0,42. Ponderado: 0,038 + 0,252 = 0,29, e o ganho é 0,32 − 0,29 = 0,03. 0,32 e 0,29 são parcelas da conta, e a mais tentadora é a segunda, a impureza que sobra; 0,25 não vem da fórmula."
+    },
+    {
+      "id": "f31",
+      "correta": 0,
+      "explicacao": "Escolher o número de árvores olhando o teste é ajustar um hiperparâmetro nele: o erro final deixa de ser fora da amostra. É a mesma lógica do vazamento de pipeline do capítulo 11.11. A ideia tentadora é a de que parar cedo seria só um detalhe técnico. Taxa de 1,0 não é recomendada, e o XGBoost aceita conjuntos de avaliação."
+    },
+    {
+      "id": "f32",
+      "correta": 2,
+      "explicacao": "A variância explicada é λ / Σλ: o primeiro componente tem 85% e os dois primeiros, 96,7%. Manter só o primeiro (85%) é a conclusão apressada: 'domina', mas não chega a 95%. Os três fatores clássicos (nível, inclinação e curvatura) são uma convenção da literatura, não uma regra do critério de 95%, e manter os 6 anula o ganho da redução."
+    },
+    {
+      "id": "f33",
+      "correta": 1,
+      "explicacao": "Cada camada tem n × h pesos mais h vieses: 416 + 528 + 17 = 961. 912 é o tentador: soma 12 × 32 + 32 × 16 + 16 (esquece todos os vieses: 32 + 16 + 1 = 49). A soma de neurônios não conta conexões, e o produto triplo não corresponde a nenhuma camada."
+    },
+    {
+      "id": "f34",
+      "correta": 0,
+      "explicacao": "L' = 2x + 3 = 7 em x = 2. Na árvore, x aparece duas vezes em x * x (4 no total) e uma em 3 * x (3). Os gradientes dos caminhos se somam, então `.grad += ...`; com `=`, o último caminho apagaria os anteriores e daria 3, que é a tentadora para quem escreve `=`. 4 esquece o termo linear e 14 dobra por engano."
+    },
+    {
+      "id": "f35",
+      "correta": 2,
+      "explicacao": "Perplexidade = e^perda = e^1,6 ≈ 4,95, o número equivalente de opções igualmente prováveis; o palpite uniforme sobre 27 símbolos tem perda ln 27 ≈ 3,30 e perplexidade 27. Tomar a perda como perplexidade é o erro tentador. 27 só vale para o modelo sem informação, e e^−1,6 ≈ 0,20 é o sinal trocado, uma probabilidade e não uma perplexidade."
+    },
+    {
+      "id": "f36",
+      "correta": 0,
+      "explicacao": "O vocabulário de um BPE em nível de bytes é 256 bytes mais uma entrada por fusão: 1.756. Contar só as fusões (1.500) é o engano tentador. O custo extra do português vem de as fusões mais frequentes serem de outro idioma, então as palavras se quebram em pedaços menores. Subtrair os bytes ou parar em 256 não corresponde à construção do BPE."
+    },
+    {
+      "id": "f37",
+      "correta": 3,
+      "explicacao": "Com B = 0, o produto B A é zero, então a saída é a do modelo original. A inicialização foi pensada assim para o treino começar do modelo pré-treinado. O 'ruído de A' é o raciocínio tentador, mas A só atua multiplicada por B. Pior ou inválido não faz sentido: o adaptador existe, e seu efeito é nulo no começo."
+    },
+    {
+      "id": "f38",
+      "correta": 1,
+      "explicacao": "pass@k = 1 − (1 − p)^k = 1 − 0,7^4 = 1 − 0,2401 ≈ 0,76. Somar as chances (120%) é a conta tentadora e passa de 100%, o que mostra o erro. 30% vale para uma tentativa. 24% é a chance de as 4 falharem, o complemento do que se pede."
+    },
+    {
+      "id": "f39",
+      "correta": 2,
+      "explicacao": "O funil descarta a cada etapa e cabe em cerca de 20 minutos: 40 títulos (3 min), 8 resumos (8 min), 3 figuras (9 min). Ler todos os títulos em duas semanas é a ideia tentadora e compromete a regularidade. As redes servem para achar a fonte primária, não para substituí-la, e 10 artigos inteiros estouram o orçamento."
+    },
+    {
+      "id": "f40",
+      "correta": 3,
+      "explicacao": "O guia de portfólio manda usar só números que você mediu: 8 de 10 é 80%, e com n = 10 o intervalo de Wilson de 95% vai de 49% a 94%, o que mostra honestamente a incerteza. Manter 95% é a tentação (e uma alegação sem evidência). Omitir o intervalo esconde que 10 casos dizem pouco, e remover tudo joga fora o ponto forte do README, que é o resultado com número."
+    }
+  ]
+}

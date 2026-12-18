@@ -1,0 +1,80 @@
+{
+  "id": "bloco-c",
+  "questoes": [
+    {
+      "id": "c01",
+      "correta": 1,
+      "explicacao": "Os erros se multiplicam: P = 0,95^8 ≈ 0,663. Por isso a regra de ouro é começar simples e só subir a complexidade quando a medição pedir; também por isso o teto de passos é obrigatório. A conta de 60% soma os erros como se fossem exclusivos e dá um número perto do correto, o que a torna tentadora, mas a forma certa é multiplicar as chances de acerto. 34% é a chance de falhar (1 − 0,663), não de acertar; 95% ignora que são 8 passos encadeados."
+    },
+    {
+      "id": "c02",
+      "correta": 3,
+      "explicacao": "Vários `tool_use` numa resposta pedem vários `tool_result` na mesma mensagem `user`, cada um ligado ao pedido pelo `tool_use_id`. Duas mensagens `user` seguidas quebram a alternância de papéis entre `user` e `assistant`, e é a alternativa mais tentadora porque parece organizar melhor. Devolver só um resultado deixa um pedido sem resposta, o que a API rejeita. E quem executa a ferramenta é o seu código: o resultado nunca volta numa mensagem `assistant`."
+    },
+    {
+      "id": "c03",
+      "correta": 0,
+      "explicacao": "A descrição da ferramenta é um mini-prompt: formato, exemplo e mensagens de erro úteis ensinam o modelo no ponto em que ele decide. Gritar em maiúsculas é a reação instintiva, mas nos modelos atuais o excesso de ênfase faz exagerar e não ataca a causa. Modelo maior custa mais e continua adivinhando. Devolver a série inteira despeja dados no contexto e aumenta o custo por passo."
+    },
+    {
+      "id": "c04",
+      "correta": 3,
+      "explicacao": "O passo k envia 3.000 + 2.000 × (k−1) tokens: a soma de k = 1 a 25 é 25 × 3.000 + 2.000 × 300 = 675.000. A de 53.000 é a tentadora: ela conta o histórico final uma única vez, mas cada passo reenvia tudo o que veio antes. Com 10 passos, 10 × 3.000 + 2.000 × 45 = 120.000 (82% a menos). Por isso cortar passos, buscar menos dados por passo, limpar resultados antigos ou usar cache vale mais do que revisar palavras do prompt."
+    },
+    {
+      "id": "c05",
+      "correta": 3,
+      "explicacao": "Em stdio, cliente e servidor trocam JSON pela entrada e saída padrão; qualquer texto avulso em stdout vira lixo no meio do protocolo. A saída é registrar no stderr (ou em arquivo). A hipótese do decorador faria a ferramenta não aparecer, não quebraria a conexão; e servidores stdio devolvem texto normalmente. O bloqueio por 'logs' não existe: o problema é o canal em que se escreve."
+    },
+    {
+      "id": "c06",
+      "correta": 1,
+      "explicacao": "100 × US$ 0,02 = US$ 2 hoje; com 15× mais tokens seriam cerca de US$ 30, três vezes o orçamento. Além disso, multiagente ajuda com partes independentes e contexto maior que uma janela, e atrapalha com contexto compartilhado e muitas dependências. O ganho de 90,2% do artigo é tentador, mas foi num tipo de tarefa de pesquisa e custou cerca de 15 vezes mais tokens: parte do ganho é gasto. Paralelizar economiza tempo, não dinheiro; e dividir em mais agentes multiplica erros em série (P = p elevado a n)."
+    },
+    {
+      "id": "c07",
+      "correta": 0,
+      "explicacao": "Com n = 20 o intervalo é largo: o 'verdadeiro' acerto do prompt antigo pode estar perto de 85% e o do novo perto de 70%, e a ordem se inverter. A diferença de 15 pontos é o que parece decisivo; mas o ruído com 20 tarefas é da mesma ordem. Isso não prova que nada mudou (a segunda alternativa) nem torna o eval inútil (a terceira): ele serve como linha de base, e a resposta é medir com mais tarefas, repetições ou comparação pareada."
+    },
+    {
+      "id": "c08",
+      "correta": 2,
+      "explicacao": "A defesa robusta é estrutural: sem um canal de saída livre, uma instrução escondida não consegue levar dados para fora. Pedir ao modelo que ignore instruções é a resposta tentadora, mas é uma proteção probabilística: um atacante que muda as palavras pode passar. Marcar como dado e alarmar ajudam, mas não bloqueiam. Modelo maior reduz o risco sem eliminá-lo. As três servem como camadas extras, nunca como a única."
+    },
+    {
+      "id": "c09",
+      "correta": 1,
+      "explicacao": "O RAG tem duas falhas distintas: a busca não trouxe o trecho, ou trouxe e o modelo errou. Separar as duas pelo recall@k evita gastar dinheiro no lugar errado. Trocar o modelo é a reação tentadora, mas se o trecho não entrou no contexto nenhum modelo vê a resposta. Mais regras no prompt não colocam o trecho na janela, e 'chunks menores são sempre melhores' não é verdade: chunk pequeno demais perde contexto (meça com seu gabarito)."
+    },
+    {
+      "id": "c10",
+      "correta": 2,
+      "explicacao": "N = ⌈(5.000 − 100)/(400 − 100)⌉ = ⌈16,33⌉ = 17 (16 chunks cobririam só 4.900 tokens). O passo é de 300 tokens por chunk, então cada token novo é indexado 400/300 ≈ 1,33 vez: 33% a mais. 25% é a fração do chunk que se repete, e a tentadora; mas o excesso é medido sobre o texto original, não sobre o chunk. 13 e 12 ignoram a sobreposição (5.000/400 = 12,5)."
+    },
+    {
+      "id": "c11",
+      "correta": 0,
+      "explicacao": "RRF soma 1/(k + posição) em cada lista. X: 1/61 + 1/64 = 0,016393 + 0,015625 = 0,032018. Y: 1/62 + 1/62 = 0,032258. Y ganha por pouco. A resposta tentadora é X, por causa do 1º lugar. O RRF ignora a escala das notas, usa só posições, mas não faz média simples de posição nem dá peso fixo maior ao BM25."
+    },
+    {
+      "id": "c12",
+      "correta": 2,
+      "explicacao": "O recall@3 olha os 3 primeiros (c9, c1, c3): só c3 é relevante, 1 de 2 = 0,50. O primeiro relevante está na posição 3, então RR = 1/3 ≈ 0,33. A resposta de 1,00 mistura recall com 'acerto em k' (ao menos um relevante no topo). O RR de 0,50 confunde a fração de relevantes com a posição; e 0,67 e 0,20 usam a base errada (relevantes sobre trechos devolvidos e a posição do último relevante)."
+    },
+    {
+      "id": "c13",
+      "correta": 3,
+      "explicacao": "O McNemar usa só os casos discordantes (b = 18, c = 6): χ² = 144/24 = 6,0, p ≈ 0,014. Comparar intervalos separados é o jeito tentador e conservador demais: ele ignora que os dois modelos responderam às mesmas perguntas, e esse pareamento tira muito ruído. As outras contas não são do teste: nem usam as taxas diretamente, nem a razão b/c."
+    },
+    {
+      "id": "c14",
+      "correta": 0,
+      "explicacao": "Média = (17 × 1 + 3 × 30)/20 = 5,35 s, valor que nenhuma chamada teve. A mediana é 1 s e o p95 (posto 19 de 20) é 30 s: o painel precisa mostrar os dois para revelar a cauda lenta. Usar só a média é o hábito tentador. Dispensar o p95 esconde 15% de chamadas lentas (3 em 20), e o p95 não é média de nada: é o valor abaixo do qual ficam 95% das chamadas."
+    },
+    {
+      "id": "c15",
+      "correta": 1,
+      "explicacao": "No Hugging Face, Variable é pública (visível a quem abrir o Space); só Secret é protegido. Além disso, o app deve usar uma chave exclusiva, com limite de gastos, e freios (tamanho da entrada, usos por sessão, teto diário). A ideia de que a configuração é privada é a tentadora, e é justamente o erro. Limitar `max_tokens` controla gasto, mas não protege a chave. E um `.env` dentro do repositório de um Space público seria publicado junto com o código."
+    }
+  ]
+}

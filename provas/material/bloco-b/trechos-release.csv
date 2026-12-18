@@ -1,0 +1,17 @@
+id,entrada,esperado
+1,"A Empresa Exemplo SA reportou lucro líquido de R$ 1,2 bilhão no trimestre, 18% acima do mesmo período do ano anterior.",positivo
+2,"A receita ficou estável em R$ 8,4 bilhões, em linha com as projeções dos analistas.",neutro
+3,A margem EBITDA caiu de 31% para 24% por causa do aumento de custos com insumos.,negativo
+4,A companhia anunciou a recompra de até 5% das ações em circulação.,positivo
+5,"O conselho aprovou dividendos de R$ 0,40 por ação, o mesmo valor do trimestre anterior.",neutro
+6,"A dívida líquida subiu para 3,8 vezes o EBITDA, acima do limite de 3,0 vezes previsto nos contratos de financiamento.",negativo
+7,"O lucro caiu 5% na comparação anual, mas superou em 12% a previsão média dos analistas.",positivo
+8,A empresa informou que o diretor financeiro deixará o cargo no fim do ano e que o sucessor será anunciado em breve.,neutro
+9,A agência de classificação de risco rebaixou a nota de crédito da companhia em um degrau.,negativo
+10,A produção cresceu 9% no trimestre e a empresa elevou a projeção para o ano.,positivo
+11,"A companhia concluiu a venda de uma subsidiária por R$ 2 bilhões, valor 15% abaixo do avaliado pelo mercado.",negativo
+12,"O volume de vendas recuou 2% frente ao trimestre anterior, efeito sazonal que se repete todos os anos nesse período.",neutro
+13,"A inadimplência da carteira subiu de 3,1% para 4,6% em doze meses.",negativo
+14,A companhia assinou um contrato de fornecimento de cinco anos com um cliente que responde por 20% da demanda do setor.,positivo
+15,"O resultado financeiro foi de R$ 300 milhões negativos, em linha com o trimestre anterior.",neutro
+16,"A empresa reduziu a projeção de investimentos do ano, mas informou que não há impacto na capacidade de produção.",neutro

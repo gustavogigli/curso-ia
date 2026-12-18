@@ -1,0 +1,80 @@
+{
+  "id": "bloco-b",
+  "questoes": [
+    {
+      "id": "b01",
+      "correta": 2,
+      "explicacao": "O fator do português é cerca de 1,47 token por palavra: 2.000 × 1,47 = 2.940 tokens por ata e 500 × 2.940 = 1.470.000 tokens; 1,47 × US$ 0,10 = US$ 0,147. A conta com 1,10 é a mais tentadora porque é o fator do inglês: ela subestima o custo em cerca de 25%. A de US$ 0,73 usa o preço de saída, que não se aplica a texto que você só envia. Cada ata tem menos de 100 mil tokens, então o degrau de preço do Haiku não entra."
+    },
+    {
+      "id": "b02",
+      "correta": 0,
+      "explicacao": "Com a = 600, m = 150 e n = 40: 600 × 40 × 39 / 2 = 468.000 e 150 × 40 = 6.000, total 474.000 tokens; 474.000 × 0,10 / 1.000.000 = US$ 0,0474. A resposta de US$ 0,003 é a mais tentadora: ela trata a conversa como linear, mas o modelo não guarda estado e o histórico inteiro é reenviado a cada mensagem, por isso o consumo cresce com o quadrado dos turnos. US$ 0,094 esquece a divisão por 2 da soma de uma progressão aritmética. US$ 0,237 usa o preço de saída, que não vale para texto que você só envia."
+    },
+    {
+      "id": "b03",
+      "correta": 3,
+      "explicacao": "Nos modelos atuais a Anthropic retirou o controle: o Sonnet 5.5 retorna erro 400 se a requisição trouxer `temperature`, `top_p` ou `top_k` (no Haiku 5.5 e no Opus 5.5 o certo é omitir). A alternativa mais tentadora é a de que temperatura 0 dá saída idêntica: mesmo quando o parâmetro existia, isso nunca foi garantido. A estabilidade vem de instruções claras, formato fixo (tags ou saída estruturada) e de comparar por critério."
+    },
+    {
+      "id": "b04",
+      "correta": 1,
+      "explicacao": "Por pedido: 3.000 × 0,10 / 1.000.000 = US$ 0,0003 de entrada e 400 × 0,50 / 1.000.000 = US$ 0,0002 de saída, total US$ 0,0005. Em 10.000 pedidos são US$ 5,00; o lote cobra metade: US$ 2,50. US$ 5,00 é o preço sem lote. US$ 3,50 aplica o desconto só à entrada, mas ele vale para entrada e saída. US$ 12,50 supõe que os 30 milhões de tokens do lote caem na tarifa 5 vezes mais cara do Haiku, só que esse degrau vale por prompt (acima de 100 mil tokens), e aqui cada prompt tem 3.000."
+    },
+    {
+      "id": "b05",
+      "correta": 0,
+      "explicacao": "O checkpoint registra as edições feitas pelas ferramentas de edição do Claude Code, mas não o que um comando de shell (ou um subagente) fez fora delas. Por isso a regra do curso: faça commit antes de pedidos grandes. A ideia de que é uma foto do disco é a mais tentadora e a mais perigosa. Checkpoints guardam arquivos (você escolhe restaurar código, conversa ou os dois) e funcionam sem Git; o Git é a rede de proteção permanente, não um requisito."
+    },
+    {
+      "id": "b06",
+      "correta": 2,
+      "explicacao": "O modo de plano separa pensar de agir: o Claude lê o código, apresenta um plano que você pode editar (`Ctrl+G`) e só então passa a editar. O modo manual é o mais tentador, mas ele pergunta edição por edição: você aprova peças sem ver o conjunto. Accept edits e bypass fazem o oposto do que você quer, porque você só descobre a estratégia depois que ela já foi aplicada."
+    },
+    {
+      "id": "b07",
+      "correta": 1,
+      "explicacao": "Para bloquear, o hook sai com código 2 e a mensagem em stderr (a mensagem vai para o Claude, que entende o motivo), ou devolve o JSON de decisão `deny`. O código 1 é a armadilha: ele é tratado como erro não bloqueante, o comando roda mesmo assim. `PostToolUse` roda depois da ferramenta, então não pode impedi-la. Lembre também que filtro por texto não é um muro: combine o hook com regras `deny`."
+    },
+    {
+      "id": "b08",
+      "correta": 3,
+      "explicacao": "Few-shot funciona como amostra: se todos os exemplos têm o mesmo rótulo, o modelo aprende que a resposta provável é aquela (amostra enviesada). A correção é diversificar e estruturar os exemplos em tags `<example>`. Acrescentar mais exemplos do mesmo tipo é o que parece natural e agrava o viés. Baixar a temperatura não é uma opção nos modelos atuais (o parâmetro foi retirado) e não trata a causa. Remover tudo joga fora uma técnica barata: 3 exemplos de 60 tokens custam US$ 0,000018 por chamada no Haiku 5.5."
+    },
+    {
+      "id": "b09",
+      "correta": 0,
+      "explicacao": "Do Claude 4.6 em diante, uma última mensagem do assistente com texto pré-preenchido é rejeitada com erro 400. As trocas atuais são instruções de formato, tags XML e, para garantia de JSON, a saída estruturada do capítulo 6.7. As outras alternativas imaginam que o truque ainda funciona de algum jeito, que é exatamente o que os tutoriais antigos fazem parecer."
+    },
+    {
+      "id": "b10",
+      "correta": 2,
+      "explicacao": "Em documentos longos, o material vai no topo e a pergunta no fim; as tags separam e identificam as fontes; pedir primeiro a citação literal ancora a resposta no texto e deixa você conferir com Ctrl+F. Pôr a pergunta primeiro parece lógico, mas em contexto longo a pergunta no fim rende melhor, e cortar as tags economiza centavos e perde a identificação da fonte. Pedir para não citar nada tira a sua chance de verificar a resposta."
+    },
+    {
+      "id": "b11",
+      "correta": 1,
+      "explicacao": "EP de A = √(0,85 × 0,15 / 20) ≈ 0,080 (8 pontos); EP de B = √(0,75 × 0,25 / 20) ≈ 0,097 (10 pontos). A diferença de 10 pontos é parecida com o ruído de cada medida: com 20 casos não se separa A de B. Tomar 85% contra 75% como prova é o erro mais comum. Erro padrão maior não indica 'modelo mais flexível': indica medida mais incerta. E dizer que são iguais também seria uma conclusão sem base: falta dado para afirmar qualquer coisa."
+    },
+    {
+      "id": "b12",
+      "correta": 3,
+      "explicacao": "Revogar vem primeiro: a partir daí a chave não funciona mais, para ninguém, e o que estiver no histórico fica inofensivo. Apagar o arquivo num commit novo é o que parece resolver, mas o commit antigo continua no histórico e em qualquer clone; reescrever o histórico é opcional e vem depois. Tornar o repositório privado não ajuda: robôs que varrem o GitHub podem ter copiado a chave em minutos. O limite de gastos do Console transforma o risco ilimitado em risco de US$ 10."
+    },
+    {
+      "id": "b13",
+      "correta": 2,
+      "explicacao": "A garantia de schema vale enquanto a resposta termina normalmente (`end_turn`). Se o limite de saída acaba antes, o JSON fica cortado: o sinal é `stop_reason: \"max_tokens\"`. Já numa recusa (`refusal`) a resposta pode nem seguir o molde. Trocar de modelo ou abandonar o schema não ataca a causa (e o JSON só no prompt é menos confiável), e injeção de prompt não corta JSON."
+    },
+    {
+      "id": "b14",
+      "correta": 0,
+      "explicacao": "Sem cache: 50 × 10.200 = 510.000 tokens × US$ 0,10 / 1.000.000 = US$ 0,051. Com cache: a primeira chamada escreve 10.000 × 1,25 = 12.500 e paga 200 comuns (12.700 tokens equivalentes); as outras 49 leem 10.000 × 0,1 = 1.000 e pagam 200 (1.200 cada, 58.800 no total). São 71.500 tokens equivalentes, ou US$ 0,00715. A resposta de US$ 0,0051 é a tentadora: ela esquece que a primeira chamada paga a escrita com 25% de sobretaxa. O desconto de 50% é do lote, e o limite de 512 tokens do Haiku está bem abaixo do prefixo de 10.000."
+    },
+    {
+      "id": "b15",
+      "correta": 1,
+      "explicacao": "Há dois tipos de 429. O de velocidade pede espera (`retry-after`) e repetição; o de limite de gastos não traz `retry-after` e dura até o limite subir ou o mês virar, então repetir só queima tempo. O backoff com jitter é a resposta tentadora, correta para o outro 429. Trocar a chave dentro do workspace não ajuda, pois o limite é do workspace e da organização; e mais tentativas apenas repetem o erro."
+    }
+  ]
+}

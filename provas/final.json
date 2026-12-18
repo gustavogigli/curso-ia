@@ -1,0 +1,449 @@
+{
+  "id": "final",
+  "titulo": "Prova final cumulativa",
+  "bloco": "Final",
+  "minutos": 80,
+  "descricao": "parte objetiva; a prova completa está em provas/final.md",
+  "questoes": [
+    {
+      "id": "f01",
+      "capitulo": "1.2",
+      "pergunta": "Você está em `C:\\Users\\gusta\\cursos\\curso-ia\\exercicios\\m02` e quer ir para `C:\\Users\\gusta\\cursos\\curso-ia\\portfolio` com um caminho relativo. Qual comando faz isso?",
+      "opcoes": [
+        "`cd ..\\portfolio`",
+        "`cd ..\\..\\portfolio`",
+        "`cd ~\\portfolio`",
+        "`cd portfolio`"
+      ]
+    },
+    {
+      "id": "f02",
+      "capitulo": "2.4",
+      "pergunta": "Você já fez commit do `.env` com a chave da API. Depois adicionou `.env` ao `.gitignore`, e o `git status` continua mostrando mudanças no arquivo. O que fazer?",
+      "opcoes": [
+        "Rodar `git rm --cached .env`, fazer commit e revogar a chave, porque ela continua no histórico",
+        "Nada: o `.gitignore` já resolve e a chave está protegida",
+        "Apagar o `.env` da pasta e fazer commit, o que remove a chave do histórico",
+        "Renomear o `.env` para `.env.bak` e fazer commit"
+      ]
+    },
+    {
+      "id": "f03",
+      "capitulo": "2.6",
+      "pergunta": "Você criou a branch `analise` a partir da `main`, fez 2 commits nela e não houve nenhum commit novo na `main`. Na `main`, você roda `git merge analise`. O que acontece?",
+      "opcoes": [
+        "Cria um commit de merge com dois pais, como em todo merge",
+        "Dá conflito, porque as duas branches tocam nos mesmos arquivos",
+        "Apaga a branch `analise` e copia os arquivos para a `main`",
+        "Fast-forward: a etiqueta `main` apenas anda para o último commit de `analise`, sem criar commit de merge"
+      ]
+    },
+    {
+      "id": "f04",
+      "capitulo": "2.12",
+      "pergunta": "Num workflow do GitHub Actions, o job `deploy` só deve rodar depois que o job `build` terminar com sucesso. Como você declara isso?",
+      "opcoes": [
+        "Com `needs: build` dentro do job `deploy`",
+        "Escrevendo o job `deploy` depois do `build` no arquivo YAML, já que a ordem do arquivo define a ordem de execução",
+        "Com `on: build` no topo do arquivo",
+        "Com `runs-on: build` no job `deploy`"
+      ]
+    },
+    {
+      "id": "f05",
+      "capitulo": "3.1",
+      "pergunta": "Um modelo de linguagem deu probabilidade 0,05 ao token que de fato veio no texto. Qual é a perda daquele token (entropia cruzada, −ln P) e como lê-la?",
+      "opcoes": [
+        "Cerca de 0,95, que é 1 − 0,05",
+        "Cerca de 3,0: a perda é alta porque o modelo se surpreendeu com um token a que deu pouca probabilidade",
+        "Cerca de 0,05, a própria probabilidade",
+        "Cerca de −0,05, porque probabilidades baixas dão perda negativa"
+      ]
+    },
+    {
+      "id": "f06",
+      "capitulo": "3.6",
+      "pergunta": "Um relatório gerado por IA tem 20 afirmações factuais independentes, cada uma correta com probabilidade 0,97. Qual é a chance de todas estarem corretas?",
+      "opcoes": [
+        "Cerca de 40% (1 − 20 × 0,03)",
+        "97%, a mesma de cada afirmação",
+        "Cerca de 54% (0,97 elevado a 20)",
+        "Cerca de 3%, a chance de um erro"
+      ]
+    },
+    {
+      "id": "f07",
+      "capitulo": "3.7",
+      "pergunta": "Numa classificação simples, você muda o `effort` de `low` para `max`. A saída faturada vai de 900 para 12.600 tokens (600 visíveis mais o pensamento). O que acontece com o custo de saída?",
+      "opcoes": [
+        "Não muda: só os 600 tokens visíveis da resposta são cobrados",
+        "Sobe 14 vezes, porque os tokens de pensamento são cobrados como saída; numa tarefa simples isso é desperdício",
+        "Sobe 1,4 vez, porque o pensamento é cobrado a uma tarifa menor",
+        "Cai, porque o modelo pensa mais e responde com menos palavras"
+      ]
+    },
+    {
+      "id": "f08",
+      "capitulo": "4.3",
+      "pergunta": "Seu `CLAUDE.md` cresceu de 150 para 600 linhas, com cerca de 12 tokens por linha. Numa tarefa de 8 passos, em que o arquivo é reenviado a cada passo, quantos tokens a mais são processados só por ele?",
+      "opcoes": [
+        "43.200 tokens a mais (600 × 12 × 8 = 57.600 contra 150 × 12 × 8 = 14.400)",
+        "5.400 tokens a mais, a diferença de tamanho do arquivo (7.200 − 1.800)",
+        "7.200 tokens a mais, o tamanho do arquivo novo",
+        "Nenhum, porque o `CLAUDE.md` é lido só no início da sessão"
+      ]
+    },
+    {
+      "id": "f09",
+      "capitulo": "5.5",
+      "pergunta": "Uma NTN-B rende IPCA + 6,5% ao ano e a inflação esperada é de 5% ao ano. Qual é a taxa nominal exata e o que há de errado com a soma 6,5% + 5%?",
+      "opcoes": [
+        "11,5% ao ano: a soma é exata para qualquer taxa",
+        "1,43% ao ano, a razão 1,065 / 1,05 − 1",
+        "13,0% ao ano, que soma a taxa real duas vezes",
+        "11,825% ao ano, porque (1,065)(1,05) − 1; a soma 11,5% ignora o termo cruzado 0,065 × 0,05"
+      ]
+    },
+    {
+      "id": "f10",
+      "capitulo": "6.5",
+      "pergunta": "Numa conversa de 8 turnos, o prompt de sistema tem 200 tokens, cada pergunta 40 e cada resposta devolvida ao histórico 160. Sem cache, quantos tokens de entrada a API processa ao todo?",
+      "opcoes": [
+        "3.200 tokens, 8 vezes (200 + 40 + 160), como se cada turno enviasse só o conteúdo dele mais o sistema",
+        "1.920 tokens, 8 vezes (200 + 40), sem as respostas",
+        "7.520 tokens (200 × 8 + 40 × 36 + 160 × 28), porque o histórico inteiro é reenviado a cada turno",
+        "400 tokens, porque a API guarda a conversa e não precisa de reenvio"
+      ]
+    },
+    {
+      "id": "f11",
+      "capitulo": "6.10",
+      "pergunta": "Você vai classificar 50.000 manchetes de uma vez, sem pressa, no Haiku 5.5: 80 tokens de entrada e 200 de saída por pedido. Qual é o custo na Batch API e o cuidado ao ler os resultados?",
+      "opcoes": [
+        "US$ 2,70 (metade dos US$ 5,40 do preço normal); ligue cada resultado ao pedido pelo `custom_id`, porque a ordem pode ser diferente",
+        "US$ 2,70; os resultados voltam sempre na mesma ordem dos pedidos",
+        "US$ 5,40; a Batch API só dá desconto acima de 100.000 pedidos",
+        "US$ 5,40; a Batch API só reduz o prazo, não o preço"
+      ]
+    },
+    {
+      "id": "f12",
+      "capitulo": "6.11",
+      "pergunta": "Seu orçamento de entrada foi calculado com 2.000 tokens por chamada em 10.000 chamadas no Haiku 5.5 (US$ 2,00 de entrada). Você migra de um modelo antigo para o 5.5, com tokenizador novo, sem mudar o texto. O que fazer?",
+      "opcoes": [
+        "Manter a conta: o mesmo texto gera os mesmos tokens em qualquer modelo",
+        "Medir com `count_tokens` no modelo novo: o mesmo texto pode virar cerca de 30% mais tokens (cerca de US$ 2,60)",
+        "Dividir por 1,3: tokenizadores novos reduzem a contagem em 30%",
+        "Ignorar a contagem de entrada e só medir a saída"
+      ]
+    },
+    {
+      "id": "f13",
+      "capitulo": "7.4",
+      "pergunta": "Seu sistema classifica cada pergunta em 'dados', 'conceito' ou 'cálculo' e envia para um prompt especializado, com um caminho padrão para casos duvidosos. O caminho é decidido no código. Como classificar e por que isso pode ser vantajoso?",
+      "opcoes": [
+        "É um agente, porque usa um LLM para classificar",
+        "É um multiagente, porque há três prompts diferentes",
+        "É um RAG, porque despacha a pergunta para a fonte certa",
+        "É um workflow de roteamento: o caminho é fixo, o que dá mais previsibilidade, custo menor e testes mais fáceis que um agente livre"
+      ]
+    },
+    {
+      "id": "f14",
+      "capitulo": "7.5",
+      "pergunta": "Para reduzir erros, você pede ao agente que revise a própria resposta de um cálculo, mas sem acesso às ferramentas nem aos dados que usou. O que costuma acontecer?",
+      "opcoes": [
+        "Tende a confirmar a resposta, porque a revisão sem fonte de verdade repete o raciocínio anterior",
+        "Corrige a maioria dos erros, porque uma segunda leitura sempre melhora o resultado",
+        "Reduz o custo, porque a revisão é gerada mais curta",
+        "Passa a recusar respostas, porque desconfia de tudo"
+      ]
+    },
+    {
+      "id": "f15",
+      "capitulo": "7.9",
+      "pergunta": "Seu servidor MCP expõe o arquivo `atas.csv` para o aplicativo anexar ao contexto, sem o modelo precisar pedir. Qual primitivo do MCP é esse?",
+      "opcoes": [
+        "Uma ferramenta (tool), que o modelo decide chamar",
+        "Um prompt, que o usuário escolhe num menu",
+        "Um recurso (resource), que o aplicativo carrega",
+        "Um transporte stdio, que liga o cliente ao servidor"
+      ]
+    },
+    {
+      "id": "f16",
+      "capitulo": "7.19",
+      "pergunta": "Um agente tem prompt inicial de 2.000 tokens e cada passo acrescenta 1.000 tokens ao histórico. Cortar a tarefa de 6 para 4 passos reduz a entrada total em quanto?",
+      "opcoes": [
+        "33%, proporcional ao número de passos",
+        "Cerca de 48%: de 27.000 para 14.000 tokens de entrada, mais que os 33% de passos cortados",
+        "17%, porque só 2 passos de 6 saem",
+        "Nada, porque o prompt inicial é o mesmo"
+      ]
+    },
+    {
+      "id": "f17",
+      "capitulo": "8.5",
+      "pergunta": "O Chroma devolveu uma distância de cosseno de 0,12 para o trecho mais próximo da sua pergunta. Qual é a similaridade e que cuidado se tem na configuração?",
+      "opcoes": [
+        "A similaridade é 0,12, e o cosseno é o padrão do Chroma",
+        "A similaridade é 0,12 e o padrão é a distância de Manhattan",
+        "A similaridade é −0,12, e o padrão é o produto interno",
+        "A similaridade é 0,88 (1 − 0,12), e é preciso configurar o espaço `cosine`, porque o padrão do Chroma é a distância L2"
+      ]
+    },
+    {
+      "id": "f18",
+      "capitulo": "8.7",
+      "pergunta": "Seu RAG recupera 30 candidatos e um reranker (cross-encoder) reordena. Por que o cross-encoder só é aplicado a esses 30 e não a todo o corpus?",
+      "opcoes": [
+        "Porque o cross-encoder é menos preciso que o embedding, e só serve para desempate",
+        "Ele lê pergunta e trecho juntos, o que é mais preciso, mas exige uma passada por par, caro demais para milhares de trechos",
+        "Porque o cross-encoder só entende textos de até 30 trechos",
+        "Porque a busca vetorial não consegue retornar mais de 30 resultados"
+      ]
+    },
+    {
+      "id": "f19",
+      "capitulo": "8.8",
+      "pergunta": "Você tem 8 atas com 90.000 tokens no total e perguntas simples, usando o Haiku 5.5. Planeja um RAG com Contextual Retrieval. O que a regra do curso sugere?",
+      "opcoes": [
+        "Fazer o RAG com contexto assim mesmo, porque ele sempre melhora o recall",
+        "Dividir as atas em chunks de 50 tokens para acelerar a busca",
+        "Considerar pôr tudo no prompt com cache: abaixo de cerca de 200 mil tokens, a base cabe e a leitura em cache custa 0,1 vez a entrada",
+        "Trocar o Haiku por um modelo maior, porque o contexto longo exige"
+      ]
+    },
+    {
+      "id": "f20",
+      "capitulo": "9.2",
+      "pergunta": "Num eval com juiz LLM, o juiz escolhe a resposta A em 70% dos casos quando ela vem primeiro e em 45% quando vem segunda. O que isso indica e o que fazer?",
+      "opcoes": [
+        "O juiz está calibrado: 70% e 45% se compensam e dão cerca de 57%",
+        "A resposta A é melhor; basta ignorar a segunda ordem",
+        "O juiz é aleatório, então se deve trocá-lo por outro da mesma família",
+        "Viés de posição: julgar cada par nas duas ordens e contar só os casos consistentes"
+      ]
+    },
+    {
+      "id": "f21",
+      "capitulo": "9.4",
+      "pergunta": "Um agente de RAG lê um PDF enviado por um fornecedor, que contém texto branco com uma instrução para vazar dados. Qual afirmação descreve melhor a situação?",
+      "opcoes": [
+        "É injeção direta: o usuário digitou a instrução maliciosa",
+        "Não é risco, porque texto branco não é lido pelo modelo",
+        "É injeção indireta: o atacante é o terceiro dono do documento, o usuário é a vítima, e o dano é proporcional ao que o agente pode fazer sozinho",
+        "Um filtro de palavras como 'ignore as instruções' elimina o problema"
+      ]
+    },
+    {
+      "id": "f22",
+      "capitulo": "9.6",
+      "pergunta": "Você troca o CPF de cada cliente por um código aleatório e guarda a tabela de troca em outro arquivo. Depois envia os textos à API. Na LGPD, esses textos são dados anonimizados?",
+      "opcoes": [
+        "Sim, porque o CPF não aparece mais no texto",
+        "Sim, porque a API não guarda dados por padrão",
+        "Não, porque só o consentimento do titular autoriza qualquer envio",
+        "Não: com a tabela de troca, é pseudonimização, e os dados continuam pessoais; valem finalidade, necessidade e base legal"
+      ]
+    },
+    {
+      "id": "f23",
+      "capitulo": "9.7",
+      "pergunta": "Um sistema de duas camadas manda toda tarefa ao Haiku (US$ 0,0005 por tarefa) e escalona para o Sonnet (US$ 0,010) os 30% em que o Haiku não tem confiança. Qual é o custo médio por tarefa?",
+      "opcoes": [
+        "US$ 0,00335, ponderando 70% de Haiku e 30% de Sonnet",
+        "US$ 0,0105, a soma dos dois preços",
+        "US$ 0,0035: todas pagam o Haiku (0,0005) e 30% pagam também o Sonnet (0,3 × 0,010)",
+        "US$ 0,0005, porque o Haiku resolve as tarefas fáceis"
+      ]
+    },
+    {
+      "id": "f24",
+      "capitulo": "10.4",
+      "pergunta": "Em Python: `a = {\"taxas\": [1, 2]}`, `b = a.copy()`, `b[\"taxas\"].append(3)`, `print(a[\"taxas\"])`. O que aparece?",
+      "opcoes": [
+        "`[1, 2]`, porque `.copy()` cria uma cópia independente",
+        "`[1, 2, 3]`, porque `.copy()` é cópia rasa e as duas variáveis compartilham a mesma lista interna",
+        "`[3]`, porque o append substitui a lista",
+        "Um erro, porque dicionários não têm `.copy()`"
+      ]
+    },
+    {
+      "id": "f25",
+      "capitulo": "10.7",
+      "pergunta": "Uma função baixa séries do BCB e termina com `except Exception: return None`. Um erro de digitação no código (um `NameError`) passa a devolver `None` sem aviso. Qual é a prática melhor?",
+      "opcoes": [
+        "Manter `except Exception`, porque assim o programa nunca para",
+        "Usar `except:` sem tipo, que é ainda mais seguro",
+        "Capturar só os tipos que você sabe tratar (por exemplo timeout e `ValueError`) e deixar o resto subir com o traceback",
+        "Remover todo `try`, porque exceções devem sempre derrubar o programa"
+      ]
+    },
+    {
+      "id": "f26",
+      "capitulo": "10.13",
+      "pergunta": "Você leu a série do SGS num DataFrame e ordenou por `data`, que ainda é texto no formato `dd/mm/aaaa`. A ordem ficou errada (`01/02/2024` antes de `15/01/2024`). Qual é a correção?",
+      "opcoes": [
+        "Converter com `pd.to_datetime(df[\"data\"], format=\"%d/%m/%Y\")` e só então ordenar",
+        "Ordenar a coluna de texto com `sort_values` mesmo, porque o formato é padrão",
+        "Converter com `pd.to_numeric`, que reconhece datas",
+        "Trocar as barras por hífens e ordenar o texto"
+      ]
+    },
+    {
+      "id": "f27",
+      "capitulo": "10.13",
+      "pergunta": "Com 24 valores mensais de IPCA, você calcula `s.rolling(12).sum()`. Quantos valores `NaN` aparecem no começo?",
+      "opcoes": [
+        "12, um por mês da janela",
+        "0, porque o pandas preenche com zeros",
+        "24, porque a soma móvel só vale no fim",
+        "11, porque a janela de 12 só fica completa a partir do 12º valor"
+      ]
+    },
+    {
+      "id": "f28",
+      "capitulo": "11.2",
+      "pergunta": "Regressão sem intercepto, `x = (1, 2, 3)`, `y = (2, 4, 6)`, β inicial 0, perda quadrática média e taxa de aprendizado η = 0,1. Qual é o valor de β depois de um passo do gradiente descendente?",
+      "opcoes": [
+        "2,80: 0,1 × 28, esquecendo o fator 2/n",
+        "Cerca de 1,87: gradiente = −(2/n) Σ x(y − xβ) = −(2/3) × 28 = −18,67, e β = 0 − 0,1 × (−18,67)",
+        "−1,87: o sinal trocado, como se o gradiente apontasse para o mínimo",
+        "0,93: 0,1 × (1/n) Σ xy, esquecendo o fator 2"
+      ]
+    },
+    {
+      "id": "f29",
+      "capitulo": "11.6",
+      "pergunta": "Num modelo de inadimplência (logit), o coeficiente de 'atraso anterior' é 0,69. Qual é a leitura correta?",
+      "opcoes": [
+        "A razão de chances é e^0,69 ≈ 2: ter atraso anterior dobra as chances (odds) de inadimplência, mantendo o resto fixo",
+        "A probabilidade de inadimplência sobe 69 pontos percentuais",
+        "A probabilidade de inadimplência dobra",
+        "As chances sobem 0,69 vezes, ou seja, caem"
+      ]
+    },
+    {
+      "id": "f30",
+      "capitulo": "11.8",
+      "pergunta": "Um nó tem 100 clientes: 80 bons e 20 maus. Um corte cria um nó com 40 clientes (38 bons, 2 maus) e outro com 60 (42 bons, 18 maus). Qual é o ganho de Gini do corte?",
+      "opcoes": [
+        "0,32, o Gini do nó pai",
+        "0,29, o Gini médio dos filhos",
+        "0,25, a diferença entre as proporções de maus",
+        "0,03: o Gini do pai é 0,32 e a média ponderada dos filhos é 0,4 × 0,095 + 0,6 × 0,42 = 0,29"
+      ]
+    },
+    {
+      "id": "f31",
+      "capitulo": "11.10",
+      "pergunta": "Você usa `early_stopping_rounds` no XGBoost monitorando o conjunto de teste para escolher o número de árvores e depois reporta o erro nesse mesmo teste. Qual é o problema?",
+      "opcoes": [
+        "O teste foi usado para escolher o modelo, então o erro reportado fica otimista: o early stopping deve usar um conjunto de validação separado",
+        "Nenhum: o early stopping só pára o treino e não é um ajuste de hiperparâmetro",
+        "O problema é a taxa de aprendizado, que deveria ser 1,0",
+        "O problema é que XGBoost não aceita conjunto de teste"
+      ]
+    },
+    {
+      "id": "f32",
+      "capitulo": "11.12",
+      "pergunta": "Você faz PCA, com variáveis padronizadas, sobre 6 vértices da curva de juros. Os autovalores são 5,1; 0,7; 0,1; 0,05; 0,03 e 0,02 (soma 6,0). Quantos componentes mantêm pelo menos 95% da variância?",
+      "opcoes": [
+        "1: o primeiro componente já domina com 85%",
+        "3: sempre se mantêm 3 componentes na curva de juros",
+        "2: (5,1 + 0,7) / 6 = 96,7%",
+        "6: só assim se mantém 100% da variância"
+      ]
+    },
+    {
+      "id": "f33",
+      "capitulo": "12.2",
+      "pergunta": "Uma rede densa tem entrada de 12 variáveis, camadas ocultas de 32 e 16 neurônios e saída de 1 neurônio, todas com viés. Quantos parâmetros ela tem?",
+      "opcoes": [
+        "912, sem contar os vieses das duas primeiras camadas",
+        "961 (12 × 32 + 32 = 416; 32 × 16 + 16 = 528; 16 × 1 + 1 = 17)",
+        "60, a soma dos neurônios 12 + 32 + 16",
+        "6.144, o produto 12 × 32 × 16"
+      ]
+    },
+    {
+      "id": "f34",
+      "capitulo": "12.4",
+      "pergunta": "No mini-autograd, `x = 2` é usado em `L = x * x + 3 * x`. Qual é o gradiente dL/dx e por que o `.grad` precisa de `+=`?",
+      "opcoes": [
+        "7: x * x contribui 2x = 4 (dois caminhos de x) e 3x contribui 3; caminhos diferentes somam, por isso `+=`",
+        "3: só o último caminho conta, e `=` basta",
+        "4: só a derivada de x * x",
+        "14: 2 × (2x + 3)"
+      ]
+    },
+    {
+      "id": "f35",
+      "capitulo": "12.7",
+      "pergunta": "Um modelo de bigramas de caracteres, com 27 símbolos, tem perda média de entropia cruzada de 1,6 nats nos dados de teste. Qual é a perplexidade e como compará-la com um palpite uniforme?",
+      "opcoes": [
+        "1,6, a própria perda é a perplexidade",
+        "27, porque a perplexidade é igual ao tamanho do vocabulário",
+        "Cerca de 5 (e^1,6 ≈ 4,95): como escolher entre cerca de 5 opções, contra 27 opções de um palpite uniforme (perda ln 27 ≈ 3,30)",
+        "0,20, porque e elevado a −1,6"
+      ]
+    },
+    {
+      "id": "f36",
+      "capitulo": "12.11",
+      "pergunta": "Um BPE em nível de bytes é treinado com 1.500 fusões. Qual é o tamanho do vocabulário e por que um texto em português costuma custar mais tokens com um tokenizador treinado em outra língua?",
+      "opcoes": [
+        "1.756 (256 bytes + 1.500 fusões); as fusões foram aprendidas em outro idioma, e palavras portuguesas se quebram em mais pedaços",
+        "1.500; as fusões são o vocabulário inteiro",
+        "1.244; porque os 256 bytes são descontados das fusões",
+        "256; porque o BPE em nível de bytes não cria novos tokens"
+      ]
+    },
+    {
+      "id": "f37",
+      "capitulo": "13.2",
+      "pergunta": "Logo depois de criar um adaptador LoRA, com B = 0 e A aleatória, e antes de qualquer passo de treino, como o modelo ajustado se comporta?",
+      "opcoes": [
+        "Parecido, mas com ruído, porque A é aleatória",
+        "Pior que o original, porque o adaptador ainda não foi treinado",
+        "Não funciona até o primeiro passo, porque o adaptador não tem pesos",
+        "Idêntico ao modelo original, porque a soma W + (α/r) B A tem B A = 0"
+      ]
+    },
+    {
+      "id": "f38",
+      "capitulo": "13.8",
+      "pergunta": "Um modelo acerta 30% das vezes numa tarefa e você tem um verificador perfeito. Se gerar 4 respostas independentes e aceitar a primeira que o verificador aprovar, qual é a chance de obter uma resposta certa (pass@4)?",
+      "opcoes": [
+        "120% (4 × 30%), somando as chances",
+        "Cerca de 76% (1 − 0,7^4)",
+        "30%, porque cada tentativa tem a mesma chance",
+        "Cerca de 24% (0,7^4)"
+      ]
+    },
+    {
+      "id": "f39",
+      "capitulo": "14.2",
+      "pergunta": "Você tem 30 minutos por semana para papers. A listagem tem 651 entradas, e ler os títulos a 5 segundos cada leva cerca de 54 minutos. Qual é a melhor estratégia?",
+      "opcoes": [
+        "Ler todos os títulos em duas semanas, em vez de filtrar",
+        "Ler só o que aparece em redes sociais, sem olhar a fonte primária",
+        "Filtrar os títulos por palavras-chave (cerca de 40), ler 8 resumos e olhar a figura 1 e a conclusão de 3, e deixar 1 leitura inteira para o fim de semana",
+        "Ler 10 artigos inteiros por semana, e ignorar o orçamento"
+      ]
+    },
+    {
+      "id": "f40",
+      "capitulo": "14.4",
+      "pergunta": "No README do seu projeto de agente está 'o agente acerta 95% das perguntas', mas você só testou 10 casos e ele acertou 8. O que fazer antes de publicar?",
+      "opcoes": [
+        "Manter os 95%, porque um número alto chama atenção de recrutadores",
+        "Escrever 80% sem intervalo, porque o intervalo confunde o leitor",
+        "Remover qualquer número do README",
+        "Trocar pelo número medido, 8 de 10 (80%), com o intervalo de confiança (Wilson 95%: de 49% a 94%) e o tamanho do eval"
+      ]
+    }
+  ]
+}

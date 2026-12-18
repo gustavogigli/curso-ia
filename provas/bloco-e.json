@@ -1,0 +1,174 @@
+{
+  "id": "bloco-e",
+  "titulo": "Prova do bloco E: Avançado",
+  "bloco": "E",
+  "minutos": 30,
+  "descricao": "parte objetiva; a prova completa está em provas/bloco-e.md",
+  "questoes": [
+    {
+      "id": "e01",
+      "capitulo": "13.1",
+      "pergunta": "Sua equipe propõe fazer fine-tuning para encurtar um prompt de 2.000 tokens para 200, no Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada). O ajuste custa US$ 40 e o sistema recebe 20.000 chamadas por mês. Em quanto tempo o ajuste se paga só pelo preço de entrada, e o que isso indica?",
+      "opcoes": [
+        "Menos de 1 mês, porque o prompt encolhe 90% e a economia percentual é enorme",
+        "Cerca de 11 meses (a economia é de 1.800 tokens × US$ 0,10 / 10^6 = US$ 0,00018 por chamada, ou US$ 3,60 por mês), sem contar hospedagem e manutenção: pelo preço, não compensa; só por qualidade, latência ou privacidade",
+        "Cerca de 2 meses, porque 20.000 chamadas por mês diluem rápido o custo de US$ 40",
+        "Nunca: o fine-tuning aumenta o custo por chamada, então não há economia de preço"
+      ]
+    },
+    {
+      "id": "e02",
+      "capitulo": "13.2",
+      "pergunta": "Uma matriz de pesos da atenção tem 4.096 linhas e 11.008 colunas. Você a ajusta com LoRA de posto r = 8. Quantos parâmetros o adaptador treina nessa matriz?",
+      "opcoes": [
+        "45.088.768 (4.096 × 11.008), os valores da matriz inteira",
+        "15.104 (a soma 4.096 + 11.008, sem multiplicar pelo posto)",
+        "360.710.144 (r × d × k)",
+        "120.832 (r × (d + k) = 8 × (4.096 + 11.008))"
+      ]
+    },
+    {
+      "id": "e03",
+      "capitulo": "13.2",
+      "pergunta": "No Colab grátis você tem uma GPU de cerca de 15 GB. Quer ajustar um modelo de 3 bilhões de parâmetros. Pela regra de cerca de 16 bytes por parâmetro no ajuste completo com Adam, e supondo base em 4 bits no QLoRA, o que cabe?",
+      "opcoes": [
+        "Só o QLoRA: o ajuste completo pede cerca de 48 GB, enquanto a base em 4 bits ocupa cerca de 1,5 GB e o adaptador, gradientes e estados do Adam somam algumas centenas de MB",
+        "O ajuste completo cabe, porque os pesos em fp16 ocupam só 6 GB",
+        "Nem o QLoRA cabe, porque modelos de 3 bilhões de parâmetros exigem pelo menos 24 GB para qualquer treino",
+        "Cabem os dois igualmente, porque a memória de treino depende só do tamanho do lote"
+      ]
+    },
+    {
+      "id": "e04",
+      "capitulo": "13.4",
+      "pergunta": "Num notebook com largura de banda de memória de 60 GB/s, você roda um modelo de 8 bilhões de parâmetros em Q4_K_M (cerca de 4,85 GB de pesos). Qual é a velocidade máxima aproximada de geração e por quê?",
+      "opcoes": [
+        "Cerca de 60 tokens por segundo, porque a velocidade em tokens é igual à banda em GB/s",
+        "Cerca de 4 tokens por segundo, porque o modelo precisa de 16 bits por peso para gerar",
+        "Cerca de 12 tokens por segundo: cada token exige ler todos os pesos da memória, então o teto é a banda dividida pelo tamanho do modelo (60 / 4,85)",
+        "Depende só do número de núcleos da CPU, não da memória"
+      ]
+    },
+    {
+      "id": "e05",
+      "capitulo": "13.5",
+      "pergunta": "Você precisa só das páginas 5 a 24 (20 páginas) de um release de 50 páginas, enviado como PDF ao Haiku 5.5. Suponha até 4.568 tokens por página; acima de 100 mil tokens de entrada o Haiku 5.5 cobra US$ 0,50 por milhão em vez de US$ 0,10. Quanto o recorte economiza?",
+      "opcoes": [
+        "2,5 vezes (50 / 20), proporcional ao número de páginas",
+        "Nada, porque o preço por página é o mesmo e o PDF é cobrado por arquivo",
+        "Mais de 8 vezes: o PDF inteiro tem de 153.400 a 228.400 tokens (US$ 0,077 a US$ 0,114), e o recorte tem no máximo 91.360 (US$ 0,0091), abaixo de 100 mil e na faixa barata",
+        "Cerca de 2 vezes, porque o texto extraído substitui a imagem de cada página"
+      ]
+    },
+    {
+      "id": "e06",
+      "capitulo": "13.7",
+      "pergunta": "No DPO, com β = 0,2, as log-probabilidades (soma sobre os tokens) são: resposta boa, modelo em treino −10 e referência −11; resposta ruim, modelo em treino −16 e referência −15. Qual é a perda do DPO para esse par?",
+      "opcoes": [
+        "Cerca de 0,513: margem = 0,2 × (1 − (−1)) = 0,4, σ(0,4) = 0,599 e perda = −ln 0,599",
+        "Cerca de 0,693, que é ln 2, o valor do início do treino",
+        "Cerca de 0,599, que é σ(0,4) sem aplicar o −ln",
+        "Cerca de 2,0, a soma das duas razões em log"
+      ]
+    },
+    {
+      "id": "e07",
+      "capitulo": "13.8",
+      "pergunta": "Você roda 2.000 perguntas de cálculo financeiro no Haiku 5.5 (US$ 0,50 por milhão de tokens de saída), cada amostra com 600 tokens de saída, e usa votação com N = 7 amostras por pergunta. Qual é o custo de saída e quando a votação ajuda?",
+      "opcoes": [
+        "US$ 4,20; ajuda sempre, porque a resposta mais votada é a certa",
+        "US$ 0,60; as amostras extras reaproveitam o raciocínio da primeira e não são cobradas",
+        "US$ 0,60; ajuda quando o modelo erra sempre do mesmo jeito, porque votar corrige o viés",
+        "US$ 4,20 (7 vezes os US$ 0,60 de uma amostra); ajuda quando os erros são independentes e dispersos, e não quando o modelo erra sempre do mesmo jeito"
+      ]
+    },
+    {
+      "id": "e08",
+      "capitulo": "13.9",
+      "pergunta": "Dois autoencoders esparsos são treinados sobre as ativações de um modelo. O primeiro, sem penalidade (λ = 0), reconstrói tudo com erro 0,0000, mas usa em média 7 de 12 unidades por exemplo. O segundo, com penalidade L1, tem erro 0,0002 e usa 1,2 unidades. Qual leitura é correta?",
+      "opcoes": [
+        "O primeiro é melhor, porque erro de reconstrução zero significa que ele entendeu o modelo",
+        "O segundo é mais útil para interpretar: a penalidade força poucas unidades ativas, que se parecem com conceitos, ao custo de uma perda mínima de fidelidade",
+        "O segundo é pior, porque usar menos unidades prova que perdeu informação importante",
+        "Os dois são equivalentes, porque ambos reconstroem as ativações com erro desprezível"
+      ]
+    },
+    {
+      "id": "e09",
+      "capitulo": "13.10",
+      "pergunta": "Um artigo de arXiv afirma que um LLM prevê a inflação com R² de 0,92. A avaliação usa um só conjunto de dados, sem barras de erro, o baseline é um ARIMA sem ajuste, e o período de teste está dentro dos dados de treino do modelo. Qual é a melhor postura?",
+      "opcoes": [
+        "Aceitar o resultado, porque um R² de 0,92 publicado em arXiv é evidência forte",
+        "Tratar como evidência fraca: checar vazamento (a data de corte do modelo), exigir baselines fortes e intervalos, e só então tentar reproduzir",
+        "Descartar o artigo, porque todo resultado de LLM em economia é inválido",
+        "Citar o R² em um trabalho e deixar a checagem para o leitor"
+      ]
+    },
+    {
+      "id": "e10",
+      "capitulo": "13.3",
+      "pergunta": "No Colab, você treina com 600 exemplos, lote de 4 com 2 acumulações de gradiente (lote efetivo 8) e 3 épocas. Quantos passos do otimizador acontecem no total?",
+      "opcoes": [
+        "225: ⌈600 / 8⌉ = 75 passos por época, vezes 3 épocas",
+        "450: 600 / 4 = 150 por época, vezes 3, sem contar a acumulação",
+        "1.800: 600 exemplos vezes 3 épocas",
+        "75: um único passo por época, com os 3 repetidos nos dados"
+      ]
+    },
+    {
+      "id": "e11",
+      "capitulo": "14.1",
+      "pergunta": "O preço por tarefa de um serviço de IA cai de US$ 0,08 para US$ 0,03, e o volume sobe de 1.000 para 4.000 tarefas por mês. O que acontece com a despesa mensal?",
+      "opcoes": [
+        "Cai 62,5%, a mesma queda do preço por tarefa",
+        "Fica igual, porque preço e volume se compensam",
+        "Sobe 50%, de US$ 80 para US$ 120: o volume cresceu mais que o preço caiu",
+        "Sobe 300%, o mesmo aumento do volume"
+      ]
+    },
+    {
+      "id": "e12",
+      "capitulo": "14.3",
+      "pergunta": "Um estudo mostra que um LLM com data de corte em 2025 gerou retornos excepcionais ao classificar notícias de 2018 a 2022. Qual é o risco metodológico mais importante?",
+      "opcoes": [
+        "Excesso de parâmetros, que sempre produz retornos exagerados",
+        "O custo de API, que inviabiliza qualquer replicação",
+        "Os custos de transação, que o estudo não descontou, e que são a única coisa que importa ao avaliar uma estratégia",
+        "Vazamento: o modelo pode ter visto, no treino, os fatos e até os preços daquele período, então o teste não é fora da amostra"
+      ]
+    },
+    {
+      "id": "e13",
+      "capitulo": "14.5",
+      "pergunta": "Numa entrevista: 'Quanto custa processar 20 mil contratos de 4.000 tokens com o Haiku 5.5, devolvendo 250 tokens de resumo cada?' (US$ 0,10 por milhão de entrada, US$ 0,50 por milhão de saída). Qual resposta é a melhor?",
+      "opcoes": [
+        "Cerca de US$ 10,50 (US$ 8,00 de entrada e US$ 2,50 de saída), ou US$ 5,25 em lote, com uma faixa porque o raciocínio pode aumentar a saída",
+        "US$ 8,00, porque a entrada é o que domina o custo",
+        "US$ 105, porque 20 mil contratos são 100 vezes 200",
+        "US$ 2,50, porque só a saída é cobrada no Haiku 5.5"
+      ]
+    },
+    {
+      "id": "e14",
+      "capitulo": "14.6",
+      "pergunta": "Um site de vagas diz que a mediana salarial de engenheiro de IA é 'R$ 25.000'. Antes de usar esse número num plano de carreira, o que você deve fazer?",
+      "opcoes": [
+        "Usar como está, porque salário de mercado é um dado objetivo",
+        "Confirmar a fonte, a data, a base (mensal ou anual, CLT ou PJ) e o percentil, porque R$ 25.000 por mês dá R$ 300.000 por ano e a diferença de leitura é enorme",
+        "Multiplicar por 13 sempre, porque todo salário no Brasil tem 13º",
+        "Descartar, porque números de salário nunca são confiáveis"
+      ]
+    },
+    {
+      "id": "e15",
+      "capitulo": "14.7",
+      "pergunta": "Seu orçamento de estudo é de 300 horas por ano, divididas em 60% construir, 20% lacunas, 10% leitura e 10% revisão. Cada projeto leva de 20 a 40 horas. Quantas horas vão para lacunas e quantos projetos cabem em 'construir'?",
+      "opcoes": [
+        "60 horas para lacunas; 300 horas comportam de 7 a 15 projetos",
+        "180 horas para lacunas; 60 horas de construção comportam 2 projetos",
+        "60 horas para lacunas; 180 horas de construção comportam de 4 a 9 projetos (180 / 40 = 4,5 e 180 / 20 = 9)",
+        "30 horas para lacunas; 180 horas de construção comportam 9 projetos"
+      ]
+    }
+  ]
+}

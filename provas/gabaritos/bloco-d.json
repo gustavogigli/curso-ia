@@ -1,0 +1,80 @@
+{
+  "id": "bloco-d",
+  "questoes": [
+    {
+      "id": "d01",
+      "correta": 3,
+      "explicacao": "`Decimal(\"0.10\")` parte do texto e guarda exatamente 0,10. A armadilha mais tentadora é `Decimal(0.10)`: ele recebe o `float` já impreciso e carrega o erro junto (0,1000000000000000055...). Em `float`, 0,1 + 0,2 não é exatamente 0,3, então comparar com `==` falha (use `math.isclose` ou tolerância). `int` descartaria os centavos, em vez de arredondar."
+    },
+    {
+      "id": "d02",
+      "correta": 1,
+      "explicacao": "O valor padrão é avaliado uma vez, quando a função é definida; a mesma lista (mutável) serve a todas as chamadas, e por isso o histórico acumula. A correção é `historico=None` e, dentro da função, `if historico is None: historico = []`. A crença de que cada chamada recebe uma lista nova é a mais tentadora e vem de funções com valores imutáveis (números, textos). Python aceita listas como padrão: o código roda, e o bug é silencioso."
+    },
+    {
+      "id": "d03",
+      "correta": 0,
+      "explicacao": "Sem `encoding`, o Python usa a codificação padrão do sistema, e arquivos gravados e lidos com codificações diferentes viram 'inflaÃ§Ã£o'. O hábito é declarar sempre `encoding=\"utf-8\"`; para o Excel brasileiro, `utf-8-sig` (com marca de ordem) e separador `;`. Tirar os acentos destrói informação sem necessidade. O modo `\"a\"` apenas acrescenta e usa a mesma codificação padrão; e o tipo dos valores não tem relação com acentos."
+    },
+    {
+      "id": "d04",
+      "correta": 2,
+      "explicacao": "`a.mean(axis=0)` colapsa as linhas (o eixo 0 desaparece) e devolve 3 médias, uma por ativo, com shape (3,); o broadcasting subtrai cada média da sua coluna. `a - a.mean()` roda sem erro, mas desconta a média geral de todos os ativos: o erro silencioso e, por isso, o mais tentador. `a.mean(axis=1)` tem shape (12,), incompatível com (12, 3), e dá ValueError. Com `keepdims=True` o código roda, mas desconta a média de cada mês (média dos 3 ativos naquele mês), não a de cada ativo."
+    },
+    {
+      "id": "d05",
+      "correta": 1,
+      "explicacao": "Para previsão vale o EQM fora da amostra. O B tem 0,33 no teste, o A tem 0,41. Um erro de treino abaixo do piso de 0,20 é impossível de se sustentar fora da amostra: o modelo está ajustando o ruído (overfitting). Escolher pelo erro de treino é o erro clássico e tentador. Estar acima do erro irredutível é o esperado de qualquer modelo real, não invalida nada: o piso é o limite que ninguém supera."
+    },
+    {
+      "id": "d06",
+      "correta": 0,
+      "explicacao": "Aplicando a regra: 0,80 − 0,25 = 0,55; |−0,30| − 0,25 = 0,05, com sinal negativo: −0,05; 0,10 − 0,25 < 0, então vira 0. O Lasso encolhe todos e zera os pequenos (seleção de variáveis). (0,64; −0,24; 0,08) é o Ridge, b/(1 + λ), que encolhe sem nunca zerar e é a resposta tentadora para quem confunde os dois. (0,80; −0,30; 0,00) só zera, sem encolher os demais; e a última zera o −0,30 sem motivo."
+    },
+    {
+      "id": "d07",
+      "correta": 2,
+      "explicacao": "Em séries temporais o treino deve vir sempre antes da validação. Com embaralhamento, o modelo treina com o futuro e, como a inflação de 12 meses tem 11 meses em comum entre observações vizinhas, a informação vaza de um lado ao outro: a métrica fica otimista. O `TimeSeriesSplit` respeita a ordem e o `gap` abre uma folga para alvos cumulativos. Mais dobras não resolvem o vazamento, e a estratificação serve a classes raras, não ao tempo."
+    },
+    {
+      "id": "d08",
+      "correta": 3,
+      "explicacao": "Na fórmula dada, t* = 500/(500 + 1.500) = 0,25. O raciocínio: como o falso negativo é 3 vezes mais caro, vale negar mesmo com probabilidade baixa. A razão 500/1.500 = 0,33 é a tentadora, mas é a razão dos custos, não a fração do custo total. 0,50 é só convenção, e só seria ótimo se os dois erros custassem igual. 0,75 inverte a lógica: erro mais caro pede limiar mais baixo (mais cauteloso), não mais alto."
+    },
+    {
+      "id": "d09",
+      "correta": 1,
+      "explicacao": "Com ρ = 0,5 e B = 100: 0,5 × 4 + 0,5 × 4/100 = 2 + 0,02 = 2,02. Com B = 1.000: 2 + 0,002 = 2,002 (quase nada). Com ρ = 0,3 e B = 100: 1,2 + 0,7 × 4/100 = 1,2 + 0,028 = 1,228. O termo ρσ² é o piso que mais árvores não derrubam; só decorrelacionar as árvores (sortear poucas variáveis por corte, `max_features`) o reduz. A resposta de 0,2 ignora esse piso, e é a tentadora para quem acha que 'mais árvores' basta."
+    },
+    {
+      "id": "d10",
+      "correta": 2,
+      "explicacao": "Vazamento é qualquer informação do teste usada no treino, e a média e o desvio do conjunto todo carregam informação do teste, mesmo sem o `y`. O efeito costuma ser pequeno, mas é o hábito errado: o `Pipeline` garante que cada transformação aprenda só com o treino da dobra. 'Sem o y não há vazamento' é a ideia tentadora e incompleta. O tamanho do teste não muda o princípio, e árvores nem precisam de padronização, enquanto modelos lineares regularizados dependem dela."
+    },
+    {
+      "id": "d11",
+      "correta": 0,
+      "explicacao": "O gradiente atravessa a cadeia multiplicando as derivadas locais: 0,25^10 ≈ 9,5 × 10⁻⁷. É o vanishing gradient (gradiente que desaparece): as primeiras camadas quase não aprendem. Dizer que o total é 0,25 é tentador e erra por tratar o produto como se fosse um único fator. 2,5 soma em vez de multiplicar, e 0,25 elevado a 4 inventa uma regra de 'só as finais contam'. A derivada da ReLU é 0 ou 1, e o produto não encolhe pelos trechos ativos."
+    },
+    {
+      "id": "d12",
+      "correta": 3,
+      "explicacao": "Primeira camada: 64 × 256 + 256 = 16.640. Segunda: 256 × 64 + 64 = 16.448. Total 33.088 (a fórmula é 8d² + 5d). A resposta tentadora de 32.768 esquece os vieses, que somam 320. 16.640 conta só a primeira camada; 65.536 supõe que cada camada tem 4d × 4d pesos. Somando a atenção (4d² + 4d) e as duas LayerNorm (4d), o bloco inteiro dá 12d² + 13d."
+    },
+    {
+      "id": "d13",
+      "correta": 2,
+      "explicacao": "A soma de 64 produtos de variáveis independentes de variância 1 tem variância 64 e desvio padrão 8. Pontuações tão grandes fazem o softmax virar quase um vetor 'um quente', com gradiente quase zero. Dividir por √64 = 8 devolve desvio 1. Confundir variância (64) com desvio padrão (8) é o erro tentador. A divisão não muda o custo, que continua crescendo com T², nem trata viés: serve à estabilidade numérica do treino."
+    },
+    {
+      "id": "d14",
+      "correta": 1,
+      "explicacao": "No PyTorch o `.grad` acumula: `backward()` soma ao que já existe. Sem zerar, cada passo usa o gradiente de todos os lotes anteriores somados, o que equivale a uma taxa de aprendizado crescente e direções velhas. A crença de que o `backward()` zera é a mais tentadora (em alguns frameworks é assim). Não há aviso nem erro: o código roda, e o sintoma é uma perda que não cai ou explode. Momento é outra técnica, com pesos controlados."
+    },
+    {
+      "id": "d15",
+      "correta": 0,
+      "explicacao": "C = 6ND = 6 × 3×10⁹ × 6×10¹⁰ = 1,08×10²¹ FLOPs. Com MFU de 40%, a taxa útil é 989×10¹² × 0,4 ≈ 3,96×10¹⁴ FLOP/s, e 1,08×10²¹ / 3,96×10¹⁴ ≈ 2,73×10⁶ s ≈ 758 horas. A de 300 horas supõe 100% de aproveitamento e é a tentadora, pois o pico da ficha técnica quase nunca é atingido (38% a 43% no Llama 3). Os outros números erram por fator de 10 sem base na fórmula, e paralelizar parâmetros não altera o total de FLOPs."
+    }
+  ]
+}

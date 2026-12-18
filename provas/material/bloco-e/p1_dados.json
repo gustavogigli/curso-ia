@@ -1,0 +1,31 @@
+{
+  "modelo": {
+    "nome": "modelo-3B-hipotetico",
+    "parametros_totais": 3000000000,
+    "camadas": 28,
+    "d": 3072,
+    "largura_mlp": 8192,
+    "r": 16,
+    "matrizes_por_camada": {
+      "atencao_q_k_v_o": {"quantidade": 4, "linhas": 3072, "colunas": 3072},
+      "mlp_gate_up_down": {"quantidade": 3, "linhas": 3072, "colunas": 8192}
+    }
+  },
+  "memoria": {
+    "bytes_por_parametro_ajuste_completo": 16,
+    "bits_formatos": [16, 8, 4],
+    "gpu_colab_gb": 15
+  },
+  "blocos_quantizacao": {
+    "bloco_a": [0.24, -0.07, 0.35, -0.16],
+    "bloco_b": [0.24, -0.07, 0.35, -0.16, 2.10]
+  },
+  "pares_dpo": [
+    {"nome": "par1", "logp_boa": -20.0, "logp_boa_ref": -22.0, "logp_ruim": -31.0, "logp_ruim_ref": -30.0, "beta": 0.1},
+    {"nome": "par2", "logp_boa": -20.0, "logp_boa_ref": -22.0, "logp_ruim": -31.0, "logp_ruim_ref": -30.0, "beta": 0.5},
+    {"nome": "par3", "logp_boa": -12.0, "logp_boa_ref": -12.0, "logp_ruim": -15.0, "logp_ruim_ref": -15.0, "beta": 0.1}
+  ],
+  "imagens_px": [[1000, 1000], [1920, 1080], [1400, 700]],
+  "pdf": {"paginas_total": 50, "paginas_uteis": 20, "tokens_pagina_min": 3068, "tokens_pagina_max": 4568},
+  "precos_haiku_5_5_usd_por_milhao": {"entrada": 0.10, "saida": 0.50, "entrada_acima_100k": 0.50}
+}

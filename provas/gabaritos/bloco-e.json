@@ -1,0 +1,80 @@
+{
+  "id": "bloco-e",
+  "questoes": [
+    {
+      "id": "e01",
+      "correta": 1,
+      "explicacao": "A economia por chamada é 1.800 × 0,10 / 1.000.000 = US$ 0,00018. Com 20.000 chamadas, são US$ 3,60 por mês; o ponto de equilíbrio é 40 / 0,00018 ≈ 222.222 chamadas, ou cerca de 11 meses, antes de hospedar e manter o modelo. A resposta de 'menos de 1 mês' é a mais tentadora porque 90% de redução parece muito, mas percentual sobre um prompt barato é pouco dinheiro: o que importa é a economia absoluta por chamada vezes o volume. 2 meses não sai de nenhuma conta, e o fine-tuning reduz sim o prompt, só que o ganho é pequeno."
+    },
+    {
+      "id": "e02",
+      "correta": 3,
+      "explicacao": "O adaptador tem duas matrizes, B (d × r) e A (r × k), então treina r(d + k) = 8 × 15.104 = 120.832 valores, cerca de 0,27% da matriz. O valor de 45.088.768 é o tentador: é o que o ajuste completo treinaria, justamente o que o LoRA evita ao congelar W. 15.104 esquece o posto e 360 milhões multiplica r pela matriz inteira, o que seria maior que o ajuste completo."
+    },
+    {
+      "id": "e03",
+      "correta": 0,
+      "explicacao": "Ajuste completo: 3 × 10^9 × 16 bytes = 48 GB (pesos, cópia mestre, gradientes e dois estados do Adam). QLoRA: 3 × 10^9 × 4 / 8 = 1,5 GB de base, mais um adaptador pequeno e seus estados, longe do limite de 15 GB (as ativações somam alguns GB). A resposta tentadora olha só os pesos em fp16 (6 GB) e esquece gradientes e estados do otimizador, que são a maior parte do ajuste completo. O mito dos 24 GB ignora a quantização, e o tamanho do lote só afeta as ativações."
+    },
+    {
+      "id": "e04",
+      "correta": 2,
+      "explicacao": "Na geração, cada token novo lê os pesos inteiros: 60 GB/s ÷ 4,85 GB ≈ 12,4 tokens por segundo no máximo. Igualar tokens a GB/s é o erro tentador: ignora que o modelo tem quase 5 GB e que cada token o percorre. 4 tokens por segundo seriam o resultado em 16 bits (60 / 16 = 3,75), mas o formato aqui é Q4. O gargalo é a largura de banda, não os núcleos."
+    },
+    {
+      "id": "e05",
+      "correta": 2,
+      "explicacao": "O recorte tem 20 × 4.568 = 91.360 tokens, na faixa de US$ 0,10 por milhão: US$ 0,0091. O PDF inteiro passa de 100 mil tokens, então tudo é cobrado a US$ 0,50 por milhão: de US$ 0,077 a US$ 0,114. A razão fica entre 8,4 e 12,5 vezes. 2,5 vezes é a resposta tentadora, que supõe preço linear; ela ignora que cruzar o limite de 100 mil tokens muda o preço de todos os tokens. O PDF não é cobrado por arquivo, e extrair texto (que ajuda) não explica a economia da conta."
+    },
+    {
+      "id": "e06",
+      "correta": 0,
+      "explicacao": "As razões em log são +1 para a resposta boa (−10 − (−11)) e −1 para a ruim (−16 − (−15)); a margem é β × (1 − (−1)) = 0,4. A perda é −ln σ(0,4) = −ln 0,5987 ≈ 0,513, menor que a perda inicial de 0,693 porque o modelo já prefere a resposta boa mais que a referência. 0,693 só vale quando a margem é zero (modelo igual à referência), e é a tentadora porque é o número de cor do capítulo. 0,599 é a probabilidade σ, não a perda. A soma 2,0 não passa pela sigmoide nem pelo β."
+    },
+    {
+      "id": "e07",
+      "correta": 3,
+      "explicacao": "Uma amostra de todas as perguntas custa 2.000 × 600 × 0,50 / 10^6 = US$ 0,60; com 7 amostras, US$ 4,20. A votação só funciona quando os erros se espalham entre respostas diferentes: aí a mais votada tende a ser a certa. A opção que diz 'ajuda sempre' é a tentadora, mas com um viés sistemático o consenso repete o erro. Cada amostra é uma geração nova, cobrada como saída, e votar não corrige viés."
+    },
+    {
+      "id": "e08",
+      "correta": 1,
+      "explicacao": "Sem penalidade, o autoencoder só reconstrói: 7 unidades acesas ao mesmo tempo é uma mistura, tão ininterpretável quanto os neurônios originais. A penalidade esparsa (o termo λ vezes a norma L1) leva cada exemplo a poucas unidades, e nesse caso as direções ficaram mais próximas das verdadeiras (cosseno de 0,82 para 0,91). O erro zero é a tentação: mede fidelidade, não interpretabilidade. A perda de 0,0002 é desprezível, então não prova perda importante; e não são equivalentes, porque o que importa é o quanto cada unidade significa."
+    },
+    {
+      "id": "e09",
+      "correta": 1,
+      "explicacao": "Os sinais do capítulo 13.10 estão todos aqui: um só benchmark, baseline fraco, nenhuma barra de erro e conclusão maior que a evidência; o teste dentro do treino ainda é vazamento. Por isso se verifica antes de acreditar. O número alto é o que faz aceitar, mas preprint não é revisado e R² bonito não é verificação. Descartar tudo é exagero, e citar sem checar repassa o risco."
+    },
+    {
+      "id": "e10",
+      "correta": 0,
+      "explicacao": "O otimizador só dá um passo a cada lote efetivo de 4 × 2 = 8 exemplos: 600 / 8 = 75 por época, 225 em 3 épocas. 450 é o tentador: conta o lote físico de 4 e esquece que a acumulação junta dois lotes num só passo. 1.800 conta exemplos, não passos. 75 seria o total de uma época só."
+    },
+    {
+      "id": "e11",
+      "correta": 2,
+      "explicacao": "Despesa = preço × volume: 0,08 × 1.000 = US$ 80 e 0,03 × 4.000 = US$ 120, alta de 50%. A queda de 62,5% é a do preço por tarefa, e é a conclusão tentadora quando só se olha o preço. Nem se compensam (o produto não fica em US$ 80) nem a despesa acompanha o volume, porque o preço caiu junto."
+    },
+    {
+      "id": "e12",
+      "correta": 3,
+      "explicacao": "Se o período de teste é anterior à data de corte, o modelo pode ter memorizado o que aconteceu, e o backtest vira uma prova com gabarito. É a desconfiança central do capítulo 14.3, junto com reprodutibilidade e seleção do prompt. Excesso de parâmetros é o tentador de quem vem da econometria, mas o problema aqui é o que o modelo já viu, não o tamanho. Custos de transação importam, mas não explicam por que um teste dentro do período de treino é inválido, e custo de API não afeta a validade."
+    },
+    {
+      "id": "e13",
+      "correta": 0,
+      "explicacao": "Entrada: 20.000 × 4.000 = 80 milhões de tokens × 0,10 = US$ 8,00. Saída: 20.000 × 250 = 5 milhões × 0,50 = US$ 2,50. Total US$ 10,50, metade no Batch (US$ 5,25). Dar uma faixa mostra que você sabe que a saída real pode crescer. A resposta de US$ 8,00 é a tentadora: a entrada domina, mas a saída custa 5 vezes mais por token e pesa 24% do total. Os outros dois valores erram a escala ou ignoram a entrada."
+    },
+    {
+      "id": "e14",
+      "correta": 1,
+      "explicacao": "Sem base e fonte, o número é ambíguo: R$ 25.000 mensais são R$ 300.000 por ano (R$ 325.000 com 13º), e se for anual o plano muda por completo. O 'dado objetivo' é a tentação, mas depende de quem pesquisou, quando e de qual percentil. Multiplicar por 13 sem saber se é CLT ou PJ pode estar errado, e descartar tudo joga fora uma informação útil quando bem referenciada."
+    },
+    {
+      "id": "e15",
+      "correta": 2,
+      "explicacao": "Lacunas: 0,20 × 300 = 60 h. Construir: 0,60 × 300 = 180 h, que dão de 180 / 40 = 4,5 (4 projetos inteiros) a 180 / 20 = 9. A opção que divide as 300 horas inteiras entre projetos é a tentadora, mas ignora que só 60% é para construir. Trocar os percentuais (180 para lacunas) ou usar 10% (30 h) também erra a divisão."
+    }
+  ]
+}

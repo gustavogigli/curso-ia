@@ -1,0 +1,174 @@
+{
+  "id": "bloco-d",
+  "titulo": "Prova do bloco D: Fundamentos técnicos",
+  "bloco": "D",
+  "minutos": 30,
+  "descricao": "parte objetiva; a prova completa está em provas/bloco-d.md",
+  "questoes": [
+    {
+      "id": "d01",
+      "capitulo": "10.2",
+      "pergunta": "Você precisa somar valores em reais com centavos (por exemplo, 0,10 e 0,20) sem erro de representação binária. Qual é a prática correta em Python?",
+      "opcoes": [
+        "Usar `Decimal(0.10) + Decimal(0.20)`, que já resolve o problema",
+        "Comparar com `==` depois de somar os `float`, porque 0,1 + 0,2 é exatamente 0,3",
+        "Converter para `int` depois da soma, para o Python arredondar sozinho",
+        "Usar `Decimal` criado a partir de texto: `Decimal(\"0.10\") + Decimal(\"0.20\")`"
+      ]
+    },
+    {
+      "id": "d02",
+      "capitulo": "10.6",
+      "pergunta": "Uma função tem a assinatura `def registrar(taxa, historico=[])` e faz `historico.append(taxa)`. Depois de chamar `registrar(0.5)` e, em seguida, `registrar(0.7)` sem passar o histórico, o que o segundo retorno mostra e como corrigir?",
+      "opcoes": [
+        "Mostra [0.7]: cada chamada recebe uma lista nova e vazia, e o padrão `[]` é seguro",
+        "Mostra [0.5, 0.7]: a lista padrão é criada uma única vez e compartilhada entre as chamadas; use `historico=None` e crie a lista dentro da função",
+        "Mostra [0.5, 0.7] só na primeira vez; a partir da terceira chamada o Python limpa a lista",
+        "Dá erro de sintaxe, pois valor padrão não pode ser uma lista"
+      ]
+    },
+    {
+      "id": "d03",
+      "capitulo": "10.8",
+      "pergunta": "Você grava em CSV com `open(\"juros.csv\", \"w\")` no Windows e escreve a palavra 'inflação'. Em outro programa, ela aparece como 'inflaÃ§Ã£o'. Qual hábito evita isso?",
+      "opcoes": [
+        "Sempre informar `encoding=\"utf-8\"` ao abrir texto (e `utf-8-sig` se o destino for o Excel), além de `newline=\"\"` no CSV",
+        "Remover os acentos antes de gravar, porque arquivo de texto não guarda acento",
+        "Abrir o arquivo em modo `\"a\"`, que usa UTF-8 por padrão no Windows",
+        "Usar `float` em vez de `str` para os valores do arquivo"
+      ]
+    },
+    {
+      "id": "d04",
+      "capitulo": "10.12",
+      "pergunta": "A matriz `a` tem shape (12, 3): 12 meses de retorno de 3 ativos (um ativo por coluna). Qual expressão desconta de cada ativo a média dele?",
+      "opcoes": [
+        "`a - a.mean()`",
+        "`a - a.mean(axis=1)`",
+        "`a - a.mean(axis=0)`",
+        "`a - a.mean(axis=1, keepdims=True)`"
+      ]
+    },
+    {
+      "id": "d05",
+      "capitulo": "11.3",
+      "pergunta": "Para prever o IPCA do mês seguinte, você compara dois modelos. O A tem EQM de 0,12 no treino e 0,41 no teste. O B tem 0,30 no treino e 0,33 no teste. A variância do ruído (erro irredutível) é de aproximadamente 0,20. Qual modelo escolher e por quê?",
+      "opcoes": [
+        "O A, porque o erro de treino de 0,12 é o menor, o que mostra o melhor ajuste",
+        "O B: tem o menor erro no teste, que é o que mede a previsão; o A sobreajustou (0,12 no treino está abaixo do piso de 0,20, sinal de que ele decorou ruído)",
+        "O A, porque a diferença entre treino e teste mostra que ele aprendeu estrutura complexa",
+        "Nenhum, porque os dois estão acima do erro irredutível e por isso são inválidos"
+      ]
+    },
+    {
+      "id": "d06",
+      "capitulo": "11.4",
+      "pergunta": "No caso ortonormal (X'X = I), os coeficientes de MQO são (0,80; −0,30; 0,10). Qual é o resultado do Lasso com λ = 0,25, pela regra de soft-threshold sinal(b) · max(|b| − λ, 0)?",
+      "opcoes": [
+        "(0,55; −0,05; 0,00)",
+        "(0,64; −0,24; 0,08)",
+        "(0,80; −0,30; 0,00)",
+        "(0,55; 0,00; 0,00)"
+      ]
+    },
+    {
+      "id": "d07",
+      "capitulo": "11.5",
+      "pergunta": "Você quer prever a inflação acumulada em 12 meses com 20 anos de dados mensais e escolhe o hiperparâmetro com `KFold(n_splits=5, shuffle=True)`. Qual é o problema e qual é a alternativa?",
+      "opcoes": [
+        "Nenhum: validação cruzada com embaralhamento é o padrão e vale para qualquer dado",
+        "O problema é só o número de dobras; com `n_splits=10` o resultado fica válido",
+        "O embaralhamento põe observações futuras no treino e prevê o passado, e a inflação em 12 meses se sobrepõe entre meses vizinhos; use `TimeSeriesSplit` com `gap`",
+        "Use `StratifiedKFold`, que mantém a proporção de cada mês nas dobras"
+      ]
+    },
+    {
+      "id": "d08",
+      "capitulo": "11.7",
+      "pergunta": "Um banco estima que negar crédito a um bom pagador (falso positivo) custa R$ 500 em margem perdida e que conceder a um futuro inadimplente (falso negativo) custa R$ 1.500. Com probabilidades bem calibradas, qual é o limiar de decisão aproximado t* ≈ c_FP / (c_FP + c_FN) para negar o crédito?",
+      "opcoes": [
+        "0,33: a razão R$ 500 / R$ 1.500",
+        "0,50: é o limiar padrão e equilibra os dois erros",
+        "0,75: como o falso negativo é mais caro, o limiar deve ser alto",
+        "0,25: nega-se quando a probabilidade de inadimplência passa de 25%"
+      ]
+    },
+    {
+      "id": "d09",
+      "capitulo": "11.9",
+      "pergunta": "A variância da média de B árvores é ρσ² + (1 − ρ)σ²/B. Com σ² = 4, qual mudança reduz mais a variância: subir B de 100 para 1.000 mantendo ρ = 0,5, ou baixar ρ para 0,3 mantendo B = 100?",
+      "opcoes": [
+        "Subir B para 1.000: a variância vai de 2,02 para 0,2, porque mais árvores sempre reduzem o piso",
+        "Baixar ρ para 0,3: a variância vai de 2,02 para 1,228, contra 2,002 com 1.000 árvores",
+        "As duas mudanças reduzem igualmente, porque ρ e B entram do mesmo jeito na fórmula",
+        "Nenhuma: a variância da floresta é igual à de uma árvore, σ² = 4"
+      ]
+    },
+    {
+      "id": "d10",
+      "capitulo": "11.11",
+      "pergunta": "Você padroniza todas as colunas com `StandardScaler` no conjunto inteiro, depois divide em treino e teste e avalia. O `StandardScaler` nem usa o alvo `y`. Isso é um problema?",
+      "opcoes": [
+        "Não: como o `y` não participa, não há vazamento",
+        "Só é problema se o teste for maior que 30% dos dados",
+        "Sim: média e desvio calculados com o teste vazam informação do teste para o treino; coloque o scaler dentro de um `Pipeline` e ajuste só no treino (e em cada dobra)",
+        "Sim, mas só no random forest; em modelos lineares o resultado é sempre o mesmo"
+      ]
+    },
+    {
+      "id": "d11",
+      "capitulo": "12.1",
+      "pergunta": "Uma rede de 10 camadas usa sigmoid em todas. A derivada máxima da sigmoid é 0,25. Considerando só as derivadas das ativações, qual é o fator máximo pelo qual o gradiente chega à primeira camada?",
+      "opcoes": [
+        "Cerca de 10⁻⁶ (0,25 elevado a 10, ou 9,5 × 10⁻⁷): o gradiente desaparece, e a ReLU, com derivada 1 onde é ativa, evita isso",
+        "0,25: cada camada tem no máximo 0,25, então o total também",
+        "2,5: 10 camadas × 0,25",
+        "0,0098: 0,25 elevado a 4, porque só as camadas finais contam"
+      ]
+    },
+    {
+      "id": "d12",
+      "capitulo": "12.10",
+      "pergunta": "Num bloco de transformer com d = 64, o MLP tem duas camadas lineares, de d para 4d e de 4d para d, ambas com viés. Quantos parâmetros tem o MLP?",
+      "opcoes": [
+        "32.768, que são os pesos 8 × 64²",
+        "16.640, que é a primeira camada, com viés",
+        "65.536, que é 16 × 64²",
+        "33.088"
+      ]
+    },
+    {
+      "id": "d13",
+      "capitulo": "12.9",
+      "pergunta": "Em self-attention, as componentes de q e k têm média 0, variância 1 e são independentes, com d_k = 64. Qual é o desvio padrão de q·k e por que se divide por √d_k?",
+      "opcoes": [
+        "O desvio padrão é 64; divide-se por √d_k só para a matriz caber na memória",
+        "O desvio padrão é 1; divide-se por √d_k para reduzir o custo de T² para T",
+        "O desvio padrão de q·k é 8 (variância 64); dividindo por √64 = 8 ele volta a 1, evitando que o softmax sature e que o gradiente morra",
+        "O desvio padrão é 8; divide-se por √d_k para remover o viés dos pesos aprendidos"
+      ]
+    },
+    {
+      "id": "d14",
+      "capitulo": "12.6",
+      "pergunta": "No seu loop de treino em PyTorch você esqueceu `optimizer.zero_grad()`. O que acontece?",
+      "opcoes": [
+        "Nada: o `backward()` sempre zera os gradientes antes de calcular os novos",
+        "O `.grad` acumula a soma dos gradientes de todos os passos anteriores; as atualizações ficam erradas e o treino tende a oscilar ou divergir",
+        "O treino fica mais rápido e converge igual, porque aproveita o gradiente anterior como momento",
+        "O PyTorch levanta um erro avisando que faltou zerar os gradientes"
+      ]
+    },
+    {
+      "id": "d15",
+      "capitulo": "12.13",
+      "pergunta": "Seguindo a regra de Chinchilla (cerca de 20 tokens por parâmetro) e C ≈ 6ND, você treinará um modelo de 3 bilhões de parâmetros com 60 bilhões de tokens. Uma H100 entrega pico de 989 teraFLOP/s, e você assume MFU de 40%. Quantas horas-GPU são necessárias, aproximadamente?",
+      "opcoes": [
+        "Cerca de 760 horas-GPU: C = 6 × 3×10⁹ × 6×10¹⁰ = 1,08×10²¹ FLOPs, dividido por 3,96×10¹⁴ FLOP/s úteis",
+        "Cerca de 300 horas-GPU, supondo que a GPU roda no pico (MFU de 100%)",
+        "Cerca de 7.600 horas-GPU, porque o MFU de 40% multiplica o tempo por 10",
+        "Cerca de 76 horas-GPU, porque o treino é paralelizado em todos os 3 bilhões de parâmetros"
+      ]
+    }
+  ]
+}
