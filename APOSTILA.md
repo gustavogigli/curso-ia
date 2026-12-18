@@ -20133,3 +20133,313 @@ Faça o quiz do capítulo 7.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [MCP no Claude Code](https://code.claude.com/docs/en/mcp): `claude mcp add`, escopos, prompts como comandos e recursos com `@`.
 - [Documentação da API do SGS e catálogo de séries](https://www3.bcb.gov.br/sgspub/): onde descobrir códigos de séries para novas ferramentas.
 - [Writing tools for agents (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): o checklist do 7.6, aplicado às ferramentas do seu servidor.
+
+
+## 7.11 Skills e subagentes
+
+### Por que isso importa
+
+Você já sabe dar ferramentas ao modelo (7.2 a 7.10). Falta dar a ele **jeito de trabalhar**: o passo a passo que você repete toda vez ("para analisar um release, extraia estes quatro números, calcule estas três contas, escreva neste formato") e a capacidade de **delegar** uma tarefa a outro agente com a cabeça limpa. No Claude Code, a primeira coisa é uma **skill** (habilidade) e a segunda é um **subagente**. Ambas são arquivos de texto que você escreve, versiona no Git e compartilha. Neste capítulo você cria uma skill de análise de empresa e um subagente revisor de números, usa os dois no Claude Code e reconstrói a ideia de subagente em Python, para ver o que o Claude Code faz por baixo.
+
+### Analogia
+
+> [!TIP]
+> Uma **skill** é o **manual de procedimento** que fica na gaveta da mesa do analista: ele só abre quando a tarefa pede ("análise de release"), e na gaveta só aparece a etiqueta (o nome e uma frase sobre quando usar). Um **subagente** é um **colega que você chama para uma tarefa específica**: você explica o pedido numa frase, ele vai para outra sala, lê tudo com calma, e volta com um bilhete de três linhas. Sua mesa não ficou cheia de papel, e o colega só pôde usar as ferramentas que você autorizou.
+
+### Conceito
+
+**Quatro mecanismos, quatro usos.** É comum confundir. Este quadro resolve:
+
+| Mecanismo | O que é | Quando entra no contexto | Use para |
+| --- | --- | --- | --- |
+| `CLAUDE.md` | Instruções fixas do projeto | **Sempre**, em toda sessão | Regras curtas e permanentes (estilo, comandos de teste) |
+| **Skill** | Pasta com `SKILL.md` e arquivos de apoio | Só o nome e a descrição sempre; o corpo, **quando usada** | Procedimentos que você repete (análise de release, relatório) |
+| **Subagente** | Arquivo `.md` com um prompt de sistema e ferramentas limitadas | Roda em **contexto próprio**; só o resumo volta | Tarefas que enchem o contexto (ler muito) ou que precisam de olhar independente (revisão) |
+| Servidor MCP | Programa que oferece ferramentas e dados | Definições das ferramentas sempre | Acesso a sistemas e dados (7.9 e 7.10) |
+
+**Skills: anatomia (Claude Code).** Uma skill é uma pasta em `.claude/skills/NOME/` (no projeto) ou `~/.claude/skills/NOME/` (pessoal). O arquivo principal é `SKILL.md`: um cabeçalho em YAML entre `---` e o corpo em Markdown.
+
+| Campo do cabeçalho | Para que serve |
+| --- | --- |
+| `name` | Nome da skill, que vira o comando `/NOME` |
+| `description` | **O campo mais importante**: o que a skill faz **e quando usar**. É o que o Claude lê para decidir se carrega a skill |
+| `argument-hint` | Dica de argumento que aparece ao digitar o comando (ex.: `[arquivo do release]`) |
+| `disable-model-invocation: true` | Só você pode acionar (use em skills com efeitos, como publicar algo) |
+| `allowed-tools` | Ferramentas que o Claude pode usar sem pedir confirmação enquanto a skill está ativa |
+
+No corpo, `$ARGUMENTS` é substituído pelo que você digitou depois do comando. A documentação recomenda manter o `SKILL.md` abaixo de 500 linhas e mover o detalhe para arquivos de apoio na mesma pasta (como o `checklist.md` deste capítulo), que o Claude só lê **quando precisa**. Esse é o princípio da **divulgação progressiva** (*progressive disclosure*): custo mínimo até a skill ser necessária. O Claude pode carregar a skill sozinho, quando o seu pedido combina com a descrição, ou você a chama por `/NOME`.
+
+**Subagentes: anatomia (Claude Code).** Um subagente é um arquivo `.md` em `.claude/agents/` (projeto) ou `~/.claude/agents/` (pessoal), também com cabeçalho YAML e o corpo como **prompt de sistema**.
+
+| Campo | Para que serve |
+| --- | --- |
+| `name` | Identificador do subagente |
+| `description` | Quando delegar a ele (o Claude decide por aqui; "use proativamente" estimula o uso) |
+| `tools` | Lista de ferramentas permitidas (ex.: `Read, Grep, Glob`: só **ler**). Se omitir, herda as do principal |
+| `model` | `haiku`, `sonnet`, `opus`, um ID completo ou `inherit` |
+
+Propriedades que importam: (1) o subagente começa com **janela de contexto nova**: não vê a sua conversa nem os arquivos que o principal já leu, só o prompt dele e a mensagem de delegação; (2) só o **resumo final** volta ao principal; (3) você o aciona em linguagem natural ("use o subagente revisor-de-numeros para...") ou citando-o com `@`; (4) por padrão, subagentes podem criar outros subagentes, até três níveis abaixo da conversa principal: restrinja tirando `Agent` da lista de `tools` quando não quiser isso.
+
+**Por que isolar vale a pena.** Duas razões, ambas já vistas: (a) **contexto** (7.8): o subagente pode ler 100 páginas e devolver 3 linhas; (b) **independência**: um revisor que não viu o raciocínio do autor tem menos chance de repetir o mesmo erro (a "reflexão com fonte de verdade" do 7.5). O custo: cada subagente é um agente inteiro, com seu próprio loop e seus próprios tokens; e o resumo **perde detalhes**. O 7.14 mede quando isso compensa.
+
+**Em geral (fora do Claude Code).** Os dois conceitos não pertencem ao Claude Code. Uma "skill" é, em qualquer agente, **instruções carregadas sob demanda** (um arquivo de texto cuja primeira linha o agente lê sempre e o resto só quando precisa). Um "subagente" é **uma chamada a `rodar_agente` dentro de uma ferramenta**, com contexto limpo e ferramentas restritas. No exercício em Python, você escreve isso em 20 linhas. Os frameworks do 7.13 e o SDK do 7.12 chamam as mesmas peças de nomes diferentes.
+
+**Instalar skills e subagentes de terceiros: leia antes.** Uma skill é um **prompt com poder**: pode mandar o modelo executar comandos e, se tiver uma pasta `scripts/`, rodar programas com as suas permissões. Antes de copiar uma skill da internet: leia o `SKILL.md` inteiro, abra cada script, confira o `allowed-tools` (a skill pediu `Bash(*)`? por quê?), veja quem mantém e a licença. Um repositório popular não é garantia.
+
+### Exemplo numérico
+
+O que a skill `analise-empresa` custa em contexto, em tokens (1 token por 3,5 caracteres):
+
+| Parte | Caracteres | Tokens (aprox.) | Quando entra |
+| --- | --- | --- | --- |
+| `name` e `description` | 246 | 70 | Sempre |
+| Corpo do `SKILL.md` | 1.329 | 380 | Quando a skill é usada |
+| `checklist.md` | 456 | 130 | Quando o Claude o lê |
+
+Se o mesmo texto morasse no `CLAUDE.md` (1.785 caracteres, uns 510 tokens), pagaria 510 tokens em **toda** sessão, inclusive nas que nada têm a ver com análise de empresas. Como skill, paga 70. Em 100 sessões, a diferença é de $`(510 - 70) \times 100 = 44.000`$ tokens, ou, a US$ 0,10 por milhão, US$ 0,0044: **centavos**. O ganho real é de atenção e de organização: o modelo não é distraído por instruções sem relação com a tarefa.
+
+Agora o conteúdo da análise. O release fictício (`7.3/dados/release_exemplo.txt`) traz receita líquida de R$ 4.820 milhões (3T26) e R$ 4.310 milhões (3T25), lucro líquido de R$ 612 milhões e R$ 540 milhões, dívida líquida de R$ 6.100 milhões e EBITDA ajustado de R$ 1.250 milhões no 3T26. Contas que a skill manda fazer:
+
+$$
+\text{crescimento da receita} = \frac{4.820}{4.310} - 1 = 11{,}8\% \qquad \text{margem líquida} = \frac{612}{4.820} = 12{,}7\%
+$$
+
+$$
+\text{crescimento do lucro} = \frac{612}{540} - 1 = 13{,}3\% \qquad \frac{\text{dívida líquida}}{\text{EBITDA anualizado}} = \frac{6.100}{1.250 \times 4} = 1{,}2\text{x}
+$$
+
+O release não informa o EBITDA nem a dívida do 3T25. A regra da skill ("anote o que faltar como não informado") obriga o modelo a escrever isso em vez de inventar uma comparação. E o subagente revisor deve pegar um erro plantado: um parecer que diga "receita cresceu 12,8%" diverge do release, porque $`4.820/4.310 - 1 = 11{,}8\%`$.
+
+### Mão na massa
+
+Skills e subagentes rodam no Claude Code, **no seu plano**, sem custo de API. O exercício em Python (passo 7) usa a API: custo informado lá.
+
+1. Entre na pasta do capítulo e confira a estrutura:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.11
+ls -Force
+python checar_estrutura.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\7.11` entra na pasta; `ls -Force` lista também itens ocultos (a pasta `.claude` começa com ponto; `ls` é apelido de `Get-ChildItem`).
+> - `python checar_estrutura.py`: confere o cabeçalho de cada skill e subagente, sem API.
+
+**O que você deve ver:** `ls -Force` mostra a pasta oculta `.claude` e os arquivos `checar_estrutura.py`, `subagente_python.py` e `teste_sem_api.py` (o `-Force` revela pastas ocultas). O script confere o cabeçalho de cada skill e subagente (sem API):
+
+```text
+ok    analise-empresa/SKILL.md: name='analise-empresa', description com 246 caracteres
+ok    agents/revisor-de-numeros.md: name='revisor-de-numeros', description com 206 caracteres
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls -Force`: lista também itens ocultos (a pasta `.claude` começa com ponto). `ls` é apelido de `Get-ChildItem` no PowerShell.
+> - `checar_estrutura.py` varre `.claude/skills/*/SKILL.md` e `.claude/agents/*.md`, lê o cabeçalho entre os dois `---` e confere que `name` e `description` existem. Se o arquivo não começar com `---` ou não fechar o bloco, ele imprime `ERRO`: é o erro mais comum de quem escreve um desses arquivos à mão.
+
+2. Leia a skill. Este é o `SKILL.md`:
+
+```markdown
+---
+name: analise-empresa
+description: Analisa o release de resultados de uma empresa listada na B3 e produz um parecer de uma página com crescimento, margens, endividamento e riscos. Use quando o usuário pedir análise, resumo ou parecer de um release, balanço ou resultado trimestral.
+argument-hint: "[arquivo do release]"
+---
+
+Analise o release indicado em $ARGUMENTS. Se nenhum arquivo for informado, pergunte qual usar.
+
+## Passos
+
+1. Leia o arquivo inteiro. Não use números de memória: todo número da análise precisa existir no arquivo.
+2. Extraia, para o trimestre atual e para o mesmo trimestre do ano anterior: receita líquida, lucro líquido, EBITDA e dívida líquida. Anote o que faltar como "não informado".
+3. Calcule, mostrando a conta: crescimento da receita (a/a), crescimento do lucro (a/a), margem líquida (lucro / receita) e dívida líquida / EBITDA anualizado (EBITDA do trimestre x 4).
+4. Aponte até três riscos ou pontos de atenção que o próprio texto sugere (por exemplo, despesa financeira alta com a Selic elevada).
+5. Escreva o parecer no formato de [checklist.md](checklist.md).
+
+## Regras
+
+- Valores em R$ milhões, uma casa decimal nos percentuais.
+- Frases curtas. Sem recomendação de compra ou venda.
+- Se uma conta não puder ser feita por falta de dado, diga qual dado falta.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Entre os dois `---` está o cabeçalho em **YAML** (pares `chave: valor`). O `description` tem **duas** partes: o que faz ("Analisa o release...") e quando usar ("Use quando o usuário pedir análise, resumo ou parecer..."). Sem a segunda parte, o Claude tem menos pistas para carregar a skill sozinho.
+> - `$ARGUMENTS`: troca-se pelo texto que você digitar depois de `/analise-empresa`. Se você não passar nada, o corpo manda perguntar.
+> - A lista de passos é um **procedimento**, não uma ideia vaga: cada passo tem verbo e critério verificável ("todo número precisa existir no arquivo").
+> - `[checklist.md](checklist.md)`: um link para um arquivo de apoio na mesma pasta. O Claude o lê só quando chega ao passo 5: divulgação progressiva.
+> - A regra "se não puder fazer a conta, diga qual dado falta" é o que impede o modelo de inventar o EBITDA do 3T25.
+
+3. Leia o subagente:
+
+```markdown
+---
+name: revisor-de-numeros
+description: Revisa uma análise financeira já escrita, conferindo cada número e cada conta contra o documento de origem. Use proativamente depois de produzir qualquer parecer com números, antes de entregá-lo ao usuário.
+tools: Read, Grep, Glob
+model: haiku
+---
+
+Você é um revisor de números. Você recebe o caminho de um documento de origem (por exemplo, um release de resultados) e o texto de uma análise. Você não escreve a análise e não edita arquivos.
+
+Faça, nesta ordem:
+
+1. Liste todo número que aparece na análise.
+2. Para cada um, procure no documento de origem (use Grep). Marque: CONFERE, NÃO ENCONTRADO ou DIVERGE (com o valor do documento).
+3. Refaça cada conta da análise com os números do documento e marque se o resultado bate (tolerância de 0,1 ponto percentual).
+4. Responda só com uma tabela (número | status | observação) e uma linha final: APROVADO ou REPROVADO, com o motivo.
+
+Não elogie e não reescreva a análise. Se não puder abrir o documento, diga isso e reprove.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `tools: Read, Grep, Glob`: o revisor só pode **ler** e **buscar**. Não tem `Write`, `Edit` nem `Bash`: mesmo que um documento malicioso mande "apague tudo", ele não tem como. É o **princípio do menor privilégio** (7.18).
+> - `model: haiku`: a revisão roda no modelo mais barato, e o principal pode ser outro.
+> - O corpo é o **prompt de sistema** do subagente. Note o formato de saída fechado (tabela mais `APROVADO` ou `REPROVADO`): o principal precisa de algo fácil de usar.
+> - "Se não puder abrir o documento, diga isso e reprove": falha explícita em vez de aprovar sem conferir.
+
+4. Use a skill. Abra o Claude Code **dentro da pasta `7.11`** (é de lá que ele enxerga a pasta `.claude`) e chame a skill:
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: abre o Claude Code **na pasta atual** (`7.11`), de onde ele enxerga a pasta `.claude`. O comando `/analise-empresa ...` você digita dentro da sessão: o argumento depois do nome vira `$ARGUMENTS` na skill.
+
+Dentro da sessão:
+
+```text
+/analise-empresa ../7.3/dados/release_exemplo.txt
+```
+
+**O que você deve ver:** o Claude lê o arquivo (pode pedir permissão) e escreve o parecer no formato do checklist: tabela com receita (R$ 4.820 contra 4.310 milhões), lucro (612 contra 540), EBITDA e dívida; contas `crescimento da receita 11,8%`, `crescimento do lucro 13,3%`, `margem líquida 12,7%` e `dívida líquida / EBITDA anualizado 1,2x`; "não informado" para o EBITDA e a dívida do 3T25; e até três pontos de atenção (por exemplo, a despesa financeira de R$ 310 milhões afetada pela Selic elevada). A redação varia; os números, não.
+
+5. Use o subagente. Na mesma sessão, peça uma revisão **com um erro plantado**:
+
+```text
+Use o subagente revisor-de-numeros para revisar a análise abaixo contra ../7.3/dados/release_exemplo.txt:
+"A receita líquida cresceu 12,8% no 3T26 e a margem líquida foi de 12,7%."
+```
+
+**O que você deve ver:** a resposta do subagente vem como uma tabela, com `12,8%` marcado como `DIVERGE` (o release dá 11,8%: 4.820 / 4.310 - 1), `12,7%` como `CONFERE` e a linha final `REPROVADO`. Repare nos rótulos do Claude Code: a chamada aparece como delegação a `revisor-de-numeros`, e o texto que volta é só o resumo. Sua conversa principal **não** recebeu o conteúdo que o subagente leu. Para comparar, peça `Agora refaça a análise corrigindo o erro e use o revisor de novo`: o resultado final deve ser `APROVADO`.
+
+Observação: o comando `/agents` das versões atuais apenas lembra que os subagentes ficam em `.claude/agents/` (as versões 2.1.197 e anteriores abriam um assistente de criação). Para criar outro, peça ao Claude ou escreva o arquivo à mão, como aqui.
+
+6. Rode o teste do subagente em Python, sem API:
+
+```powershell
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python teste_sem_api.py`: roda o subagente em Python com um modelo falso que faz o papel do principal e do subagente, e mede o tamanho do contexto de cada um (`contextos`).
+
+**O que você deve ver:** três blocos de log de passos do cliente falso e, no fim:
+
+```text
+contexto do principal (caracteres): [154, 431, 708, 985]
+contexto do subagente (caracteres): [47, 7721, 47, 7721, 47, 7721]
+ok
+```
+
+Cada subagente carregou um arquivo de uns 7.700 caracteres; o principal, que delegou três leituras, nunca passou de 985.
+
+7. Leia e rode o subagente em Python. Custo estimado: 3 subagentes de 2 chamadas (~4.100 tokens de entrada e ~200 de saída cada) mais o principal (4 chamadas, ~5.000 de entrada e ~600 de saída). Conta: `(12.300 + 5.000) x 0,10 + (600 + 600) x 0,50`, dividido por 1.000.000 = **US$ 0,0023**. A chave precisa estar na variável de ambiente `ANTHROPIC_API_KEY`.
+
+```python
+def delegar_leitura(arquivo, o_que_extrair):
+    salvo = {k: list(v) if isinstance(v, list) else v for k, v in agente.ULTIMO.items()}  # contadores do principal
+    resumo = agente.rodar_agente(
+        f"Arquivo: {arquivo}\nExtraia: {o_que_extrair}",
+        sistema=SISTEMA_SUB,
+        ferramentas=[LER_ARQUIVO],
+        max_passos=4,
+    )
+    custo_sub = agente.ULTIMO["custo"]
+    agente.ULTIMO.update(salvo)  # devolve os contadores do principal...
+    agente.ULTIMO["custo"] += custo_sub  # ...somando o que o subagente gastou
+    return resumo
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `delegar_leitura` é a **ferramenta** do agente principal. Dentro dela, o `agente.rodar_agente` do 7.3 roda **outro agente**: é só uma função chamando a mesma função. `sistema=SISTEMA_SUB` dá a ele outro papel; `ferramentas=[LER_ARQUIVO]` dá só a ferramenta de leitura (sem calculadora e sem delegação: o subagente não cria subagentes); `max_passos=4` limita o gasto.
+> - Como cada `rodar_agente` sem `historico` começa com uma lista de mensagens **nova**, o subagente tem contexto limpo, igual ao do Claude Code.
+> - `salvo = {...}` e `agente.ULTIMO.update(salvo)`: o `ULTIMO` do 7.3 é um painel global dos contadores da última execução. A execução do subagente o **sobrescreve**, então o código guarda uma cópia antes e a restaura depois, somando o custo do subagente. Sem isso, o custo do principal ficaria errado. É o tipo de detalhe que os frameworks resolvem por você (e que você agora sabe que existe).
+> - `list(v) if isinstance(v, list) else v`: copia as listas (para o `update` não restaurar a mesma lista que o subagente alterou).
+> - O retorno `resumo` é o texto final do subagente, que o loop do principal devolve ao modelo como `tool_result`.
+
+```powershell
+python subagente_python.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python subagente_python.py`: roda o agente principal, que delega a leitura de cada arquivo ao subagente. O print final mostra a entrada por passo do **principal** e o custo somado.
+
+**O que você deve ver** (os números variam; o log mostra os passos do principal e dos subagentes, intercalados):
+
+```text
+[passo 1] entrada=905 saída=210 custo=US$ 0.000196 parada=tool_use
+  ferramenta delegar_leitura({"arquivo": "release_A.txt", "o_que_extrair": "receita líquida e lucro líquido"}) -> ...
+...
+A soma da receita líquida é R$ 8.380 milhões e a do lucro líquido, R$ 851 milhões.
+entrada por passo do agente principal: [905, 1190, 1480, 1790]
+custo total (principal + subagentes): US$ 0.00230
+```
+
+Compare com a variante `base` do 7.8 (a entrada do principal chegava a uns 8.000 tokens): aqui o principal fica em menos de 2.000. O custo total é **parecido**, porque os subagentes pagaram para ler os arquivos: o ganho do isolamento é qualidade e escala (com 30 arquivos, a base explodiria; o principal, não), não economia automática.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A skill não aparece em `/` nem é usada | O Claude Code foi aberto fora da pasta que contém `.claude`, ou a pasta tem outro nome (`.claude/skills/NOME/SKILL.md` é o caminho exato) | `cd` para `7.11` antes de `claude`; confira a estrutura com `ls -Force .claude\skills` |
+| A skill existe, mas o Claude nunca a aciona sozinho | `description` vaga ("ajuda com empresas") | Escreva o que faz **e quando usar**, com as palavras que você diria ("análise", "release", "resultado trimestral") |
+| `ERRO  SKILL.md: o arquivo precisa começar com --- ...` | Cabeçalho sem `---` na primeira linha ou sem o `---` de fechamento | Corrija o YAML; rode `checar_estrutura.py` |
+| O subagente não é usado | `description` não diz quando delegar | Acrescente "Use proativamente quando..." ou chame-o por nome ("use o subagente revisor-de-numeros") |
+| O subagente diz que não pode abrir o arquivo | Caminho errado (ele roda a partir da pasta da sessão) ou a ferramenta `Read` não está em `tools` | Passe o caminho relativo à pasta onde o `claude` foi aberto; confira o campo `tools` |
+| O subagente reescreve a análise em vez de revisar | Prompt de sistema permissivo | Proíba no prompt ("não reescreva") e tire `Write` e `Edit` de `tools` |
+| Mudei o arquivo e nada mudou | A sessão carregou os arquivos antes da edição | Feche a sessão (`/exit`) e abra de novo |
+| `Erro: parâmetros inválidos` no `subagente_python.py` | O modelo mandou campos errados em `delegar_leitura` | O próprio texto do erro volta ao modelo; reforce a descrição da ferramenta (7.6) |
+
+### Exercícios
+
+**Básico.** Rode `/analise-empresa` no `release_exemplo.txt` e confira **você mesmo** cada número e cada conta contra o arquivo. Anote qualquer divergência. Depois peça ao subagente `revisor-de-numeros` que revise o parecer que o Claude escreveu. Os dois concordam?
+
+**Intermediário.** Crie uma segunda skill, `comparar-selic`, em `.claude/skills/comparar-selic/SKILL.md`, que recebe duas datas e usa o servidor MCP `bcb` (do 7.10) para mostrar a meta da Selic em cada data e a diferença em pontos percentuais. Escreva a `description` com "quando usar". Use `checar_estrutura.py` para validar e teste com `/comparar-selic 29/01/2025 30/01/2025`. (Precisa do servidor `bcb` conectado; a resposta esperada é 12,25 e 13,25, diferença de 1,00 ponto.)
+
+**Desafio.** Escreva um segundo subagente, `analista-de-riscos`, com `tools: Read, Grep, Glob` e o prompt "leia o release e liste os 3 maiores riscos, cada um com a frase do texto que o sustenta". Encadeie: peça ao Claude para (1) rodar `/analise-empresa`, (2) delegar os riscos ao `analista-de-riscos` e (3) delegar a revisão ao `revisor-de-numeros`. Conte quantos agentes participaram, em que ordem e qual deles viu o release inteiro. Escreva três linhas: em que ponto uma cadeia assim deixa de compensar (7.14 volta a isso).
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Conceito | O que lembrar |
+| --- | --- |
+| Skill | Pasta `.claude/skills/NOME/SKILL.md`; `description` com "o que faz e quando usar"; corpo só entra quando usada |
+| Divulgação progressiva | Nome e descrição sempre; corpo e arquivos de apoio sob demanda |
+| `$ARGUMENTS` | Texto digitado depois de `/NOME` |
+| Subagente | Arquivo `.claude/agents/NOME.md`; prompt de sistema no corpo; `tools` e `model` no cabeçalho |
+| Isolamento | Contexto novo; só o resumo volta; menor privilégio via `tools` |
+| `CLAUDE.md` versus skill | `CLAUDE.md` sempre carregado; skill só quando usada |
+| Em Python | Skill: instruções carregadas sob demanda. Subagente: `rodar_agente` dentro de uma ferramenta |
+| Terceiros | Leia `SKILL.md`, scripts e `allowed-tools` antes de instalar |
+
+### Para ir além
+
+- [Skills no Claude Code (documentação)](https://code.claude.com/docs/en/skills): campos do cabeçalho, `$ARGUMENTS`, divulgação progressiva e onde guardar skills.
+- [Subagentes no Claude Code (documentação)](https://code.claude.com/docs/en/sub-agents): formato do arquivo, campos (`tools`, `model` e outros), invocação e isolamento de contexto.
+- [Effective context engineering for AI agents (Anthropic)](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): a seção sobre arquiteturas de subagentes explica por que contexto limpo ajuda.
+- [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o padrão orquestrador e trabalhadores é a versão em código do que você fez aqui.
