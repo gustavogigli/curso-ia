@@ -37099,3 +37099,10 @@ Faça o quiz do capítulo 12.13 no site (aba Quiz) ou leia as perguntas em `quiz
 - [DeepSeek-V3 Technical Report, 2024](https://arxiv.org/abs/2412.19437)
 - [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models, Rajbhandari et al.](https://arxiv.org/abs/1910.02054)
 - [NVIDIA H100 (especificações oficiais)](https://www.nvidia.com/en-us/data-center/h100/)
+
+
+# Módulo 13. Tópicos avançados
+
+<!-- bloco: E -->
+
+Aqui você sai do uso de modelos prontos e passa a mexer neles e a entender o que acontece por dentro. Você vai escolher entre prompt, RAG e fine-tuning com contas de custo, ajustar um modelo aberto com LoRA no Colab grátis (com a matemática de posto baixo e de quantização em 4 bits), rodar modelos no seu próprio notebook com Ollama e LM Studio, ler imagens, PDFs e áudio, e compreender RLHF, DPO, modelos de raciocínio e a pesquisa de interpretabilidade. Fecha com o método de ler artigos científicos, aplicado a "Attention Is All You Need". Conte de 20 a 30 horas, distribuídas em duas a três semanas; quase tudo roda de graça, e os poucos exercícios que usam API custam centavos com o Haiku 5.5.
