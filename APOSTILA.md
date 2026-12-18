@@ -28038,3 +28038,227 @@ Faça o quiz do capítulo 10.4 no site (aba Quiz) ou leia as perguntas em `quizz
 ### Para ir além
 
 - [Tutorial oficial: estruturas de dados](https://docs.python.org/3/tutorial/datastructures.html): listas, tuplas, conjuntos, dicionários e técnicas de laço.
+
+
+## 10.5 Controle de fluxo: if, for, while
+
+### Por que isso importa
+
+O agente do 7.3 é, no fundo, um `for` que repete "chame o modelo, execute a ferramenta, devolva o resultado" até o modelo dizer que terminou. Decidir (`if`) e repetir (`for`, `while`) são as duas ideias que transformam uma lista de contas num programa. Depois deste capítulo você lê cada linha daquele laço.
+
+### Analogia
+
+> [!TIP]
+> O `if` é uma **bifurcação** na estrada com placas: "se a Selic estiver acima de 14%, vire à esquerda". O `for` é uma **esteira de supermercado**: você passa cada item pelo caixa, um por vez, até a esteira acabar. O `while` é **esperar o semáforo**: você repete "olhe para o semáforo" enquanto estiver vermelho, sem saber de antemão quantas vezes.
+
+### Conceito
+
+**Indentação é sintaxe.** O Python marca blocos com o recuo (4 espaços por convenção, o VS Code faz isso ao apertar `Tab`). Tudo que está recuado depois de um `:` pertence ao bloco. Nenhuma chave, nenhum `end`.
+
+**`if`, `elif`, `else`.**
+
+```python
+if juro_real > 8:
+    ...
+elif juro_real > 4:
+    ...
+else:
+    ...
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `if juro_real > 8:`: o bloco recuado abaixo só roda se a condição for verdadeira.
+> - `elif ...:` testa a próxima condição só se as anteriores falharam; `else:` cobre o resto.
+> - `...`: três pontos são um marcador válido de "conteúdo omitido"; aqui substituem as instruções do bloco.
+
+Os testes são avaliados de cima para baixo, e o primeiro verdadeiro vence. Valores "vazios" contam como falso: `0`, `""`, `[]`, `{}`, `None`. Por isso `if lista:` significa "se a lista não está vazia". O operador ternário escreve um `if` curto numa expressão: `"caro" if p > 40 else "barato"`.
+
+**`for`.** Percorre qualquer coleção: `for item in colecao:`. Ferramentas companheiras:
+
+| Ferramenta | Faz | Exemplo |
+| --- | --- | --- |
+| `range(n)` | Números de 0 a n-1 | `range(3)` é 0, 1, 2 |
+| `range(a, b)` | De a até b-1 | `range(1, 4)` é 1, 2, 3 |
+| `range(a, b, passo)` | Com passo | `range(0, 10, 5)` é 0, 5 |
+| `enumerate(lista)` | Índice e item | `for i, x in enumerate(...)` |
+| `zip(a, b)` | Duas listas em paralelo | `for t, p in zip(...)` |
+
+**`break` e `continue`.** `continue` pula para o próximo item; `break` sai do laço. O `for ... else` roda o `else` só se o laço terminou **sem** `break`.
+
+**`while`.** Repete **enquanto** a condição for verdadeira: `while saldo < 2000:`. Perigo: se nada no bloco mudar a condição, o laço nunca termina (laço infinito). `Ctrl+C` interrompe.
+
+**Acumuladores.** O padrão mais comum: uma variável começa neutra (`0` para soma, `1` para produto) e é atualizada a cada volta. `patrimonio *= 1 + r` multiplica o patrimônio pelo fator de cada período.
+
+**Lendo o laço do agente (7.3).** O trecho principal do `agente.py` é:
+
+```python
+for passo in range(1, max_passos + 1):
+    resposta = client.messages.create(...)
+    if resposta.stop_reason != "tool_use":
+        return texto_da_resposta(resposta)
+    for bloco in resposta.content:
+        if bloco.type != "tool_use":
+            continue
+        saida = executor(bloco.name, bloco.input)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `for passo in range(1, max_passos + 1):` repete o bloco, numerando os passos de 1 até o máximo.
+> - `if resposta.stop_reason != "tool_use":` sai da função com `return` quando o modelo não pede ferramenta.
+> - `for bloco in resposta.content:` percorre os blocos da resposta; `continue` pula os que não são pedidos de ferramenta.
+> - `executor(bloco.name, bloco.input)`: chama a função (capítulo 10.6) que executa a ferramenta pedida.
+
+Cada peça agora é conhecida: `range(1, max_passos + 1)` numera os passos de 1 até o máximo (o limite evita um laço sem fim, e custo sem fim); `if ... != "tool_use"` encerra quando o modelo não pede ferramenta; o `for` interno percorre os blocos da resposta; `continue` pula blocos que não são pedidos de ferramenta.
+
+### Exemplo numérico
+
+Quantos meses leva para dobrar R$ 1.000 a 1% ao mês? Com $`n`$ meses, queremos $`1{,}01^n \geq 2`$, ou:
+
+$$
+n \geq \frac{\ln 2}{\ln 1{,}01} = \frac{0{,}6931}{0{,}00995} \approx 69{,}66 \;\Rightarrow\; n = 70
+$$
+
+O `while` descobre isso sem logaritmo: começa em 1.000, multiplica por 1,01 a cada volta e conta. Ele para na volta 70, com R$ 2.006,76. A **regra dos 72** (dividir 72 pela taxa em %) estima 72; o resultado exato é 70. Outro exemplo, com `for`: retornos mensais de 2,1%, -1,3%, 3,4% e 0,8% levam R$ 1.000 a $`1000 \times 1{,}021 \times 0{,}987 \times 1{,}034 \times 1{,}008 = 1.050{,}33`$.
+
+### Mão na massa
+
+1. Rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.5
+python fluxo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.5`: entra na pasta do capítulo.
+> - `python fluxo.py`: roda o script lido nos passos seguintes.
+
+2. Decisão e repetição com acumulador:
+
+```python
+juro_real = 9.16
+if juro_real > 8:
+    leitura = "muito restritivo"
+elif juro_real > 4:
+    leitura = "restritivo"
+else:
+    leitura = "neutro ou expansionista"
+print(f"Juro real {juro_real}%: {leitura}")
+
+retornos = [0.021, -0.013, 0.034, 0.008]
+patrimonio = 1000.0
+for r in retornos:
+    patrimonio *= 1 + r
+print(f"Patrimônio final: {patrimonio:.2f}")
+
+for ano in range(1, 4):
+    print(f"ano {ano}: {1000 * 1.1 ** ano:.2f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `if juro_real > 8:` ... `elif` ... `else`: só um dos três blocos roda. Os dois-pontos e o recuo são obrigatórios.
+> - `for r in retornos:` o bloco recuado roda uma vez por item; `r` assume cada valor.
+> - `patrimonio *= 1 + r`: atualiza o acumulador multiplicando pelo fator do mês.
+> - `range(1, 4)`: gera 1, 2, 3 (o 4 não entra). `1.1 ** ano` é a potência.
+
+3. `continue`, `break`, `while` e `for ... else`:
+
+```python
+saldos = [120.0, -30.0, 80.0, -500.0, 60.0]
+for i, s in enumerate(saldos):
+    if s > 0:
+        continue
+    print("primeiro saldo negativo no índice", i)
+    break
+
+saldo, meses = 1000.0, 0
+while saldo < 2000:
+    saldo *= 1.01
+    meses += 1
+print(f"Dobrou em {meses} meses (a regra dos 72 estima {72 / 1:.0f})")
+
+for preco in [30.1, 32.5, 35.0]:
+    if preco > 40:
+        print("passou de 40")
+        break
+else:
+    print("nunca passou de 40")
+
+precos = [30.1, 42.0, 35.0, 51.3]
+caros = [p for p in precos if p > 40]
+rotulos = ["caro" if p > 40 else "barato" for p in precos]
+print(caros, rotulos)
+
+tentativa = 0
+while tentativa < 3:
+    tentativa += 1
+    print("tentativa", tentativa)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `enumerate(saldos)`: entrega o índice `i` e o valor `s` juntos. `continue` pula os saldos positivos; `break` sai no primeiro negativo.
+> - `saldo, meses = 1000.0, 0`: cria duas variáveis numa linha (uma tupla desempacotada).
+> - `while saldo < 2000:`: repete enquanto verdadeiro; `meses += 1` conta as voltas. A condição muda dentro do bloco: sem isso, o laço seria infinito.
+> - `for ... else`: o `else` roda porque nenhum preço passou de 40, ou seja, o `break` não aconteceu.
+> - `[p for p in precos if p > 40]`: compreensão com filtro. `["caro" if p > 40 else "barato" for p in precos]`: compreensão com ternário.
+> - O último `while` é a estrutura de "tentar até N vezes", a mesma ideia do `for passo in range(...)` do agente e das novas tentativas do 6.12.
+
+**O que você deve ver:**
+
+```text
+Juro real 9.16%: muito restritivo
+Patrimônio final: 1050.33
+ano 1: 1100.00
+ano 2: 1210.00
+ano 3: 1331.00
+primeiro saldo negativo no índice 1
+Dobrou em 70 meses (a regra dos 72 estima 72)
+nunca passou de 40
+[42.0, 51.3] ['barato', 'caro', 'barato', 'caro']
+tentativa 1
+tentativa 2
+tentativa 3
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `IndentationError: expected an indented block after 'if' statement` | Faltou recuar o bloco depois do `:` | Recue com 4 espaços (`Tab` no VS Code) |
+| `IndentationError: unindent does not match any outer indentation level` | Mistura de espaços e tabs, ou recuos diferentes | Use só espaços; no VS Code, **Convert Indentation to Spaces** |
+| `SyntaxError: expected ':'` | Esqueceu os dois-pontos no `if`, `for`, `while` ou `def` | Coloque `:` no fim da linha |
+| O terminal "trava" sem imprimir | `while` cuja condição nunca muda | `Ctrl+C`, e confira se algo dentro do bloco muda a condição |
+| `range(1, 10)` não chega ao 10 | O fim não entra | Use `range(1, 11)` |
+| `if x = 5` dá `SyntaxError` | `=` atribui | Use `==` |
+
+### Exercícios
+
+1. **Básico.** `leitura_juro_real(juro_real)`: devolve as três classificações do exemplo.
+2. **Intermediário.** `meses_para_dobrar(taxa_mensal)` com `while` (0.01 devolve 70) e `primeiro_acima(valores, limite)`, que devolve o índice do primeiro valor maior que o limite, ou `None`.
+3. **Desafio.** `saldos_com_aporte(aporte, taxa_mensal, meses)`: lista com o saldo no fim de cada mês, aportando no começo de cada mês: $`saldo_t = (saldo_{t-1} + aporte)(1 + taxa)`$. Para 100 por mês a 1%, os dois primeiros saldos são 101,00 e 203,01.
+
+Arquivos em `exercicios/m10/10.5/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Indentação | O recuo define o bloco; sempre 4 espaços |
+| `if / elif / else` | O primeiro teste verdadeiro vence |
+| `for x in colecao` | Uma volta por item; `range`, `enumerate`, `zip` ajudam |
+| `while cond` | Repete enquanto verdadeiro; garanta que a condição muda |
+| `break` / `continue` | Sai do laço / pula para o próximo item |
+| Acumulador | Variável inicial neutra, atualizada a cada volta |
+
+### Para ir além
+
+- [Tutorial oficial: mais ferramentas de controle de fluxo](https://docs.python.org/3/tutorial/controlflow.html): `if`, `for`, `range`, `break`/`else`, `match`.
