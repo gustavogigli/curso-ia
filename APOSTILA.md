@@ -23035,3 +23035,9 @@ Faça o quiz do capítulo 7.21 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Preços da API](https://platform.claude.com/docs/en/about-claude/pricing), busca na web a US$ 10 por 1.000 buscas e cache.
 - [Sistema Gerenciador de Séries Temporais do Banco Central](https://www3.bcb.gov.br/sgspub/), para conferir as séries 432 e 433.
 - [Guia do projeto 4 no portfólio](../../portfolio/04-agente-pesquisa-empresas.md), o passo a passo para publicar.
+
+
+# Módulo 8. RAG e embeddings
+<!-- bloco: C -->
+
+Um modelo de linguagem não leu a ata do Copom de ontem, nem os seus documentos. Neste módulo você ensina isso a ele sem treiná-lo: o programa **busca** os trechos certos e os entrega junto com a pergunta (RAG, geração aumentada por busca). Você aprende embeddings e similaridade de cosseno, chunking, bancos vetoriais, busca híbrida, reranking, Contextual Retrieval, agentes que decidem o que buscar e, principalmente, como **medir** se o sistema funciona. No fim, constrói um RAG sobre as 8 atas mais recentes do Copom, com citação de parágrafo e avaliação, e publica no portfólio. São 11 capítulos, de 15 a 20 horas; quase tudo roda de graça no seu computador, e o projeto inteiro custa cerca de US$ 0,10 de API com o Haiku 5.5.
