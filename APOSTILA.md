@@ -1055,3 +1055,270 @@ Faça o quiz do capítulo 0.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Notebooks Jupyter no VS Code (em inglês)](https://code.visualstudio.com/docs/datascience/jupyter-notebooks): criar e rodar notebooks, escolher o kernel.
 - [Portuguese (Brazil) Language Pack no Marketplace](https://marketplace.visualstudio.com/items?itemName=MS-CEINTL.vscode-language-pack-pt-BR): a página oficial do pacote de idioma.
 
+
+## 0.5 Claude Code no Windows
+
+### Por que isso importa
+
+O Claude Code é o assistente que lê os arquivos da pasta onde você está, roda comandos e edita código com a sua permissão. Ele vai ser o seu professor particular e parceiro de projeto no curso todo. Instalar do jeito certo, entender o que ele pede antes de agir e saber quanto cada forma de uso custa evita sustos, inclusive na fatura.
+
+### Analogia
+
+> [!TIP]
+> Imagine um **estagiário muito competente sentado ao seu lado**. Ele só enxerga a mesa onde você o colocou (a pasta em que você rodou `claude`). Ele pode ler tudo o que está na mesa, mas, antes de mexer em algo ou usar a calculadora (rodar um comando), pede licença, ou segue as regras que você deixou combinadas. O crachá dele (o login) diz quem paga o trabalho: a sua assinatura mensal ou uma conta que cobra por uso.
+
+### Conceito
+
+**1. O que é o Claude Code.** Um programa de terminal (em inglês *CLI*, *command line interface*, "interface de linha de comando") chamado `claude`. Você abre o terminal numa pasta, digita `claude` e conversa em português. Ele pode ler arquivos, procurar no projeto, criar e editar arquivos e rodar comandos. No Windows, se o Git estiver instalado (0.3), ele usa o Git Bash para rodar comandos; sem o Git, usa o PowerShell.
+
+**2. Instalação.** O instalador oficial é um comando de PowerShell. Ele não precisa de administrador, não mostra progresso enquanto baixa e coloca o programa em `C:\Users\gusta\.local\bin\claude.exe`. Essa instalação se atualiza sozinha em segundo plano. A alternativa `winget install Anthropic.ClaudeCode` também funciona, mas não se atualiza sozinha: você precisaria rodar `winget upgrade Anthropic.ClaudeCode` de tempos em tempos. Use o instalador oficial.
+
+**3. Conta.** O Claude Code exige um plano pago do claude.ai (Pro, Max, Ultra, Team ou Enterprise) ou uma conta do Console (pagamento por uso). **O plano gratuito do claude.ai não inclui o Claude Code.** O login é feito no navegador na primeira vez que você roda `claude`.
+
+**4. Plano (assinatura) versus API (Console).** São duas formas diferentes de pagar pelo mesmo cérebro:
+
+| | Plano do claude.ai | API pelo Console |
+| --- | --- | --- |
+| Como paga | Valor fixo por mês | Por token (pedaço de texto) processado |
+| Preço | Pro: US$ 20/mês (ou US$ 17/mês no plano anual); Max: US$ 100/mês | Haiku 5.5: US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída; Sonnet 5.5: US$ 2 e US$ 10; Opus 5.5: US$ 4 e US$ 20 |
+| Limite | Cotas de uso que se renovam; passou, espera | Não há teto automático: quanto mais usa, mais paga |
+| No curso | **Claude Code** (este capítulo) | **Seus programas em Python** que chamam o Claude (módulo 6) |
+
+A regra do curso: Claude Code pelo plano; API só nos scripts do módulo 6, com o teto de US$ 20/mês e meta de até US$ 10/mês.
+
+**5. Permissões.** O Claude Code tem **modos de permissão**, mostrados na linha de baixo da tela:
+
+| Modo | Indicador na tela | O que acontece |
+| --- | --- | --- |
+| Automático (*auto*) | `⏵⏵ auto mode on` | Padrão das versões recentes. Um verificador automático revisa cada ação em seu lugar e bloqueia as perigosas; algumas ações ainda perguntam |
+| Manual (*default*) | `⏸ manual mode on` | Lê arquivos da pasta sem perguntar; **pede licença** para editar arquivos, rodar comandos e acessar a rede |
+| Aceitar edições (*acceptEdits*) | `⏵⏵ accept edits on` | Edita arquivos sem perguntar; comandos ainda pedem |
+| Planejar (*plan*) | `⏸ plan mode on` | Só lê e escreve um plano; não muda nada |
+
+`Shift` + `Tab` alterna entre os modos. Enquanto você aprende, use o **modo manual**: ver cada pedido de permissão é a melhor aula sobre o que o Claude está fazendo. Quando ele pedir licença, a tela mostra o que ele quer fazer e opções numeradas; `Enter` aceita a opção destacada (normalmente **Yes**), e `Esc` recusa.
+
+**6. Onde ficam as configurações.**
+
+| Caminho | O que guarda |
+| --- | --- |
+| `%USERPROFILE%\.local\bin\claude.exe` | O programa |
+| `%USERPROFILE%\.claude\` | Suas configurações (`settings.json`), histórico de conversas e preferências, válidas em qualquer pasta |
+| `%USERPROFILE%\.claude.json` | Estado do login e preferências gerais |
+| `.claude\` dentro de um projeto | Configurações só daquele projeto (o `curso-ia` tem `.claude\agents\` com os subagentes professor, corretor e atualizador) |
+| `CLAUDE.md` na pasta do projeto | Instruções que o Claude lê automaticamente ao começar |
+
+O `CLAUDE.md` do curso diz quem é o aluno, o estilo e as regras. Por isso, quando você roda `claude` dentro de `curso-ia`, ele já sabe que fala com um estudante de Economia do Insper que usa Windows.
+
+### Exemplo numérico
+
+A conta de custo da API usa a fórmula:
+
+$$
+\text{custo} = \frac{T_e}{1.000.000} \times P_e + \frac{T_s}{1.000.000} \times P_s
+$$
+
+onde $`T_e`$ são os tokens de entrada (o que o modelo lê), $`T_s`$ os tokens de saída (o que ele escreve), e $`P_e`$, $`P_s`$ os preços por milhão de tokens.
+
+Uma única pergunta em que o Claude lê arquivos do curso: $`T_e = 150.000`$ e $`T_s = 10.000`$.
+
+| Modelo | Entrada | Saída | Total |
+| --- | --- | --- | --- |
+| Haiku 5.5 | 0,15 × 0,50 = 0,075 | 0,01 × 2,50 = 0,025 | **US$ 0,10** |
+| Sonnet 5.5 | 0,15 × 2 = 0,30 | 0,01 × 10 = 0,10 | **US$ 0,40** |
+| Opus 5.5 | 0,15 × 4 = 0,60 | 0,01 × 20 = 0,20 | **US$ 0,80** |
+
+Repare no Haiku 5.5: até 100.000 tokens de entrada ele custa US$ 0,10 e US$ 0,50 por milhão; acima disso, o pedido inteiro passa a custar US$ 0,50 e US$ 2,50. Por isso a linha dele usa a tabela mais cara.
+
+Agora o ponto importante: numa sessão de trabalho, cada nova mensagem reenvia o contexto da conversa. Uma tarde com 30 trocas de 150.000 tokens de entrada dá $`30 \times 150.000 = 4.500.000`$ tokens. No Sonnet 5.5, só a entrada custaria $`4{,}5 \times 2 = 9`$ dólares (o recurso de cache da API reduz isso, mas não zera). Duas tardes assim estourariam o seu teto de US$ 20 do mês. No plano Pro, a mesma tarde consome parte da cota e custa zero a mais. É por isso que o Claude Code fica no plano, e a API fica para scripts pequenos e medidos, no Haiku 5.5, onde 2.000 tokens de entrada custam US$ 0,0002.
+
+### Mão na massa
+
+**1. Veja se ele já está instalado.** Se você já usa o Claude Code, talvez ele já exista. Abra o Terminal e rode:
+
+```powershell
+claude --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: o programa do Claude Code.
+> - `--version`: pede só a versão e sai, sem abrir conversa.
+
+**O que você deve ver** (um dos dois):
+
+```text
+2.1.352 (Claude Code)
+```
+
+```text
+claude : O termo 'claude' não é reconhecido como nome de cmdlet, função, arquivo de script ou programa operável.
+```
+
+Se apareceu uma versão, pule para o passo 3. O número exato varia, porque ele se atualiza sozinho.
+
+**2. Instale.** No **PowerShell** (confira o `PS` no prompt), rode:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `irm`: apelido de `Invoke-RestMethod`; baixa o conteúdo do endereço que vem a seguir.
+> - `https://claude.ai/install.ps1`: o script de instalação oficial da Anthropic.
+> - `|`: o "cano" (em inglês *pipe*): entrega o resultado do comando da esquerda ao da direita.
+> - `iex`: apelido de `Invoke-Expression`; executa o texto recebido como comando.
+> - Juntos: "baixe o instalador oficial e rode". Só use `irm ... | iex` com endereços em que você confia: ele executa o que baixar.
+
+**O que você deve ver:** nada por alguns segundos ou minutos (o instalador não mostra progresso). Depois:
+
+```text
+Claude Code successfully installed!
+```
+
+Pode haver linhas extras com a versão e o local (`C:\Users\gusta\.local\bin\claude.exe`). Feche a janela inteira do Terminal e abra outra (o PATH é lido ao abrir, como no 0.3). Rode `claude --version` de novo: agora deve aparecer o número.
+
+**3. Faça o diagnóstico.**
+
+```powershell
+claude doctor
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `doctor`: subcomando de diagnóstico. Confere a instalação, as configurações e as atualizações, só lendo; não abre conversa nem muda nada.
+
+**O que você deve ver:** um relatório curto com a versão, o tipo de instalação (nativa), a situação das atualizações automáticas e avisos, se houver. O que importa: nenhuma linha de erro em vermelho. Se houver um aviso, ele vem com a sugestão de correção.
+
+**4. Abra o Claude na pasta do curso e entre na conta.** No Explorador, clique com o botão direito em `Downloads\curso-ia` > **Abrir no Terminal**. Confira o prompt e rode:
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude` sem nada depois: abre uma sessão interativa de conversa, tendo a pasta atual como "mesa de trabalho".
+
+**O que você deve ver:** na primeira vez, algumas telas de configuração em inglês. Use as setas e o `Enter`:
+
+1. Escolha de tema de cores: qualquer um.
+2. Forma de login: escolha a opção da **conta do Claude com assinatura** (não a do Console).
+3. O navegador abre na página de login do Claude. Entre e autorize. Volte ao terminal.
+4. Uma pergunta se você confia nos arquivos desta pasta: confirme, porque é a pasta do curso.
+
+No fim, a tela de boas-vindas do Claude Code e uma caixa para digitar. Na linha de baixo aparece o modo atual, por exemplo `⏵⏵ auto mode on`.
+
+> [!CAUTION]
+> Se ele perguntar se deve usar uma chave de API encontrada no computador (`ANTHROPIC_API_KEY`), responda **não**. Aceitar faz o Claude Code cobrar por token na conta do Console, fora do seu plano. Isso só vai existir depois do módulo 6, mas guarde a regra.
+
+**5. Mude para o modo manual.** Aperte `Shift` + `Tab` algumas vezes, olhando a linha de baixo.
+
+**O que você deve ver:**
+
+```text
+⏸ manual mode on
+```
+
+**6. Primeira conversa.** Digite e aperte `Enter`:
+
+```text
+Explique a estrutura desta pasta: o que tem em cada subpasta, para que serve cada arquivo da raiz e em que ordem eu devo usar as coisas como aluno. Não altere nenhum arquivo.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Isto não é comando de terminal: é uma mensagem em português para o Claude.
+> - "Não altere nenhum arquivo": limite explícito. Bons pedidos dizem o que fazer e o que não fazer.
+
+**O que você deve ver:** o Claude lê o `CLAUDE.md` e lista algumas pastas (aparecem linhas indicando leitura de arquivos), e então responde em português com uma explicação organizada de `exercicios`, `quizzes`, `provas`, `site`, `portfolio`, `.claude` e dos arquivos da raiz. A resposta exata muda a cada vez.
+
+**7. Veja um pedido de permissão (e recuse).** Ainda no modo manual, peça:
+
+```text
+Crie um arquivo ola.txt nesta pasta com a frase "teste do modulo 0".
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Outra mensagem em português, desta vez pedindo uma **escrita**: criar um arquivo novo na pasta atual.
+> - Como você está no modo manual, escrever exige a sua licença.
+
+**O que você deve ver:** em vez de criar, o Claude mostra o arquivo que pretende escrever e pergunta se pode, com opções numeradas. Aperte `Esc` para recusar. Ele confirma que não criou nada. Repare: ler foi livre; escrever pediu licença.
+
+**8. Comandos de barra.** Dentro do Claude Code, mensagens que começam com `/` são comandos para o programa, não para o modelo:
+
+| Comando | O que faz |
+| --- | --- |
+| `/help` | Mostra a ajuda e os comandos disponíveis |
+| `/status` | Versão, modelo, conta e conexão |
+| `/usage` | Uso do plano e limites |
+| `/permissions` | Regras de permissão |
+| `/exit` | Sai do Claude Code (apelido: `/quit`) |
+
+Rode `/status`. **O que você deve ver:** uma tela de configurações aberta na aba Status, com a sua conta e o modelo em uso. `Esc` fecha.
+
+**9. Saia.**
+
+```text
+/exit
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `/`: avisa que é um comando para o programa Claude Code, e não uma mensagem para o modelo.
+> - `exit`: "sair". Encerra a sessão; a conversa fica salva no histórico.
+
+**O que você deve ver:** o prompt do PowerShell de volta, `PS C:\Users\gusta\Downloads\curso-ia>`. Outras formas de sair: `Ctrl` + `C` duas vezes com a caixa de texto vazia (a primeira limpa o que estiver digitado, a segunda sai), ou `Ctrl` + `D` duas vezes rapidamente. Para **interromper** o Claude no meio de uma resposta sem sair, use `Esc`.
+
+**10. Espie as configurações.** No Explorador, digite na barra de endereço `%USERPROFILE%\.claude` e aperte `Enter`.
+
+**O que você deve ver:** uma pasta com subpastas como `projects` (histórico das conversas por pasta de projeto). O arquivo `settings.json` pode ainda não existir: ele é criado quando você muda alguma configuração. Só olhe; não apague nada aí.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `'irm' não é reconhecido como um comando interno ou externo...` | Você está no CMD | Abra uma aba de PowerShell (prompt com `PS`) |
+| `The token '&&' is not a valid statement separator` | Colou o comando do CMD no PowerShell | Use `irm https://claude.ai/install.ps1 \| iex` |
+| `'claude' não é reconhecido` logo após instalar | Terminal com PATH antigo | Feche a janela inteira e abra outra |
+| `'claude' não é reconhecido` mesmo num terminal novo | `.local\bin` não entrou no PATH | Siga a correção "claude is not recognized" do guia oficial (link abaixo) e abra outro terminal |
+| `Could not create SSL/TLS secure channel` | Windows antigo sem TLS 1.2 ativo | Rode `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12` e repita a instalação |
+| `Claude Code does not support 32-bit Windows` | Abriu "Windows PowerShell (x86)" | Abra o "Windows PowerShell" sem `(x86)` |
+| Login recusado ou mensagem de que o plano não inclui Claude Code | Conta no plano gratuito | Assine o Pro (ou use uma conta do Console, ciente do custo por token) |
+| O Claude fez algo sem perguntar | Modo automático ligado | `Shift` + `Tab` até `⏸ manual mode on` |
+
+### Exercícios
+
+Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
+
+1. **Básico.** Instale (ou confirme) o Claude Code e rode `claude --version` e `claude doctor`. Entregue: a versão e se o `doctor` mostrou algum aviso.
+2. **Intermediário.** Na pasta `curso-ia`, em modo manual, peça ao Claude que explique o que é o arquivo `CLAUDE.md` e quais regras dele afetam as respostas que você recebe. Saia com `/exit`. Entregue: três regras que ele citou e a forma de sair que você usou.
+3. **Desafio.** Na pasta `exercicios\m00`, rode `powershell -ExecutionPolicy Bypass -File .\criar-pasta-bagunca.ps1` (o 0.6 explica esse comando). Ele cria `treino-m00\bagunca` na sua pasta de usuário com 14 arquivos vazios de disciplinas e dados do Banco Central. Abra o terminal **nessa pasta** `bagunca`, rode `claude` em modo manual e peça que ele organize os arquivos em subpastas (`econometria`, `macro`, `micro`, `dados-bcb`, `outros`), sem apagar nada, e que aponte arquivos suspeitos. Aprove cada ação lendo o que ele pede. Entregue: a árvore final de pastas, quantos pedidos de permissão apareceram e qual arquivo ele achou suspeito.
+
+### Quiz
+
+Faça o quiz do capítulo 0.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Instalar | `irm https://claude.ai/install.ps1 \| iex`, sem administrador |
+| Conferir | `claude --version` e `claude doctor` num terminal novo |
+| Abrir | `claude` dentro da pasta do projeto |
+| Conta | Plano pago (Pro em diante) ou Console; o grátis não inclui |
+| Plano versus API | Claude Code no plano fixo; API por token só nos scripts do módulo 6 |
+| Permissões | `Shift` + `Tab`; modo manual pede licença para editar e rodar |
+| Sair | `/exit`, ou `Ctrl` + `C` duas vezes; `Esc` só interrompe |
+| Configurações | `%USERPROFILE%\.claude`; no projeto, `.claude\` e `CLAUDE.md` |
+
+### Para ir além
+
+- [Instalação e requisitos do Claude Code (documentação oficial, em inglês)](https://code.claude.com/docs/en/setup): comandos de instalação, `claude doctor`, contas aceitas e onde ficam os arquivos.
+- [Guia de terminal para iniciantes (em inglês)](https://code.claude.com/docs/en/terminal-guide): passo a passo no Windows e correções para "claude is not recognized".
+- [Modos de permissão (em inglês)](https://code.claude.com/docs/en/permission-modes): o que cada modo permite e como alternar.
+- [Atalhos do modo interativo (em inglês)](https://code.claude.com/docs/en/interactive-mode): `Ctrl` + `C`, `Ctrl` + `D`, `Esc` e `Shift` + `Tab`.
+- [Comandos de barra (em inglês)](https://code.claude.com/docs/en/commands): a lista completa, de `/exit` a `/usage`.
+- [Planos e preços do Claude (em inglês)](https://claude.com/pricing): preços dos planos e da API por milhão de tokens.
+
