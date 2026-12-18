@@ -1,0 +1,796 @@
+{
+  "modulo": 3,
+  "titulo": "Como um LLM funciona",
+  "capitulos": {
+    "3.1": [
+      {
+        "pergunta": "O que um LLM calcula a cada passo de geração?",
+        "opcoes": [
+          "O significado da frase, consultando um banco de fatos",
+          "A frase completa de uma vez, para depois cortá-la",
+          "A resposta correta, buscada numa base de dados",
+          "Uma distribuição de probabilidade sobre o próximo token, dado o contexto"
+        ],
+        "correta": 3,
+        "explicacao": "A tarefa central é prever o próximo token. Não há consulta a banco de fatos: a ideia de que ele busca a resposta é a mais tentadora, mas confunde plausibilidade com consulta."
+      },
+      {
+        "pergunta": "No corpus de 10 frases do capítulo, \"ficou\" aparece 4 vezes depois de \"Selic\". Qual a estimativa de P(ficou | Selic) e a perda -ln P se o texto real tiver \"ficou\"?",
+        "opcoes": [
+          "0,40 e aproximadamente 0,916",
+          "0,40 e aproximadamente 0,40",
+          "0,60 e aproximadamente 0,511",
+          "4,0 e aproximadamente 1,386"
+        ],
+        "correta": 0,
+        "explicacao": "A probabilidade é 4/10 = 0,40 e a perda é -ln 0,40 = 0,916. A perda não é a própria probabilidade; é o negativo do seu logaritmo natural."
+      },
+      {
+        "pergunta": "Por que a mesma pergunta pode receber respostas diferentes em tentativas diferentes?",
+        "opcoes": [
+          "O modelo aprende com cada tentativa e muda de ideia",
+          "O próximo token é sorteado da distribuição de probabilidade",
+          "O servidor troca de modelo a cada tentativa",
+          "O modelo esquece a pergunta entre as tentativas"
+        ],
+        "correta": 1,
+        "explicacao": "A geração é um sorteio sobre a distribuição. O modelo não aprende durante a conversa: os parâmetros ficam fixos, e é isso que torna errada a hipótese do aprendizado a cada tentativa."
+      },
+      {
+        "pergunta": "Se uma resposta tem 300 tokens, quantas previsões o modelo fez para gerá-la?",
+        "opcoes": [
+          "Uma só, para a resposta inteira",
+          "Três, uma por centena de tokens",
+          "Cerca de 300, uma por token gerado, cada uma usando os anteriores",
+          "Nenhuma: a resposta já estava pronta no treino"
+        ],
+        "correta": 2,
+        "explicacao": "A geração é autorregressiva: cada token novo exige uma previsão que depende dos anteriores. Por isso respostas longas custam mais."
+      },
+      {
+        "pergunta": "Qual é a principal vantagem de um LLM sobre um modelo de bigramas?",
+        "opcoes": [
+          "Guardar todas as frases do treino numa tabela",
+          "Dar sempre probabilidade 1 ao token certo",
+          "Não precisar de dados de treino",
+          "Usar o contexto inteiro, não só a palavra anterior, para prever o próximo token"
+        ],
+        "correta": 3,
+        "explicacao": "O bigrama enxerga só uma palavra para trás; o LLM usa o contexto todo por meio de atenção. Ele não guarda frases: aprende regularidades."
+      },
+      {
+        "pergunta": "Um modelo dá probabilidade 0,01 ao token correto. Qual é aproximadamente a perda -ln P?",
+        "opcoes": [
+          "4,6",
+          "0,01",
+          "0,99",
+          "-4,6"
+        ],
+        "correta": 0,
+        "explicacao": "-ln 0,01 = 4,605. A perda é positiva e cresce muito quando o modelo está muito surpreso. O sinal negativo da definição cancela o do logaritmo."
+      },
+      {
+        "pergunta": "\"O modelo só prevê a próxima palavra, então só repete o que viu.\" Qual a melhor avaliação?",
+        "opcoes": [
+          "Correta: ele apenas copia trechos do treino",
+          "Incorreta: prever bem exige representações internas de lógica, aritmética e fatos, mas isso não garante verdade",
+          "Correta: ele só serve para autocompletar",
+          "Incorreta: ele sempre acerta fatos porque entende como uma pessoa"
+        ],
+        "correta": 1,
+        "explicacao": "Prever bem o próximo token de uma conta ou argumento exige representações úteis, por isso ele resolve problemas novos. Mas continua sem garantia de verdade (capítulo 3.6)."
+      }
+    ],
+    "3.2": [
+      {
+        "pergunta": "O que é um token?",
+        "opcoes": [
+          "Sempre uma palavra completa",
+          "Sempre uma letra",
+          "Um pedaço de texto (palavra, parte de palavra, número ou símbolo) que o modelo lê como unidade",
+          "Um caractere de controle do teclado"
+        ],
+        "correta": 2,
+        "explicacao": "Tokens são pedaços intermediários definidos pelo tokenizador. Nem sempre são palavras (a opção mais tentadora), nem letras soltas."
+      },
+      {
+        "pergunta": "Com o tokenizador do ChatGPT, o estudo Cabrita mediu 8.136 tokens em inglês e 11.351 em português para o mesmo texto. Qual é a razão PT/EN?",
+        "opcoes": [
+          "Cerca de 0,72",
+          "Cerca de 1,85",
+          "Cerca de 3,2",
+          "Cerca de 1,40"
+        ],
+        "correta": 3,
+        "explicacao": "11.351 / 8.136 = 1,395. A razão 1,85 é a do GPT-2 (vocabulário menor); 0,72 seria a inversa."
+      },
+      {
+        "pergunta": "Um texto tem 500 palavras em português. Usando o fator do curso (1,47 token por palavra), quantos tokens são estimados?",
+        "opcoes": [
+          "Cerca de 735",
+          "Cerca de 500",
+          "Cerca de 340",
+          "Cerca de 1.470"
+        ],
+        "correta": 0,
+        "explicacao": "500 x 1,47 = 735. Usar 500 ignora que o português gasta mais; 1.470 confunde o fator com o número de palavras."
+      },
+      {
+        "pergunta": "Por que dividir caracteres por 4 subestima os tokens em português?",
+        "opcoes": [
+          "Porque o português tem menos caracteres",
+          "A regra é calibrada para inglês, e o português usa mais tokens para o mesmo conteúdo",
+          "Porque tokens são sempre de 8 caracteres",
+          "Porque acentos não contam"
+        ],
+        "correta": 1,
+        "explicacao": "O vocabulário reflete o que era frequente nos textos usados para montá-lo, em geral inglês. Palavras com acentos e conjugações se quebram mais."
+      },
+      {
+        "pergunta": "Por que não se deve pedir ao chat para contar os tokens de um texto?",
+        "opcoes": [
+          "Porque o chat só conta palavras",
+          "Porque contar tokens é proibido pelos termos de uso",
+          "O modelo prevê uma resposta plausível, mas não tem um contador; a medida vem de uma ferramenta de contagem",
+          "Porque o chat conta sempre o dobro"
+        ],
+        "correta": 2,
+        "explicacao": "A resposta do chat é uma previsão e pode estar errada. O contador exato do Claude é o endpoint de contagem de tokens (capítulo 6.11)."
+      },
+      {
+        "pergunta": "O que a documentação da Anthropic diz sobre o tokenizador dos modelos a partir do Opus 4.7?",
+        "opcoes": [
+          "Gera exatamente os mesmos tokens que antes",
+          "Gera sempre metade dos tokens",
+          "Só funciona em inglês",
+          "Gera cerca de 1x a 1,35x os tokens dos modelos anteriores, conforme o conteúdo"
+        ],
+        "correta": 3,
+        "explicacao": "É a faixa citada no guia de migração do Opus 5.5. Por isso estimativas antigas podem ficar baixas."
+      },
+      {
+        "pergunta": "Uma ata de 8.000 tokens em inglês equivale a cerca de 11.200 em português (razão 1,40). Qual é o custo de entrada no Haiku 5.5 (US$ 0,10 por milhão) em português?",
+        "opcoes": [
+          "US$ 0,00112",
+          "US$ 0,0008",
+          "US$ 0,0112",
+          "US$ 0,112"
+        ],
+        "correta": 0,
+        "explicacao": "11.200 x 0,10 / 1.000.000 = 0,00112. O valor 0,0008 é o do inglês; os outros erram a potência de dez."
+      }
+    ],
+    "3.3": [
+      {
+        "pergunta": "O que a janela de contexto inclui?",
+        "opcoes": [
+          "Só a última mensagem do usuário",
+          "Prompt de sistema, mensagens, documentos, definições de ferramentas e a própria resposta, com o raciocínio",
+          "Só os documentos anexados",
+          "Apenas o que o modelo aprendeu no treino"
+        ],
+        "correta": 1,
+        "explicacao": "A janela é a memória de trabalho de uma requisição e inclui entrada e saída. O que veio do treino é conhecimento permanente, fora da janela."
+      },
+      {
+        "pergunta": "Você disse seu \"código fictício\" numa conversa e, numa conversa nova, o modelo não o conhece. Por quê?",
+        "opcoes": [
+          "O modelo apagou o código por segurança",
+          "O código ultrapassou a janela de 1 milhão de tokens",
+          "Cada conversa tem seu próprio contexto; nada passa de uma para outra por padrão",
+          "O modelo só guarda números"
+        ],
+        "correta": 2,
+        "explicacao": "O contexto é por conversa. Recursos de memória, se ligados, mudam isso, mas o teste do capítulo mostra o mecanismo básico."
+      },
+      {
+        "pergunta": "Numa conversa em que cada turno adiciona 800 tokens e a mensagem nova tem 200, quantos tokens de entrada são processados em 10 turnos?",
+        "opcoes": [
+          "8.000",
+          "2.000",
+          "7.400",
+          "38.000"
+        ],
+        "correta": 3,
+        "explicacao": "E(10) = 800 x 45 + 200 x 10 = 38.000. O valor 7.400 é só a entrada do 10º turno; 2.000 são os tokens novos escritos por você."
+      },
+      {
+        "pergunta": "Por que o custo de uma conversa cresce de forma quadrática com o número de turnos?",
+        "opcoes": [
+          "Porque a conversa inteira é reenviada a cada turno, e o histórico cresce",
+          "Porque o preço por token sobe a cada turno",
+          "Porque o modelo fica mais lento por cansaço",
+          "Porque a resposta dobra de tamanho a cada turno"
+        ],
+        "correta": 0,
+        "explicacao": "A soma dos históricos reenviados é uma progressão aritmética, de ordem n ao quadrado. O preço por token não muda."
+      },
+      {
+        "pergunta": "O que é context rot?",
+        "opcoes": [
+          "A perda do arquivo anexado após 24 horas",
+          "A queda de precisão e lembrança do modelo à medida que o contexto cresce",
+          "O erro 400 quando a janela estoura",
+          "A compactação automática do histórico"
+        ],
+        "correta": 1,
+        "explicacao": "É o alerta da documentação: mais tokens não significam mais qualidade. O erro 400 é outra coisa (entrada acima do limite)."
+      },
+      {
+        "pergunta": "Qual destas ações libera espaço de contexto no Claude Code mantendo a mesma conversa?",
+        "opcoes": [
+          "/clear",
+          "Fechar a janela do navegador",
+          "/compact",
+          "/effort low"
+        ],
+        "correta": 2,
+        "explicacao": "/compact resume o histórico. /clear começa uma conversa nova com contexto vazio, e /effort muda o esforço, não o contexto."
+      },
+      {
+        "pergunta": "Estimando 5.145 tokens por ata, quantas atas cabem aproximadamente em 1 milhão de tokens?",
+        "opcoes": [
+          "Cerca de 20",
+          "Cerca de 1.940",
+          "Cerca de 51",
+          "Cerca de 194"
+        ],
+        "correta": 3,
+        "explicacao": "1.000.000 / 5.145 = 194. Na prática, menos, por causa do espaço da pergunta e da resposta e do context rot."
+      }
+    ],
+    "3.4": [
+      {
+        "pergunta": "O que o parâmetro de temperatura T faz na softmax p_i = exp(z_i/T) / soma exp(z_j/T)?",
+        "opcoes": [
+          "T baixa concentra a probabilidade nos tokens de maior logit; T alta achata a distribuição",
+          "T alta deixa o modelo mais determinístico",
+          "T muda os logits do modelo permanentemente",
+          "T só afeta o primeiro token"
+        ],
+        "correta": 0,
+        "explicacao": "Dividir por um T pequeno aumenta as diferenças entre logits; T grande as diminui. O oposto (a opção mais tentadora) é a descrição errada de T alta."
+      },
+      {
+        "pergunta": "Com logits (3, 2, 1, 0) e T = 1, qual é a probabilidade aproximada do token de logit 3?",
+        "opcoes": [
+          "0,500",
+          "0,644",
+          "0,750",
+          "0,865"
+        ],
+        "correta": 1,
+        "explicacao": "e^3 / (e^3 + e^2 + e^1 + e^0) = 20,086 / 31,193 = 0,644. O valor 0,865 é o de T = 0,5."
+      },
+      {
+        "pergunta": "No exemplo, passar de T = 1 para T = 2 fez a probabilidade do token menos provável (\"adiar\") ir de 0,032 para quanto, aproximadamente?",
+        "opcoes": [
+          "0,002",
+          "0,010",
+          "0,102",
+          "0,500"
+        ],
+        "correta": 2,
+        "explicacao": "Com T = 2, e^0 / 9,849 = 0,1015. A distribuição achata, então o token improvável ganha chance."
+      },
+      {
+        "pergunta": "Qual é o estado atual de temperature, top_p e top_k no Claude Sonnet 5.5, segundo a documentação lida em 18/12/2026?",
+        "opcoes": [
+          "São aceitos com valores de 0 a 1",
+          "São aceitos, mas ignorados em silêncio",
+          "São obrigatórios",
+          "Retornam erro 400; devem ser removidos da requisição"
+        ],
+        "correta": 3,
+        "explicacao": "O guia de migração do Sonnet 5.5 diz para remover os três parâmetros e lista erro 400 para eles. A documentação não explica o motivo."
+      },
+      {
+        "pergunta": "Como obter respostas mais variadas num modelo que não aceita temperature?",
+        "opcoes": [
+          "Pedir variedade no prompt, por exemplo cinco versões com tons diferentes",
+          "Enviar temperature = 2 mesmo assim",
+          "Usar top_k = 1",
+          "Nada: não há como obter variedade"
+        ],
+        "correta": 0,
+        "explicacao": "A documentação orienta a guiar o comportamento por prompt. Enviar os parâmetros é justamente o que causa erro nos modelos que os recusam."
+      },
+      {
+        "pergunta": "temperature = 0 garante a mesma resposta em duas execuções?",
+        "opcoes": [
+          "Sim, sempre",
+          "Não: nunca garantiu saídas idênticas, nem em modelos antigos",
+          "Sim, mas só em português",
+          "Sim, se top_p também for 0"
+        ],
+        "correta": 1,
+        "explicacao": "O guia do Opus 5.5 lembra que temperature = 0 nunca garantiu saídas idênticas (cálculos paralelos em GPU, entre outros efeitos)."
+      },
+      {
+        "pergunta": "Com top-p = 0,9 e probabilidades 0,644, 0,237, 0,087, 0,032, quais tokens ficam no núcleo?",
+        "opcoes": [
+          "Só o primeiro",
+          "Os dois primeiros, pois a soma 0,881 já passa de 0,9",
+          "Os três primeiros, cuja soma acumulada (0,968) chega a 0,9",
+          "Os quatro"
+        ],
+        "correta": 2,
+        "explicacao": "Soma 0,644; com o segundo, 0,881 (menor que 0,9, falta); com o terceiro, 0,968, que atinge 0,9. O núcleo é o menor conjunto que alcança o p."
+      }
+    ],
+    "3.5": [
+      {
+        "pergunta": "Qual é o objetivo do pré-treino?",
+        "opcoes": [
+          "Ensinar o modelo a recusar pedidos perigosos",
+          "Coletar a opinião de usuários em tempo real",
+          "Memorizar a internet palavra por palavra",
+          "Prever o próximo token em enormes quantidades de texto e código"
+        ],
+        "correta": 3,
+        "explicacao": "O pré-treino produz um modelo base que completa textos. Recusas e formato de conversa vêm nas etapas seguintes."
+      },
+      {
+        "pergunta": "O que é o ajuste fino supervisionado (SFT)?",
+        "opcoes": [
+          "Treinar com exemplos de pergunta e boa resposta para o modelo seguir instruções",
+          "Treinar o modelo apenas com textos aleatórios",
+          "Treinar o modelo com a nota de cada usuário",
+          "Reduzir o tamanho do modelo"
+        ],
+        "correta": 0,
+        "explicacao": "O SFT continua o treino com exemplos de conversa. O RLHF é o que usa comparações de preferência."
+      },
+      {
+        "pergunta": "No RLHF, para que serve o modelo de recompensa?",
+        "opcoes": [
+          "Traduzir o prompt",
+          "Dar uma nota a uma resposta, aprendida de comparações feitas por avaliadores",
+          "Contar tokens",
+          "Armazenar o histórico"
+        ],
+        "correta": 1,
+        "explicacao": "Ele é treinado com pares de respostas (qual é melhor) e depois guia o ajuste do modelo de linguagem para respostas de nota alta."
+      },
+      {
+        "pergunta": "Com notas r_A = 1,2 e r_B = 0,4, qual é P(A preferida a B) no modelo de Bradley-Terry?",
+        "opcoes": [
+          "Cerca de 0,50",
+          "Cerca de 0,80",
+          "Cerca de 0,69",
+          "Cerca de 1,20"
+        ],
+        "correta": 2,
+        "explicacao": "1/(1+e^-0,8) = 0,69. É um logit sobre a diferença das notas; 0,80 é a própria diferença."
+      },
+      {
+        "pergunta": "Por que o modelo pode \"bajular\" o usuário?",
+        "opcoes": [
+          "Porque ele tem opiniões políticas próprias",
+          "Porque a bajulação é programada manualmente",
+          "Porque a temperatura está alta demais",
+          "Porque o feedback preferido por avaliadores pode premiar respostas que concordam com eles"
+        ],
+        "correta": 3,
+        "explicacao": "É um efeito colateral conhecido do aprendizado a partir de preferências. A contramedida é pedir argumentos contra e fontes."
+      },
+      {
+        "pergunta": "Uma decisão do Copom ocorreu depois da data de corte do modelo e você não usou ferramentas. O que esperar?",
+        "opcoes": [
+          "Que o modelo não saiba dela e possa errar ou ressalvar; cole o dado ou use busca",
+          "Que o modelo saiba, porque aprende em tempo real",
+          "Que o modelo recuse qualquer pergunta sobre o Copom",
+          "Que o modelo acerte por inferir a taxa"
+        ],
+        "correta": 0,
+        "explicacao": "O treino termina numa data (junho de 2026 nos Claude atuais). O que vem depois só entra pelo contexto."
+      },
+      {
+        "pergunta": "O artigo do InstructGPT mostrou que...",
+        "opcoes": [
+          "RLHF piora sempre a qualidade",
+          "saídas de um modelo de 1,3 bilhão de parâmetros com RLHF foram preferidas às de um GPT-3 de 175 bilhões",
+          "modelos pequenos nunca melhoram com feedback",
+          "o GPT-3 de 175 bilhões foi preferido em todos os casos"
+        ],
+        "correta": 1,
+        "explicacao": "A medida foi a preferência humana na distribuição de prompts do estudo. A lição é que o feedback pode valer mais que escala bruta."
+      }
+    ],
+    "3.6": [
+      {
+        "pergunta": "Por que um LLM pode inventar um número de IPCA?",
+        "opcoes": [
+          "Porque o IPCA é secreto",
+          "Porque ele é programado para mentir",
+          "Porque ele completa com o token plausível; não consulta um banco de fatos",
+          "Porque a conta do usuário é gratuita"
+        ],
+        "correta": 2,
+        "explicacao": "A alucinação decorre de a tarefa ser produzir continuações plausíveis. Não é mentira deliberada nem tem relação com plano."
+      },
+      {
+        "pergunta": "Se cada uma de 10 afirmações tem 95% de chance de estar certa (independentes), qual a chance de todas estarem certas?",
+        "opcoes": [
+          "95%",
+          "Cerca de 90%",
+          "Cerca de 5%",
+          "Cerca de 60%"
+        ],
+        "correta": 3,
+        "explicacao": "0,95^10 = 0,599. Os erros se acumulam; 95% é a chance de uma só afirmação."
+      },
+      {
+        "pergunta": "Qual técnica da documentação da Anthropic ajuda a evitar que o modelo invente quando a resposta não está no texto?",
+        "opcoes": [
+          "Autorizar explicitamente o 'não sei' e restringir ao texto fornecido",
+          "Aumentar a temperatura",
+          "Pedir respostas mais longas",
+          "Pedir que o modelo ignore o documento"
+        ],
+        "correta": 0,
+        "explicacao": "A documentação recomenda permitir ao Claude admitir incerteza e restringir ao conhecimento do documento. Respostas longas aumentam, e não diminuem, a chance de erro acumulado."
+      },
+      {
+        "pergunta": "Por que pedir citações literais ajuda?",
+        "opcoes": [
+          "Porque citações sempre são verdadeiras",
+          "Porque você pode procurar o trecho no documento; se não existe, a afirmação não tem apoio",
+          "Porque o modelo fica mais rápido",
+          "Porque cita fontes da internet automaticamente"
+        ],
+        "correta": 1,
+        "explicacao": "A técnica só funciona se você confere o trecho. Uma citação pode ser inventada, por isso o Ctrl+F no documento."
+      },
+      {
+        "pergunta": "Você pergunta 3 vezes o mesmo cálculo e obtém 4,5%, 4,5% e 4,7%. O que isso sugere?",
+        "opcoes": [
+          "Que o modelo está sempre certo",
+          "Que 4,7% é certamente correto, por ser o último",
+          "Há divergência: vale verificar o cálculo, e a maioria (4,5%) é o candidato mais provável",
+          "Que a temperatura foi 0"
+        ],
+        "correta": 2,
+        "explicacao": "É a técnica do 'melhor de N': divergência é sinal de verificação. Concordância reduz risco mas não elimina erros sistemáticos."
+      },
+      {
+        "pergunta": "Qual é a regra do curso para números oficiais, como a Selic ou o IPCA?",
+        "opcoes": [
+          "O dado vem do modelo maior",
+          "O dado vem do modelo com temperatura baixa",
+          "O dado vem da média de três respostas",
+          "O dado vem da fonte oficial (BCB, IBGE), não da memória do modelo"
+        ],
+        "correta": 3,
+        "explicacao": "No módulo 7 o dado virá de uma ferramenta ligada à API do BCB; hoje, cole ou confira na fonte."
+      },
+      {
+        "pergunta": "Um modelo citou três artigos acadêmicos plausíveis. O que fazer antes de usá-los num trabalho?",
+        "opcoes": [
+          "Procurar cada título numa base acadêmica e abrir o artigo",
+          "Citar sem conferir, pois os autores soam reais",
+          "Pedir ao mesmo modelo para confirmar",
+          "Reduzir a temperatura e pedir de novo"
+        ],
+        "correta": 0,
+        "explicacao": "Fonte inventada é um tipo comum de alucinação. Pedir ao mesmo modelo que confirme não é verificação independente."
+      }
+    ],
+    "3.7": [
+      {
+        "pergunta": "Para uma tarefa simples e de alto volume (classificar trechos de atas), qual é o ponto de partida do curso?",
+        "opcoes": [
+          "Fable 5.2 com esforço max",
+          "Haiku 5.5 com esforço baixo ou médio",
+          "Opus 5.5 com esforço max",
+          "Sempre o maior modelo disponível"
+        ],
+        "correta": 1,
+        "explicacao": "A regra do curso é começar barato e subir esforço, depois modelo, medindo com testes. Fable e Opus são caros e só se justificam quando o ganho paga."
+      },
+      {
+        "pergunta": "O que o parâmetro effort controla nos modelos 5.5?",
+        "opcoes": [
+          "O número exato de tokens de pensamento",
+          "O preço por token",
+          "O quanto o modelo pensa e quão longas são as respostas e chamadas de ferramentas; é orientação, não garantia de tokens",
+          "A temperatura"
+        ],
+        "correta": 2,
+        "explicacao": "A documentação descreve effort como sinal comportamental que afeta todos os tokens de saída. O orçamento fixo era o antigo budget_tokens."
+      },
+      {
+        "pergunta": "Qual destas requisições dá erro 400 no Opus 5.5?",
+        "opcoes": [
+          "thinking: {\"type\": \"adaptive\"}",
+          "Omitir o campo thinking",
+          "output_config: {\"effort\": \"medium\"}",
+          "thinking: {\"type\": \"disabled\"}"
+        ],
+        "correta": 3,
+        "explicacao": "No Opus 5.5 o thinking é sempre ligado, e desativá-lo é rejeitado. Omitir o campo ou usar adaptive é equivalente e aceito."
+      },
+      {
+        "pergunta": "Como o pensamento (thinking) é cobrado?",
+        "opcoes": [
+          "Como tokens de saída, mesmo que o texto do pensamento não seja devolvido",
+          "Gratuitamente",
+          "Como tokens de entrada",
+          "Só se você pedir para vê-lo"
+        ],
+        "correta": 0,
+        "explicacao": "A documentação diz que os tokens de pensamento são cobrados como saída. Isso aumenta o custo mesmo quando o texto vem omitido."
+      },
+      {
+        "pergunta": "Com 600 tokens de texto e 4.000 de pensamento no Sonnet 5.5 (saída a US$ 10 por milhão), qual é o custo de saída?",
+        "opcoes": [
+          "US$ 0,006",
+          "US$ 0,046",
+          "US$ 0,040",
+          "US$ 0,460"
+        ],
+        "correta": 1,
+        "explicacao": "(600 + 4.000) x 10 / 1.000.000 = 0,046. Contar só o texto visível daria 0,006."
+      },
+      {
+        "pergunta": "O DeepSeek-V4-Flash tem 284 bilhões de parâmetros totais e 13 bilhões ativos. O que isso quer dizer?",
+        "opcoes": [
+          "Só 13 bilhões foram treinados",
+          "Ele tem 13 bilhões de tokens de vocabulário",
+          "É um modelo de mistura de especialistas: só uma fração dos parâmetros é usada por token",
+          "Ele é 13 vezes menor que qualquer outro modelo"
+        ],
+        "correta": 2,
+        "explicacao": "O custo por token acompanha os parâmetros ativos, enquanto a memória acompanha os totais."
+      },
+      {
+        "pergunta": "Uma tarefa com Haiku 5.5 erra de forma sistemática no esforço médio. O que tentar primeiro, segundo a regra do curso?",
+        "opcoes": [
+          "Trocar direto para Fable 5.2",
+          "Reduzir max_tokens",
+          "Enviar temperature alta",
+          "Subir o esforço antes de trocar de modelo"
+        ],
+        "correta": 3,
+        "explicacao": "Subir o esforço custa menos que trocar de modelo, e então se mede de novo. Temperatura nem é aceita nos modelos atuais."
+      }
+    ],
+    "3.8": [
+      {
+        "pergunta": "Qual é o custo no Haiku 5.5 de uma requisição com 8.000 tokens de entrada e 600 de saída (US$ 0,10 e US$ 0,50 por milhão)?",
+        "opcoes": [
+          "US$ 0,0011",
+          "US$ 0,011",
+          "US$ 0,00011",
+          "US$ 0,0008"
+        ],
+        "correta": 0,
+        "explicacao": "8.000 x 0,10 / 1.000.000 = 0,0008 de entrada, mais 600 x 0,50 / 1.000.000 = 0,0003 de saída, total 0,0011. O valor 0,0008 esquece a saída."
+      },
+      {
+        "pergunta": "O que acontece com o preço do Haiku 5.5 quando o prompt passa de 100 mil tokens?",
+        "opcoes": [
+          "Fica de graça",
+          "Passa a cobrar US$ 0,50 de entrada e US$ 2,50 de saída por milhão, em toda a requisição",
+          "Cobra o mesmo preço",
+          "Cobra só o excedente a 100 mil mais caro"
+        ],
+        "correta": 1,
+        "explicacao": "A página de preços diz que cada requisição é cobrada sozinha, com o tamanho do prompt contando todos os tokens, incluindo cache. Não é cobrança só do excedente."
+      },
+      {
+        "pergunta": "Um prompt de 150 mil tokens com 1.000 de saída custa US$ 0,0775 numa requisição no Haiku 5.5. Dividido em duas de 75 mil e 500 de saída cada, custa quanto?",
+        "opcoes": [
+          "US$ 0,0775",
+          "US$ 0,155",
+          "US$ 0,0155",
+          "US$ 0,0078"
+        ],
+        "correta": 2,
+        "explicacao": "Cada metade fica abaixo do degrau: 0,0075 + 0,00025 = 0,00775, e duas dão 0,0155. É 5 vezes menos."
+      },
+      {
+        "pergunta": "Qual é o desconto da Batch API?",
+        "opcoes": [
+          "10% apenas na entrada",
+          "90% na saída",
+          "Nenhum, só muda a velocidade",
+          "50% na entrada e na saída, com resposta não imediata"
+        ],
+        "correta": 3,
+        "explicacao": "A página de preços informa 50% de desconto em batch. O preço de cache é um mecanismo diferente."
+      },
+      {
+        "pergunta": "No cache de prompt, quanto custa ler tokens já guardados, no Haiku 5.5 (até 100 mil tokens)?",
+        "opcoes": [
+          "US$ 0,01 por milhão, um décimo do preço de entrada",
+          "US$ 0,10 por milhão, igual à entrada",
+          "US$ 0,125 por milhão",
+          "Nada"
+        ],
+        "correta": 0,
+        "explicacao": "A leitura de cache custa 0,01 contra 0,10 da entrada. US$ 0,125 é o preço da escrita no cache de 5 minutos."
+      },
+      {
+        "pergunta": "Um erro comum no cálculo do custo é...",
+        "opcoes": [
+          "Usar vírgula no lugar de ponto",
+          "Dividir por mil em vez de por um milhão",
+          "Escrever o modelo em maiúsculas",
+          "Contar a saída em dobro"
+        ],
+        "correta": 1,
+        "explicacao": "Os preços são por milhão de tokens. Errar o divisor muda o resultado por um fator de mil."
+      },
+      {
+        "pergunta": "Com meta de US$ 10 por mês e custo de US$ 0,022 por ata no Sonnet 5.5, quantas atas cabem aproximadamente?",
+        "opcoes": [
+          "Cerca de 45",
+          "Cerca de 4.540",
+          "Cerca de 454",
+          "Cerca de 220"
+        ],
+        "correta": 2,
+        "explicacao": "10 / 0,022 = 454,5. No Haiku (0,0011 por ata) seriam cerca de 9.090."
+      }
+    ],
+    "3.9": [
+      {
+        "pergunta": "Qual foi a data do anúncio do Claude Fable 5.2, segundo a Anthropic?",
+        "opcoes": [
+          "22 de setembro de 2026",
+          "7 de outubro de 2026",
+          "17 de dezembro de 2026",
+          "9 de novembro de 2026"
+        ],
+        "correta": 3,
+        "explicacao": "O anúncio é de 9/11/2026. 22/9 é a data do Opus 5.5 e 7/10 a do Haiku 5.5, segundo as notas de versão."
+      },
+      {
+        "pergunta": "Por que é importante citar data e fonte oficial em todo panorama de modelos?",
+        "opcoes": [
+          "Porque modelos, preços e versões mudam em semanas e fontes de terceiros erram ou atrasam",
+          "Porque as empresas exigem",
+          "Porque o modelo se atualiza sozinho",
+          "Porque datas aumentam a qualidade do modelo"
+        ],
+        "correta": 0,
+        "explicacao": "A vida útil de um panorama é curta; a data diz até quando vale, e a fonte primária permite conferir."
+      },
+      {
+        "pergunta": "O que significa um modelo de pesos abertos (open-weight)?",
+        "opcoes": [
+          "Que o código de treino e os dados também são públicos",
+          "Os pesos podem ser baixados e rodados por você, sob uma licença que define o uso",
+          "Que ele é gratuito para qualquer uso",
+          "Que ele nunca erra"
+        ],
+        "correta": 1,
+        "explicacao": "Pesos abertos não implicam código e dados de treino abertos nem uso irrestrito. Leia o cartão do modelo e a licença."
+      },
+      {
+        "pergunta": "O DeepSeek-V4-Pro tem 1,6 trilhão de parâmetros totais e 49 bilhões ativos. Qual é a fração ativa?",
+        "opcoes": [
+          "Cerca de 31%",
+          "Cerca de 0,3%",
+          "Cerca de 3,1%",
+          "Cerca de 49%"
+        ],
+        "correta": 2,
+        "explicacao": "49 / 1.600 = 0,0306. A fração ativa explica por que o custo de computação por token é muito menor que o do modelo totalmente ativo."
+      },
+      {
+        "pergunta": "O que a página oficial da Meta diz sobre os pesos do Muse Spark 1.1?",
+        "opcoes": [
+          "Que os pesos são abertos sob Apache 2.0",
+          "Que os pesos nunca serão abertos",
+          "Que os pesos estão no Hugging Face",
+          "O post não diz se os pesos são abertos; não se deve afirmar que são"
+        ],
+        "correta": 3,
+        "explicacao": "Quando a fonte oficial não informa, a resposta correta é 'não verificado', e não um palpite."
+      },
+      {
+        "pergunta": "Fable 5.2 custa US$ 8 de entrada e Haiku 5.5, US$ 0,10 (até 100 mil tokens). Qual é a razão?",
+        "opcoes": [
+          "80 vezes",
+          "8 vezes",
+          "40 vezes",
+          "800 vezes"
+        ],
+        "correta": 0,
+        "explicacao": "8 / 0,10 = 80. A saída tem a mesma razão: 40 / 0,50 = 80."
+      },
+      {
+        "pergunta": "Qual é o melhor critério para escolher um modelo para classificar atas do Copom em português?",
+        "opcoes": [
+          "Escolher o primeiro do ranking de benchmark",
+          "Testar candidatos com exemplos seus, olhando preço, janela e desempenho em português",
+          "Escolher o modelo mais novo",
+          "Escolher o de maior número de parâmetros"
+        ],
+        "correta": 1,
+        "explicacao": "Benchmarks ajudam a escolher candidatos, mas a decisão vem dos seus testes (capítulo 5.9)."
+      }
+    ],
+    "3.10": [
+      {
+        "pergunta": "Qual é a diferença central entre anexar um arquivo e criar um projeto?",
+        "opcoes": [
+          "O anexo vale para sempre; o projeto, para um dia",
+          "Não há diferença",
+          "O anexo vale para uma conversa; o conhecimento do projeto vale para todas as conversas do projeto",
+          "O projeto só aceita imagens"
+        ],
+        "correta": 2,
+        "explicacao": "O contexto não passa de uma conversa para outra, a menos que esteja no conhecimento do projeto."
+      },
+      {
+        "pergunta": "Segundo a central de ajuda, como um PDF de 300 páginas é processado no chat?",
+        "opcoes": [
+          "Texto e imagens são analisados",
+          "É recusado",
+          "Só as imagens são analisadas",
+          "Só o texto é processado (de 101 a 1000 páginas)"
+        ],
+        "correta": 3,
+        "explicacao": "PDFs de até 100 páginas são analisados em texto e visual; de 101 a 1000, só texto; acima de 1000, erro."
+      },
+      {
+        "pergunta": "Quantos arquivos, no máximo, se pode anexar a uma conversa no chat?",
+        "opcoes": [
+          "20",
+          "5",
+          "100",
+          "Ilimitados"
+        ],
+        "correta": 0,
+        "explicacao": "A central de ajuda indica 20 arquivos por conversa, de até 500 MB cada. Arquivos de projeto têm outro limite: 30 MB por arquivo."
+      },
+      {
+        "pergunta": "Para que servem as instruções do projeto?",
+        "opcoes": [
+          "Guardar documentos grandes",
+          "Moldar as respostas em todas as conversas do projeto, como papel, tom e formato",
+          "Aumentar a janela de contexto",
+          "Trocar o modelo"
+        ],
+        "correta": 1,
+        "explicacao": "Documentos ficam no conhecimento do projeto. As instruções definem comportamento."
+      },
+      {
+        "pergunta": "O artefato não aparece ao pedir uma tabela. Qual configuração conferir?",
+        "opcoes": [
+          "Idioma do sistema",
+          "Tamanho da fonte",
+          "Create and edit files, em Settings > Capabilities",
+          "Modo escuro"
+        ],
+        "correta": 2,
+        "explicacao": "A central de ajuda diz que criar e editar artefatos no chat exige essa opção, que em telas antigas se chama 'Cloud code execution and file creation'."
+      },
+      {
+        "pergunta": "Por que não se deve anexar a um chat documentos com dados pessoais de terceiros sem cautela?",
+        "opcoes": [
+          "Porque o modelo se recusa a lê-los",
+          "Porque o arquivo não cabe",
+          "Porque o chat só aceita texto público",
+          "O que entra no contexto sai do seu controle direto; é preciso conhecer a política de dados e a LGPD"
+        ],
+        "correta": 3,
+        "explicacao": "É risco de privacidade, não limitação técnica. O capítulo 9.6 trata de LGPD."
+      },
+      {
+        "pergunta": "Você adicionou 5 atas de 5.145 tokens ao conhecimento do projeto. Quantos tokens fixos entram em cada conversa, em média?",
+        "opcoes": [
+          "Cerca de 25.725",
+          "Cerca de 5.145",
+          "Cerca de 1.000.000",
+          "Cerca de 257"
+        ],
+        "correta": 0,
+        "explicacao": "5 x 5.145 = 25.725. Em planos pagos, quando o conhecimento chega perto do limite, o RAG passa a trazer só os trechos relevantes."
+      }
+    ]
+  }
+}
