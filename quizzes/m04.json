@@ -1,0 +1,908 @@
+{
+  "modulo": 4,
+  "titulo": "Programar com IA",
+  "capitulos": {
+    "4.1": [
+      {
+        "pergunta": "O que diferencia um agente de código (como o Claude Code) de um chat comum?",
+        "opcoes": [
+          "O agente funciona sem internet",
+          "O agente age na sua pasta com ferramentas (ler, editar, rodar comandos) e confere o resultado em ciclo",
+          "O agente usa um modelo maior que o do chat",
+          "O agente nunca erra porque verifica tudo"
+        ],
+        "correta": 1,
+        "explicacao": "A diferença é o ciclo com ferramentas: reunir contexto, agir, verificar. O modelo pode ser o mesmo, ele precisa de internet para chamar o modelo e ainda erra, por isso você revisa."
+      },
+      {
+        "pergunta": "Quais são as três fases do ciclo do agente na documentação do Claude Code?",
+        "opcoes": [
+          "Planejar, codar, publicar",
+          "Ler, escrever, apagar",
+          "Perguntar, responder, resumir",
+          "Reunir contexto, agir, verificar resultados"
+        ],
+        "correta": 3,
+        "explicacao": "As fases são reunir contexto, agir e verificar, e elas se misturam. Planejar, codar e publicar descreve um processo de software, não o ciclo do agente."
+      },
+      {
+        "pergunta": "Numa tarefa de 6 passos, com base de 12.000 tokens e 3.000 tokens novos por passo, quantos tokens são processados no total?",
+        "opcoes": [
+          "117.000",
+          "18.000",
+          "72.000",
+          "27.000"
+        ],
+        "correta": 0,
+        "explicacao": "T = n·B + c·n(n−1)/2 = 6·12.000 + 3.000·15 = 117.000. Os 18.000 são só o conteúdo novo; 72.000 ignoram o crescimento; 27.000 é o tamanho da última chamada, não a soma."
+      },
+      {
+        "pergunta": "Você deu uma regra importante no início de uma conversa muito longa e o Claude parou de segui-la. Qual é a causa mais provável e a melhor solução?",
+        "opcoes": [
+          "O modelo ficou 'cansado'; reiniciar o computador",
+          "O plano acabou; assine o Max",
+          "A regra tinha acentos; reescreva sem acentos",
+          "A compactação automática resumiu a conversa e perdeu a regra; coloque-a no CLAUDE.md"
+        ],
+        "correta": 3,
+        "explicacao": "Quando o contexto se aproxima do limite, o Claude Code resume a conversa e instruções antigas podem se perder. Regras permanentes vão no CLAUDE.md, que é recarregado. Cansaço e acentos não são a causa."
+      },
+      {
+        "pergunta": "Onde o Claude Code grava o histórico das sessões no Windows?",
+        "opcoes": [
+          "Dentro da pasta do projeto, em uma pasta oculta .git",
+          "Em %USERPROFILE%\\.claude\\projects\\, em texto puro",
+          "Em C:\\Windows\\Logs",
+          "Na nuvem, e nunca no seu computador"
+        ],
+        "correta": 1,
+        "explicacao": "As sessões ficam em JSONL em %USERPROFILE%\\.claude\\projects\\. Por ser texto puro, uma chave que passou por um comando pode ficar gravada ali; por isso chaves ficam em variáveis de ambiente."
+      },
+      {
+        "pergunta": "Para que serve o comando /context?",
+        "opcoes": [
+          "Mostrar o que está ocupando a janela de contexto",
+          "Listar os arquivos do projeto",
+          "Apagar a conversa",
+          "Trocar de modelo"
+        ],
+        "correta": 0,
+        "explicacao": "/context mostra a divisão do espaço da janela (instruções, ferramentas, memória, mensagens). Apagar é /clear; trocar de modelo é /model."
+      },
+      {
+        "pergunta": "Por que 'tarefas diferentes, sessões diferentes' é uma boa regra?",
+        "opcoes": [
+          "Porque o contexto antigo é reenviado a cada passo e custa tokens e atenção sem ajudar a nova tarefa",
+          "Porque o Claude Code só aceita uma tarefa por sessão",
+          "Porque cada sessão tem um modelo diferente",
+          "Porque /clear é gratuito e /compact é proibido"
+        ],
+        "correta": 0,
+        "explicacao": "O histórico inteiro é reenviado a cada chamada, então contexto velho encarece e distrai. O Claude Code aceita várias tarefas numa sessão e /compact é permitido."
+      }
+    ],
+    "4.2": [
+      {
+        "pergunta": "Qual é o ciclo de trabalho recomendado ao pedir uma mudança ao Claude Code?",
+        "opcoes": [
+          "Pedir duas vezes e comparar",
+          "Pedir, aceitar tudo, publicar",
+          "Pedir, ler o diff, aceitar ou recusar, guardar com commit",
+          "Pedir sempre em modo bypass para ir mais rápido"
+        ],
+        "correta": 2,
+        "explicacao": "O hábito central é ler o diff antes de aceitar e guardar com Git o que está bom. Aceitar tudo sem ler é o 'vibe coding' do 4.11; bypass remove as verificações."
+      },
+      {
+        "pergunta": "Como abrir o menu de rewind (checkpoints)?",
+        "opcoes": [
+          "Shift+Tab",
+          "Esc duas vezes com a caixa vazia, ou /rewind",
+          "Ctrl+Z",
+          "/clear"
+        ],
+        "correta": 1,
+        "explicacao": "Esc duas vezes (com a entrada vazia) ou /rewind abre o menu. Ctrl+Z não faz isso e Shift+Tab troca de modo de permissão."
+      },
+      {
+        "pergunta": "Você pediu ao Claude para criar lixo.txt usando um comando de shell e depois usou /rewind com 'Restore code'. O que acontece com o arquivo?",
+        "opcoes": [
+          "Some, porque o checkpoint cobre tudo",
+          "Vira um arquivo vazio",
+          "Vai para a lixeira do Windows",
+          "Continua lá, porque mudanças só por comando de shell não são rastreadas"
+        ],
+        "correta": 3,
+        "explicacao": "O rewind rastreia as edições feitas pelas ferramentas de edição. Um arquivo criado só por comando de shell não é rastreado; use Git para desfazer."
+      },
+      {
+        "pergunta": "Qual a melhor combinação para desfazer com segurança um pedido grande que deu errado?",
+        "opcoes": [
+          "Reinstalar o Claude Code",
+          "Commit antes do pedido grande; checkpoint para tentativas rápidas e Git para o que está bom",
+          "Só Git, porque checkpoint não existe",
+          "Só checkpoint, porque é automático"
+        ],
+        "correta": 1,
+        "explicacao": "Checkpoints cobrem poucas edições e têm limites (100 checkpoints, cerca de 30 dias, shell e subagentes fora). O Git é permanente. As duas camadas se complementam."
+      },
+      {
+        "pergunta": "Se você escolher 'Restore conversation' no menu de rewind, o que acontece?",
+        "opcoes": [
+          "A conversa volta ao ponto escolhido e o código atual é mantido",
+          "A conversa é resumida",
+          "Tudo é apagado",
+          "O código volta ao ponto escolhido e a conversa continua"
+        ],
+        "correta": 0,
+        "explicacao": "Restore conversation volta só a conversa e mantém o código. Restore code faz o contrário. Restore code and conversation volta os dois. Summarize comprime a conversa."
+      },
+      {
+        "pergunta": "Você pediu a edição e ela foi aplicada sem pedir aprovação nem mostrar diff. Qual a explicação mais provável?",
+        "opcoes": [
+          "O modo atual é Auto ou Accept edits",
+          "O arquivo era pequeno demais",
+          "O Claude Code ignora diffs em HTML",
+          "O Git está desligado"
+        ],
+        "correta": 0,
+        "explicacao": "Em versões recentes o modo inicial pode ser o Auto, e Accept edits também edita sem perguntar. Troque com Shift+Tab para o modo manual e veja o rodapé. O diff pode ser revisto depois com /diff."
+      },
+      {
+        "pergunta": "O que o comando /diff mostra?",
+        "opcoes": [
+          "As permissões ativas",
+          "As mudanças do seu repositório em relação ao último commit, incluindo as edições do Claude",
+          "A diferença de preço entre modelos",
+          "O histórico de conversas"
+        ],
+        "correta": 1,
+        "explicacao": "/diff revisa as mudanças da árvore de trabalho. As permissões ficam em /permissions e o custo em /usage."
+      }
+    ],
+    "4.3": [
+      {
+        "pergunta": "O que é o CLAUDE.md?",
+        "opcoes": [
+          "Uma configuração obrigatória do Windows",
+          "Um arquivo que o Claude lê no início de toda sessão com instruções do projeto",
+          "Um log das conversas passadas",
+          "Um arquivo que o Git gera sozinho"
+        ],
+        "correta": 1,
+        "explicacao": "É o 'bilhete' lido no começo da sessão. O log das conversas fica em .claude\\projects\\ e o Git não gera esse arquivo."
+      },
+      {
+        "pergunta": "Qual o tamanho recomendado para um CLAUDE.md?",
+        "opcoes": [
+          "O maior possível, para não esquecer nada",
+          "Não importa",
+          "Menos de 200 linhas",
+          "Exatamente 50 linhas"
+        ],
+        "correta": 2,
+        "explicacao": "Arquivos longos gastam contexto e reduzem a obediência; a recomendação é menos de 200 linhas, movendo assuntos específicos para .claude\\rules\\."
+      },
+      {
+        "pergunta": "Como importar outro arquivo dentro do CLAUDE.md no Windows?",
+        "opcoes": [
+          "@C:/Users/gusta/notas.md, com barras normais",
+          "import notas.md",
+          "@C:\\Users\\gusta\\notas.md",
+          "Não é possível importar"
+        ],
+        "correta": 0,
+        "explicacao": "A sintaxe @caminho funciona, mas no Windows é preciso usar barras normais; com barras invertidas o arquivo não é carregado."
+      },
+      {
+        "pergunta": "Qual a diferença entre CLAUDE.md e auto memory?",
+        "opcoes": [
+          "A auto memory só funciona na API",
+          "CLAUDE.md é escrito por você; a auto memory é escrita pelo Claude e fica em %USERPROFILE%\\.claude\\projects\\",
+          "São a mesma coisa",
+          "A auto memory vai para o Git; o CLAUDE.md não"
+        ],
+        "correta": 1,
+        "explicacao": "CLAUDE.md são instruções suas; a auto memory são anotações do próprio Claude, guardadas na sua máquina e editáveis com /memory. Ela não vai para o Git."
+      },
+      {
+        "pergunta": "Um CLAUDE.md de 600 linhas (cerca de 12 tokens por linha) é carregado em cada um dos 6 passos de uma tarefa. Quantos tokens ele soma só nessa tarefa?",
+        "opcoes": [
+          "10.800",
+          "43.200",
+          "72.000",
+          "7.200"
+        ],
+        "correta": 1,
+        "explicacao": "600 × 12 = 7.200 tokens por passo; × 6 passos = 43.200. 7.200 é por passo; 10.800 seria um arquivo de 150 linhas."
+      },
+      {
+        "pergunta": "Onde deve ficar uma preferência pessoal que não pode ir para o repositório?",
+        "opcoes": [
+          "No CLAUDE.local.md, listado no .gitignore",
+          "No arquivo package.json",
+          "No nome da pasta",
+          "No CLAUDE.md do projeto"
+        ],
+        "correta": 0,
+        "explicacao": "CLAUDE.local.md carrega junto com o CLAUDE.md, mas é só seu; você precisa colocá-lo no .gitignore para não ser commitado."
+      },
+      {
+        "pergunta": "O CLAUDE.md garante que o Claude obedecerá cada regra?",
+        "opcoes": [
+          "Só no plano Max",
+          "Só se tiver mais de 200 linhas",
+          "Não: é um guia; para garantir, use permissões e hooks",
+          "Sim, é uma lei técnica"
+        ],
+        "correta": 2,
+        "explicacao": "O CLAUDE.md orienta, mas não impõe. O enforcement técnico vem das regras de permissão (deny) e dos hooks."
+      }
+    ],
+    "4.4": [
+      {
+        "pergunta": "O que o modo de plano (plan mode) faz?",
+        "opcoes": [
+          "Troca para um modelo mais barato",
+          "Apaga a conversa",
+          "Lê o projeto e propõe um plano; edições ficam bloqueadas até você aprovar",
+          "Executa tudo sem perguntar"
+        ],
+        "correta": 2,
+        "explicacao": "Em plano o Claude explora e propõe, e só edita depois da aprovação. Executar sem perguntar é o bypass ou o auto; apagar a conversa é /clear."
+      },
+      {
+        "pergunta": "Como trocar de modo de permissão durante uma sessão?",
+        "opcoes": [
+          "Ctrl+C",
+          "Shift+Tab",
+          "Esc",
+          "/exit"
+        ],
+        "correta": 1,
+        "explicacao": "Shift+Tab percorre os modos. Esc interrompe a ação em andamento e Ctrl+C sai ou cancela."
+      },
+      {
+        "pergunta": "Qual regra impede de forma definitiva a leitura do arquivo .env?",
+        "opcoes": [
+          "\"allow\": [\"Read(./.env)\"]",
+          "Escrever 'não leia .env' no CLAUDE.md",
+          "Renomear o arquivo para env.txt",
+          "\"deny\": [\"Read(./.env)\"]"
+        ],
+        "correta": 3,
+        "explicacao": "Uma regra deny no settings.json é imposta pelo Claude Code. O CLAUDE.md é só orientação e o allow faria o contrário."
+      },
+      {
+        "pergunta": "Por que 'Bash(py *)' em allow é uma má ideia?",
+        "opcoes": [
+          "Porque permite rodar qualquer comando que comece com py, inclusive código arbitrário",
+          "Porque py não existe",
+          "Porque só funciona no Linux",
+          "Porque bloqueia o Git"
+        ],
+        "correta": 0,
+        "explicacao": "O asterisco casa qualquer argumento, como py -c com um código qualquer. Prefira regras exatas, como Bash(py rendimento.py)."
+      },
+      {
+        "pergunta": "Onde fica o arquivo de configuração do usuário no Windows?",
+        "opcoes": [
+          "%USERPROFILE%\\.claude\\settings.json",
+          "C:\\Program Files\\ClaudeCode\\settings.json",
+          "%APPDATA%\\claude\\mcp.json",
+          "C:\\Windows\\claude.ini"
+        ],
+        "correta": 0,
+        "explicacao": "O arquivo de usuário é %USERPROFILE%\\.claude\\settings.json. O caminho em Program Files é o da política gerenciada (para organizações)."
+      },
+      {
+        "pergunta": "Você tem 25 comandos propostos: 12 de git status/diff/log e 6 de py rendimento.py estão em allow. Quantas perguntas sobram?",
+        "opcoes": [
+          "13",
+          "19",
+          "25",
+          "7"
+        ],
+        "correta": 3,
+        "explicacao": "25 − 12 − 6 = 7 perguntas (uma redução de 72%). Dessas, as que casam com regras deny (git push, ler .env) nem chegam a você."
+      },
+      {
+        "pergunta": "O que acontece se um arquivo settings.json tiver uma vírgula sobrando ou um comentário //?",
+        "opcoes": [
+          "Nada, o Claude Code ignora",
+          "O arquivo é apagado",
+          "O comentário vira instrução ao modelo",
+          "Aparece um erro de configuração, pois o JSON é estrito"
+        ],
+        "correta": 3,
+        "explicacao": "Os arquivos de configuração são JSON estrito: vírgula final ou // causam 'Settings Error' na abertura. Valide antes de salvar."
+      },
+      {
+        "pergunta": "Qual destes modos você só deveria usar em contêiner ou máquina virtual isolada?",
+        "opcoes": [
+          "acceptEdits",
+          "plan",
+          "default",
+          "bypassPermissions"
+        ],
+        "correta": 3,
+        "explicacao": "bypassPermissions pula quase todas as verificações. Plan, default e acceptEdits mantêm algum controle."
+      }
+    ],
+    "4.5": [
+      {
+        "pergunta": "O que uma skill é, na prática?",
+        "opcoes": [
+          "Uma pasta com um SKILL.md: cabeçalho com nome e descrição e instruções em Markdown",
+          "Um programa em Python que roda sozinho",
+          "Um modelo de IA menor",
+          "Um servidor MCP"
+        ],
+        "correta": 0,
+        "explicacao": "Uma skill é uma pasta com SKILL.md. A descrição fica sempre no contexto e o corpo só é carregado quando a skill é usada."
+      },
+      {
+        "pergunta": "Onde ficam as skills pessoais no Windows?",
+        "opcoes": [
+          "%USERPROFILE%\\.claude\\skills\\<nome>\\SKILL.md",
+          "%TEMP%\\skills",
+          "C:\\Windows\\skills",
+          "Dentro de node_modules"
+        ],
+        "correta": 0,
+        "explicacao": "Skills pessoais ficam em %USERPROFILE%\\.claude\\skills\\; as do projeto ficam em .claude\\skills\\ dentro do repositório."
+      },
+      {
+        "pergunta": "O que faz 'disable-model-invocation: true' no cabeçalho de uma skill?",
+        "opcoes": [
+          "Remove a skill do disco",
+          "A skill só roda quando você digita /nome; o Claude não a dispara sozinho",
+          "Impede que a skill leia arquivos",
+          "Desliga o modelo"
+        ],
+        "correta": 1,
+        "explicacao": "Isso torna a skill manual, útil para ações que você quer controlar. O resto continua funcionando."
+      },
+      {
+        "pergunta": "Qual é a ação mais importante antes de instalar um plugin de terceiros?",
+        "opcoes": [
+          "Instalar em modo bypass",
+          "Esperar um mês",
+          "Ler o que ele instala e o código: dono, licença, scripts, hooks, rede",
+          "Instalar e ver o que acontece"
+        ],
+        "correta": 2,
+        "explicacao": "Plugins podem trazer hooks, servidores e scripts que rodam com as suas permissões. Ler antes de instalar é o hábito do curso; instalar para testar é o contrário."
+      },
+      {
+        "pergunta": "Por que o curso não recomenda instalar o Superpowers inteiro agora?",
+        "opcoes": [
+          "Porque só funciona no Mac",
+          "Porque é pago",
+          "Porque a licença proíbe",
+          "Porque tem hook de início de sessão que muda o comportamento do Claude em todos os projetos e consome mais cota"
+        ],
+        "correta": 3,
+        "explicacao": "Segundo a avaliação do curso, ele injeta instruções em toda sessão por um hook e impõe um método pesado, o que esconde o comportamento padrão e gasta mais cota. A licença é MIT, ele é gratuito e não é exclusivo do Mac."
+      },
+      {
+        "pergunta": "Doze skills com descrição de 60 tokens e corpo de 900 tokens: quantos tokens fixos por passo ficam no contexto (só as descrições)?",
+        "opcoes": [
+          "720",
+          "11.520",
+          "10.800",
+          "900"
+        ],
+        "correta": 0,
+        "explicacao": "12 × 60 = 720. Se os corpos ficassem sempre carregados seriam 12 × 960 = 11.520, por isso o carregamento sob demanda economiza tanto."
+      },
+      {
+        "pergunta": "O que significa o '$ARGUMENTS' no corpo de uma skill?",
+        "opcoes": [
+          "Uma variável de ambiente do Windows",
+          "O nome do arquivo SKILL.md",
+          "A lista de ferramentas permitidas",
+          "O texto que você digita depois do nome do comando"
+        ],
+        "correta": 3,
+        "explicacao": "Se você digita /revisar-diff foco em dados, o texto 'foco em dados' substitui $ARGUMENTS."
+      },
+      {
+        "pergunta": "Como instalar um plugin chamado 'formatter' de um marketplace chamado 'minha-org' dentro de uma sessão?",
+        "opcoes": [
+          "/skills add formatter",
+          "claude install formatter",
+          "pip install formatter",
+          "/plugin install formatter@minha-org"
+        ],
+        "correta": 3,
+        "explicacao": "A forma é /plugin install nome@marketplace (o marketplace precisa estar adicionado). Os outros comandos não existem ou são de outra ferramenta."
+      }
+    ],
+    "4.6": [
+      {
+        "pergunta": "Qual a principal vantagem de um subagente?",
+        "opcoes": [
+          "É sempre mais barato",
+          "Tem janela de contexto própria e devolve só um resumo, mantendo sua conversa limpa",
+          "Roda sem plano",
+          "Nunca erra"
+        ],
+        "correta": 1,
+        "explicacao": "O trabalho verboso fica na janela do subagente. Mas ele consome o seu plano e pode errar, e só é mais barato se você escolher um modelo menor."
+      },
+      {
+        "pergunta": "Quais campos são obrigatórios no cabeçalho de um subagente?",
+        "opcoes": [
+          "name, tools e model",
+          "Nenhum",
+          "name e description",
+          "tools e model"
+        ],
+        "correta": 2,
+        "explicacao": "Só name e description são obrigatórios. Se tools for omitido, ele herda todas as ferramentas, o que costuma ser mais do que o necessário."
+      },
+      {
+        "pergunta": "Por que o subagente 'professor' do curso tem só Read, Glob, Grep, WebSearch e WebFetch?",
+        "opcoes": [
+          "Porque o Haiku exige isso",
+          "Para economizar tokens apenas",
+          "Menor privilégio: quem só pensa e pesquisa não precisa (e não deve) editar arquivos",
+          "Porque o Edit não existe"
+        ],
+        "correta": 2,
+        "explicacao": "É o princípio do menor privilégio: dar só as ferramentas necessárias reduz o estrago possível. O Edit existe e o professor usa o modelo sonnet."
+      },
+      {
+        "pergunta": "Qual o risco ao delegar edições a um subagente?",
+        "opcoes": [
+          "Ele apaga o CLAUDE.md",
+          "As edições de subagentes em geral não entram nos checkpoints, então /rewind pode não desfazê-las",
+          "Ele não consegue editar nada",
+          "Ele cobra à parte"
+        ],
+        "correta": 1,
+        "explicacao": "A documentação lista isso como limitação. Faça commit antes de delegar e desfaça pelo Git."
+      },
+      {
+        "pergunta": "O 'atualizador' usa model: haiku. Por que isso faz sentido?",
+        "opcoes": [
+          "A tarefa é mecânica e repetitiva, e o Haiku 5.5 custa US$ 0,10 por milhão de tokens de entrada contra US$ 2 do Sonnet 5.5",
+          "Haiku é o mais inteligente",
+          "Haiku é o único que edita",
+          "Haiku não gasta cota"
+        ],
+        "correta": 0,
+        "explicacao": "Para checar links e preços, um modelo barato basta. Haiku não é o mais inteligente nem é isento de cota."
+      },
+      {
+        "pergunta": "Como chamar explicitamente o subagente 'professor' numa sessão?",
+        "opcoes": [
+          "#professor",
+          "/professor.exe",
+          "claude --skill professor",
+          "@agent-professor"
+        ],
+        "correta": 3,
+        "explicacao": "Digite @agent-professor (ou peça em linguagem natural). Também dá para rodar a sessão inteira como ele com claude --agent professor."
+      },
+      {
+        "pergunta": "Um subagente lê 10 arquivos de 3.000 tokens e devolve um resumo de 600. Quantos tokens você deixa de carregar na sua conversa?",
+        "opcoes": [
+          "3.000",
+          "600",
+          "29.400",
+          "30.000"
+        ],
+        "correta": 2,
+        "explicacao": "30.000 − 600 = 29.400 tokens deixam de entrar (e de ser reenviados a cada passo). A economia é de contexto: o subagente ainda gasta o seu plano."
+      }
+    ],
+    "4.7": [
+      {
+        "pergunta": "Qual a diferença entre uma instrução no CLAUDE.md e um hook?",
+        "opcoes": [
+          "Nenhuma",
+          "O CLAUDE.md é executado como script",
+          "O CLAUDE.md orienta; o hook é um programa que roda sempre em um evento e pode bloquear a ação",
+          "O hook só funciona no Mac"
+        ],
+        "correta": 2,
+        "explicacao": "O hook é determinístico: roda no evento definido, independentemente de o modelo lembrar da regra."
+      },
+      {
+        "pergunta": "Qual código de saída de um hook PreToolUse bloqueia a ferramenta?",
+        "opcoes": [
+          "1",
+          "255",
+          "0",
+          "2"
+        ],
+        "correta": 3,
+        "explicacao": "Código 2 com mensagem em stderr bloqueia. O código 0 libera e outros códigos, em geral, deixam a ação seguir (a não ser que o hook tenha onFailure: block)."
+      },
+      {
+        "pergunta": "No Windows, como garantir que um hook de texto rode em PowerShell?",
+        "opcoes": [
+          "Declarar \"shell\": \"powershell\" no hook",
+          "Renomear o arquivo para .ps1",
+          "Escrever 'ps' no início",
+          "Não é possível"
+        ],
+        "correta": 0,
+        "explicacao": "Por padrão, hooks de texto usam o Git Bash se instalado. O campo shell: powershell muda isso. Para scripts .ps1, outra opção é powershell.exe com args."
+      },
+      {
+        "pergunta": "O que o hook recebe do Claude Code ao ser executado?",
+        "opcoes": [
+          "Variáveis do Excel",
+          "Um JSON na entrada padrão com tool_name, tool_input etc.",
+          "Nada",
+          "Um e-mail"
+        ],
+        "correta": 1,
+        "explicacao": "O JSON no stdin traz dados do evento; para Bash, tool_input.command contém o comando. O script lê, decide e responde pelo código de saída ou por JSON."
+      },
+      {
+        "pergunta": "Por que um filtro por regex num hook é 'um cinto de segurança, não um muro'?",
+        "opcoes": [
+          "Porque o regex não funciona em PowerShell",
+          "Porque quem escreve o comando de outro jeito pode contornar o padrão; combine com regras deny",
+          "Porque regex é lenta",
+          "Porque o hook roda só às quartas"
+        ],
+        "correta": 1,
+        "explicacao": "Texto pode ser reescrito de muitas formas (variáveis, scripts intermediários). Por isso o hook entra como mais uma camada, junto com permissões deny."
+      },
+      {
+        "pergunta": "Qual cuidado ao abrir um projeto de terceiros que tem .claude\\settings.json?",
+        "opcoes": [
+          "Rodar com bypass",
+          "Apagar a pasta .claude",
+          "Ler a chave hooks, porque hooks executam comandos com as suas permissões",
+          "Nenhum, são só preferências"
+        ],
+        "correta": 2,
+        "explicacao": "Hooks são comandos arbitrários rodando na sua máquina. Leia a configuração antes de confiar na pasta."
+      },
+      {
+        "pergunta": "Com 40 chamadas de Bash e 0,4 s por execução do hook, quanto tempo a mais a sessão leva?",
+        "opcoes": [
+          "4 s",
+          "16 s",
+          "40 s",
+          "0,4 s"
+        ],
+        "correta": 1,
+        "explicacao": "40 × 0,4 = 16 s. O hook não gasta tokens, mas gasta tempo; por isso use -NoProfile e restrinja o matcher."
+      }
+    ],
+    "4.8": [
+      {
+        "pergunta": "O que é o MCP?",
+        "opcoes": [
+          "Uma linguagem de programação",
+          "Um tipo de hook",
+          "Um padrão aberto para conectar ferramentas e dados externos a aplicações de IA",
+          "Um modelo de IA"
+        ],
+        "correta": 2,
+        "explicacao": "O Model Context Protocol padroniza como clientes (como o Claude Code) falam com servidores que oferecem ferramentas e dados."
+      },
+      {
+        "pergunta": "Para que serve o '--' em 'claude mcp add playwright -- npx -y @playwright/mcp@latest'?",
+        "opcoes": [
+          "Define o escopo",
+          "Separa as opções do claude do comando do servidor",
+          "Desliga o servidor",
+          "É um comentário"
+        ],
+        "correta": 1,
+        "explicacao": "Sem o --, os parâmetros do servidor seriam lidos como opções do claude."
+      },
+      {
+        "pergunta": "Onde o escopo 'project' grava um servidor MCP?",
+        "opcoes": [
+          "%USERPROFILE%\\.claude.json",
+          "Na pasta Downloads",
+          "No registro do Windows",
+          "Em um arquivo .mcp.json na raiz do projeto"
+        ],
+        "correta": 3,
+        "explicacao": "O escopo project grava em .mcp.json (versionado, compartilhado). local e user ficam em %USERPROFILE%\\.claude.json."
+      },
+      {
+        "pergunta": "Qual o principal risco de um servidor MCP que busca conteúdo da internet?",
+        "opcoes": [
+          "Injeção de prompt: texto escondido no conteúdo tenta fazer o modelo obedecer ao atacante",
+          "Muda a versão do Node",
+          "Gasta bateria",
+          "Deixa o PowerShell lento"
+        ],
+        "correta": 0,
+        "explicacao": "O modelo lê o conteúdo como dado, mas pode confundi-lo com instrução. Por isso confie em cada servidor, use modo manual e comece só com leitura."
+      },
+      {
+        "pergunta": "Qual a melhor prática para uma chave de API num .mcp.json que vai para o Git?",
+        "opcoes": [
+          "Escrever a chave no arquivo",
+          "Colocar a chave no nome do servidor",
+          "Enviar a chave por e-mail",
+          "Usar ${API_KEY} e manter o valor numa variável de ambiente"
+        ],
+        "correta": 3,
+        "explicacao": "O .mcp.json aceita ${VAR} e ${VAR:-padrão}. O valor mora na variável de ambiente (1.5), nunca no repositório."
+      },
+      {
+        "pergunta": "Um servidor com 20 ferramentas de 150 tokens cada, com definições completas, custa quanto por passo?",
+        "opcoes": [
+          "200",
+          "18.000",
+          "3.000",
+          "1.500"
+        ],
+        "correta": 2,
+        "explicacao": "20 × 150 = 3.000 por passo (18.000 em 6 passos). Com carregamento adiado, só os nomes (cerca de 200) ficam no contexto."
+      },
+      {
+        "pergunta": "Quando existe uma ferramenta de linha de comando equivalente (como gh para o GitHub), o que costuma ser mais econômico em contexto?",
+        "opcoes": [
+          "O servidor MCP",
+          "Nenhum",
+          "Os dois custam igual",
+          "A ferramenta de linha de comando, porque o Claude só roda o comando e não carrega definições"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação de custos recomenda preferir CLIs quando disponíveis, pois não adicionam listagem de ferramentas ao contexto."
+      },
+      {
+        "pergunta": "Você adicionou um servidor local com npx e o status mostrou 'Failed to connect' logo em seguida. Qual a primeira providência?",
+        "opcoes": [
+          "Esperar um pouco e rodar 'claude mcp list' de novo, pois o npx pode estar baixando o pacote",
+          "Reinstalar o Windows",
+          "Apagar o .claude.json",
+          "Trocar o plano"
+        ],
+        "correta": 0,
+        "explicacao": "Na primeira execução o npx baixa o pacote; a falha inicial é comum. Se persistir, rode o comando do servidor direto no terminal para ver o erro."
+      }
+    ],
+    "4.9": [
+      {
+        "pergunta": "O que é preciso para usar o Claude Code com o Chrome?",
+        "opcoes": [
+          "Windows Server",
+          "Só a extensão",
+          "Extensão (versão 1.0.36 ou mais nova), Claude Code atualizado e plano pago, com login por conta (não chave de API)",
+          "Chave de API da Anthropic"
+        ],
+        "correta": 2,
+        "explicacao": "Com chave de API ou token de longa duração, a integração fica desligada; é preciso entrar com /login pelo plano."
+      },
+      {
+        "pergunta": "Como iniciar uma sessão do Claude Code com as ferramentas do navegador?",
+        "opcoes": [
+          "claude --chrome",
+          "/web",
+          "claude --browser",
+          "claude chrome start"
+        ],
+        "correta": 0,
+        "explicacao": "claude --chrome liga na sessão; /chrome mostra o status e gerencia a conexão."
+      },
+      {
+        "pergunta": "O que o Claude faz ao encontrar uma tela de login ou CAPTCHA?",
+        "opcoes": [
+          "Fecha o Chrome",
+          "Tenta adivinhar a senha",
+          "Pausa e pede que você resolva à mão",
+          "Pula a tarefa sem avisar"
+        ],
+        "correta": 2,
+        "explicacao": "Ele pausa e pede ajuda. Você nunca deve digitar senhas na conversa."
+      },
+      {
+        "pergunta": "Qual regra de segurança o curso adota para o Claude no Chrome?",
+        "opcoes": [
+          "Usar em bancos para ganhar tempo",
+          "Nunca automatizar aplicativos de banco, corretora ou pagamento; transação financeira é sempre manual",
+          "Deixar rodando sozinho à noite",
+          "Compartilhar GIFs sem revisar"
+        ],
+        "correta": 1,
+        "explicacao": "Navegador logado é superfície de ataque, e injeção de prompt pode fazer o agente obedecer a texto malicioso. GIFs também mostram tudo na tela."
+      },
+      {
+        "pergunta": "A extensão não é detectada na primeira vez no Windows. O que costuma resolver?",
+        "opcoes": [
+          "Fechar e reabrir o Chrome, porque ele só lê a configuração do native messaging host ao abrir",
+          "Trocar de plano",
+          "Rodar como administrador",
+          "Reinstalar o Anaconda"
+        ],
+        "correta": 0,
+        "explicacao": "Na primeira habilitação o Claude Code instala a configuração do host, que o Chrome lê ao iniciar. Depois use /chrome e Reconnect extension."
+      },
+      {
+        "pergunta": "Por que pedir 'leia o texto da página' em vez de 'tire capturas' economiza contexto?",
+        "opcoes": [
+          "O Chrome limita capturas a 3 por dia",
+          "As capturas são cobradas à parte em dólar",
+          "Texto é proibido em capturas",
+          "Uma captura de 1280×800 custa cerca de 1.365 tokens e é reenviada a cada passo; texto costuma ser menor"
+        ],
+        "correta": 3,
+        "explicacao": "A estimativa (largura × altura ÷ 750) dá ~1.365 tokens por captura; dez capturas pesam bem mais do que algumas leituras de texto."
+      },
+      {
+        "pergunta": "Qual o efeito de ligar 'Enabled by default' para o Chrome?",
+        "opcoes": [
+          "Nenhum",
+          "Desliga os hooks",
+          "As ferramentas do navegador ficam sempre carregadas e consomem mais contexto",
+          "Libera todos os sites sem permissão"
+        ],
+        "correta": 2,
+        "explicacao": "A documentação alerta para o aumento de uso de contexto. Ligue só quando precisar, com claude --chrome."
+      }
+    ],
+    "4.10": [
+      {
+        "pergunta": "Em 18/12/2026, qual plano do Claude inclui o Claude Code?",
+        "opcoes": [
+          "Nenhum; é cobrado à parte",
+          "Pro, Max e Ultra",
+          "Só o Max",
+          "Só o Free"
+        ],
+        "correta": 1,
+        "explicacao": "Segundo claude.com/pricing, Pro (US$ 20, ou US$ 17 no anual), Max (US$ 100) e Ultra (US$ 200) incluem o Claude Code; o Free não inclui."
+      },
+      {
+        "pergunta": "O que é o Gemini CLI em dezembro de 2026, segundo o repositório?",
+        "opcoes": [
+          "Um modelo",
+          "Uma extensão do Chrome",
+          "Um produto fechado e pago",
+          "Um agente de terminal de código aberto (Apache 2.0); o acesso individual gratuito migrou para o Antigravity CLI"
+        ],
+        "correta": 3,
+        "explicacao": "O repositório informa a licença Apache 2.0 e que o acesso individual gratuito e os planos Google AI Pro/Ultra passaram para o Antigravity CLI em 18/06/2026."
+      },
+      {
+        "pergunta": "Uma tarefa com 60.000 tokens de entrada e 5.000 de saída no Sonnet 5.5 (US$ 2 e US$ 10 por milhão) custa quanto?",
+        "opcoes": [
+          "US$ 0,34",
+          "US$ 0,17",
+          "US$ 0,0085",
+          "US$ 1,70"
+        ],
+        "correta": 1,
+        "explicacao": "(60.000 × 2 + 5.000 × 10) ÷ 1.000.000 = 0,17. O valor 0,0085 é do Haiku 5.5 e 0,34 é do Opus 5.5."
+      },
+      {
+        "pergunta": "Qual é a forma de pagar do Aider?",
+        "opcoes": [
+          "É proibido",
+          "Assinatura fixa",
+          "Você usa a sua chave de API e paga os tokens ao provedor",
+          "Créditos do GitHub"
+        ],
+        "correta": 2,
+        "explicacao": "O Aider é de código aberto e roda com a chave de API que você fornecer; o gasto é o do provedor do modelo."
+      },
+      {
+        "pergunta": "Por que registrar a data junto de cada preço de ferramenta de IA?",
+        "opcoes": [
+          "Porque o preço depende do dia da semana",
+          "Porque o Git exige",
+          "Porque planos e preços mudam em semanas; uma das páginas pesquisadas (Cursor) até mudou de domínio",
+          "Por formalidade"
+        ],
+        "correta": 2,
+        "explicacao": "Preços e planos envelhecem rápido. Em 18/12/2026, cursor.com/pricing redirecionava para grok.com, e a página de planos achada ficava em docs.grok.com."
+      },
+      {
+        "pergunta": "O que o 'AGENTS.md' tem a ver com o CLAUDE.md?",
+        "opcoes": [
+          "É um vírus",
+          "É o log de subagentes",
+          "É um arquivo de instruções reconhecido por vários agentes; o Claude Code pode lê-lo no lugar do CLAUDE.md",
+          "Não tem relação"
+        ],
+        "correta": 2,
+        "explicacao": "AGENTS.md é um formato comum entre ferramentas. O Claude Code pode usá-lo ou importá-lo via @, e o /init detecta configurações do Codex e do Gemini CLI."
+      },
+      {
+        "pergunta": "Com o Sonnet 5.5 a US$ 0,17 por tarefa, aproximadamente quantas tarefas por mês equivalem a uma assinatura de US$ 20?",
+        "opcoes": [
+          "Cerca de 2.353",
+          "Cerca de 117",
+          "Cerca de 1.000",
+          "Cerca de 20"
+        ],
+        "correta": 1,
+        "explicacao": "20 ÷ 0,17 ≈ 117,6. Com o Haiku (US$ 0,0085) seriam ~2.353; com o Opus (US$ 0,34), ~58."
+      }
+    ],
+    "4.11": [
+      {
+        "pergunta": "Por que o 'vibe coding' é especialmente perigoso para cálculos financeiros?",
+        "opcoes": [
+          "Porque o Windows arredonda tudo",
+          "Porque o Python não faz contas",
+          "Porque o erro típico é código que roda sem erro e entrega o número errado",
+          "Porque a IA recusa fórmulas"
+        ],
+        "correta": 2,
+        "explicacao": "O problema não é falha visível, é resultado plausível e errado. Só um teste com valor conferido pega."
+      },
+      {
+        "pergunta": "A função acumular_taxas soma as taxas mensais de IPCA (0,42; 0,83; 0,16; 0,38; 0,44; 0,26) e retorna 2,49%. Qual o valor correto?",
+        "opcoes": [
+          "Cerca de 2,5146%, compondo os fatores",
+          "Cerca de 14,9%",
+          "2,49% mesmo, a soma está certa",
+          "Cerca de 0,415%"
+        ],
+        "correta": 0,
+        "explicacao": "O acumulado é o produto dos fatores menos 1: 1,0042 × 1,0083 × ... × 1,0026 − 1 = 2,5146%. A soma ignora os juros sobre juros."
+      },
+      {
+        "pergunta": "Uma função divide a Selic anual de 14,90% por 252 para obter a taxa diária (0,0591%). Por que está errada?",
+        "opcoes": [
+          "Porque Selic é mensal",
+          "Porque 252 é o número errado de dias",
+          "Porque deveria dividir por 365",
+          "Porque a taxa diária composta é (1 + 0,149)^(1/252) − 1 ≈ 0,0551%; a divisão linear superestima"
+        ],
+        "correta": 3,
+        "explicacao": "A taxa é composta, então a diária é a raiz 252-ésima do fator anual menos 1. Compondo 0,0591% por 252 dias dá cerca de 16,06%, não 14,90%. O uso de 252 dias úteis está certo."
+      },
+      {
+        "pergunta": "Qual teste revela que um teste é fraco?",
+        "opcoes": [
+          "Apagar o teste",
+          "Rodar com bypass",
+          "Quebrar o código de propósito e ver se o teste falha",
+          "Rodar o teste duas vezes"
+        ],
+        "correta": 2,
+        "explicacao": "Um teste que passa mesmo com o código quebrado não protege nada. Quebrar de propósito é a verificação do verificador."
+      },
+      {
+        "pergunta": "Qual item NÃO faz parte do checklist de revisão do capítulo?",
+        "opcoes": [
+          "Aceitar o código se o programa rodou sem erro",
+          "Conferir se o diff mexeu só no que foi pedido",
+          "Conferir se os nomes de funções e pacotes existem na documentação oficial",
+          "Procurar segredos no código"
+        ],
+        "correta": 0,
+        "explicacao": "Rodar sem erro não prova que o resultado está certo: é a armadilha do vibe coding. As demais são itens do checklist."
+      },
+      {
+        "pergunta": "Qual cuidado ao pedir 'corrija o código para os testes passarem'?",
+        "opcoes": [
+          "Usar sempre Opus",
+          "Pedir em inglês",
+          "Nenhum",
+          "Dizer que não mexa no arquivo de testes e ler o diff, para que ele não 'conserte' alterando o teste"
+        ],
+        "correta": 3,
+        "explicacao": "Um agente pode fazer o teste passar mudando o teste. Proteja o arquivo e leia o diff."
+      },
+      {
+        "pergunta": "Por que /code-review não substitui o teste com número calculado por você?",
+        "opcoes": [
+          "Porque é muito caro",
+          "Porque só revisa HTML",
+          "Porque não existe",
+          "Porque o revisor automático também é um modelo, com vieses parecidos aos de quem escreveu o código"
+        ],
+        "correta": 3,
+        "explicacao": "Quem escreveu e quem revisa podem errar do mesmo jeito. Um valor calculado à mão é uma verificação independente."
+      }
+    ]
+  }
+}
