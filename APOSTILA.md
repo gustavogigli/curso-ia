@@ -1322,3 +1322,357 @@ Faça o quiz do capítulo 0.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Comandos de barra (em inglês)](https://code.claude.com/docs/en/commands): a lista completa, de `/exit` a `/usage`.
 - [Planos e preços do Claude (em inglês)](https://claude.com/pricing): preços dos planos e da API por milhão de tokens.
 
+
+## 0.6 Checklist final
+
+### Por que isso importa
+
+O módulo 1 começa do princípio de que as sete ferramentas respondem no terminal. Descobrir agora que falta uma custa dois minutos; descobrir no meio de um exercício de Git custa uma tarde. Este capítulo confere tudo à mão, depois com um script que faz a lista inteira de uma vez.
+
+### Analogia
+
+> [!TIP]
+> Antes de decolar, o piloto lê uma **lista de verificação** (em inglês *checklist*) item por item: combustível, flaps, rádio. Não importa se o avião voou ontem: a lista é curta, barata e pega o erro antes que ele vire problema. O script deste capítulo é a sua lista de pré-voo. E ele foi escrito para **não parar** quando um item falha: anota FALTANDO e passa para o próximo, como o piloto que marca o defeito e termina a lista.
+
+### Conceito
+
+**1. Perguntar a versão.** Quase todo programa de terminal responde a uma opção de versão e sai, sem fazer mais nada. É o teste mais simples de "está instalado e o PATH encontra":
+
+| Ferramenta | Comando | Formato da resposta |
+| --- | --- | --- |
+| Git | `git --version` | `git version 2.56.1.windows.2` |
+| Node.js | `node -v` | `v26.15.1` |
+| npm | `npm -v` | só o número, como `11.6.2` |
+| Python | `python --version` | `Python 3.14.11` |
+| Lançador py | `py --version` | `Python 3.14.11` |
+| VS Code | `code --version` | três linhas: versão, código do *commit*, arquitetura |
+| Claude Code | `claude --version` | `2.1.352 (Claude Code)` |
+
+Os números exatos vão ser outros no seu computador. O que importa é aparecer um número, e não uma mensagem de "não é reconhecido".
+
+**2. Código de saída.** Todo programa, ao terminar, devolve ao shell um número invisível: o **código de saída** (em inglês *exit code*). `0` significa "deu certo"; qualquer outro número, "deu errado". No PowerShell, ele fica na variável `$LASTEXITCODE`. O script usa isso para separar "o programa existe e respondeu" de "o programa existe mas quebrou".
+
+**3. Script.** Um arquivo `.ps1` é uma lista de comandos do PowerShell salva num arquivo, para rodar de uma vez. O curso traz o `exercicios\m00\verificar-ambiente.ps1`.
+
+**4. Política de execução.** O Windows, por segurança, vem com a **política de execução** (em inglês *execution policy*) `Restricted` nos computadores pessoais: ela não roda nenhum script `.ps1`, nem os seus. Por isso, digitar só `.\verificar-ambiente.ps1` dá erro. Há duas saídas:
+
+| Saída | Efeito | Quando |
+| --- | --- | --- |
+| `powershell -ExecutionPolicy Bypass -File .\script.ps1` | Abre um PowerShell novo só para esse script, com a política `Bypass` ("nada é bloqueado") **apenas nesse processo**. Quando o script termina, a exceção some | Agora, no módulo 0 |
+| Mudar a política do seu usuário de forma permanente | Scripts locais passam a rodar sempre | No capítulo 1.6, com calma |
+
+A opção `-ExecutionPolicy` vale só para o processo que ela abre (o "escopo de processo"). Nada fica gravado no Windows. Use `Bypass` apenas com scripts que você leu ou que vêm de fonte confiável, como este curso.
+
+**5. Por que o script não tem acentos.** O Windows PowerShell 5.1 lê arquivos `.ps1` sem uma marca especial no início (o *BOM*) com uma codificação antiga, e "verificação" sairia como "verificaÃ§Ã£o". Para funcionar igual no 5.1 e no 7, o script usa só letras sem acento. Os scripts deste módulo seguem essa regra.
+
+### Exemplo numérico
+
+**Versões não são números decimais.** A extensão do Claude Code exige VS Code 1.94.0 ou mais novo. Suponha que o seu seja o 1.107.0. Como decimal, 1,107 é menor que 1,94, e você concluiria que está desatualizado. Errado: versões se comparam **parte por parte**, da esquerda para a direita.
+
+| Parte | Exigido | Seu | Resultado |
+| --- | --- | --- | --- |
+| 1ª (maior) | 1 | 1 | Empate, olhe a próxima |
+| 2ª (menor) | 94 | 107 | 107 > 94: **o seu é mais novo** |
+| 3ª (correção) | 0 | 0 | Nem precisa olhar |
+
+O mesmo vale para o Git: o Claude Code pede Git 2.31 ou mais novo para alguns recursos; 2.56.1 > 2.31 porque 56 > 31 na segunda parte.
+
+**O resumo do script.** O script conta quantos itens passaram. Com $`n`$ ferramentas OK de $`N = 7`$:
+
+$$
+\text{cobertura} = \frac{n}{N} \times 100\%
+$$
+
+Se só o `py` faltar, $`n = 6`$ e a cobertura é $`6/7 \times 100\% \approx 85{,}7\%`$. O módulo 1 precisa de 100%: o script termina com código de saída `0` só quando $`n = N`$, e `1` em qualquer outro caso.
+
+### Mão na massa
+
+**1. Abra um terminal novo** (feche os antigos, para ter o PATH atualizado) na pasta do curso: Explorador > `Downloads\curso-ia\exercicios\m00` > botão direito > **Abrir no Terminal**.
+
+**O que você deve ver:**
+
+```text
+PS C:\Users\gusta\Downloads\curso-ia\exercicios\m00>
+```
+
+**2. Confira cada ferramenta à mão.** Rode um comando por vez:
+
+```powershell
+git --version
+node -v
+npm -v
+python --version
+py --version
+code --version
+claude --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git --version`, `python --version`, `py --version`, `code --version`, `claude --version`: a opção longa `--version`, "versão".
+> - `node -v` e `npm -v`: a opção curta `-v`, que nesses dois programas também significa versão.
+> - Cada linha é um comando separado: cole uma, aperte `Enter`, leia, cole a próxima.
+
+**O que você deve ver** (os números serão outros):
+
+```text
+git version 2.56.1.windows.2
+v26.15.1
+11.6.2
+Python 3.14.11
+Python 3.14.11
+1.107.0
+0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c
+x64
+2.1.352 (Claude Code)
+```
+
+As três linhas que vêm depois dos dois `Python 3.14.11` são do `code --version`: a versão, o identificador do *commit* (o registro exato do código-fonte que gerou essa versão, assunto do módulo 2; 40 letras e números) e a arquitetura (`x64` na maioria dos computadores; `arm64` em alguns notebooks recentes).
+
+> [!WARNING]
+> Se `npm -v` responder com um erro vermelho dizendo que `npm.ps1` "não pode ser carregado porque a execução de scripts foi desabilitada neste sistema", o npm está instalado: o que bloqueou foi a política de execução, porque o PowerShell escolheu a versão `.ps1` do npm. Por enquanto, use `npm.cmd -v`, que roda a versão `.cmd` e não é bloqueada. O 1.6 resolve de vez.
+
+**3. Tente rodar o script do jeito "ingênuo".**
+
+```powershell
+.\verificar-ambiente.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.\`: "nesta pasta" (caminho relativo do 0.1). O PowerShell exige o `.\` para rodar um script da pasta atual, como proteção contra rodar sem querer um arquivo com nome de comando.
+> - `verificar-ambiente.ps1`: o script.
+
+**O que você deve ver:**
+
+```text
+.\verificar-ambiente.ps1 : O arquivo C:\Users\gusta\Downloads\curso-ia\exercicios\m00\verificar-ambiente.ps1 não
+pode ser carregado porque a execução de scripts foi desabilitada neste sistema. Para obter mais informações, consulte
+about_Execution_Policies em https://go.microsoft.com/fwlink/?LinkID=135170.
+```
+
+Esse é o `Restricted` em ação. Não mude a política agora.
+
+**4. Rode com a exceção de processo.**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\verificar-ambiente.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `powershell`: abre um Windows PowerShell 5.1 novo, dentro desta janela. No PowerShell 7 você pode trocar por `pwsh`.
+> - `-ExecutionPolicy Bypass`: só para esse PowerShell novo, nenhum script é bloqueado.
+> - `-File .\verificar-ambiente.ps1`: o script a rodar. Quando ele termina, o PowerShell novo fecha e a exceção some junto.
+
+**O que você deve ver** (com tudo instalado):
+
+```text
+Verificacao do ambiente do curso-ia
+PowerShell 5.1.26100.7019
+
+[OK]       Git          git version 2.56.1.windows.2
+                        C:\Program Files\Git\cmd\git.exe
+[OK]       Node.js      v26.15.1
+                        C:\Program Files\nodejs\node.exe
+[OK]       npm          11.6.2
+                        C:\Program Files\nodejs\npm.cmd
+[OK]       Python       Python 3.14.11
+                        C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+[OK]       Lancador py  Python 3.14.11
+                        C:\WINDOWS\py.exe
+[OK]       VS Code      1.107.0
+                        C:\Users\gusta\AppData\Local\Programs\Microsoft VS Code\bin\code.cmd
+[OK]       Claude Code  2.1.352 (Claude Code)
+                        C:\Users\gusta\.local\bin\claude.exe
+
+Resumo: 7 de 7 ferramentas OK.
+Tudo pronto para o modulo 1.
+```
+
+As linhas `[OK]` saem em verde e as `[FALTANDO]`, em vermelho. Embaixo de cada ferramenta, em cinza, vem o caminho do programa encontrado. Se algo faltar, o fim muda para `Faltando: ...` em amarelo e o script indica a tabela abaixo.
+
+**5. Leia o script.** Abra `verificar-ambiente.ps1` no VS Code e acompanhe:
+
+```powershell
+# verificar-ambiente.ps1
+# Curso de IA, modulo 0, capitulo 0.6
+#
+# Verifica se as ferramentas do curso estao instaladas e imprime
+# OK ou FALTANDO para cada uma. O script so le informacoes:
+# nao instala, nao apaga e nao muda nada no computador.
+#
+# Como rodar (sem mudar a politica de execucao do Windows):
+#   powershell -ExecutionPolicy Bypass -File .\verificar-ambiente.ps1
+#
+# Funciona no Windows PowerShell 5.1 e no PowerShell 7.
+# O texto nao tem acentos de proposito: o PowerShell 5.1 le arquivos
+# sem BOM com outra codificacao e mostraria letras estranhas.
+
+$ferramentas = @(
+    @{ Nome = 'Git';         Comando = 'git';    Argumento = '--version' },
+    @{ Nome = 'Node.js';     Comando = 'node';   Argumento = '-v' },
+    @{ Nome = 'npm';         Comando = 'npm';    Argumento = '-v' },
+    @{ Nome = 'Python';      Comando = 'python'; Argumento = '--version' },
+    @{ Nome = 'Lancador py'; Comando = 'py';     Argumento = '--version' },
+    @{ Nome = 'VS Code';     Comando = 'code';   Argumento = '--version' },
+    @{ Nome = 'Claude Code'; Comando = 'claude'; Argumento = '--version' }
+)
+
+$totalOk = 0
+$faltando = @()
+
+Write-Host ''
+Write-Host 'Verificacao do ambiente do curso-ia'
+Write-Host ('PowerShell ' + $PSVersionTable.PSVersion.ToString())
+Write-Host ''
+
+foreach ($item in $ferramentas) {
+    $status = 'FALTANDO'
+    $detalhe = ''
+    $caminho = ''
+
+    # 1. Procura o programa no PATH. Fica so com programas de verdade
+    #    (Application), o que pula atalhos .ps1 como o npm.ps1.
+    $achados = @(Get-Command -Name $item.Comando -CommandType Application -ErrorAction SilentlyContinue)
+
+    if ($achados.Count -eq 0) {
+        $detalhe = "comando '" + $item.Comando + "' nao encontrado no PATH"
+    }
+    else {
+        $caminho = $achados[0].Source
+
+        if ($caminho -like '*\WindowsApps\python*.exe') {
+            # Atalho da Microsoft Store: parece Python, mas so abre a loja.
+            $detalhe = 'o primeiro python do PATH e o atalho da Microsoft Store (nao e o Python de verdade)'
+            if ($achados.Count -gt 1) {
+                $detalhe = $detalhe + '; outro python existe mais abaixo no PATH'
+            }
+        }
+        else {
+            # 2. Roda o programa pedindo a versao. O try/catch impede que
+            #    um erro aqui interrompa o resto da verificacao.
+            try {
+                $saida = & $caminho $item.Argumento 2>&1
+                $codigo = $LASTEXITCODE
+                $primeiraLinha = ''
+                foreach ($linha in $saida) {
+                    $texto = "$linha".Trim()
+                    if ($texto -ne '') { $primeiraLinha = $texto; break }
+                }
+                if ($codigo -eq 0 -and $primeiraLinha -ne '') {
+                    $status = 'OK'
+                    $detalhe = $primeiraLinha
+                }
+                else {
+                    $detalhe = 'o comando existe, mas falhou (codigo ' + $codigo + '): ' + $primeiraLinha
+                }
+            }
+            catch {
+                $detalhe = 'erro ao executar: ' + $_.Exception.Message
+            }
+        }
+    }
+
+    if ($status -eq 'OK') {
+        $totalOk = $totalOk + 1
+        $cor = 'Green'
+    }
+    else {
+        $faltando += $item.Nome
+        $cor = 'Red'
+    }
+
+    $linhaStatus = '{0,-10} {1,-12} {2}' -f ('[' + $status + ']'), $item.Nome, $detalhe
+    Write-Host $linhaStatus -ForegroundColor $cor
+    if ($caminho -ne '') {
+        Write-Host ('{0,-10} {1,-12} {2}' -f '', '', $caminho) -ForegroundColor DarkGray
+    }
+}
+
+Write-Host ''
+Write-Host ('Resumo: ' + $totalOk + ' de ' + $ferramentas.Count + ' ferramentas OK.')
+if ($faltando.Count -gt 0) {
+    Write-Host ('Faltando: ' + ($faltando -join ', ')) -ForegroundColor Yellow
+    Write-Host 'Veja a tabela "Se falhar, faca isso" no capitulo 0.6.'
+    exit 1
+}
+Write-Host 'Tudo pronto para o modulo 1.' -ForegroundColor Green
+exit 0
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linhas que começam com `#`: comentários. O PowerShell ignora; servem para quem lê.
+> - `$ferramentas = @( ... )`: cria uma lista (`@( )`) guardada na variável `$ferramentas`. Cada item é uma tabela pequena `@{ Nome = ...; Comando = ...; Argumento = ... }`, com o nome para exibir, o comando a procurar e a opção de versão.
+> - `$totalOk = 0` e `$faltando = @()`: um contador e uma lista vazia, preenchidos durante a verificação.
+> - `Write-Host '...'`: escreve uma linha na tela. `-ForegroundColor Green` escolhe a cor.
+> - `foreach ($item in $ferramentas) { ... }`: repete o bloco entre chaves uma vez para cada ferramenta da lista; dentro dele, `$item` é a ferramenta da vez.
+> - `Get-Command -Name $item.Comando -CommandType Application -ErrorAction SilentlyContinue`: procura o programa no PATH, como no 0.3. `-CommandType Application` aceita só programas de verdade (`.exe`, `.cmd`), o que pula o `npm.ps1` bloqueável. `-ErrorAction SilentlyContinue` diz "se não achar, não mostre erro, só devolva vazio".
+> - `@( ... )` em volta e `$achados.Count -eq 0`: transforma o resultado em lista e testa se ela tem zero itens (`-eq` é "igual a").
+> - `$caminho -like '*\WindowsApps\python*.exe'`: compara o caminho com um molde; o `*` vale qualquer texto. Pega o atalho da Microsoft Store do 0.3.
+> - `try { ... } catch { ... }`: "tente; se der erro, em vez de parar o script, faça o bloco `catch`". É isso que impede uma ferramenta quebrada de interromper a verificação das outras.
+> - `& $caminho $item.Argumento 2>&1`: `&` executa o programa do caminho guardado, passando a opção de versão. `2>&1` junta as mensagens de erro (canal 2) com a saída normal (canal 1), para o script poder ler tudo.
+> - `$LASTEXITCODE`: o código de saída do programa que acabou de rodar; `0` é sucesso.
+> - O `foreach ($linha in $saida)` com `break`: pega a primeira linha não vazia da resposta (o `code --version` responde três linhas; basta a primeira).
+> - `'{0,-10} {1,-12} {2}' -f ...`: monta a linha com colunas alinhadas. `{0,-10}` significa "o primeiro valor, ocupando 10 caracteres, alinhado à esquerda".
+> - `exit 1` e `exit 0`: o código de saída do próprio script. `1` se faltou algo, `0` se tudo passou.
+> - O script só lê: não há nenhum comando que instale, apague ou mude configurações.
+
+### Erros comuns
+
+**Se falhar, faça isso:**
+
+| Linha do script ou sintoma | Causa provável | O que fazer |
+| --- | --- | --- |
+| `[FALTANDO] Git ... nao encontrado no PATH` | Git não instalado, ou terminal antigo | Rode o passo 3 do 0.3; feche e abra o Terminal |
+| `[FALTANDO] Node.js` ou `npm` | Node.js não instalado | `winget install --id OpenJS.NodeJS.LTS -e --source winget` e terminal novo |
+| `[FALTANDO] Python ... atalho da Microsoft Store` | Só existe o atalho em `WindowsApps` | Instale o Python 3.14 (passo 5 do 0.3); se já instalou, confira a ordem com `Get-Command python -All` |
+| `[FALTANDO] Python ... outro python existe mais abaixo no PATH` | O atalho da Store está antes do Python real | Desligue os atalhos: menu Iniciar > **Gerenciar aliases de execução de aplicativo** > desative os dois de **Instalador de aplicativo** (`python.exe` e `python3.exe`) |
+| `[FALTANDO] Lancador py` | Python instalado sem o lançador, ou pelo Anaconda apenas | Instale o Python 3.14 pelo winget ou pelo site, que traz o `py` |
+| `[FALTANDO] VS Code` | VS Code sem **Add to PATH** | Reinstale com `winget install --id Microsoft.VisualStudioCode -e --source winget` |
+| `[FALTANDO] Claude Code` | Não instalado, ou `.local\bin` fora do PATH | Capítulo 0.5, passo 2; depois terminal novo |
+| `o comando existe, mas falhou (codigo N)` | Instalação corrompida ou incompleta | Reinstale a ferramenta pelo winget; se persistir, use o Plano B do 0.3 |
+| Python aparece OK, mas o caminho é `anaconda3` | Anaconda no PATH antes do Python 3.14 | Funciona, mas use `py` no curso até o módulo 1 ajustar o PATH |
+
+**Outros erros:**
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `...não pode ser carregado porque a execução de scripts foi desabilitada neste sistema` | Rodou `.\verificar-ambiente.ps1` direto | Use `powershell -ExecutionPolicy Bypass -File .\verificar-ambiente.ps1` |
+| `O argumento '.\verificar-ambiente.ps1' para o parâmetro -File não existe` | Terminal aberto em outra pasta | Leia o prompt; abra o terminal em `exercicios\m00` |
+| Letras estranhas como `Ã§` na saída | Script editado e salvo com acentos | Volte o arquivo original, ou salve em "UTF-8 with BOM" no VS Code |
+| `npm.ps1 não pode ser carregado...` ao rodar `npm -v` à mão | Política de execução bloqueia o atalho `.ps1` do npm | Use `npm.cmd -v` até o 1.6 |
+
+### Exercícios
+
+Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
+
+1. **Básico.** Rode os sete comandos do passo 2 à mão e monte uma tabela com ferramenta, comando e versão. Entregue: a tabela.
+2. **Intermediário.** Rode `verificar-ambiente.ps1` com `-ExecutionPolicy Bypass`. Depois rode `$LASTEXITCODE` logo em seguida. Entregue: a linha de resumo, o valor de `$LASTEXITCODE` e uma frase explicando o que esse valor significa.
+3. **Desafio.** Simule um computador sem as ferramentas, sem desinstalar nada. Num terminal novo em `exercicios\m00`, rode `$env:Path = 'C:\Windows\System32;C:\Windows\System32\WindowsPowerShell\v1.0'` e depois o script com `-ExecutionPolicy Bypass`. Feche essa janela ao terminar. Entregue: quantas ferramentas apareceram como FALTANDO, se o script chegou até a linha de resumo, e uma frase explicando por que fechar a janela desfaz a simulação.
+
+### Quiz
+
+Faça o quiz do capítulo 0.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Checklist | `git --version`, `node -v`, `npm -v`, `python --version`, `py --version`, `code --version`, `claude --version` |
+| Código de saída | `0` deu certo; outro número, deu errado; fica em `$LASTEXITCODE` |
+| Script `.ps1` | Lista de comandos do PowerShell num arquivo |
+| `Restricted` | Política padrão do Windows: não roda scripts |
+| `-ExecutionPolicy Bypass -File` | Exceção só para aquele processo; nada fica gravado |
+| `try` / `catch` | Captura o erro e deixa o script seguir |
+| Versões | Compare parte por parte: 1.107 é mais nova que 1.94 |
+| Próximo passo | 7 de 7 OK: pode começar o módulo 1 |
+
+### Para ir além
+
+- [Set-ExecutionPolicy (Microsoft Learn, em inglês)](https://learn.microsoft.com/powershell/module/microsoft.powershell.security/set-executionpolicy): as políticas `Restricted` e `Bypass` e o escopo de processo, que você vai usar de verdade no 1.6.
+- [Executar scripts e a política de execução (Microsoft Learn, módulo de treinamento, em inglês)](https://learn.microsoft.com/en-us/training/modules/create-run-scripts-use-windows-powershell/6-run-scripts-set-execution-policy): como `PowerShell.exe -ExecutionPolicy` sobrepõe a política.
+- [Verificar a instalação do Claude Code (documentação oficial, em inglês)](https://code.claude.com/docs/en/setup): `claude --version` e `claude doctor`.
+- [Usando Python no Windows (em inglês)](https://docs.python.org/3/using/windows.html): a seção de solução de problemas sobre "Gerenciar aliases de execução de aplicativo".
+
