@@ -29283,3 +29283,237 @@ Faça o quiz do capítulo 10.9 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - [Documentação do uv](https://docs.astral.sh/uv/) e a [página de instalação](https://docs.astral.sh/uv/getting-started/installation/), com todos os métodos para Windows.
 - [Tutorial oficial: módulos](https://docs.python.org/3/tutorial/modules.html) e [`venv`](https://docs.python.org/3/library/venv.html).
+
+
+## 10.10 Classes e objetos
+
+### Por que isso importa
+
+Você usa objetos desde o 6.4 sem ter desenhado nenhum. `client = anthropic.Anthropic()` cria um objeto; `client.messages.create(...)` chama um método dele; `resposta.usage.input_tokens` lê um atributo de um objeto dentro de outro. O `MCPServer(...)` do 7.10 é uma classe. Entender classes é ler a documentação de qualquer biblioteca de IA e, quando fizer sentido, organizar o seu próprio código em peças com dados e comportamento juntos.
+
+### Analogia
+
+> [!TIP]
+> Uma **classe** é a planta de uma casa; cada **objeto** (instância) é uma casa construída a partir dela. A planta define quartos (atributos) e o que dá para fazer (métodos: abrir a porta, acender a luz). Cada casa tem a sua própria cor e os seus próprios móveis, mas todas seguem a mesma planta.
+
+### Conceito
+
+**Classe, objeto, atributo, método.**
+
+| Termo | Significa | Exemplo |
+| --- | --- | --- |
+| Classe | O molde | `class Titulo:` |
+| Objeto ou instância | Uma coisa feita pelo molde | `tesouro = Titulo("Tesouro Selic", 10_000, 0.15)` |
+| Atributo | Dado guardado no objeto | `tesouro.principal` |
+| Método | Função que pertence ao objeto | `tesouro.valor_em(2)` |
+| `self` | O próprio objeto, primeiro parâmetro de todo método | `self.principal` |
+| `__init__` | Método chamado ao criar o objeto (o construtor) | recebe nome, principal e taxa |
+
+**Criar objetos.** Chamar a classe como uma função cria uma instância e roda o `__init__`. Cada objeto guarda os seus dados: mudar `cdb.principal` não altera `tesouro.principal`. O `self` não é passado por você: em `tesouro.valor_em(2)`, o Python entrega `tesouro` como `self` e o `2` como `anos`.
+
+**`__repr__`.** Métodos com nome entre dois sublinhados duplos (*dunder*, de "double underscore") dão comportamentos ao objeto. `__repr__` controla como ele aparece no `print` e no REPL. Sem ele, você vê `<__main__.Titulo object at 0x...>`, que não ajuda.
+
+**Herança.** Uma classe pode herdar de outra: `class TituloIsento(Titulo)` ganha tudo de `Titulo` e acrescenta ou troca o que quiser. `isinstance(lci, Titulo)` é verdadeiro. Use com moderação: se a relação é "tem um", prefira **composição** (um atributo que guarda outro objeto), que é o mais comum. Uma `Carteira` **tem** `Posicao`s.
+
+**`@dataclass`.** Para classes que são, sobretudo, dados, o decorador `@dataclass` (módulo `dataclasses`) escreve o `__init__`, o `__repr__` e o `==` por você, a partir dos campos anotados:
+
+```python
+@dataclass
+class Posicao:
+    ticker: str
+    quantidade: int
+    preco_medio: float
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `@dataclass`: o decorador que gera `__init__`, `__repr__` e `==` para a classe.
+> - `ticker: str`, `quantidade: int`, `preco_medio: float`: cada linha anotada vira um campo, na ordem do construtor.
+
+Para um campo com lista ou dicionário padrão, use `field(default_factory=list)` (pelo mesmo motivo do `None` do capítulo 10.6: não compartilhar a mesma lista entre objetos). `@property` transforma um método em atributo calculado: `posicao.custo` em vez de `posicao.custo()`.
+
+**Decorador.** O `@algo` em cima de uma função ou classe é um decorador: uma função que recebe a sua e devolve uma versão modificada. Você já o viu: `@mcp.tool()` no 7.10 registra a função como ferramenta do servidor, e `@mcp.prompt()` registra um prompt. Você não precisa escrever decoradores agora; precisa reconhecê-los.
+
+**Quando criar uma classe.** Quando dados e as funções que mexem neles andam sempre juntos (uma posição, uma carteira, uma conta, um cliente de API). Se você só precisa de uma função, escreva uma função. Se só precisa agrupar campos, um `dict` ou uma `dataclass` basta.
+
+**Tudo é objeto.** Textos, listas, funções: todos têm métodos e atributos. `"selic".upper()` é um método de `str`; `type([]).__name__` mostra `list`. A API que você chamou devolve um objeto `Message`, e `resposta.content` é uma lista de objetos de bloco, com `.type` e `.text`.
+
+### Exemplo numérico
+
+Um título que rende juros compostos: $`V = P(1+i)^n`$. Um Tesouro Selic de R$ 10.000 a 15% ao ano, por 2 anos:
+
+$$
+V = 10.000 \times 1{,}15^2 = 10.000 \times 1{,}3225 = 13.225{,}00
+$$
+
+Uma LCI (isenta de imposto de renda) de R$ 10.000 a 10% ao ano, por 1 ano, rende 1.000 e **líquido** 11.000. Uma posição acumulada: comprar 100 ações a R$ 30 e depois 100 a R$ 40 deixa 200 ações com preço médio de $`(100 \times 30 + 100 \times 40)/200 = 35`$ e custo total de R$ 7.000.
+
+### Mão na massa
+
+1. Rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.10
+python classes.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.10` e `python classes.py`: entram na pasta e rodam o script lido a seguir.
+
+2. A classe `Titulo` e os seus objetos:
+
+```python
+class Titulo:
+    """Um título de renda fixa com juros compostos."""
+
+    def __init__(self, nome: str, principal: float, taxa_anual: float):
+        self.nome = nome
+        self.principal = principal
+        self.taxa_anual = taxa_anual
+
+    def valor_em(self, anos: float) -> float:
+        return self.principal * (1 + self.taxa_anual) ** anos
+
+    def __repr__(self) -> str:
+        return f"Titulo({self.nome!r}, {self.principal}, {self.taxa_anual})"
+
+
+tesouro = Titulo("Tesouro Selic", 10_000, 0.15)
+print(tesouro)
+print(round(tesouro.valor_em(2), 2))
+print(tesouro.nome, tesouro.taxa_anual)
+
+cdb = Titulo("CDB", 5_000, 0.12)
+cdb.principal += 1_000
+print(cdb.principal, tesouro.principal)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class Titulo:`: define a classe; o nome em `CamelCase` é a convenção.
+> - `def __init__(self, nome, principal, taxa_anual):` roda quando você escreve `Titulo(...)`. `self.nome = nome` guarda o argumento **no objeto**.
+> - `def valor_em(self, anos):` um método; usa `self.principal` e `self.taxa_anual` do objeto que o chamou.
+> - `__repr__`: devolve o texto mostrado pelo `print(tesouro)`. O `!r` coloca aspas nos textos.
+> - `Titulo("Tesouro Selic", 10_000, 0.15)`: cria o objeto; o `self` é implícito.
+> - `cdb.principal += 1_000`: muda só o atributo do `cdb`; o `tesouro` fica como estava.
+
+3. Herança e `dataclass`:
+
+```python
+class TituloIsento(Titulo):
+    """LCI/LCA: sem imposto de renda. Os demais pagam IR sobre o ganho."""
+
+    def liquido_em(self, anos: float, ir: float = 0.0) -> float:
+        bruto = self.valor_em(anos)
+        ganho = bruto - self.principal
+        return bruto - ganho * ir
+
+
+lci = TituloIsento("LCI", 10_000, 0.10)
+print(round(lci.liquido_em(1), 2), isinstance(lci, Titulo))
+
+
+@dataclass
+class Posicao:
+    ticker: str
+    quantidade: int
+    preco_medio: float
+    historico: list[float] = field(default_factory=list)
+
+    @property
+    def custo(self) -> float:
+        return self.quantidade * self.preco_medio
+
+    def comprar(self, qtd: int, preco: float) -> None:
+        total = self.custo + qtd * preco
+        self.quantidade += qtd
+        self.preco_medio = total / self.quantidade
+        self.historico.append(preco)
+
+
+p = Posicao("PETR4", 100, 30.0)
+p.comprar(100, 40.0)
+print(p)
+print(p.custo, round(p.preco_medio, 2))
+print(p == Posicao("PETR4", 200, 35.0, [40.0]))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class TituloIsento(Titulo):`: herda tudo de `Titulo` (o `__init__`, o `valor_em`) e acrescenta `liquido_em`. A linha `from dataclasses import dataclass, field` fica no topo do arquivo.
+> - `isinstance(lci, Titulo)`: `True`, porque um `TituloIsento` também é um `Titulo`.
+> - `@dataclass`: gera `__init__`, `__repr__` e `__eq__` a partir dos campos anotados.
+> - `field(default_factory=list)`: cada `Posicao` ganha a sua própria lista vazia.
+> - `@property` sobre `custo`: permite escrever `p.custo` sem parênteses.
+> - `p.comprar(100, 40.0)`: o método altera o próprio objeto (`self`): soma a quantidade e recalcula o preço médio ponderado.
+> - `p == Posicao(...)`: uma dataclass compara campo a campo, por isso dá `True`.
+
+4. Tudo é objeto:
+
+```python
+texto = "selic"
+print(type(texto), texto.upper(), type([]).__name__)
+print(hasattr(texto, "upper"), callable(texto.upper))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `type(texto)`: o tipo do objeto (a classe `str`).
+> - `hasattr(texto, "upper")`: o objeto tem um atributo com esse nome? `callable(...)`: dá para chamar como função?
+
+**O que você deve ver** (a saída completa do `classes.py`):
+
+```text
+Titulo('Tesouro Selic', 10000, 0.15)
+13225.0
+Tesouro Selic 0.15
+6000 10000
+11000.0 True
+Posicao(ticker='PETR4', quantidade=200, preco_medio=35.0, historico=[40.0])
+7000.0 35.0
+True
+<class 'str'> SELIC list
+True True
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TypeError: Titulo.valor_em() takes 1 positional argument but 2 were given` | Esqueceu o `self` na definição do método | `def valor_em(self, anos):` |
+| `AttributeError: 'Titulo' object has no attribute 'preco'` | Atributo que não foi criado no `__init__` (ou nome errado) | Confira a grafia e crie todos os atributos no `__init__` |
+| `NameError: name 'principal' is not defined` dentro do método | Usou `principal` em vez de `self.principal` | Atributos precisam do `self.` |
+| `print(objeto)` mostra `<__main__.Titulo object at 0x...>` | Sem `__repr__` | Defina `__repr__` ou use `@dataclass` |
+| `TypeError: non-default argument 'b' follows default argument 'a'` | Campo sem padrão depois de campo com padrão numa `dataclass` | Coloque os campos sem padrão primeiro |
+| Dois objetos "compartilham" a mesma lista | `lista = []` como atributo de classe ou padrão mutável | `field(default_factory=list)` ou crie no `__init__` |
+| `ValueError: mutable default <class 'list'> for field historico is not allowed: use default_factory` | `historico: list = []` numa `dataclass` | `field(default_factory=list)` |
+
+### Exercícios
+
+1. **Básico.** Crie a `dataclass` `Posicao` (ticker, quantidade, preco_medio) com a propriedade `valor_de_custo`.
+2. **Intermediário.** Crie a classe `Carteira` com `adicionar(ticker, quantidade, preco)` (cria a posição ou soma e recalcula o preço médio), `valor_de_custo()` e `tickers()` (ordenados).
+3. **Desafio.** Crie a exceção `SaldoInsuficiente` e a classe `Conta` com `depositar` e `sacar`. O saque acima do saldo levanta a exceção **sem** alterar o saldo; valores não positivos levantam `ValueError`; o atributo `extrato` guarda tuplas `("deposito", valor)` e `("saque", valor)`.
+
+Arquivos em `exercicios/m10/10.10/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Classe e objeto | Planta e casa; cada objeto tem os seus dados |
+| `__init__` e `self` | O construtor guarda atributos em `self` |
+| Método | Função da classe; o primeiro parâmetro é `self` |
+| `__repr__` | Como o objeto aparece no `print` |
+| Herança | `class B(A)` reaproveita A; prefira composição |
+| `@dataclass` | Classe de dados sem repetição |
+| Decorador | `@algo` modifica a função ou classe logo abaixo |
+
+### Para ir além
+
+- [Tutorial oficial: classes](https://docs.python.org/3/tutorial/classes.html).
+- [Módulo `dataclasses`](https://docs.python.org/3/library/dataclasses.html).
