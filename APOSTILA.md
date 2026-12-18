@@ -29517,3 +29517,314 @@ Faça o quiz do capítulo 10.10 no site (aba Quiz) ou leia as perguntas em `quiz
 
 - [Tutorial oficial: classes](https://docs.python.org/3/tutorial/classes.html).
 - [Módulo `dataclasses`](https://docs.python.org/3/library/dataclasses.html).
+
+
+## 10.11 Type hints e boas práticas com ruff
+
+### Por que isso importa
+
+O código que você leu nos módulos 6 a 9 já trazia anotações como `def calculadora(expressao: str) -> str:` e `Annotated[int, Field(description=...)]`. No servidor MCP do 7.10 elas **não são enfeite**: o SDK lê os tipos para montar o schema que o modelo vê. Fora disso, as dicas de tipo e um verificador de estilo (o `ruff`) pegam erros antes de rodar e mantêm o seu código legível, o que importa quando boa parte dele é escrita por uma IA e revisada por você.
+
+### Analogia
+
+> [!TIP]
+> Type hints são **etiquetas nas gavetas** de um arquivo: "aqui só entram documentos de clientes". A etiqueta não impede ninguém de jogar outra coisa lá dentro (o Python não fiscaliza ao rodar), mas quem abre a gaveta sabe o que esperar, e o **fiscal** (um verificador como o `ruff` e o seu editor) aponta quando algo foge do combinado. O `ruff` também é o **revisor de ortografia** do código: acusa o que sobra, o que está desorganizado e o que costuma dar bug.
+
+### Conceito
+
+**Dicas de tipo (type hints).** Anotações opcionais que descrevem o que cada valor deve ser. O Python **ignora** as dicas na execução: `dobro("ab")` roda e devolve `"abab"`, mesmo com `x: int`. Quem as usa são as ferramentas (VS Code, verificadores de tipo) e bibliotecas como o SDK do MCP e o pydantic.
+
+| Dica | Significa |
+| --- | --- |
+| `x: int`, `x: float`, `x: str`, `x: bool` | Tipos básicos |
+| `-> float` | A função devolve `float` |
+| `-> None` | Não devolve nada útil |
+| `list[float]` | Lista de decimais |
+| `dict[str, float]` | Dicionário de texto para decimal |
+| `tuple[str, float]` | Tupla de dois itens, nessa ordem |
+| `float \| None` | `float` **ou** `None` (valor opcional) |
+| `Literal["BRL", "USD"]` | Só um desses valores |
+| `Annotated[int, "descrição"]` | O tipo com informação extra anexada |
+
+No Python 3.14 você escreve `list[float]` e `float | None` direto, sem importar `List` nem `Optional` (formas antigas que ainda aparecem em código mais velho).
+
+**Dicas em variáveis e classes.** `saldo: dict[str, int] = {}` anota uma variável. Nas `dataclass`es (capítulo 10.10), as anotações **definem** os campos.
+
+**Verificadores de tipo.** São ferramentas que leem o código sem rodá-lo e apontam inconsistências. Duas conhecidas: **mypy** e **Pyright** (o motor do Pylance, no VS Code). No curso você usa o aviso do editor e o `ruff`; o `mypy` é um complemento opcional.
+
+**ruff.** Um verificador de estilo e erros (*linter*) e formatador de código, escrito em Rust, da mesma empresa do `uv` (versão 0.17.8 em 18/12/2026). Dois comandos fazem quase tudo:
+
+| Comando | Faz |
+| --- | --- |
+| `ruff check` | Procura problemas: imports sobrando, variáveis não usadas, nomes errados... |
+| `ruff check --fix` | Corrige o que é seguro corrigir automaticamente |
+| `ruff format` | Reescreve o código no estilo padrão (espaços, linhas, aspas) |
+
+**Códigos de regra.** Cada problema tem um código: `F401` (import não usado), `F841` (variável atribuída e não usada), `E401` (vários imports numa linha), `I001` (imports fora de ordem), `E501` (linha longa), `B` (armadilhas do `flake8-bugbear`, como argumento padrão mutável), `UP` (modernizar a sintaxe). Os que o `--fix` marca com `[*]` têm correção automática; os "unsafe" (inseguros) exigem a sua revisão, como remover uma variável que talvez tenha efeito colateral.
+
+**Configuração mínima.** Fica no `pyproject.toml`, na raiz do projeto:
+
+```toml
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `[tool.ruff]`: o título da seção de configuração geral, no formato TOML.
+> - `line-length = 100`: o tamanho máximo de linha.
+> - `[tool.ruff.lint]` e `select = [...]`: as famílias de regras do verificador, numa lista entre colchetes.
+
+`line-length` é o tamanho máximo da linha. `select` escolhe as famílias de regras (`E` erros de estilo, `F` erros lógicos, `I` ordem dos imports, `B` bugbear, `UP` modernização). Com `uv`, a ferramenta entra com `uv add --dev ruff` e roda com `uv run ruff check`.
+
+**Boas práticas.** Nomes que dizem o que são (`juro_real`, não `jr`); funções pequenas com uma tarefa; `snake_case` para variáveis e funções, `CamelCase` para classes, `MAIUSCULAS` para constantes; docstring de uma linha em funções públicas; nenhum número "mágico" solto (`PRECO_ENTRADA = 0.10`); imports no topo, em três grupos (biblioteca padrão, terceiros, seus), que o `ruff` ordena para você.
+
+**Revisão de código gerado por IA.** Rodar `ruff check` e `ruff format` antes de aceitar um código do Claude é um filtro barato, que pega imports mortos, variáveis esquecidas e padrões perigosos. Ele não substitui ler o código e rodar os testes.
+
+### Exemplo numérico
+
+Anotar parece cerimônia até aparecer o primeiro erro. A função `dobro(x: int) -> int` com a chamada `dobro("a")` roda e devolve `"aa"`: o Python repete o texto, sem reclamar. Um verificador de tipo reclama **antes**: `Argument 1 to "dobro" has incompatible type "str"; expected "int"`. Em número de problemas: o arquivo `sujo.py` do capítulo tem 12 linhas e o `ruff check` acha **5 problemas**, dos quais 4 são corrigíveis automaticamente. O `ruff format` ainda reorganiza espaços e linhas em branco. Em 2 comandos, o arquivo passa de bagunçado a limpo.
+
+### Mão na massa
+
+1. Rode o script com dicas de tipo e veja que o Python as ignora:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.11
+python tipos_dicas.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.11` e `python tipos_dicas.py`: rodam o script que mostra as dicas em funcionamento.
+
+```python
+from dataclasses import dataclass
+from typing import Annotated, Literal
+
+
+def juro_real(selic: float, inflacao: float) -> float:
+    return ((1 + selic / 100) / (1 + inflacao / 100) - 1) * 100
+
+
+def ultimo(valores: list[float]) -> float | None:
+    """Devolve o último valor ou None se a lista estiver vazia."""
+    return valores[-1] if valores else None
+
+
+Moeda = Literal["BRL", "USD"]
+
+
+@dataclass
+class Cotacao:
+    ticker: str
+    preco: float
+    moeda: Moeda = "BRL"
+
+
+def para_dict(c: Cotacao) -> dict[str, str | float]:
+    return {"ticker": c.ticker, "preco": c.preco, "moeda": c.moeda}
+
+
+Codigo = Annotated[int, "código da série no SGS"]
+
+
+def descrever(codigo: Codigo) -> str:
+    return f"série {codigo}"
+
+
+def dobro(x: int) -> int:
+    return x * 2
+
+
+print(juro_real(15.0, 5.35))
+print(ultimo([]), ultimo([1.0, 2.5]))
+print(para_dict(Cotacao("PETR4", 38.42)))
+print(descrever(432))
+print(juro_real.__annotations__)
+print(dobro("ab"))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `selic: float`: a dica diz que `selic` deve ser decimal. `-> float`: a função devolve decimal.
+> - `list[float] -> float | None`: recebe uma lista de decimais e devolve um decimal **ou** `None`. O `if valores else None` trata a lista vazia (capítulo 10.5).
+> - `Moeda = Literal["BRL", "USD"]`: cria um apelido de tipo que só aceita esses dois textos. A `dataclass` `Cotacao` usa o apelido num campo com valor padrão.
+> - `dict[str, str | float]`: chaves de texto; valores que são texto **ou** decimal.
+> - `Annotated[int, "..."]`: um inteiro com uma descrição anexa. O servidor MCP do 7.10 usa `Annotated[int, Field(description="...")]` para que o modelo entenda cada parâmetro.
+> - `juro_real.__annotations__`: o Python guarda as dicas num dicionário, que as ferramentas leem.
+> - `dobro("ab")`: viola a dica (`"ab"` não é `int`), mas roda: o Python não fiscaliza na execução.
+
+**O que você deve ver:**
+
+```text
+9.159943046986218
+None 2.5
+{'ticker': 'PETR4', 'preco': 38.42, 'moeda': 'BRL'}
+série 432
+{'selic': <class 'float'>, 'inflacao': <class 'float'>, 'return': <class 'float'>}
+abab
+```
+
+2. Ative o ambiente e instale o `ruff` (pelo `pip`, no `venv-m10`):
+
+```powershell
+~\cursos\venv-m10\Scripts\Activate.ps1
+pip install ruff==0.17.8
+ruff --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install ruff==0.17.8`: instala exatamente essa versão (`==` fixa). O `ruff` é mantido pela Astral, a empresa do `uv`.
+> - `ruff --version`: confirma a instalação.
+
+**O que você deve ver:** `ruff 0.17.8`.
+
+3. Veja os problemas do arquivo bagunçado `sujo.py`. Ele está assim (de propósito):
+
+```python
+import os, sys
+import json
+
+def media(valores,casas = 2):
+    x = 5
+    return round(sum(valores)/len(valores),casas)
+
+def ler(caminho):
+    f = open(caminho)
+    return json.load(f)
+
+print(media([1,2,3]))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import os, sys`: dois imports numa linha, e nenhum dos dois é usado.
+> - `def media(valores,casas = 2):` sem espaço depois da vírgula e com espaços em volta do `=`; `x = 5` é uma variável que ninguém lê.
+> - `def ler(caminho):` sem linhas em branco antes; `open(caminho)` sem `with` e sem `encoding` (capítulo 10.8). O `ruff` com esta configuração não acusa isso, mas **você** já sabe que é um problema.
+
+```powershell
+ruff check sujo.py --output-format concise
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ruff check sujo.py`: analisa o arquivo usando o `pyproject.toml` da pasta (que já traz a configuração mínima).
+> - `--output-format concise`: uma linha por problema, no formato `arquivo:linha:coluna: código mensagem`.
+
+**O que você deve ver:**
+
+```text
+sujo.py:1:1: E401 [*] Multiple imports on one line
+sujo.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+sujo.py:1:8: F401 [*] `os` imported but unused
+sujo.py:1:12: F401 [*] `sys` imported but unused
+sujo.py:5:5: F841 Local variable `x` is assigned to but never used
+Found 5 errors.
+[*] 4 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).
+```
+
+4. Corrija e formate (trabalhe numa cópia: `Copy-Item sujo.py limpo.py`):
+
+```powershell
+Copy-Item sujo.py limpo.py
+ruff check --fix limpo.py --output-format concise
+ruff format limpo.py
+Get-Content limpo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item sujo.py limpo.py`: copia o arquivo, para preservar o original.
+> - `ruff check --fix limpo.py`: aplica as 4 correções seguras. A variável `x` fica de fora porque a correção é "insegura": remover uma atribuição pode apagar um efeito colateral, então o `ruff` pede que **você** decida.
+> - `ruff format limpo.py`: reescreve espaços, linhas em branco e vírgulas no estilo padrão.
+> - `Get-Content limpo.py`: mostra o resultado.
+
+**O que você deve ver:**
+
+```text
+limpo.py:5:5: F841 Local variable `x` is assigned to but never used
+Found 5 errors (4 fixed, 1 remaining).
+1 unsafe fix available with `--fix --unsafe-fixes`.
+1 file reformatted
+import json
+
+
+def media(valores, casas=2):
+    x = 5
+    return round(sum(valores) / len(valores), casas)
+
+
+def ler(caminho):
+    f = open(caminho)
+    return json.load(f)
+
+
+print(media([1, 2, 3]))
+```
+
+Agora é com você: apague a linha `x = 5` e rode `ruff check limpo.py` de novo. Deve responder `All checks passed!`.
+
+5. Veja o que um verificador de tipos enxerga e o Python não. Instale o `mypy` (opcional) e rode no `tipos_erro.py`:
+
+```powershell
+pip install mypy
+mypy tipos_erro.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install mypy`: instala o verificador de tipos `mypy` (projeto mantido pela comunidade Python, ligado à Python Software Foundation).
+> - `mypy tipos_erro.py`: analisa o arquivo sem rodá-lo. O arquivo tem `resultado: str = dobro(21)` (um `int` guardado numa variável anotada como `str`) e `dobro("a")`.
+
+**O que você deve ver:**
+
+```text
+tipos_erro.py:5: error: Incompatible types in assignment (expression has type "int", variable has type "str")  [assignment]
+tipos_erro.py:6: error: Argument 1 to "dobro" has incompatible type "str"; expected "int"  [arg-type]
+Found 2 errors in 1 file (checked 1 source file)
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ruff : O termo 'ruff' não é reconhecido` | O ambiente não está ativo, ou o `ruff` não foi instalado nele | Ative o `venv-m10` e rode `pip install ruff`, ou use `uv run ruff` |
+| `E501 Line too long (103 > 100)` | Linha maior que o `line-length` | Quebre a linha, ou rode `ruff format` |
+| `F401 ... imported but unused` | Import que ninguém usa | `ruff check --fix` remove |
+| `TypeError` ao anotar `list[int]` em Python antigo | Python anterior ao 3.9 | Use o Python 3.14 do curso |
+| O editor sublinha uma chamada correta como erro de tipo | A dica está errada ou imprecisa | Corrija a dica; use `float \| None` se aceita `None` |
+| O programa roda com tipo errado e não reclama | O Python não fiscaliza as dicas na execução | Use um verificador (`mypy`, Pylance) ou valide a entrada com `isinstance` |
+| `ruff format` mudou arquivos que eu não queria | Rodou na pasta inteira | Passe só o arquivo (`ruff format arquivo.py`) e use o Git para ver o diff |
+
+### Exercícios
+
+1. **Básico.** Em `exercicios.py`, anote `retorno(preco_inicial, preco_final)` como `float` nos dois parâmetros e no retorno.
+2. **Intermediário.** Anote `maior_alta(retornos)` como `list[float] -> float | None`, e rode `ruff check exercicios.py` e `ruff format exercicios.py`.
+3. **Desafio.** Crie a dataclass `Ordem` (`ticker: str`, `quantidade: int`, `lado: Literal["compra", "venda"]`) e anote `resumo_ordens` como `list[Ordem] -> dict[str, int]`.
+
+Arquivos em `exercicios/m10/10.11/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Type hints | Etiquetas que o Python ignora ao rodar e as ferramentas leem |
+| `list[float]`, `float \| None`, `Literal[...]` | As anotações modernas do Python 3.14 |
+| `Annotated` | Tipo com descrição; o SDK do MCP usa para o schema |
+| `ruff check` / `--fix` | Acha e corrige problemas |
+| `ruff format` | Padroniza o estilo |
+| `[tool.ruff]` | Configuração mínima no `pyproject.toml` |
+
+### Para ir além
+
+- [Documentação do ruff](https://docs.astral.sh/ruff/) e a [página de configuração](https://docs.astral.sh/ruff/configuration/).
+- [Módulo `typing`](https://docs.python.org/3/library/typing.html), a referência das dicas de tipo.
