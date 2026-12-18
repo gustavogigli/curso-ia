@@ -16275,3 +16275,235 @@ Faça o quiz do capítulo 6.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Visão: imagens (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/vision)
 - [Contagem de tokens](https://platform.claude.com/docs/en/build-with-claude/token-counting)
 - [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
+
+
+## 6.9 Prompt caching
+
+### Por que isso importa
+
+Muitas aplicações reenviam o mesmo bloco enorme a cada chamada: o release de 12 páginas sobre o qual você faz dez perguntas, o prompt de sistema com 3.000 tokens de regras, o histórico de uma conversa longa. Você paga por esse bloco inteiro toda vez. O **prompt caching** (cache de prompt) permite pagar o bloco cheio uma vez e depois **um décimo** do preço nas leituras seguintes, e ainda responde mais rápido.
+
+### Analogia
+
+> [!TIP]
+> Você contrata um consultor por hora para tirar dúvidas sobre um contrato de 80 páginas. Sem cache, a cada pergunta ele precisa **reler o contrato inteiro** e você paga a leitura de novo. Com cache, ele lê uma vez (e cobra um pouquinho a mais por "arquivar" o resumo na memória), e nas perguntas seguintes só consulta a memória, por uma fração do preço. Mas a memória dele dura só alguns minutos: se você sumir por mais de 5, ele esquece e a leitura completa é cobrada de novo.
+
+### Conceito
+
+**O cache guarda um prefixo.** A API monta o prompt numa ordem fixa: ferramentas, depois prompt de sistema, depois mensagens. Você marca um ponto com `cache_control` e tudo o que vem **até ali** (o prefixo) fica guardado. Numa chamada seguinte, se o prefixo for **idêntico, byte a byte**, ele é lido do cache. Qualquer mudança antes do ponto de marcação (uma palavra no sistema, outro PDF) é uma falha de cache: o prefixo é gravado de novo.
+
+**Como marcar.** Dois jeitos:
+
+| Jeito | Sintaxe | Quando |
+| --- | --- | --- |
+| Marcador explícito | `"cache_control": {"type": "ephemeral"}` dentro de um bloco (de texto, imagem, documento, ferramenta) | Você controla exatamente onde o prefixo termina. Até 4 marcadores por requisição |
+| Automático | `cache_control={"type": "ephemeral"}` no nível de cima do `create(...)` | Conversas que crescem: o ponto acompanha o último bloco |
+
+O curso usa o marcador explícito no PDF, porque a pergunta (que muda a cada chamada) fica **depois** dele e não atrapalha o prefixo.
+
+**Duração (TTL, time to live).** Por padrão, 5 minutos. Cada leitura do cache **renova** o prazo, sem custo. Existe uma opção de 1 hora: `{"type": "ephemeral", "ttl": "1h"}`, com escrita mais cara.
+
+**Tamanho mínimo.** Prompts curtos demais não são guardados (e não dão erro; simplesmente não há cache). No Haiku 5.5, o mínimo é **512 tokens**. Para outros modelos o mínimo é diferente; consulte a tabela na documentação.
+
+**Preços.** Tudo é múltiplo do preço de entrada:
+
+| Operação | Multiplicador | Haiku 5.5 (até 100 mil tokens), por milhão |
+| --- | --- | --- |
+| Entrada normal | 1,00 | US$ 0,10 |
+| Escrita no cache (5 min) | 1,25 | US$ 0,125 |
+| Escrita no cache (1 h) | 2,00 | US$ 0,20 |
+| Leitura do cache | 0,10 | US$ 0,01 |
+| Saída | | US$ 0,50 |
+
+Atenção a uma pegadinha do Haiku 5.5: se o prompt **total** (incluindo tokens lidos e escritos no cache) passar de 100 mil tokens, **todas** as tarifas sobem 5 vezes naquela chamada.
+
+**Como ver se funcionou.** O `usage` da resposta traz três contadores de entrada:
+
+| Campo | Significa |
+| --- | --- |
+| `cache_creation_input_tokens` | Tokens gravados no cache nesta chamada |
+| `cache_read_input_tokens` | Tokens lidos do cache nesta chamada |
+| `input_tokens` | Tokens **depois** do último marcador, cobrados como entrada normal |
+
+A entrada total é a soma dos três. Se `cache_creation` e `cache_read` forem ambos 0, o prompt não foi guardado (curto demais, ou o marcador está no lugar errado).
+
+**Quando compensa.** Gravar custa 1,25 vezes; ler custa 0,1. Com $`n`$ chamadas ao mesmo prefixo de $`P`$ tokens dentro da validade, o custo de entrada do prefixo é:
+
+$$
+C_{cache} = P \times (1{,}25 + 0{,}10 \times (n - 1)) \times p \qquad \text{contra} \qquad C_{sem} = P \times n \times p
+$$
+
+em que $`p`$ é o preço de entrada por token. Já com $`n = 2`$ chamadas: $`1{,}25 + 0{,}10 = 1{,}35`$ contra $`2{,}00`$. O cache paga a si mesmo na **segunda** chamada.
+
+### Exemplo numérico
+
+O release da WEG tem, digamos, $`P = 40.000`$ tokens (PDF com texto e imagens). Você faz 3 perguntas em sequência, cada uma gerando 300 tokens de saída.
+
+Sem cache, a entrada é $`40.000 \times 3 = 120.000`$ tokens:
+
+$$
+C_{sem} = \frac{120.000 \times 0{,}10 + 900 \times 0{,}50}{1.000.000} = \frac{12.000 + 450}{1.000.000} = 0{,}01245
+$$
+
+Com cache (1 escrita e 2 leituras):
+
+$$
+C_{cache} = \frac{40.000 \times 0{,}125 + 2 \times 40.000 \times 0{,}01 + 900 \times 0{,}50}{1.000.000} = \frac{5.000 + 800 + 450}{1.000.000} = 0{,}00625
+$$
+
+Economia de 50% em 3 perguntas. Com 20 perguntas dentro da validade:
+
+$$
+C_{sem} = \frac{800.000 \times 0{,}10 + 6.000 \times 0{,}50}{10^6} = 0{,}083 \qquad C_{cache} = \frac{5.000 + 19 \times 400 + 3.000}{10^6} = \frac{15.600}{10^6} = 0{,}0156
+$$
+
+Menos de um quinto: 81% de economia. O termo $`19 \times 400`$ vem de 19 leituras de $`40.000 \times 0{,}01 = 400`$ cada.
+
+### Mão na massa
+
+Custo estimado: três perguntas sobre o PDF de 12 páginas (cerca de 40.000 tokens) com cache: ≈ US$ 0,006, contra ≈ US$ 0,012 sem cache. Os dois valores são centavos de dólar; o objetivo é **ver os contadores**.
+
+1. Na pasta `~\cursos\api-claude` (ambiente ativado, com `weg-3t25.pdf` baixado no 6.8), crie `cache_release.py` (também em `exercicios/m06/6.9/`):
+
+```python
+import base64
+import sys
+
+import anthropic
+
+# Haiku 5.5, prompts até 100 mil tokens, US$ por milhão de tokens.
+P_ENTRADA = 0.10
+P_ESCRITA_CACHE = 0.125  # escrita no cache de 5 minutos (1,25 x a entrada)
+P_LEITURA_CACHE = 0.01   # leitura do cache (0,1 x a entrada)
+P_SAIDA = 0.50
+
+if len(sys.argv) != 2:
+    raise SystemExit("Uso: python cache_release.py arquivo.pdf")
+
+with open(sys.argv[1], "rb") as arquivo:
+    pdf_base64 = base64.standard_b64encode(arquivo.read()).decode("utf-8")
+
+documento = {
+    "type": "document",
+    "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_base64},
+    "cache_control": {"type": "ephemeral"},  # o cache vai até aqui (o PDF inteiro)
+}
+
+perguntas = [
+    "Qual foi a receita operacional líquida do trimestre? Responda em uma frase.",
+    "Qual foi o lucro líquido do trimestre? Responda em uma frase.",
+    "Qual foi a margem EBITDA e como ela se comparou ao mesmo trimestre do ano anterior?",
+]
+
+client = anthropic.Anthropic()
+total = 0.0
+
+for numero, pergunta in enumerate(perguntas, start=1):
+    resposta = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=2048,
+        messages=[
+            {"role": "user", "content": [documento, {"type": "text", "text": pergunta}]}
+        ],
+    )
+    uso = resposta.usage
+    escrita = uso.cache_creation_input_tokens or 0
+    leitura = uso.cache_read_input_tokens or 0
+    normal = uso.input_tokens
+
+    custo = (
+        normal * P_ENTRADA
+        + escrita * P_ESCRITA_CACHE
+        + leitura * P_LEITURA_CACHE
+        + uso.output_tokens * P_SAIDA
+    ) / 1_000_000
+    total += custo
+
+    texto = "".join(b.text for b in resposta.content if b.type == "text")
+    print(f"\nPergunta {numero}: {pergunta}\n{texto}")
+    print(f"[entrada normal {normal} | escrita no cache {escrita} | leitura do cache {leitura} "
+          f"| saída {uso.output_tokens} | US$ {custo:.5f}]")
+
+print(f"\nTotal das 3 perguntas: US$ {total:.5f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"cache_control": {"type": "ephemeral"}` dentro do bloco `documento`: o marcador. O prefixo guardado vai do início até o fim deste bloco.
+> - A pergunta fica **depois** do documento, no bloco de texto, e muda a cada volta sem estragar o cache.
+> - `for numero, pergunta in enumerate(perguntas, start=1):`: percorre a lista `perguntas` e entrega, junto de cada item, um contador que começa em 1.
+> - `uso.cache_creation_input_tokens or 0`: esses campos podem vir vazios (`None`); o `or 0` troca vazio por zero.
+> - `custo = ( ... ) / 1_000_000`: a conta com os quatro tipos de token, cada um no seu preço (tabela do Conceito).
+> - `"".join(b.text for b in resposta.content if b.type == "text")`: junta o texto dos blocos de texto (forma compacta do laço que você já viu).
+> - Sem `thinking` explícito: o raciocínio padrão do Haiku 5.5 continua valendo e entra na saída.
+
+2. Rode:
+
+```powershell
+python cache_release.py weg-3t25.pdf
+```
+
+**O que você deve ver** (os números exatos variam; o padrão importa):
+
+```text
+Pergunta 1: Qual foi a receita operacional líquida do trimestre? Responda em uma frase.
+A receita operacional líquida foi de R$ 10.271,5 milhões.
+[entrada normal 38 | escrita no cache 38100 | leitura do cache 0 | saída 210 | US$ 0.00487]
+
+Pergunta 2: Qual foi o lucro líquido do trimestre? Responda em uma frase.
+O lucro líquido foi de R$ 1.650,5 milhões.
+[entrada normal 36 | escrita no cache 0 | leitura do cache 38100 | saída 190 | US$ 0.00048]
+
+Pergunta 3: ...
+[entrada normal 44 | escrita no cache 0 | leitura do cache 38100 | saída 320 | US$ 0.00054]
+
+Total das 3 perguntas: US$ 0.00589
+```
+
+Repare: na pergunta 1, `escrita no cache` é grande e `leitura` é 0. Nas seguintes, a troca: o PDF vem do cache a 1/10 do preço. A "entrada normal" é só a pergunta.
+
+3. Teste a validade: espere 6 minutos e rode de novo. A pergunta 1 voltará a mostrar `escrita no cache` grande: o cache expirou (5 minutos sem uso). Rode duas vezes seguidas, com menos de 5 minutos, e a pergunta 1 da segunda rodada já mostrará **leitura**.
+
+4. Teste a quebra do prefixo: no script, altere uma palavra do **documento** (por exemplo, use outro PDF) e rode de novo: nova escrita. Alterar só a pergunta, que fica depois do marcador, mantém o cache.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `cache_creation_input_tokens` e `cache_read_input_tokens` são 0 nas duas | Prefixo abaixo do mínimo (512 tokens no Haiku 5.5), ou marcador mal posicionado | Use um prefixo maior; ponha o marcador no último bloco que se repete |
+| Toda chamada escreve e nenhuma lê | O prefixo muda entre chamadas (data, id, pergunta antes do marcador) | Deixe tudo o que varia **depois** do marcador |
+| O cache funcionou e depois "sumiu" | Passaram mais de 5 minutos sem uso | Rode dentro da validade, ou use `ttl: "1h"` se compensar |
+| Custo muito maior que o previsto | Prompt acima de 100 mil tokens: tarifas 5x no Haiku 5.5 | Reduza o prefixo ou escolha outro modelo para esse caso |
+| `TypeError` ou `400` mencionando `cache_control` | Marcador fora do lugar (no nível errado) ou valor inválido | Use exatamente `{"type": "ephemeral"}` num bloco, ou como argumento de `create` |
+| Mais de 4 marcadores | Limite de 4 por requisição | Remova marcadores |
+
+### Exercícios
+
+1. **Básico.** Com a fórmula do capítulo, calcule o custo de entrada de 5 perguntas sobre um prefixo de 30.000 tokens, com e sem cache. Qual a economia em %?
+2. **Intermediário.** Rode `cache_release.py` duas vezes seguidas e preencha uma tabela com `escrita`, `leitura` e custo de cada pergunta, nas duas rodadas. Explique por que a pergunta 1 da segunda rodada custa menos que a da primeira.
+3. **Desafio.** Descubra quantas chamadas você precisa para que o cache de **1 hora** (escrita a 2x) seja mais barato que a escrita de 5 minutos (1,25x), supondo que você faria uma chamada a cada 10 minutos. Dica: com TTL de 5 minutos, cada chamada separada por 10 minutos escreve de novo.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Cache de prefixo | Guarda tudo até o marcador `cache_control` |
+| Marcador | `{"type": "ephemeral"}` num bloco (ou no topo do `create`) |
+| Validade | 5 minutos, renovada a cada leitura; opção de 1 hora |
+| Mínimo no Haiku 5.5 | 512 tokens |
+| Preços | Escrita 1,25x; leitura 0,1x da entrada |
+| Conferir | `cache_creation_input_tokens` e `cache_read_input_tokens` |
+| Compensa | Já na 2ª chamada com o mesmo prefixo |
+| Armadilha | Prompt total acima de 100 mil tokens no Haiku: tarifas 5x |
+
+### Para ir além
+
+- [Prompt caching (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Preços, com a tabela de cache](https://platform.claude.com/docs/en/about-claude/pricing)
+- [Contagem de tokens](https://platform.claude.com/docs/en/build-with-claude/token-counting)
