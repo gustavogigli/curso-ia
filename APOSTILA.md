@@ -18073,3 +18073,308 @@ Faça o quiz do capítulo 7.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Visão geral de tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview): fluxo, `tool_choice` e custo em tokens.
 - [Definir ferramentas](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools): descrições, `input_examples`, `strict` e a lista de modelos que recusam `tool_choice` forçado.
 - [JSON Schema: guia introdutório](https://json-schema.org/understanding-json-schema/): o formato do `input_schema`, para quem quiser ir fundo.
+
+
+## 7.3 Um agente do zero, em poucas dezenas de linhas
+
+### Por que isso importa
+
+Este é o capítulo central do módulo. Você vai construir um agente completo, sem framework, com três ferramentas reais: uma calculadora segura, dados do Banco Central e leitura de arquivos. Quando terminar, você terá o loop que está dentro do Claude Code, dos SDKs e dos frameworks, e vai reutilizar este mesmo arquivo (`agente.py`) nos capítulos 7.5, 7.6, 7.7, 7.8, 7.12, 7.17 e 7.21. Vale ler cada linha.
+
+### Analogia
+
+> [!TIP]
+> Pense num estagiário com três ferramentas na mesa: uma calculadora, o telefone do Banco Central e uma pasta de arquivos com cadeado (só abre a gaveta designada). O seu código é o gerente da sala: recebe o pedido do estagiário ("ligue para o BC e pergunte a Selic de 30 de janeiro"), faz a ligação, anota a resposta, devolve ao estagiário e repete, até ele dizer "terminei". O gerente também fica de olho no relógio (teto de passos) e na conta de telefone (custo por passo).
+
+### Conceito
+
+**A arquitetura em um parágrafo.** `agente.py` tem quatro blocos: (1) a lista `FERRAMENTAS`, com os schemas que o modelo lê; (2) três funções comuns de Python, uma por ferramenta; (3) `executar_ferramenta(nome, entrada)`, que recebe o pedido do modelo e chama a função certa, sempre devolvendo texto; (4) `rodar_agente(pergunta)`, o loop. As funções são simples de propósito: o interessante está nas decisões de segurança e de formato.
+
+**As três ferramentas.**
+
+| Ferramenta | O que faz | Cuidado de projeto |
+| --- | --- | --- |
+| `calculadora` | Avalia uma expressão aritmética | Nunca usar `eval()` cru: ele executaria qualquer código Python que o modelo (ou um texto malicioso) escrevesse. Usamos o módulo `ast`, que só aceita números e operadores |
+| `serie_bcb` | Busca uma série do SGS (Sistema Gerenciador de Séries Temporais) do Banco Central | Valida as datas, trata erros de rede e **resume** séries longas para não encher o contexto |
+| `ler_arquivo` | Lê um arquivo de texto | Só dentro de uma pasta permitida (`dados`), sem sair dela com `..` |
+
+**A API do SGS.** É pública, sem chave. O endereço é
+
+```text
+https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json&dataInicial=dd/mm/aaaa&dataFinal=dd/mm/aaaa
+```
+
+e a resposta é uma lista JSON de objetos com `data` (texto `dd/mm/aaaa`) e `valor` (também **texto**, com ponto decimal). Por exemplo, a série 432 (meta da taxa Selic, % a.a., diária) em janeiro de 2025 traz `{"data":"29/01/2025","valor":"12.25"}` e `{"data":"30/01/2025","valor":"13.25"}`. Séries diárias aceitam consultas de no máximo 10 anos por vez.
+
+**O loop, em palavras.** Guarde a pergunta numa lista `mensagens`. Repita até `max_passos`: chame o modelo; some o custo; acrescente a resposta dele às mensagens; se ele não pediu ferramenta, devolva o texto; se pediu, execute cada `tool_use`, monte os `tool_result` e acrescente tudo como mensagem `user`. É exatamente o 7.2 num laço.
+
+**Custo por passo.** A cada chamada, o código lê `resposta.usage` e imprime tokens e custo. Fórmula, por chamada:
+
+$$
+C_{\text{passo}} = \frac{T_{\text{ent}} \times 0{,}10 + T_{\text{saí}} \times 0{,}50}{1.000.000}
+$$
+
+onde $`T_{\text{ent}}`$ são os tokens de entrada (que incluem as ferramentas e todo o histórico), $`T_{\text{saí}}`$ são os de saída (que incluem o raciocínio) e os preços são os do Haiku 5.5 em US$ por milhão. O arquivo também sabe calcular o cache de prompt (escrita 1,25 vez, leitura 0,1 vez a entrada), para o capítulo 7.8.
+
+### Exemplo numérico
+
+Pergunta: "A meta da Selic subiu entre 29/01/2025 e 30/01/2025? Diga quanto, em pontos percentuais e em %." Uma execução típica:
+
+| Passo | Entrada (tokens) | Saída (tokens) | O que o modelo fez |
+| --- | --- | --- | --- |
+| 1 | 850 | 140 | Pediu `serie_bcb` duas vezes (uma por data), em paralelo |
+| 2 | 1.050 | 90 | Recebeu 12.25 e 13.25; pediu `calculadora("(13.25 - 12.25) / 12.25 * 100")` |
+| 3 | 1.200 | 120 | Recebeu 8.1632...; escreveu a resposta final |
+
+$$
+C = \frac{(850 + 1050 + 1200) \times 0{,}10 + (140 + 90 + 120) \times 0{,}50}{1.000.000} = \frac{310 + 175}{1.000.000} \approx 0{,}00049
+$$
+
+Cerca de US$ 0,0005, ou 2.000 perguntas como essa por US$ 1. Compare com a análise de caso do 7.1: a entrada **cresce** a cada passo (850, 1.050, 1.200) porque o histórico acumula. Anote essa curva: o capítulo 7.8 trabalha para achatá-la.
+
+### Mão na massa
+
+1. Com o ambiente do módulo ativado (`~\cursos\agentes`), entre na pasta do capítulo:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.3
+ls
+```
+
+**O que você deve ver:** `agente.py`, `teste_sem_api.py` e a pasta `dados`. Dentro de `dados` está `release_exemplo.txt`, um release de resultados **fictício** de uma empresa fictícia (`MODL3`), para o agente ler.
+
+2. Antes de gastar um centavo, rode o teste que prova que o loop funciona usando um "cliente falso" no lugar da API:
+
+```powershell
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `teste_sem_api.py` troca a função `criar_cliente` do agente por um objeto que devolve respostas prontas: primeiro um `tool_use`, depois um `end_turn`. Assim o loop inteiro roda sem rede e sem chave.
+> - As linhas `assert ...` (afirmações) param o programa com erro se alguma coisa não for como o esperado. Se tudo passa, cada bloco imprime `ok`.
+
+**O que você deve ver** (os números de tokens do cliente falso são fixos):
+
+```text
+ferramentas locais: ok
+serie_bcb com resposta salva: ok
+[passo 1] entrada=500 saída=60 custo=US$ 0.000080 parada=tool_use
+  ferramenta calculadora({"expressao": "13.25 - 12.25"}) -> '1.0'
+[passo 2] entrada=620 saída=40 custo=US$ 0.000082 parada=end_turn
+[total] custo estimado: US$ 0.000162
+loop com cliente falso: ok
+...
+limite de passos: ok
+```
+
+(Na parte do limite de passos aparecem três passos seguidos e a mensagem `Parei depois de 3 passos`, que o teste verifica.)
+
+3. Leia, no VS Code, o bloco da calculadora. É a parte mais interessante de segurança:
+
+```python
+OPERADORES = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.Mod: operator.mod,
+    ast.FloorDiv: operator.floordiv,
+}
+
+
+def _avaliar(no):
+    if isinstance(no, ast.Expression):
+        return _avaliar(no.body)
+    if isinstance(no, ast.Constant) and type(no.value) in (int, float):
+        return no.value
+    if isinstance(no, ast.UnaryOp) and isinstance(no.op, (ast.UAdd, ast.USub)):
+        valor = _avaliar(no.operand)
+        return valor if isinstance(no.op, ast.UAdd) else -valor
+    if isinstance(no, ast.BinOp) and type(no.op) in OPERADORES:
+        esquerda = _avaliar(no.left)
+        direita = _avaliar(no.right)
+        if isinstance(no.op, ast.Pow) and abs(direita) > 100:
+            raise ValueError("expoente grande demais (máximo 100)")
+        return OPERADORES[type(no.op)](esquerda, direita)
+    raise ValueError("só são aceitos números, operadores aritméticos e parênteses")
+
+
+def calculadora(expressao: str) -> str:
+    arvore = ast.parse(expressao.strip(), mode="eval")
+    resultado = _avaliar(arvore)
+    return str(round(resultado, 10)) if isinstance(resultado, float) else str(resultado)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ast.parse(expressao, mode="eval")`: transforma o texto numa **árvore sintática** (abstract syntax tree): `2 + 3 * 4` vira "soma de 2 com (produto de 3 por 4)". Nada é executado nesta etapa.
+> - `_avaliar(no)`: uma função **recursiva** (chama a si mesma): para somar, avalia o lado esquerdo, avalia o direito e aplica a soma. O módulo 10 explica recursão.
+> - `isinstance(no, ast.Constant)`: "este nó é um número escrito na expressão?". Só aceitamos `int` e `float` (nada de textos ou nomes).
+> - `OPERADORES = {ast.Add: operator.add, ...}`: um dicionário que liga cada tipo de nó (soma, subtração...) à função que calcula. Operação fora da lista cai no `raise ValueError` final. Chamadas como `__import__('os')` viram nós de tipo diferente e são recusadas.
+> - `abs(direita) > 100`: limita o expoente. Sem isso, `9 ** 9 ** 9` travaria o seu computador.
+> - `raise ValueError(...)`: **levanta um erro**. Quem chama (`executar_ferramenta`) o captura e o transforma em texto para o modelo.
+> - `str(round(resultado, 10))`: arredonda a 10 casas e converte em texto, porque o resultado de uma ferramenta é sempre texto.
+
+4. Leia o bloco do Banco Central e o da leitura de arquivo:
+
+```python
+def serie_bcb(codigo: int, data_inicial: str, data_final: str) -> str:
+    for texto in (data_inicial, data_final):
+        datetime.strptime(texto, "%d/%m/%Y")  # levanta ValueError se o formato estiver errado
+    consulta = urllib.parse.urlencode(
+        {"formato": "json", "dataInicial": data_inicial, "dataFinal": data_final}
+    )
+    url = URL_SGS.format(codigo=int(codigo), consulta=consulta)
+    return formatar_serie(baixar_json(url))
+
+
+def ler_arquivo(nome: str) -> str:
+    caminho = (PASTA_PERMITIDA / nome).resolve()
+    if not caminho.is_relative_to(PASTA_PERMITIDA):
+        raise PermissionError("só é permitido ler arquivos da pasta de dados")
+    texto = caminho.read_text(encoding="utf-8")
+    return texto[:8000]  # corta arquivos enormes para não encher o contexto
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `datetime.strptime(texto, "%d/%m/%Y")`: tenta interpretar `texto` como dia/mês/ano. Se o modelo mandar `2025-01-29`, dá `ValueError`, e a mensagem de erro volta para ele corrigir.
+> - `urllib.parse.urlencode({...})`: monta `formato=json&dataInicial=...` e **codifica** as barras das datas (`%2F`), como a URL exige. `urllib` faz parte da biblioteca padrão do Python: não há nada para instalar.
+> - `URL_SGS.format(codigo=..., consulta=...)`: preenche os buracos `{codigo}` e `{consulta}` do modelo de endereço.
+> - `baixar_json(url)` (definida acima no arquivo) abre o endereço com `urllib.request.urlopen`, lê os bytes e converte o JSON em lista de dicionários. `formatar_serie` devolve até 40 pontos em texto; se houver mais, devolve um **resumo** (contagem, primeiro, último, mínimo, máximo e média). Séries diárias de um ano nunca inundam o contexto.
+> - `(PASTA_PERMITIDA / nome).resolve()`: o `/` junta caminhos (`pathlib.Path`) e `resolve()` transforma em caminho absoluto, eliminando `..`. Se o resultado não estiver dentro da pasta permitida, `PermissionError`. É a defesa contra "leia `..\..\.env`".
+> - `read_text(encoding="utf-8")`: lê o arquivo como texto UTF-8 (necessário no Windows para acentos); `[:8000]` guarda só os primeiros 8.000 caracteres.
+
+5. Agora o coração, o loop. Leia com calma:
+
+```python
+def rodar_agente(pergunta: str, modelo: str = "claude-haiku-5-5", max_passos: int = 10, *, ...) -> str:
+    client = criar_cliente()
+    mensagens = [{"role": "user", "content": pergunta}]
+    for passo in range(1, max_passos + 1):
+        resposta = client.messages.create(
+            model=modelo,
+            max_tokens=4096,
+            system=sistema,
+            tools=ferramentas,
+            messages=mensagens,
+        )
+        custo = custo_da_chamada(modelo, resposta.usage)
+        print(f"[passo {passo}] entrada={resposta.usage.input_tokens} saída={resposta.usage.output_tokens} ...")
+
+        mensagens.append({"role": "assistant", "content": resposta.content})
+        if resposta.stop_reason != "tool_use":
+            return texto_da_resposta(resposta)
+
+        resultados = []
+        for bloco in resposta.content:
+            if bloco.type != "tool_use":
+                continue
+            saida = executor(bloco.name, bloco.input)
+            resultados.append({
+                "type": "tool_result",
+                "tool_use_id": bloco.id,
+                "content": saida,
+                "is_error": saida.startswith("Erro:"),
+            })
+        mensagens.append({"role": "user", "content": resultados})
+
+    return f"Parei depois de {max_passos} passos sem uma resposta final."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Os parâmetros depois do `*` (`ferramentas`, `executor`, `sistema`, `historico`, `preparar`, `cache`) são opcionais e existem para os capítulos seguintes trocarem peças do agente. No arquivo real, o corpo trata os que vierem vazios (`None`) com os valores padrão. Para o 7.3, ignore-os.
+> - `range(1, max_passos + 1)`: de 1 até `max_passos`. O teto de passos é a sua rede de segurança contra o loop infinito (e a conta infinita).
+> - `system=sistema`: o prompt de sistema (o papel do agente e a regra "use as ferramentas em vez de estimar").
+> - `tools=ferramentas`: a lista de schemas; é o que habilita o tool use.
+> - `mensagens.append({"role": "assistant", "content": resposta.content})`: guarda a resposta **inteira**, inclusive blocos `thinking` (necessários para o modelo continuar coerente).
+> - `if resposta.stop_reason != "tool_use": return ...`: o modelo terminou; devolvemos só o texto.
+> - `continue`: pula para o próximo bloco do laço (blocos de texto não precisam de ação).
+> - `executor(bloco.name, bloco.input)`: chama `executar_ferramenta`, que nunca levanta erro: devolve `"Erro: ..."` como texto.
+> - `"is_error": saida.startswith("Erro:")`: marca o resultado como erro quando o texto começa com `Erro:`, para o modelo saber que precisa corrigir.
+> - O `return` final só acontece se o laço esgotar o teto sem resposta final.
+
+6. Rode o agente de verdade. Custo estimado: cerca de US$ 0,0005 (a conta do exemplo numérico). A chave precisa estar na variável de ambiente `ANTHROPIC_API_KEY` (capítulo 6.3).
+
+```powershell
+python agente.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Sem argumentos, `agente.py` usa a pergunta padrão da seção `if __name__ == "__main__":` no fim do arquivo. Com argumentos, eles viram a pergunta (`" ".join(sys.argv[1:])` junta o que você digitou).
+> - Cada passo imprime tokens e custo; o final imprime o custo total estimado.
+
+**O que você deve ver** (os números variam):
+
+```text
+[passo 1] entrada=861 saída=147 custo=US$ 0.000160 parada=tool_use
+  ferramenta serie_bcb({"codigo": 432, "data_inicial": "29/01/2025", "data_final": "29/01/2025"}) -> '1 pontos\n29/01/2025: 12.25'
+  ferramenta serie_bcb({"codigo": 432, "data_inicial": "30/01/2025", "data_final": "30/01/2025"}) -> '1 pontos\n30/01/2025: 13.25'
+[passo 2] entrada=1062 saída=96 custo=US$ 0.000154 parada=tool_use
+  ferramenta calculadora({"expressao": "(13.25 - 12.25) / 12.25 * 100"}) -> '8.1632653061'
+[passo 3] entrada=1209 saída=118 custo=US$ 0.000180 parada=end_turn
+[total] custo estimado: US$ 0.000494
+Sim. A meta da Selic subiu de 12,25% para 13,25% a.a.: alta de 1,00 ponto percentual, ou 8,16% em termos relativos.
+```
+
+O agente pode dividir o trabalho de outro jeito (uma consulta só para as duas datas, por exemplo): o número de passos varia, a resposta não.
+
+7. Teste a leitura de arquivo e as contas. Custo estimado: US$ 0,0004.
+
+```powershell
+python agente.py "No arquivo release_exemplo.txt, qual a margem líquida do 3T26 (lucro líquido dividido pela receita líquida)?"
+```
+
+**O que você deve ver:** uma chamada de `ler_arquivo`, uma de `calculadora` com `612 / 4820 * 100` e a resposta final: margem líquida de cerca de 12,7% (612 sobre 4.820, em R$ milhões).
+
+8. Teste os limites. Peça `python agente.py "Leia o arquivo ..\agente.py"` e observe a mensagem `Erro: só é permitido ler arquivos da pasta de dados` voltando ao modelo, que explica ao usuário que não pode ler o arquivo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'anthropic'` | Ambiente virtual não ativado | `~\cursos\agentes\.venv\Scripts\Activate.ps1` |
+| `AuthenticationError` / `401` | `ANTHROPIC_API_KEY` ausente nesta janela | Abra um terminal **novo** depois de criar a variável (capítulo 1.5); `echo $env:ANTHROPIC_API_KEY.Length` deve mostrar um número maior que 0 |
+| `Erro: falha de conexão ... CERTIFICATE_VERIFY_FAILED` | Rede com inspeção de SSL (universidade, antivírus) ao chamar o BC | Teste em outra rede; peça ao suporte de TI o certificado raiz |
+| `Erro: o Banco Central respondeu HTTP 400` ou `406` | Período longo demais numa série diária, ou código inexistente | Reduza o período (máximo 10 anos); confira o código no site do SGS |
+| `Parei depois de 10 passos sem uma resposta final.` | O modelo ficou em ciclo (ferramenta falha sempre, ou tarefa grande) | Leia os `Erro:` impressos; melhore a mensagem de erro da ferramenta (7.6) |
+| `Erro: use ponto como separador` ou conta sem sentido | O modelo mandou `13,25` com vírgula | A descrição da calculadora já diz "ponto"; reforce com um `input_examples` |
+| `UnicodeEncodeError` ao imprimir | Console antigo sem UTF-8 | `chcp 65001` antes de rodar, ou use o Windows Terminal |
+
+### Exercícios
+
+**Básico.** Rode o agente com `python agente.py "Quanto é (4820 / 4310 - 1) * 100?"` e responda: quantos passos? Quantas ferramentas? Qual o custo total impresso? Depois pergunte algo sem ferramenta ("O que é o Copom?") e compare.
+
+**Intermediário.** Adicione uma **quarta ferramenta**, `data_de_hoje`, que devolve a data atual no formato `dd/mm/aaaa` (use `datetime.now().strftime("%d/%m/%Y")`). Você precisa de três edições: o schema na lista `FERRAMENTAS`, a função e uma linha no dicionário `FUNCOES`. Pergunte: "Qual a meta da Selic hoje?" (o agente precisa descobrir a data antes de chamar a série).
+
+**Desafio.** Altere `executar_ferramenta` para que cada chamada fique registrada num arquivo `log.jsonl` (uma linha JSON por chamada, com hora, nome, entrada e primeiros 200 caracteres do resultado, gravada com `encoding="utf-8"`). Depois, escreva um script de 10 linhas que lê o log e imprime quantas vezes cada ferramenta foi usada. Esse log é a base da avaliação de trajetórias (capítulo 7.17).
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Peça | Como ficou em `agente.py` |
+| --- | --- |
+| Ferramentas | `FERRAMENTAS` (schemas) e `FUNCOES` (nome para função) |
+| Calculadora | Árvore sintática com `ast`; sem `eval` cru; expoente limitado |
+| Série do BC | `urllib` da biblioteca padrão, datas validadas, séries longas resumidas |
+| Arquivo | Só dentro da pasta `dados`; caminho resolvido contra `..` |
+| Erros | Viram texto `Erro: ...` com `is_error`, para o modelo se corrigir |
+| Loop | `for` com teto de passos; histórico guarda a resposta inteira |
+| Custo | Tokens e US$ impressos a cada passo |
+| Teste | `teste_sem_api.py` com cliente falso: loop sem chave |
+
+### Para ir além
+
+- [Visão geral de tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview): o protocolo que o loop implementa.
+- [Documentação da API do SGS e catálogo de séries](https://www3.bcb.gov.br/sgspub/): onde descobrir códigos de séries do Banco Central.
+- [Módulo `ast` da biblioteca padrão do Python](https://docs.python.org/3/library/ast.html): a árvore sintática usada na calculadora.
+- [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): a seção sobre agentes descreve este mesmo loop.
