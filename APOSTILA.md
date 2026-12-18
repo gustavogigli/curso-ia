@@ -26541,3 +26541,214 @@ Faça o quiz do capítulo 9.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [OWASP LLM03:2026 Excessive Agency](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM03_ExcessiveAgency.md): causas e mitigações detalhadas.
 - [OWASP LLM01:2026 Prompt Injection](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM01_PromptInjection.md): tipos, cenários e prevenção.
 - O capítulo 7.18 (segurança de agentes) aplica estas camadas a agentes com ferramentas e MCP.
+
+
+## 9.6 Privacidade e LGPD
+
+### Por que isso importa
+
+Assim que um programa seu envia a uma API um e-mail de cliente, um extrato ou uma ata com nomes, você está **tratando dados pessoais**, e a Lei Geral de Proteção de Dados (LGPD) passa a valer para o que você faz. Este capítulo explica os conceitos para você desenhar sistemas que coletam menos, enviam menos e guardam menos. **Não é aconselhamento jurídico**: em um projeto real, com clientes ou empregador, quem decide o que é permitido é o jurídico da empresa e o encarregado de dados.
+
+### Analogia
+
+> [!TIP]
+> Mandar um documento a uma API é como entregar uma pasta a um **escritório de despachante**. Você continua sendo o responsável pelo que há na pasta. Antes de entregar, pergunta: eu preciso mesmo mandar a pasta inteira, ou só a página 3? Posso tapar o CPF com uma tarja? O escritório guarda cópia por quanto tempo? Para onde ele leva os papéis? A LGPD formaliza essas perguntas: finalidade, necessidade, segurança e prestação de contas.
+
+### Conceito
+
+**A lei.** A Lei nº 13.709, de 14 de agosto de 2018, a LGPD, está no portal do Planalto. A autoridade que fiscaliza e orienta é a **ANPD** (Autoridade Nacional de Proteção de Dados). Os conceitos do artigo 5º, com as palavras da lei resumidas:
+
+| Termo da lei | O que é | Exemplo em projetos de IA |
+| --- | --- | --- |
+| Dado pessoal (art. 5º, I) | Informação relacionada a pessoa natural identificada ou **identificável** | Nome, CPF, e-mail, telefone, endereço IP; também uma combinação de dados que aponte para uma pessoa |
+| Dado pessoal sensível (art. 5º, II) | Origem racial ou étnica, convicção religiosa, opinião política, filiação a sindicato, dado de saúde, vida sexual, dado genético ou biométrico | Laudo médico num prompt; foto do rosto |
+| Dado anonimizado (art. 5º, III) | Dado de titular que **não** pode ser identificado, usando meios técnicos razoáveis | Estatística agregada sem como voltar à pessoa |
+| Titular (art. 5º, V) | A pessoa a quem os dados se referem | O cliente cujo e-mail você resume |
+| Controlador (art. 5º, VI) | Quem decide sobre o tratamento | Você (ou sua empresa) ao decidir mandar os dados à API |
+| Operador (art. 5º, VII) | Quem trata dados em nome do controlador | O provedor da API, no papel de quem processa o que você manda |
+| Encarregado (art. 5º, VIII) | Canal de comunicação entre controlador, titulares e ANPD | A pessoa indicada pela empresa |
+| Tratamento (art. 5º, X) | Toda operação com dados pessoais: coleta, uso, armazenamento, eliminação... | Enviar a um modelo, guardar num log, indexar num banco vetorial |
+| Consentimento (art. 5º, XII) | Manifestação livre, informada e inequívoca do titular | Uma caixa de aceite clara; é só uma das bases legais |
+
+**Princípios (art. 6º).** Finalidade, adequação, necessidade, livre acesso, qualidade dos dados, transparência, segurança, prevenção, não discriminação, responsabilização e prestação de contas. Dois guiam o código que você escreve: **finalidade** (use os dados só para o propósito informado) e **necessidade** (use o mínimo indispensável). Em prompts, isso vira: não mande o extrato inteiro se a pergunta é sobre uma linha.
+
+**Bases legais (art. 7º).** O tratamento só é permitido se houver uma base: consentimento; obrigação legal ou regulatória; execução de políticas públicas; estudos por órgão de pesquisa; execução de contrato; exercício de direitos em processo; proteção da vida; tutela da saúde; **legítimo interesse** do controlador; proteção do crédito. Dados sensíveis têm regras mais estritas (art. 11).
+
+**Direitos do titular (art. 18).** Confirmar que há tratamento, acessar, corrigir, pedir anonimização, bloqueio ou eliminação, portabilidade, informação sobre com quem os dados foram compartilhados, e revogar o consentimento. Isso tem consequência técnica: se alguém pede a eliminação, você precisa saber **onde** os dados dele estão (logs, banco vetorial do RAG, histórico do chat). Por isso o capítulo 9.3 manda não gravar texto em logs, e o módulo 8 manda registrar a origem de cada trecho indexado.
+
+**Decisões automatizadas (art. 20).** O titular pode pedir a revisão de decisões tomadas unicamente com base em tratamento automatizado. Um modelo que **decide** concessão de crédito ou triagem de currículos, sem revisão humana, entra nesse caso. Resumir ou classificar para um humano decidir é bem diferente.
+
+**Transferência internacional (art. 33).** Enviar dados a um provedor com servidores fora do Brasil pode configurar transferência internacional, permitida em hipóteses listadas (por exemplo, países com grau de proteção adequado, garantias contratuais ou cláusulas-padrão, consentimento específico). Saiba onde o provedor processa e que garantias oferece; a documentação da Anthropic tem um recurso de residência de dados (parâmetro `inference_geo`), que você deve checar na página atual antes de depender dele.
+
+**Segurança e incidentes (arts. 42 e 48).** Quem causa dano a outrem em razão do tratamento tem o dever de repará-lo (art. 42). Em caso de incidente de segurança que possa acarretar risco ou dano relevante, o controlador deve comunicar à ANPD e ao titular (art. 48). A vazamento de uma chave de API (capítulo 6.3) é um problema de custo; o vazamento de uma base de clientes é um incidente de dados.
+
+**Sanções (art. 52).** Advertência, com prazo para corrigir; **multa simples de até 2% do faturamento** da empresa no Brasil no último exercício, **limitada a R$ 50 milhões por infração**; entre outras. É um teto, não uma previsão.
+
+**Uso pessoal.** O art. 4º exclui da lei o tratamento feito por pessoa natural para fins **exclusivamente particulares e não econômicos**. Estudar com os seus próprios dados cabe aí. Um app publicado, um projeto de portfólio que processa dados de outras pessoas ou qualquer uso na empresa onde você estagia **não** cabe necessariamente: trate como tratamento regulado. Em dúvida, use dados fictícios, como o curso faz.
+
+**O que a Anthropic diz sobre dados da API** (documentação "API and data retention", lida em 18/12/2026; leia a página atual antes de tomar decisões, porque políticas mudam):
+
+| Ponto | O que a documentação diz |
+| --- | --- |
+| Treinamento | Dados retidos nunca são usados para treinar modelos sem permissão expressa |
+| Retenção padrão | A página aponta para a política de retenção de dados comerciais da Anthropic para o prazo geral; certos "modelos cobertos" (a linha Fable e Mythos) exigem retenção de 30 dias; consulte o Centro de Privacidade para o prazo do modelo que você usa |
+| Zero data retention (ZDR, retenção zero) | Acordo por organização, que a Anthropic precisa habilitar; cobre a Messages API e a contagem de tokens, nos recursos elegíveis |
+| Batch API | Retenção de 29 dias; **não** elegível a ZDR |
+| Files API | Arquivos ficam até você apagar ou até expirar; **não** elegível a ZDR |
+| Prompt caching | Elegível a ZDR; o cache fica em memória durante a validade e é apagado depois |
+| Segurança | Conteúdo sinalizado pelos sistemas automáticos de confiança e segurança pode ser retido por até 2 anos, e a lei pode exigir retenção, independentemente de ZDR |
+
+Para o seu código, a consequência é: **lote e Files API guardam dados por mais tempo**; não os use com dados pessoais reais sem entender isso.
+
+**Técnicas para mandar menos.**
+
+| Técnica | O que faz | Limite |
+| --- | --- | --- |
+| Minimização | Mandar só o trecho necessário | Exige pensar antes de montar o prompt |
+| Redação (redaction) | Trocar CPF, e-mail e telefone por marcadores antes de enviar | Regex não pega nomes nem endereços; só a primeira camada |
+| Pseudonimização | Trocar o dado por um código, guardando a tabela de troca à parte | **Continua sendo dado pessoal**, porque dá para reverter com a tabela |
+| Anonimização | Remover de forma que não dê para reidentificar com meios razoáveis | Difícil de garantir: combinações de atributos reidentificam |
+| Modelo local | Rodar um modelo aberto na sua máquina (Ollama, capítulo 6.13) | Menos capaz; o dado não sai do computador |
+| Não registrar | Logs sem texto (capítulo 9.3), prazo de eliminação | Perde-se material de depuração |
+
+**Reidentificação e k-anonimato.** Tirar o nome não anonimiza. Atributos como faixa de idade, CEP e sexo, juntos, podem identificar uma pessoa (um estudo clássico de Latanya Sweeney estimou que a combinação de CEP, data de nascimento e sexo identificava de forma única a maioria da população dos EUA). O **k-anonimato** mede isso: uma tabela é $`k`$-anônima se toda combinação de quase-identificadores aparece em pelo menos $`k`$ registros. Com $`k = 1`$, alguém é único e reidentificável. A probabilidade de acertar a identidade de um registro por escolha ao acaso dentro do grupo é $`1/k`$.
+
+### Exemplo numérico
+
+**Tabela com 8 pessoas** (faixa de idade, CEP de 3 dígitos, sexo): três registros em (30-39, 010, F), dois em (40-49, 010, M), um em (30-39, 013, M) e dois em (50-59, 013, F). Menor grupo: 1. Logo $`k = 1`$: o homem de 30 a 39 anos do CEP 013 é identificável por quem conheça esses três atributos. Para chegar a $`k = 2`$, generalize: troque a faixa de idade por "30-49" e o CEP por 2 dígitos (`01`). Os grupos viram (30-49, 01, F) com 3, (30-49, 01, M) com 3, e (50-59, 01, F) com 2: $`k = 2`$, com perda de detalhe. É uma troca entre **utilidade** e **privacidade**.
+
+**Multa teto para um pequeno negócio.** Uma empresa com faturamento de R$ 3 milhões no último exercício: 2% são R$ 60.000 por infração, muito abaixo do limite de R$ 50 milhões, que só entra em jogo para faturamentos acima de R$ 2,5 bilhões. O custo reputacional e o de reparar danos costumam pesar mais que a multa.
+
+**Custo de anonimizar antes de enviar.** O script do capítulo troca 4 dados por marcadores (CPF, CNPJ, e-mail, telefone) numa mensagem de uns 120 tokens. No Haiku 5.5, com 100 tokens de resposta, $`(120 \times 0{,}10 + 100 \times 0{,}50)/1.000.000 \approx`$ US$ 0,00006, e a anonimização em si custa zero: roda no seu computador.
+
+### Mão na massa
+
+1. Copie os arquivos do capítulo:
+
+```powershell
+cd ~\cursos\evals
+Copy-Item ~\cursos\curso-ia\exercicios\m09\9.6\* .
+python anonimizar.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python anonimizar.py`: roda o teste embutido no fim do arquivo (o bloco `if __name__ == "__main__":`, que só executa quando você roda o arquivo diretamente).
+
+**O que você deve ver:**
+
+```text
+Cliente Maria S. (CPF <CPF_1>, e-mail <EMAIL_1>, tel <TEL_1>) pediu revisão do contrato da empresa <CNPJ_1>. Número solto 123.456.789-00 não é CPF.
+{'<CNPJ_1>': '11.222.333/0001-81', '<CPF_1>': '529.982.247-25', '<EMAIL_1>': 'maria@exemplo.com.br', '<TEL_1>': '(11) 91234-5678'}
+tudo certo
+```
+
+Repare em dois pontos: o **nome "Maria S." continua no texto** (regex não detecta nomes), e o número `123.456.789-00` **não** foi trocado porque os dígitos verificadores não batem: não é um CPF.
+
+2. Leia as funções de validação no VS Code (`code anonimizar.py`). O cálculo do dígito verificador do CPF é este:
+
+```python
+def cpf_valido(texto):
+    d = [int(c) for c in so_digitos(texto)]
+    if len(d) != 11 or len(set(d)) == 1:
+        return False
+    for i in (9, 10):
+        soma = sum(d[j] * (i + 1 - j) for j in range(i))
+        if (soma * 10 % 11) % 10 != d[i]:
+            return False
+    return True
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `[int(c) for c in so_digitos(texto)]`: uma **compreensão de lista**: para cada caractere de `texto` (já só com dígitos), converte em número e junta numa lista `d`.
+> - `len(set(d)) == 1`: `set` remove repetidos; se sobrou 1 valor, todos os dígitos são iguais (como `111.111.111-11`), caso que a regra rejeita.
+> - `for i in (9, 10)`: calcula os dois dígitos verificadores, o primeiro com os 9 primeiros dígitos e o segundo com 10.
+> - `d[j] * (i + 1 - j)`: pesos decrescentes (10, 9, 8... para o primeiro dígito; 11, 10, 9... para o segundo).
+> - `(soma * 10 % 11) % 10`: o dígito esperado: a soma vezes 10, resto da divisão por 11, e resto 10 vira 0. O módulo 10 explica `for`, listas e funções.
+
+3. Veja o que seria enviado, sem chamar a API:
+
+```powershell
+python resumir_anonimo.py --offline
+```
+
+**O que você deve ver:**
+
+```text
+Texto que será enviado:
+Prezados, sou Maria S., CPF <CPF_1>. Meu e-mail é <EMAIL_1> e o telefone <TEL_1>. Gostaria de renegociar o contrato da empresa <CNPJ_1>, cuja parcela de R$ 4.800,00 venceu em 05/12. Peço revisão dos juros, pois a Selic caiu desde a assinatura.
+```
+
+4. **Com chave.** Rode de verdade (custo estimado: **US$ 0,0003**: uns 150 tokens de entrada e 150 de saída com raciocínio, $`(150 \times 0{,}10 + 150 \times 0{,}50)/1.000.000 = 0{,}00009`$, arredondado para cima):
+
+```powershell
+python resumir_anonimo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `anonimo, mapa = anonimizar(TEXTO)`: a função devolve **dois** valores: o texto com marcadores e o dicionário `mapa` (marcador para valor original). O mapa nunca sai da sua máquina.
+> - `system="... Mantenha os marcadores como <CPF_1> sem alterá-los."`: instrui o modelo a preservar os marcadores.
+> - `restaurar(resposta, mapa)`: troca os marcadores de volta pelos valores, localmente.
+
+**O que você deve ver:** o texto anonimizado, uma resposta do modelo citando `<CNPJ_1>` e `<CPF_1>`, a mesma resposta com os dados restaurados e `custo US$ 0.0001...` (o valor varia).
+
+5. Calcule o k de uma tabela:
+
+```powershell
+python k_anonimato.py
+```
+
+**O que você deve ver:**
+
+```text
+('30-39', '010', 'F') -> 3 registro(s)
+('30-39', '013', 'M') -> 1 registro(s)
+('40-49', '010', 'M') -> 2 registro(s)
+('50-59', '013', 'F') -> 2 registro(s)
+k = 1: toda combinação aparece em pelo menos 1 registro(s)
+Combinações únicas (reidentificáveis por quem conheça os três atributos): [('30-39', '013', 'M')]
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| "Anonimizei trocando o nome por um número" | Isso é pseudonimização: com a tabela de troca, volta | Trate como dado pessoal; guarde a tabela separada e protegida |
+| O CPF ficou no texto | Formato fora do padrão (espaços, pontos trocados) ou dígitos verificadores inválidos | Ajuste a regex; lembre que a validação evita falsos positivos, mas deixa passar erros de digitação |
+| Nomes e endereços vazaram | Regex não detecta nomes | Use revisão humana, uma ferramenta de reconhecimento de entidades, ou minimize o texto antes |
+| Dados pessoais no log de depuração | `print(prompt)` ou log do prompt completo | Registre só metadados (9.3); apague logs antigos |
+| Dados pessoais no banco vetorial | Indexou documentos sem tratar | Redija antes de indexar; guarde a origem de cada trecho para poder eliminar |
+| Usou o lote ou a Files API com dados reais e esperava retenção zero | Lote retém 29 dias e a Files API até apagar; nenhum dos dois é elegível a ZDR | Leia a página de retenção; use a Messages API com ZDR contratado, ou anonimize |
+| "Mas é só um protótipo" | O art. 4º só exclui uso exclusivamente particular e não econômico | Em protótipos com dados de terceiros, use dados fictícios |
+
+### Exercícios
+
+1. **Básico.** Leia os arts. 5º, 6º e 7º da LGPD no portal do Planalto. Escreva, com suas palavras, uma frase para cada um dos princípios de **finalidade** e **necessidade** aplicados a um app que resume e-mails de clientes de uma corretora.
+2. **Intermediário.** Estenda `anonimizar.py` para reconhecer **CEP** (`01310-100`) e **datas de nascimento** (`dd/mm/aaaa` depois da palavra "nascimento"). Escreva 3 testes com `assert`. Depois explique por que, mesmo assim, o texto continua podendo identificar a pessoa.
+3. **Desafio.** Pegue uma tabela fictícia de 20 clientes com (faixa de renda, cidade, profissão). Calcule o $`k`$ com `k_anonimato.py` adaptado e generalize os atributos até $`k \ge 3`$. Quantos registros ficaram únicos antes? Que informação você perdeu? Escreva uma página (sem aconselhamento jurídico) sobre quando você preferiria rodar um modelo local em vez de uma API.
+
+### Quiz
+
+Faça o quiz do capítulo 9.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+
+### Resumo
+
+| Conceito | Ideia |
+| --- | --- |
+| Dado pessoal | Pessoa identificada ou identificável |
+| Agentes | Controlador decide; operador trata em nome dele; encarregado é o canal |
+| Princípios | Finalidade e necessidade orientam o que você manda ao modelo |
+| Bases legais | Dez no art. 7º; consentimento é só uma delas |
+| Decisão automatizada | Art. 20: revisão a pedido do titular |
+| Transferência internacional | Art. 33: hipóteses específicas |
+| Pseudonimização versus anonimização | Com tabela de troca, continua dado pessoal |
+| Retenção na API | Prazo geral: ver a política comercial vigente; lote 29 dias; Files até apagar; ZDR por acordo |
+| Sanção | Multa de até 2% do faturamento, no máximo R$ 50 milhões por infração |
+
+### Para ir além
+
+- [Lei nº 13.709/2018 (LGPD), texto oficial no Planalto](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm): arts. 4º, 5º, 6º, 7º, 11, 18, 20, 33, 42, 48 e 52.
+- [Anthropic: API e retenção de dados](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention): prazos por recurso, ZDR e residência de dados.
+- [ANPD: portal da Autoridade Nacional de Proteção de Dados](https://www.gov.br/anpd/pt-br): guias orientativos e canais oficiais (a ser verificado: ver links.md).
