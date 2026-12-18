@@ -14900,3 +14900,373 @@ Faça o quiz do capítulo 6.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [python-dotenv no PyPI](https://pypi.org/project/python-dotenv/)
 - [Documentação do `.gitignore` (git-scm.com)](https://git-scm.com/docs/gitignore)
 - [Sobre varredura de segredos no GitHub](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)
+
+
+## 6.4 Primeira chamada à Messages API em Python
+
+### Por que isso importa
+
+Este é o seu primeiro programa em Python do curso, e ele já conversa com um modelo de IA. Você vai aprender o mínimo para rodar: uma pasta de projeto, um ambiente virtual, uma biblioteca instalada e um arquivo `.py`. O módulo 10 ensina Python de verdade. Aqui, cada linha é explicada para você saber o que está fazendo, mesmo sem ainda dominar a linguagem.
+
+### Analogia
+
+> [!TIP]
+> Um **ambiente virtual** (virtual environment, `venv`) é uma bancada de cozinha só para esta receita. Cada projeto tem a sua bancada, com os seus ingredientes (bibliotecas) nas versões certas. Quando você "ativa" a bancada, tudo o que pedir para instalar vai para ela, e não para a cozinha geral do computador. Assim o Anaconda, o Python do sistema e os outros projetos não brigam entre si, e você consegue jogar a bancada fora sem estragar nada.
+
+### Conceito
+
+**Peças do ambiente.**
+
+| Peça | O que é | Comando |
+| --- | --- | --- |
+| `py -3.14` | Lançador do Windows que escolhe o Python 3.14 oficial, sem depender da ordem do PATH (capítulo 1.5) | `py -3.14 --version` |
+| `venv` | Módulo do Python que cria a bancada | `py -3.14 -m venv .venv` |
+| `.venv` | Pasta (oculta pelo ponto) com uma cópia do Python e das bibliotecas deste projeto | criada pelo comando acima |
+| `Activate.ps1` | Script que "liga" a bancada neste terminal | `.\.venv\Scripts\Activate.ps1` |
+| `pip` | Instalador de bibliotecas do Python, que baixa do PyPI (o repositório público de pacotes) | `pip install anthropic` |
+
+A biblioteca `anthropic` é o SDK oficial, mantido pela própria Anthropic (versão 2.22.0 em 18/12/2026). Antes de instalar qualquer coisa de terceiros, o hábito do curso é saber quem mantém: aqui, a empresa dona do modelo.
+
+**A chamada, em quatro ideias.**
+
+1. `anthropic.Anthropic()` cria o **cliente**, o objeto que fala com a API. Sem argumentos, ele lê a chave de `ANTHROPIC_API_KEY`.
+2. `client.messages.create(...)` envia o pedido. Os três argumentos obrigatórios: `model`, `max_tokens` e `messages`.
+3. A resposta é um objeto `Message`. O texto não está direto nele: está numa **lista de blocos** em `resposta.content`.
+4. `resposta.usage` diz quantos tokens você gastou.
+
+**Modelo.** O padrão do curso é o `claude-haiku-5-5` (nome na API; sem data no fim). Preços por milhão de tokens: US$ 0,10 de entrada e US$ 0,50 de saída (para prompts de até 100 mil tokens; acima disso, cinco vezes mais). O Sonnet 5.5 (`claude-sonnet-5-5`) custa US$ 2 e US$ 10; o Opus 5.5 (`claude-opus-5-5`), US$ 4 e US$ 20.
+
+**`max_tokens`: o teto da resposta.** Se o modelo precisar de mais, a resposta é cortada no meio e `stop_reason` vira `"max_tokens"`. No Haiku 5.5, o **raciocínio** (thinking) entra nessa conta, como explicado a seguir. Por isso o curso usa 2048 por padrão e não 100.
+
+**Os modelos 5.5 pensam antes de responder.** Nos modelos atuais, o "pensar" é **adaptativo**: o próprio modelo decide quanto raciocinar antes de escrever (capítulo 3.7). No Haiku 5.5 isso vem ligado por padrão. O que muda para você:
+
+| Ponto | O que acontece |
+| --- | --- |
+| Blocos na resposta | `content` pode ter um bloco `thinking` antes do bloco `text`. No Haiku 5.5 o texto do raciocínio vem **vazio** (`display` omitido por padrão), mas o bloco existe |
+| Cobrança | Os tokens de raciocínio são cobrados como **tokens de saída**, mesmo sem aparecerem. Eles estão dentro de `usage.output_tokens` |
+| Teto | Raciocínio e texto dividem o `max_tokens` |
+| Controle | `output_config={"effort": "low"}` reduz o raciocínio (níveis: `low`, `medium`, `high`, `xhigh`, `max`; o padrão do Haiku 5.5 é `medium`). `thinking={"type": "disabled"}` desliga (aceito até o esforço `high`) |
+| Procurar o texto | Sempre percorra os blocos e pegue os de `type == "text"`. Nunca assuma que `content[0]` é o texto |
+
+**Parâmetros que você não deve enviar.** `temperature`, `top_p` e `top_k` (capítulo 3.4) não são aceitos nos modelos mais novos: a API responde com erro `400`, e na versão `2026-10-21` da API eles foram removidos (o SDK 2.x já nem aceita esses argumentos: dá `TypeError` antes de enviar). Para mudar o estilo, use o prompt (módulo 5).
+
+**`stop_reason`: por que o modelo parou.**
+
+| Valor | Significa | O que fazer |
+| --- | --- | --- |
+| `end_turn` | Terminou naturalmente | Nada: é o normal |
+| `max_tokens` | Bateu no teto | Aumentar `max_tokens` |
+| `stop_sequence` | Encontrou uma sequência de parada que você definiu | Normal, se você usa esse recurso |
+| `tool_use` | Quer usar uma ferramenta | Módulo 7 |
+| `refusal` | O modelo recusou por política de segurança | Reformular ou trocar de modelo (6.12) |
+
+### Exemplo numérico
+
+Custo da primeira chamada. Prompt: "Explique em 3 frases o que é a taxa Selic e por que o Copom a altera." São uns 28 tokens de entrada. A resposta de 3 frases tem uns 120 tokens, e o raciocínio adaptativo pode somar de 0 a algumas centenas. Suponha 250 tokens de saída no total, já com o raciocínio.
+
+$$
+C = \frac{28 \times 0{,}10 + 250 \times 0{,}50}{1.000.000} = \frac{2{,}8 + 125}{1.000.000} \approx 0{,}000128
+$$
+
+Cerca de US$ 0,00013, ou seja, um centésimo de centavo de dólar. Com US$ 10 você faria cerca de 78 mil dessas chamadas. Note como a **saída domina**: 125 dos 127,8 vêm dos tokens de saída, porque eles custam 5 vezes mais por token. Em chamadas curtas, o raciocínio é a parte que mais pesa.
+
+### Mão na massa
+
+1. Crie a pasta do projeto e entre nela:
+
+```powershell
+mkdir ~\cursos\api-claude
+cd ~\cursos\api-claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir ~\cursos\api-claude`: cria a pasta `api-claude` dentro de `cursos`, na sua pasta de usuário (`~`).
+> - `cd ~\cursos\api-claude`: muda para ela. Todos os comandos seguintes rodam aqui.
+
+**O que você deve ver:** a pasta criada (o `mkdir` mostra uma tabela com `Mode`, `LastWriteTime` e `Name`) e o prompt terminando em `...\cursos\api-claude>`.
+
+2. Confirme qual Python o lançador `py` escolhe:
+
+```powershell
+py -3.14 --version
+```
+
+**O que você deve ver:**
+
+```text
+Python 3.14.2
+```
+
+O último número pode ser outro (`3.14.x`). Se aparecer erro, volte ao capítulo 0.4 e 1.5.
+
+3. Crie o ambiente virtual. Ele leva alguns segundos e não imprime nada:
+
+```powershell
+py -3.14 -m venv .venv
+ls -Force
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py -3.14`: executa o Python 3.14.
+> - `-m venv`: "rode o módulo `venv`" que vem com o Python.
+> - `.venv`: o nome da pasta que será criada. O ponto no começo é só convenção para "pasta de ferramenta".
+> - `ls -Force`: lista a pasta incluindo itens ocultos.
+
+**O que você deve ver:** uma linha `d--h--` (ou `d-----`) chamada `.venv` na lista.
+
+4. Ative o ambiente:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.\`: "nesta pasta" (o PowerShell exige, capítulo 1.5).
+> - `.venv\Scripts\Activate.ps1`: o script de ativação dentro do ambiente. Ele só roda por causa da política `RemoteSigned` que você configurou no capítulo 1.6.
+
+**O que você deve ver:** o prompt ganha `(.venv)` na frente:
+
+```text
+(.venv) PS C:\Users\gusta\cursos\api-claude>
+```
+
+5. Confira que o `python` agora é o do ambiente:
+
+```powershell
+Get-Command python
+python --version
+```
+
+**O que você deve ver:**
+
+```text
+CommandType     Name         Version    Source
+-----------     ----         -------    ------
+Application     python.exe   3.14.150.1013 C:\Users\gusta\cursos\api-claude\.venv\Scripts\python.exe
+Python 3.14.2
+```
+
+O que importa é a coluna `Source`: o caminho passa por `api-claude\.venv\Scripts`. O número de versão da coluna pode variar.
+
+6. Instale o SDK da Anthropic e confira a versão:
+
+```powershell
+pip install anthropic
+pip show anthropic
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install anthropic`: baixa a biblioteca `anthropic` (e as que ela precisa) do PyPI e guarda **dentro do `.venv`**.
+> - `pip show anthropic`: mostra informações do pacote instalado.
+
+**O que você deve ver:** várias linhas de download e, no fim, `Successfully installed anthropic-2.22.0` (junto de outros pacotes). O `pip show` imprime `Name: anthropic` e `Version: 2.22.0` (ou uma versão mais nova).
+
+7. Proteja o projeto e inicie o Git, como no capítulo 6.3:
+
+```powershell
+git init
+@(".venv/", ".env", "__pycache__/") | Set-Content -Path .gitignore -Encoding ascii
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `@( ... )`: monta uma lista de textos, um por linha do futuro `.gitignore`.
+> - `|`: manda a lista para o comando seguinte (capítulo 1.4).
+> - `Set-Content ... -Encoding ascii`: grava cada item numa linha do arquivo.
+> - `.venv/` no `.gitignore` evita comitar milhares de arquivos de bibliotecas; `__pycache__/` é a pasta de arquivos temporários do Python.
+
+**O que você deve ver:** só `?? .gitignore` na lista (o `.venv` não aparece, porque está ignorado).
+
+8. Abra o projeto no VS Code e escolha o interpretador do ambiente:
+
+```powershell
+code .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code .`: abre o VS Code na pasta atual (o `.` significa "esta pasta").
+
+No VS Code: `Ctrl+Shift+P`, digite **Python: Select Interpreter** e escolha o que termina em `.venv\Scripts\python.exe` (aparece como "Recommended"). Depois, no menu **File > New File**, crie `primeira_chamada.py`.
+
+9. Digite (ou copie de `exercicios/m06/6.4/primeira_chamada.py`) este programa. Digitar ajuda a fixar. Antes de rodar, lembre da conta do exemplo: cerca de US$ 0,00013.
+
+```python
+import anthropic
+
+# Preços do Haiku 5.5 (prompts até 100 mil tokens), em US$ por milhão de tokens.
+PRECO_ENTRADA = 0.10
+PRECO_SAIDA = 0.50
+
+client = anthropic.Anthropic()  # lê a chave da variável ANTHROPIC_API_KEY
+
+resposta = client.messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[
+        {
+            "role": "user",
+            "content": "Explique em 3 frases o que é a taxa Selic e por que o Copom a altera.",
+        }
+    ],
+)
+
+for bloco in resposta.content:
+    if bloco.type == "text":
+        print(bloco.text)
+
+uso = resposta.usage
+custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+
+print()
+print("motivo da parada:", resposta.stop_reason)
+print("tokens de entrada:", uso.input_tokens)
+print("tokens de saída:", uso.output_tokens)
+print(f"custo real: US$ {custo:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import anthropic`: traz a biblioteca instalada no passo 6 para este arquivo.
+> - `# ...`: tudo depois de `#` é comentário; o Python ignora.
+> - `PRECO_ENTRADA = 0.10`: cria uma **variável** (um nome que guarda um valor). Nomes em maiúsculas são a convenção para valores fixos.
+> - `client = anthropic.Anthropic()`: cria o cliente e guarda em `client`. Os parênteses vazios significam "use as configurações padrão", inclusive a chave do ambiente.
+> - `client.messages.create(...)`: chama a API. Os argumentos têm nome (`model=`, `max_tokens=`, `messages=`).
+> - `messages=[ { ... } ]`: uma **lista** (`[ ]`) com um **dicionário** (`{ }`, pares nome-valor, igual ao objeto do JSON do capítulo 6.1). `"role": "user"` diz quem fala; `"content"` é o texto.
+> - `for bloco in resposta.content:`: repete o que está indentado (com recuo) para cada bloco da lista `content`.
+> - `if bloco.type == "text":`: só entra se o bloco for de texto (pula o bloco `thinking`). O `==` compara.
+> - `print(bloco.text)`: escreve o texto na tela.
+> - `uso.input_tokens`: acessa um campo do objeto com ponto.
+> - `1_000_000`: um milhão; o `_` é só para facilitar a leitura.
+> - `f"custo real: US$ {custo:.6f}"`: um **f-string**: o que está entre `{ }` é calculado e inserido; `:.6f` mostra 6 casas decimais.
+> - O módulo 10 explica tudo isso a fundo (variáveis, listas, dicionários, laços e funções).
+
+10. Rode o programa:
+
+```powershell
+python primeira_chamada.py
+```
+
+**O que você deve ver** (o texto e os números variam a cada execução):
+
+```text
+A taxa Selic é a taxa básica de juros da economia brasileira, a referência para
+todas as outras taxas do país. O Copom, comitê do Banco Central, a eleva quando
+quer esfriar a economia e conter a inflação, e a reduz para estimular o crédito
+e o crescimento. Assim, ela funciona como o principal instrumento para manter a
+inflação perto da meta.
+
+motivo da parada: end_turn
+tokens de entrada: 31
+tokens de saída: 246
+custo real: US$ 0.000126
+```
+
+Compare com a sua conta: o custo real deve ficar perto de US$ 0,0001 a US$ 0,0003. Se vier muito acima (por exemplo, US$ 0,01), há algo errado: procure em "Erros comuns".
+
+11. Espie a resposta crua. Salve o arquivo abaixo como `inspecionar_resposta.py` (está em `exercicios/m06/6.4/`) e rode:
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+resposta = client.messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[{"role": "user", "content": "Em uma frase: o que é o IPCA?"}],
+)
+
+print(resposta.model_dump_json(indent=2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `resposta.model_dump_json(indent=2)`: transforma o objeto de resposta de volta em JSON, com recuo de 2 espaços, para você ler. É o mesmo JSON do capítulo 6.1.
+> - O resto é igual ao programa anterior, com a pergunta numa linha só.
+
+**O que você deve ver** (resumido; há mais campos com `null`):
+
+```text
+{
+  "id": "msg_01...",
+  "content": [
+    { "signature": "Eos...", "thinking": "", "type": "thinking" },
+    { "text": "O IPCA é o Índice Nacional de Preços ao Consumidor Amplo...", "type": "text" }
+  ],
+  "model": "claude-haiku-5-5",
+  "role": "assistant",
+  "stop_reason": "end_turn",
+  "type": "message",
+  "usage": { "input_tokens": 17, "output_tokens": 154, ... }
+}
+```
+
+Repare no primeiro bloco: `"type": "thinking"` com `"thinking": ""`. O raciocínio aconteceu e foi cobrado, mas o texto não foi devolvido. Se o seu programa lesse `content[0].text`, falharia. Por isso o laço com `if bloco.type == "text"`.
+
+12. Volte ao Console, **Usage** (`platform.claude.com/spending/api-usage`). Suas chamadas aparecem em alguns minutos, com tokens e custo.
+
+13. (Opcional) Veja a mesma chamada sem SDK, só HTTP, como no capítulo 6.1. O arquivo `exercicios/m06/6.4/chamada_http_crua.ps1` faz isso em PowerShell. Copie para a pasta do projeto e rode:
+
+```powershell
+.\chamada_http_crua.ps1
+```
+
+**O que você deve ver:** o texto da resposta, seguido de `tokens de entrada:` e `tokens de saída:`. Observe o que o SDK escondia: os três cabeçalhos, o corpo em JSON, a decodificação em UTF-8 por causa dos acentos.
+
+14. Para sair do ambiente virtual quando terminar: `deactivate`. Da próxima vez, entre na pasta e rode o passo 4 de novo. Os módulos 6 a 9 usam esta mesma pasta e este mesmo ambiente.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `py : O termo 'py' não é reconhecido` | Python oficial não instalado, ou terminal aberto antes da instalação | Capítulo 0.4; feche e reabra o terminal |
+| `Activate.ps1 não pode ser carregado porque a execução de scripts foi desabilitada` | Política de execução restritiva | Capítulo 1.6: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| O prompt não mostra `(.venv)` | Ambiente não ativado neste terminal (cada terminal precisa ativar) | Rode `.\.venv\Scripts\Activate.ps1` |
+| `ModuleNotFoundError: No module named 'anthropic'` | `pip install` feito fora do ambiente, ou VS Code usando outro Python | Ative o `.venv`, rode `pip install anthropic`; no VS Code, selecione o interpretador `.venv` |
+| `TypeError: Could not resolve authentication method...` | A variável `ANTHROPIC_API_KEY` não existe neste terminal | Confira o 6.2 (passos 7 e 8) e reabra o terminal e o VS Code |
+| `AuthenticationError: 401 invalid x-api-key` | Chave errada, cortada, com espaço ou revogada | Crie outra chave e reatualize a variável |
+| `TypeError: Messages.create() got an unexpected keyword argument 'temperature'` | Você passou `temperature`, `top_p` ou `top_k`: o SDK 2.x nem tem esses argumentos (se forçados por outro meio, a API responde `400`) | Remova: não são aceitos nos modelos novos |
+| A resposta termina no meio e `stop_reason` é `max_tokens` (ou o texto sai vazio) | `max_tokens` baixo: o raciocínio gastou o teto | Aumente para 2048 ou mais, ou use `output_config={"effort": "low"}` |
+| `IndentationError: unexpected indent` | Recuo errado (espaços a mais ou a menos) | As linhas dentro do `for` e do `if` têm 4 espaços cada nível |
+| Acentos estranhos ao redirecionar a saída para arquivo | Codificação padrão do Windows | Rode com `python -X utf8 primeira_chamada.py` |
+
+### Exercícios
+
+1. **Básico.** Mude a pergunta para "O que o Copom decide e com que frequência?" e rode. Antes de rodar, estime o custo; depois compare com o valor impresso.
+2. **Intermediário.** Rode a mesma pergunta três vezes: sem alterar, com `output_config={"effort": "low"}` e com `thinking={"type": "disabled"}` (dentro de `client.messages.create(...)`, separados por vírgula). Anote `output_tokens` e o custo de cada. Em quanto o custo caiu? Em que tipo de pergunta você não desligaria o raciocínio?
+3. **Desafio.** Troque o modelo para `claude-sonnet-5-5` e depois para `claude-opus-5-5`, ajustando `PRECO_ENTRADA` e `PRECO_SAIDA` (US$ 2 e 10; US$ 4 e 20). Registre uma tabela com modelo, tokens de saída, custo e uma nota de 1 a 5 para a qualidade da resposta. Vale pagar 20 vezes mais por esta pergunta?
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Passo | Comando |
+| --- | --- |
+| Criar o ambiente | `py -3.14 -m venv .venv` |
+| Ativar | `.\.venv\Scripts\Activate.ps1` |
+| Instalar o SDK | `pip install anthropic` |
+| Cliente | `anthropic.Anthropic()` lê `ANTHROPIC_API_KEY` |
+| Chamada | `client.messages.create(model=, max_tokens=, messages=)` |
+| Ler o texto | Percorrer `resposta.content` e pegar `type == "text"` |
+| Custo | `usage.input_tokens` e `usage.output_tokens` (a saída inclui o raciocínio) |
+| Padrão | `claude-haiku-5-5`, `max_tokens=2048`, sem `temperature` |
+
+### Para ir além
+
+- [Primeiros passos com a API (documentação oficial)](https://platform.claude.com/docs/en/get-started)
+- [SDK Python da Anthropic](https://platform.claude.com/docs/en/api/sdks/python)
+- [Trabalhando com mensagens](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
+- [Effort (esforço de raciocínio)](https://platform.claude.com/docs/en/build-with-claude/effort)
+- [Pensamento (thinking) estendido e adaptativo](https://platform.claude.com/docs/en/build-with-claude/thinking)
+- [Ambientes virtuais no VS Code](https://code.visualstudio.com/docs/python/environments)
+- [Modelos disponíveis](https://platform.claude.com/docs/en/about-claude/models/overview)
