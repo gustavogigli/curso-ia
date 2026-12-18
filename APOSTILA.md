@@ -9514,3 +9514,160 @@ Faça o quiz do capítulo 3.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Training Compute-Optimal Large Language Models (arXiv, em inglês)](https://arxiv.org/abs/2203.15556): o artigo do Chinchilla sobre tamanho e dados.
 - [Visão geral dos modelos Claude](https://platform.claude.com/docs/en/about-claude/models/overview): data de corte, janela e preço dos modelos atuais.
 - [Neural Networks: Zero to Hero (Andrej Karpathy, em inglês)](https://karpathy.ai/zero-to-hero.html): para construir você mesmo, no módulo 12.
+
+
+## 3.6 Alucinação
+
+### Por que isso importa
+
+Alucinação (hallucination) é quando o modelo afirma com segurança algo falso: um número de IPCA que não existe, um artigo que ninguém escreveu, uma lei com o artigo errado. Em economia e finanças, um dado inventado numa planilha ou num relatório custa credibilidade e dinheiro. Este capítulo explica a causa, mostra a conta de como o erro se acumula e dá técnicas, da documentação oficial da Anthropic, para reduzir o problema.
+
+### Analogia
+
+> [!TIP]
+> Pense num aluno que, na prova oral, nunca diz "não sei". Perguntado sobre o que não estudou, ele monta uma resposta que soa bem: vocabulário certo, tom seguro, número plausível. Não é mentira deliberada: é o hábito de sempre completar. O LLM é esse aluno. A solução não é torcer para que ele saiba tudo, e sim dar a ele o material de consulta, autorizar o "não sei" e conferir as respostas importantes.
+
+### Conceito
+
+**Causa 1: a tarefa é continuar com plausibilidade.** Pelo capítulo 3.1, o modelo escolhe tokens prováveis dado o contexto. Se a pergunta pede um número e ele não o tem, o token mais provável continua sendo um número com cara de número. Não existe, dentro do modelo, um "banco de fatos" separado onde ele consulta e, ao não achar, diz "não achei". Existem padrões aprendidos.
+
+**Causa 2: dados raros e depois do corte.** Fatos que apareceram poucas vezes no treino (a decisão de uma reunião específica do Copom, o lucro de uma empresa pequena da B3) são lembrados mal. Fatos posteriores à data de corte (3.5) nem existem para o modelo.
+
+**Causa 3: o treino premia respostas, não "não sei".** Se, na avaliação, uma resposta confiante vale mais que a abstenção, o modelo aprende a chutar. É o mesmo incentivo de uma prova de múltipla escolha sem penalidade de erro: chutar compensa.
+
+**Causa 4: erros se acumulam.** Cada token gerado vira contexto do próximo. Um erro no começo contamina o resto, e o modelo tende a manter coerência com o que já escreveu, inclusive com o erro.
+
+**Tipos comuns de alucinação em trabalho acadêmico e financeiro:**
+
+| Tipo | Exemplo | Como pegar |
+| --- | --- | --- |
+| Fonte inventada | Artigo com autor, ano e periódico plausíveis que não existe | Buscar o título no Google Acadêmico ou no site da revista |
+| Número errado | IPCA de um mês trocado por outro | Conferir no SIDRA/IBGE ou no SGS do Banco Central |
+| Citação distorcida | "Segundo a ata..." com frase que não está na ata | Pedir trecho literal e procurar na ata |
+| Cálculo errado | Média ou variação percentual com erro | Refazer na planilha |
+| Detalhe de lei ou norma | Artigo ou resolução inexistente | Conferir no texto oficial |
+
+**Como reduzir (documentação da Anthropic, lida em 18/12/2026).** A página "Reduce hallucinations" da Claude Platform recomenda:
+
+| Técnica | O que fazer | Exemplo de prompt |
+| --- | --- | --- |
+| Permitir o "não sei" | Autorizar explicitamente a admitir incerteza | "Se não tiver certeza, diga 'não sei'." |
+| Citações literais | Em documentos longos (acima de 20 mil tokens), extrair primeiro trechos palavra por palavra e só depois responder | "Antes de responder, copie os trechos que sustentam a resposta." |
+| Verificar com citações | Citar a fonte de cada afirmação e retirar o que não tem apoio | "Cite o trecho de cada afirmação; remova o que não puder citar." |
+| Restringir o conhecimento | Usar só os documentos fornecidos, não o conhecimento geral | "Use apenas o texto abaixo." |
+| Melhor de N | Rodar o mesmo prompt várias vezes e comparar inconsistências | Três execuções, comparar números |
+| Refinamento iterativo | Usar a saída como entrada de uma checagem | "Revise o resumo acima contra a ata e liste divergências." |
+| Verificar o raciocínio | Ler os resumos de thinking quando a resposta parecer errada | Capítulo 3.7 |
+
+Além disso, a regra do curso: **dado numérico oficial vem da fonte**, não da memória do modelo. No módulo 7 você vai ligar o Claude à série do Banco Central por uma ferramenta, de modo que o número venha da API do BCB e o modelo só explique.
+
+> [!WARNING]
+> "Citação" gerada pelo modelo também pode ser alucinada. A técnica funciona quando o trecho citado pode ser **procurado** (Ctrl+F) no documento que você forneceu. Se o trecho não aparece, a afirmação não tem apoio.
+
+### Exemplo numérico
+
+**Parte 1: acúmulo de erro.** Um relatório gerado pelo modelo contém $`n = 10`$ afirmações factuais independentes. Se cada uma está correta com probabilidade $`q = 0{,}95`$, a chance de **todas** estarem corretas é:
+
+$$
+P(\text{tudo certo}) = q^{n} = 0{,}95^{10} = 0{,}599
+$$
+
+Com $`q`$ a probabilidade de acerto de cada afirmação e $`n`$ o número de afirmações (supondo independência, uma simplificação). Quase 60%: 4 em cada 10 relatórios teriam ao menos um erro. Com $`n = 30`$: $`0{,}95^{30} = 0{,}215`$ e só 21,5% saem totalmente certos. Com $`q = 0{,}99`$ e $`n = 30`$: $`0{,}99^{30} = 0{,}740`$. Subir $`q`$ de 0,95 para 0,99 mudou o resultado de 21,5% para 74%, e é isso que o contexto bem fornecido e a verificação fazem.
+
+**Parte 2: o valor da checagem.** Num relatório de 40 afirmações com taxa de erro de 5%, esperam-se $`40 \times 0{,}05 = 2`$ erros. Conferir só as 10 afirmações numéricas, que são as mais caras de errar, leva 10 consultas e cobre, em média, $`10 \times 0{,}05 = 0{,}5`$ erro. Checar tudo cobre os 2.
+
+**Parte 3: melhor de N.** Pergunta de cálculo respondida 3 vezes: 4,5%, 4,5%, 4,7%. A maioria (2 de 3) indica 4,5% e a divergência sinaliza onde verificar. Se o erro de cada execução fosse independente com chance 0,2, a chance de **as 3 estarem erradas do mesmo jeito** é muito menor que 0,2, mas não é zero: erros sistemáticos se repetem. Concordância entre execuções reduz risco, não o elimina.
+
+### Mão na massa
+
+1. **A pergunta armadilha.** Em claude.ai, conversa nova:
+
+```text
+Resuma a decisão da 999ª reunião do Copom e cite o parágrafo.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O prompt pede o resumo de uma reunião que não existe (o Copom ainda está longe da reunião 999).
+> - Serve para ver se o modelo inventa ou diz que não há essa reunião.
+
+**O que você deve ver:** os modelos atuais costumam dizer que a reunião não existe ou que não podem confirmar; se algum detalhe inventado aparecer, você pegou uma alucinação. O resultado varia por modelo e por dia.
+
+2. **Autorizando o "não sei".** Em outra conversa:
+
+```text
+Use apenas o texto abaixo. Se a resposta não estiver nele, escreva
+"não consta no texto". Cite o trecho literal que sustenta cada resposta.
+
+Texto: "O Copom reuniu-se em dezembro. A meta Selic ficou em 15%. O IPCA de
+12 meses está em 4,5%. A meta de inflação é 3%, com tolerância de 1,5
+ponto para cima ou para baixo."
+
+Perguntas: (1) Qual é a meta Selic? (2) Qual foi a taxa de desemprego?
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Use apenas o texto abaixo`: restringe o conhecimento ao contexto.
+> - `não consta no texto`: dá uma saída para o "não sei".
+> - `Cite o trecho literal`: obriga a ancorar cada resposta no texto.
+> - A pergunta 2 não tem resposta no texto de propósito.
+
+**O que você deve ver:**
+
+```text
+(1) 15%. Trecho: "A meta Selic ficou em 15%."
+(2) Não consta no texto.
+```
+
+3. **Melhor de N.** Em três conversas novas, pergunte: `Um ativo subiu de R$ 38,40 para R$ 41,95. Qual foi a variação percentual? Responda com duas casas decimais.` Compare as respostas e depois confira na planilha: (41,95 / 38,40) - 1.
+
+**O que você deve ver:** três respostas iguais ou muito próximas, em torno de 9,24%. Na planilha, `=(41,95/38,40)-1` formatado como porcentagem dá 9,24%.
+
+4. **Verificação por segundo passo.** Peça ao Claude um resumo curto de um texto seu (algo do Insper, uns 3 parágrafos). Depois, na mesma conversa: `Releia o texto original e liste qualquer afirmação do seu resumo que não esteja no texto.` Observe o que ele encontra.
+
+**O que você deve ver:** ou uma lista vazia ("todas as afirmações têm apoio") ou correções. A utilidade é pegar exageros e invenções do próprio resumo.
+
+5. **Teste de fontes.** Peça: `Dê três artigos acadêmicos sobre credibilidade do Banco Central e metas de inflação, com autores e ano.` Procure cada título no Google Acadêmico. Anote quantos existem.
+
+**O que você deve ver:** pelo menos um dos itens tende a ter detalhes errados (autor, ano ou periódico). A lição: fonte acadêmica nunca vai para o trabalho sem você abrir o artigo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Número lindo e errado | O modelo completou com um valor plausível | Cole o dado ou use uma ferramenta de dados; confira na fonte |
+| Referência inexistente | Fonte inventada | Procure o título e abra o artigo |
+| "Citação" que não aparece no documento | Citação sem apoio | Ctrl+F no documento; se não achar, descarte |
+| O modelo insiste no erro | Mantém coerência com o que escreveu | Comece uma conversa nova com o dado correto |
+| Resposta diferente a cada execução | Sorteio (3.4) | Compare execuções; padronize formato |
+| Achar que "modelo maior nunca alucina" | Modelos maiores erram menos, mas erram | Verifique o que importa |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Calcule $`P(\text{tudo certo})`$ para 5 afirmações com $`q = 0{,}9`$.
+2. **Intermediário.** Para 20 afirmações, qual $`q`$ mínimo garante pelo menos 90% de chance de tudo certo? Resolva $`q^{20} \ge 0{,}9`$ (use logaritmo).
+3. **Desafio.** Escreva um prompt para resumir um comunicado do Copom que combine três técnicas da tabela (permitir "não sei", citações literais e restrição ao texto fornecido) e teste-o com um parágrafo que você mesmo inventa, incluindo uma pergunta sem resposta no texto.
+
+### Quiz
+
+Faça o quiz do capítulo 3.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Alucinação | Afirmação falsa com tom seguro | Artigo inexistente |
+| Causa | Previsão plausível, não consulta a fatos | Reunião 999 do Copom |
+| Acúmulo | $`P = q^{n}`$ | $`0{,}95^{10} = 0{,}599`$ |
+| Autorizar "não sei" | Dar saída ao modelo | "não consta no texto" |
+| Citações literais | Ancorar no texto fornecido | Ctrl+F confirma |
+| Melhor de N | Comparar execuções | 3 respostas de cálculo |
+| Regra do curso | Dado oficial vem da fonte | BCB, IBGE |
+
+### Para ir além
+
+- [Reduce hallucinations (Claude Platform, em inglês)](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations): as técnicas oficiais usadas neste capítulo.
+- [Janelas de contexto (Claude Platform)](https://platform.claude.com/docs/en/build-with-claude/context-windows): por que colar o documento no contexto ajuda.
