@@ -1,0 +1,1143 @@
+{
+  "modulo": 6,
+  "titulo": "APIs de modelos",
+  "capitulos": {
+    "6.1": [
+      {
+        "pergunta": "Numa API HTTP, qual método você usa para ENVIAR uma pergunta ao modelo e receber a resposta gerada?",
+        "opcoes": [
+          "GET, com a pergunta na URL e sem corpo",
+          "POST, com um corpo em JSON",
+          "DELETE, porque a pergunta é descartada depois",
+          "PATCH, porque só altera um campo da conversa"
+        ],
+        "correta": 1,
+        "explicacao": "O endpoint /v1/messages recebe um POST com corpo JSON (modelo, max_tokens, messages). GET serve para buscar dados sem corpo, como a série do Banco Central; DELETE e PATCH não existem nesse fluxo."
+      },
+      {
+        "pergunta": "Uma chamada à API devolve o status 401. O que isso indica?",
+        "opcoes": [
+          "O servidor da Anthropic caiu",
+          "Você pediu um modelo que não existe",
+          "Problema de autenticação: a chave é inválida, foi revogada ou não foi enviada",
+          "Você ultrapassou o limite de velocidade"
+        ],
+        "correta": 2,
+        "explicacao": "401 é erro de autenticação. Servidor caído seria 5xx (500 ou 529), modelo inexistente seria 404 e excesso de velocidade seria 429. A primeira casa do status já separa erro seu (4xx) de erro do servidor (5xx)."
+      },
+      {
+        "pergunta": "No JSON abaixo, o que é a variável 'valor'?  [{\"data\": \"01/10/2026\", \"valor\": \"0.14\"}]",
+        "opcoes": [
+          "Um número decimal pronto para somar",
+          "Uma lista de dois elementos",
+          "Um booleano",
+          "Um texto (entre aspas): precisa ser convertido em número antes de calcular"
+        ],
+        "correta": 3,
+        "explicacao": "As aspas fazem de \"0.14\" um texto. Somar sem converter concatena os textos (0.140.36) em vez de somar os números. Por isso a conversão com [double] no PowerShell ou float no Python."
+      },
+      {
+        "pergunta": "Por que o IPCA acumulado de três meses (0,82%, 0,14% e 0,36%) é cerca de 2,33% e não 1,32%?",
+        "opcoes": [
+          "Porque a inflação compõe: multiplica-se (1+i1)(1+i2)(1+i3) e subtrai 1",
+          "Porque a soma simples é a fórmula oficial do IBGE",
+          "Porque o Banco Central arredonda para cima",
+          "Porque o último mês pesa o dobro"
+        ],
+        "correta": 0,
+        "explicacao": "Cada mês incide sobre o nível de preços já elevado pelos meses anteriores, então os efeitos se multiplicam. A soma simples (1,32%) subestima o acumulado, como juros compostos versus simples."
+      },
+      {
+        "pergunta": "O que significa dizer que a Messages API 'não tem memória'?",
+        "opcoes": [
+          "O modelo apaga a conta depois de cada resposta",
+          "Cada requisição é independente: para o modelo lembrar, você reenvia o histórico em messages",
+          "A API só aceita uma mensagem por dia",
+          "O modelo guarda a conversa por 5 minutos e depois esquece"
+        ],
+        "correta": 1,
+        "explicacao": "A API é sem estado (stateless). A 'conversa' é montada pelo seu programa, que reenvia as mensagens anteriores a cada chamada. O prazo de 5 minutos é do cache de prompt (6.9), outro assunto."
+      },
+      {
+        "pergunta": "Qual destes campos da resposta diz quantos tokens você gastou e, portanto, quanto pagou?",
+        "opcoes": [
+          "stop_reason",
+          "id",
+          "usage",
+          "role"
+        ],
+        "correta": 2,
+        "explicacao": "usage traz input_tokens e output_tokens. stop_reason diz por que o modelo parou, id é o identificador da mensagem (útil para suporte) e role é sempre assistant."
+      },
+      {
+        "pergunta": "Para que serve um SDK como o pacote 'anthropic'?",
+        "opcoes": [
+          "Treinar um modelo novo no seu computador",
+          "Substituir a chave de API por login e senha",
+          "Baixar o modelo para rodar offline",
+          "Montar e enviar a requisição HTTP, tentar de novo em falhas e devolver objetos prontos"
+        ],
+        "correta": 3,
+        "explicacao": "O SDK é uma camada de conveniência sobre HTTP e JSON. Não treina modelos, não elimina a necessidade de credencial e o modelo continua rodando nos servidores da Anthropic."
+      }
+    ],
+    "6.2": [
+      {
+        "pergunta": "Você paga o plano Pro do Claude. Isso dá créditos para a API?",
+        "opcoes": [
+          "Sim, o plano inclui US$ 20 de API por mês",
+          "Sim, mas só para o modelo Haiku",
+          "Não: assinatura e API são cobradas separadamente, com contas e saldos distintos",
+          "Sim, enquanto você usar o Claude Code"
+        ],
+        "correta": 2,
+        "explicacao": "A assinatura cobre o site e o Claude Code no plano. A API é paga por token, com créditos comprados no Console. Por isso a regra do curso: se o Claude Code perguntar se deve usar a ANTHROPIC_API_KEY, responda não."
+      },
+      {
+        "pergunta": "Qual a função do Monthly spend limit definido no Console?",
+        "opcoes": [
+          "Dar desconto quando o gasto passa do limite",
+          "Renovar os créditos automaticamente",
+          "Limitar quantas chamadas por minuto você pode fazer",
+          "Fazer a API recusar chamadas quando o gasto do mês atingir o valor, limitando o prejuízo de um bug ou vazamento"
+        ],
+        "correta": 3,
+        "explicacao": "É um teto de dinheiro por mês. Limite de chamadas por minuto é rate limit (RPM, ITPM, OTPM). Renovar créditos seria o auto-reload, que o curso manda deixar desligado."
+      },
+      {
+        "pergunta": "O Console mostra a chave de API completa quantas vezes?",
+        "opcoes": [
+          "Uma só, no momento da criação: se perder, crie outra",
+          "Sempre que você abrir a lista de chaves",
+          "Duas vezes, a segunda por e-mail",
+          "Enquanto a chave não expirar"
+        ],
+        "correta": 0,
+        "explicacao": "Por segurança, a chave completa só aparece na criação. Na lista você vê apenas um trecho. Perdeu? Crie outra e apague a antiga."
+      },
+      {
+        "pergunta": "Qual é o jeito do curso de guardar a chave no Windows?",
+        "opcoes": [
+          "Escrita direto no arquivo .py",
+          "Variável de ambiente do usuário ANTHROPIC_API_KEY, criada pela tela do Windows",
+          "Digitada no terminal com $env:ANTHROPIC_API_KEY = '...'  toda vez",
+          "Salva num arquivo texto dentro da pasta do repositório sem .gitignore"
+        ],
+        "correta": 1,
+        "explicacao": "A tela de variáveis de ambiente não deixa a chave no histórico do PowerShell (que grava o que você digita) nem no código. Digitar no terminal só vale para aquela sessão e fica no histórico."
+      },
+      {
+        "pergunta": "Com US$ 10 e chamadas de 2.000 tokens de entrada e 500 de saída no Haiku 5.5 (US$ 0,10 e US$ 0,50 por milhão), quantas chamadas cabem aproximadamente?",
+        "opcoes": [
+          "Cerca de 220",
+          "Cerca de 2.200",
+          "Cerca de 22 mil",
+          "Cerca de 220 mil"
+        ],
+        "correta": 2,
+        "explicacao": "Custo por chamada: (2000 x 0,10 + 500 x 0,50) / 1.000.000 = 0,00045. Em US$ 10 cabem 10 / 0,00045, cerca de 22.222 chamadas."
+      },
+      {
+        "pergunta": "Como você confere que a variável de chave existe sem imprimir a chave na tela?",
+        "opcoes": [
+          "Rodando echo $env:ANTHROPIC_API_KEY e tirando um print",
+          "Abrindo o Console e copiando a chave de novo",
+          "Colando a chave no chat do Claude para ele conferir",
+          "Mostrando só o tamanho (.Length) e se começa com 'sk-ant-' (.StartsWith)"
+        ],
+        "correta": 3,
+        "explicacao": "Imprimir a chave expõe o segredo (histórico, print, vídeo). O tamanho e o prefixo bastam para saber que a variável foi criada e não está truncada."
+      },
+      {
+        "pergunta": "Depois de criar a variável ANTHROPIC_API_KEY, o PowerShell já aberto não a enxerga. Qual a solução?",
+        "opcoes": [
+          "Fechar os terminais e o VS Code e abrir de novo",
+          "Reiniciar o roteador",
+          "Reinstalar o Python",
+          "Criar a variável uma segunda vez como variável do sistema"
+        ],
+        "correta": 0,
+        "explicacao": "Cada programa recebe uma cópia das variáveis de ambiente quando abre (capítulo 1.5). Quem já estava aberto continua com a cópia velha."
+      }
+    ],
+    "6.3": [
+      {
+        "pergunta": "Qual destes é o lugar MAIS perigoso para a chave de API?",
+        "opcoes": [
+          "Numa variável de ambiente do usuário",
+          "Num arquivo .env ignorado pelo Git",
+          "Num gerenciador de segredos",
+          "Dentro do código, como api_key=\"sk-ant-...\""
+        ],
+        "correta": 3,
+        "explicacao": "Chave no código vai para o Git e, num repositório público, é achada por robôs em minutos. Variável de ambiente e .env protegido fora do repositório são os padrões seguros."
+      },
+      {
+        "pergunta": "Você criou o .env e depois o .gitignore com a linha .env. Mas o .env já tinha sido comitado antes. O que acontece?",
+        "opcoes": [
+          "O .gitignore não o tira do histórico: o arquivo continua rastreado e a chave está exposta",
+          "O Git passa a ignorar o arquivo e apaga o commit antigo",
+          "O arquivo é apagado do seu disco",
+          "Nada de grave, porque o .gitignore protege retroativamente"
+        ],
+        "correta": 0,
+        "explicacao": ".gitignore só vale para arquivos ainda não rastreados. Aqui o correto é revogar a chave, git rm --cached .env e só depois pensar em limpar o histórico."
+      },
+      {
+        "pergunta": "Sua chave vazou num repositório público. Qual é o PRIMEIRO passo?",
+        "opcoes": [
+          "Apagar o arquivo e fazer um novo commit",
+          "Revogar a chave no Console",
+          "Tornar o repositório privado",
+          "Reescrever o histórico do Git"
+        ],
+        "correta": 1,
+        "explicacao": "Apagar ou esconder não ajuda: o commit antigo continua em clones e caches. Revogada, a chave deixa de funcionar para todos, e o resto vira limpeza. O repositório privado depois do vazamento não desfaz cópias já feitas."
+      },
+      {
+        "pergunta": "O que o comando git check-ignore -v .env mostra?",
+        "opcoes": [
+          "O conteúdo do .env",
+          "A lista de commits que tocaram o .env",
+          "Qual regra do .gitignore (arquivo e linha) está fazendo o Git ignorar o .env",
+          "Se a chave do .env é válida"
+        ],
+        "correta": 2,
+        "explicacao": "Ele responde 'este arquivo é ignorado? Por qual regra?'. Não lê o conteúdo nem valida a chave."
+      },
+      {
+        "pergunta": "Por que gravar o .env com -Encoding utf8 no PowerShell 5.1 pode causar problema com o python-dotenv?",
+        "opcoes": [
+          "Porque o utf8 apaga os acentos",
+          "Porque o python-dotenv só lê arquivos de 1 linha",
+          "Porque o utf8 criptografa o arquivo",
+          "Porque acrescenta um BOM invisível no começo, e o nome da primeira variável fica errado"
+        ],
+        "correta": 3,
+        "explicacao": "O PowerShell 5.1 coloca o marcador BOM no início do arquivo. O python-dotenv lê o BOM como parte do nome da primeira chave. Use -Encoding ascii para o .env."
+      },
+      {
+        "pergunta": "Existe uma variável ANTHROPIC_API_KEY no Windows e outra, diferente, no arquivo .env. Com load_dotenv() sem argumentos, qual chave o programa usa?",
+        "opcoes": [
+          "A do Windows: por padrão, a variável de ambiente existente vence o .env",
+          "A do .env, que sempre sobrescreve",
+          "Nenhuma: dá erro de conflito",
+          "A mais antiga das duas"
+        ],
+        "correta": 0,
+        "explicacao": "load_dotenv() não sobrescreve variáveis já definidas (override=False por padrão). Para o .env ganhar, é preciso load_dotenv(override=True)."
+      },
+      {
+        "pergunta": "Para que serve o arquivo .env.example que vai para o Git?",
+        "opcoes": [
+          "Guardar a chave de reserva",
+          "Mostrar a quem clonar o projeto quais variáveis criar, com valores falsos",
+          "Substituir o .gitignore",
+          "Cifrar o .env"
+        ],
+        "correta": 1,
+        "explicacao": "É um modelo: mesmos nomes, valores de mentira. Quem clona copia para .env e preenche. Nunca ponha segredo real nele."
+      },
+      {
+        "pergunta": "Um atacante usa uma chave vazada no limite de saída do Haiku 5.5 (400.000 tokens por minuto, US$ 0,50 por milhão). Com limite mensal de US$ 10, qual o prejuízo máximo?",
+        "opcoes": [
+          "Ilimitado, porque o limite é só um aviso",
+          "US$ 0,20, porque o limite é por minuto",
+          "US$ 10: o gasto é cortado quando o limite mensal é atingido (cerca de 50 minutos)",
+          "US$ 12 por hora, para sempre"
+        ],
+        "correta": 2,
+        "explicacao": "A 0,20 dólar por minuto, o teto de US$ 10 chega em 50 minutos e a API passa a recusar. Por isso o limite de gastos transforma risco ilimitado em risco de US$ 10."
+      }
+    ],
+    "6.4": [
+      {
+        "pergunta": "Para que serve um ambiente virtual (venv)?",
+        "opcoes": [
+          "Isolar as bibliotecas de um projeto, para versões diferentes não brigarem entre projetos",
+          "Deixar o Python mais rápido",
+          "Guardar a chave de API",
+          "Rodar o Python sem instalação"
+        ],
+        "correta": 0,
+        "explicacao": "Cada projeto tem a sua pasta .venv com as bibliotecas nas versões certas. Não acelera o Python nem tem a ver com chave de API."
+      },
+      {
+        "pergunta": "Depois de ativar o venv, como você sabe que está funcionando?",
+        "opcoes": [
+          "O VS Code abre sozinho",
+          "O prompt do PowerShell ganha (.venv) na frente",
+          "O Python fecha",
+          "Aparece uma janela do Windows pedindo permissão"
+        ],
+        "correta": 1,
+        "explicacao": "O Activate.ps1 acrescenta (.venv) ao prompt. Cada terminal precisa ativar o ambiente de novo."
+      },
+      {
+        "pergunta": "Por que o código percorre resposta.content com um for e testa bloco.type == \"text\", em vez de usar content[0].text?",
+        "opcoes": [
+          "Porque content é sempre vazio",
+          "Porque a API devolve o texto em outra variável",
+          "Porque no Haiku 5.5 o primeiro bloco pode ser um bloco thinking, sem o texto",
+          "Porque content[0] não existe em Python"
+        ],
+        "correta": 2,
+        "explicacao": "Os modelos 5.5 raciocinam por padrão e a resposta pode trazer um bloco thinking antes do bloco de texto. Procurar pelo tipo é o jeito robusto."
+      },
+      {
+        "pergunta": "Sua resposta termina no meio de uma frase e stop_reason é max_tokens. O que fazer?",
+        "opcoes": [
+          "Trocar o modelo para o Opus",
+          "Enviar de novo o mesmo pedido, que um dia cabe",
+          "Usar temperature=0",
+          "Aumentar max_tokens (o raciocínio também consome esse teto), ou reduzir o esforço"
+        ],
+        "correta": 3,
+        "explicacao": "Raciocínio e texto dividem o teto de max_tokens. Repetir o mesmo pedido dá o mesmo corte. temperature nem é aceito nos modelos novos (erro 400)."
+      },
+      {
+        "pergunta": "Qual o custo aproximado de uma chamada com 28 tokens de entrada e 250 de saída no Haiku 5.5 (US$ 0,10 e US$ 0,50 por milhão)?",
+        "opcoes": [
+          "Cerca de US$ 0,00013",
+          "Cerca de US$ 0,13",
+          "Cerca de US$ 0,0013",
+          "Cerca de US$ 0,000013"
+        ],
+        "correta": 0,
+        "explicacao": "(28 x 0,10 + 250 x 0,50) / 1.000.000 = 127,8 / 1.000.000, aproximadamente 0,00013. A saída domina: 125 dos 127,8."
+      },
+      {
+        "pergunta": "O que acontece se você enviar temperature=0.7 para o Haiku 5.5?",
+        "opcoes": [
+          "O modelo fica mais criativo",
+          "Dá erro: o SDK 2.x nem tem esse argumento e a API (erro 400) recusa os parâmetros de amostragem nos modelos novos",
+          "O parâmetro é ignorado em silêncio",
+          "A resposta fica mais cara"
+        ],
+        "correta": 1,
+        "explicacao": "Nos modelos mais novos esses controles foram retirados e valores fora do padrão são recusados. Para mudar o estilo, use o prompt."
+      },
+      {
+        "pergunta": "O programa mostra TypeError: Could not resolve authentication method. Qual a causa mais provável?",
+        "opcoes": [
+          "O modelo foi desativado",
+          "O Python 3.14 não é compatível",
+          "A variável ANTHROPIC_API_KEY não existe neste terminal",
+          "O limite de gastos foi atingido"
+        ],
+        "correta": 2,
+        "explicacao": "O SDK procura a chave na variável de ambiente e não achou nenhuma. Confira a criação da variável e reabra o terminal e o VS Code. Limite de gastos daria um erro 429."
+      },
+      {
+        "pergunta": "Como o seu script lê a chave de API, sem ela aparecer no código?",
+        "opcoes": [
+          "A chave vem embutida no pacote anthropic",
+          "Você digita a chave toda vez que roda",
+          "O Python busca a chave no seu navegador",
+          "anthropic.Anthropic() lê sozinho a variável ANTHROPIC_API_KEY"
+        ],
+        "correta": 3,
+        "explicacao": "Sem argumentos, o cliente usa a variável de ambiente. Assim o código é seguro de comitar."
+      }
+    ],
+    "6.5": [
+      {
+        "pergunta": "Num chat de vários turnos, o que você precisa enviar a cada nova pergunta para o modelo 'lembrar' o que foi dito?",
+        "opcoes": [
+          "Só a última pergunta, porque o servidor guarda a conversa",
+          "A lista messages inteira, com as perguntas e respostas anteriores",
+          "Só a primeira pergunta",
+          "Um número de sessão"
+        ],
+        "correta": 1,
+        "explicacao": "A API não tem estado: o servidor não guarda a conversa. Quem lembra é o seu programa, reenviando o histórico."
+      },
+      {
+        "pergunta": "Onde se coloca o prompt de sistema na Messages API?",
+        "opcoes": [
+          "Como a última mensagem da lista",
+          "Dentro do model",
+          "No argumento system, separado da lista messages",
+          "No cabeçalho x-api-key"
+        ],
+        "correta": 2,
+        "explicacao": "system é um argumento próprio do create. Mensagens com role system no meio da lista existem nos modelos 5.5, mas nunca como a primeira."
+      },
+      {
+        "pergunta": "Por que o custo de entrada de uma conversa cresce aproximadamente com o quadrado do número de turnos?",
+        "opcoes": [
+          "Porque o preço por token sobe a cada turno",
+          "Porque o modelo fica mais lento",
+          "Porque o prompt de sistema dobra a cada turno",
+          "Porque cada turno reenvia todo o histórico anterior, que é cobrado de novo como entrada"
+        ],
+        "correta": 3,
+        "explicacao": "A entrada do turno n é s + n.u + (n-1).r. Somando n de 1 a N aparece o termo em N(N+1)/2. O preço por token não muda."
+      },
+      {
+        "pergunta": "Uma conversa de 10 turnos com s = 120, u = 60 e r = 180 tokens tem quantos tokens de entrada no total?",
+        "opcoes": [
+          "12.600",
+          "1.800",
+          "3.300",
+          "20.000"
+        ],
+        "correta": 0,
+        "explicacao": "10 x 120 + 60 x 55 + 180 x 45 = 1.200 + 3.300 + 8.100 = 12.600. Sem memória seriam apenas 1.800."
+      },
+      {
+        "pergunta": "Qual das alternativas reduz o custo de uma conversa muito longa?",
+        "opcoes": [
+          "Enviar só o prompt de sistema",
+          "Resumir ou cortar o histórico antigo, ou usar cache de prompt",
+          "Aumentar max_tokens",
+          "Trocar role user por role assistant"
+        ],
+        "correta": 1,
+        "explicacao": "Menos tokens reenviados custam menos. Cortar sem critério faz o modelo perder contexto, por isso resumir é melhor. max_tokens não afeta a entrada."
+      },
+      {
+        "pergunta": "Você digita /limpar no chat do capítulo e depois pergunta 'e quantas vezes por ano ele se reúne?'. O que o modelo faz?",
+        "opcoes": [
+          "Responde corretamente sobre o Copom",
+          "Lembra pelo prompt de sistema",
+          "Pede contexto, porque sem o histórico ele não sabe quem é 'ele'",
+          "Dá um erro 400"
+        ],
+        "correta": 2,
+        "explicacao": "/limpar zera a lista de mensagens. O prompt de sistema continua, mas a palavra 'ele' não tem referente sem as mensagens anteriores."
+      },
+      {
+        "pergunta": "Por que o curso devolve ao histórico resposta.content (todos os blocos) e não só o texto?",
+        "opcoes": [
+          "Porque o texto simples não é aceito no histórico",
+          "Porque reduz o custo",
+          "Porque o Haiku exige",
+          "Porque o hábito de devolver a resposta intacta será obrigatório com ferramentas, no módulo 7"
+        ],
+        "correta": 3,
+        "explicacao": "Para texto simples tanto faz, mas com ferramentas (e raciocínio entre elas) a API exige os blocos originais. Criar o hábito agora evita erros difíceis."
+      }
+    ],
+    "6.6": [
+      {
+        "pergunta": "Qual a principal vantagem do streaming para o usuário?",
+        "opcoes": [
+          "A resposta fica mais barata",
+          "O modelo fica mais inteligente",
+          "Ver o texto aparecer aos poucos, reduzindo o tempo até a primeira palavra",
+          "A resposta não precisa de max_tokens"
+        ],
+        "correta": 2,
+        "explicacao": "O tempo total de geração é o mesmo e o preço também. O que cai é a espera percebida: o texto começa a aparecer em segundos."
+      },
+      {
+        "pergunta": "Qual é a ordem correta dos eventos de uma resposta em streaming?",
+        "opcoes": [
+          "message_stop, message_start, message_delta",
+          "content_block_delta, message_start, content_block_stop",
+          "message_delta, content_block_start, message_start",
+          "message_start, content_block_start, content_block_delta (vários), content_block_stop, message_delta, message_stop"
+        ],
+        "correta": 3,
+        "explicacao": "A mensagem abre, cada bloco abre-recebe pedaços-fecha, depois chega o message_delta com stop_reason e usage, e por fim o message_stop."
+      },
+      {
+        "pergunta": "Para que serve flush=True no print(pedaco, end=\"\", flush=True)?",
+        "opcoes": [
+          "Forçar o texto a aparecer na hora, sem ficar retido num buffer",
+          "Apagar a tela antes de imprimir",
+          "Gravar o texto num arquivo",
+          "Reduzir o número de tokens"
+        ],
+        "correta": 0,
+        "explicacao": "Sem flush, o Python pode acumular a saída e mostrar de uma vez no fim, o que anula o efeito do streaming."
+      },
+      {
+        "pergunta": "Como obter o objeto Message completo, com usage, depois de uma resposta em streaming com o SDK?",
+        "opcoes": [
+          "stream.usage, depois de fechar o with",
+          "stream.get_final_message(), chamado dentro do bloco with",
+          "client.messages.create() de novo, para repetir o pedido",
+          "Não é possível: streaming não informa tokens"
+        ],
+        "correta": 1,
+        "explicacao": "get_final_message devolve a mesma Message que create devolveria, com stop_reason e usage. Precisa ser chamado com a conexão aberta."
+      },
+      {
+        "pergunta": "Um erro de sobrecarga (overloaded_error) aparece no meio de uma resposta em streaming. O que acontece?",
+        "opcoes": [
+          "O SDK repete automaticamente até dar certo",
+          "A resposta é cobrada em dobro",
+          "O SDK levanta APIStatusError no seu laço e não tenta de novo sozinho",
+          "O status HTTP da resposta passa a ser 529 retroativamente"
+        ],
+        "correta": 2,
+        "explicacao": "A resposta começa com 200, então o erro chega como evento dentro do fluxo. O SDK não repete erros do meio do fluxo: o seu código decide."
+      },
+      {
+        "pergunta": "Por que o 'tempo até a primeira palavra' no Haiku 5.5 pode ser maior do que você esperaria, mesmo com streaming?",
+        "opcoes": [
+          "Porque o streaming só começa depois da resposta completa",
+          "Porque o Haiku é lento por natureza",
+          "Porque o texto é traduzido antes",
+          "Porque o raciocínio adaptativo acontece antes do texto, mesmo quando seu conteúdo não é devolvido"
+        ],
+        "correta": 3,
+        "explicacao": "O bloco thinking (vazio por padrão no Haiku 5.5) vem antes do bloco de texto. Você ainda paga pelos tokens de raciocínio, e eles contam no tempo."
+      },
+      {
+        "pergunta": "Com 150 tokens por segundo, 0,8 s até o primeiro token e 900 tokens de resposta, qual a espera total sem streaming?",
+        "opcoes": [
+          "6,8 segundos",
+          "0,8 segundo",
+          "9 segundos",
+          "150 segundos"
+        ],
+        "correta": 0,
+        "explicacao": "T = 0,8 + 900 / 150 = 0,8 + 6 = 6,8 s. Com streaming a primeira palavra aparece em 0,8 s, e o total é o mesmo."
+      },
+      {
+        "pergunta": "Em que situação o streaming é a escolha certa?",
+        "opcoes": [
+          "Processar 10 mil manchetes à noite",
+          "Interface em que uma pessoa espera, ou respostas muito longas que arriscam estourar o tempo limite",
+          "Quando você quer pagar menos",
+          "Quando o prompt é menor que 512 tokens"
+        ],
+        "correta": 1,
+        "explicacao": "Sem humano esperando, o lote (6.10) é mais barato. Streaming não muda o preço. O SDK até exige streaming para max_tokens muito altos."
+      }
+    ],
+    "6.7": [
+      {
+        "pergunta": "O que a saída estruturada garante, quando a resposta termina normalmente?",
+        "opcoes": [
+          "Que os valores extraídos estão corretos",
+          "Que a resposta nunca é recusada",
+          "Que o custo é menor",
+          "Que o JSON obedece ao schema: nomes dos campos, tipos e campos obrigatórios"
+        ],
+        "correta": 3,
+        "explicacao": "O molde garante a forma, não a verdade. O modelo pode extrair a Selic errada de um texto confuso. Por isso se valida o conteúdo e se medem acertos."
+      },
+      {
+        "pergunta": "Em qual situação o JSON de uma resposta estruturada pode vir incompleto?",
+        "opcoes": [
+          "Quando stop_reason é max_tokens: a resposta foi cortada",
+          "Quando o schema tem enum",
+          "Quando você usa Pydantic",
+          "Quando o modelo é o Haiku"
+        ],
+        "correta": 0,
+        "explicacao": "Se o teto de tokens acaba antes do fim, o JSON é cortado. Sempre cheque stop_reason antes de usar parsed_output ou json.loads."
+      },
+      {
+        "pergunta": "Qual regra vale para objetos em um schema à mão enviado à API?",
+        "opcoes": [
+          "Todos os campos devem ser strings",
+          "additionalProperties deve ser false e todos os campos devem estar listados",
+          "O schema não pode ter enum",
+          "required deve ficar vazio"
+        ],
+        "correta": 1,
+        "explicacao": "A API exige objetos fechados. Campos extras são proibidos e as chaves precisam estar declaradas."
+      },
+      {
+        "pergunta": "Qual é a vantagem de usar client.messages.parse() com uma classe Pydantic?",
+        "opcoes": [
+          "Dispensa o max_tokens",
+          "Torna o modelo mais barato",
+          "Recebe o resultado já validado e tipado em parsed_output",
+          "Permite usar temperature"
+        ],
+        "correta": 2,
+        "explicacao": "O SDK converte a classe em schema, envia, valida a resposta e devolve o objeto. Não muda preço nem os parâmetros aceitos."
+      },
+      {
+        "pergunta": "O campo decisao de um enum pode voltar como 'Corte' em vez de 'corte'. Qual a defesa?",
+        "opcoes": [
+          "Confiar: o enum garante a capitalização",
+          "Trocar para number",
+          "Usar prefill",
+          "Comparar sem diferenciar maiúsculas de minúsculas, por exemplo com .lower()"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação diz que a capitalização de enum e const não é garantida. Normalizar na leitura evita bugs bobos."
+      },
+      {
+        "pergunta": "Por que a primeira chamada com um schema novo é mais lenta?",
+        "opcoes": [
+          "A API compila o schema numa gramática e depois a guarda em cache por 24 horas",
+          "O modelo precisa ser baixado",
+          "O SDK valida o schema na nuvem",
+          "O Pydantic roda o schema por 24 horas"
+        ],
+        "correta": 0,
+        "explicacao": "A compilação acrescenta latência na primeira vez. Mudar só nomes e descrições não invalida o cache; mudar a estrutura invalida."
+      },
+      {
+        "pergunta": "Qual a melhor forma de lidar com um texto que NÃO traz a decisão do Copom?",
+        "opcoes": [
+          "Obrigar o modelo a escolher entre alta, manutenção e corte",
+          "Incluir no molde uma saída honesta, como decisao 'nao_informada' ou campos opcionais com null",
+          "Remover o campo decisao",
+          "Aumentar o max_tokens"
+        ],
+        "correta": 1,
+        "explicacao": "Sem saída honesta o schema força o modelo a inventar uma das opções. Dar a opção 'não informado' reduz alucinação."
+      },
+      {
+        "pergunta": "Por que citations não funciona junto com output_config.format?",
+        "opcoes": [
+          "Citations só existe no Opus",
+          "O schema precisa ter um campo citation",
+          "É uma combinação não suportada: a API devolve erro 400",
+          "Funciona, mas é cobrada em dobro"
+        ],
+        "correta": 2,
+        "explicacao": "A documentação lista essa incompatibilidade (e a do prefill). Escolha um dos recursos."
+      }
+    ],
+    "6.8": [
+      {
+        "pergunta": "Em que posição é recomendado colocar o PDF ou a imagem no content?",
+        "opcoes": [
+          "Antes da pergunta em texto",
+          "Depois da pergunta",
+          "Em outra requisição",
+          "Dentro do prompt de sistema"
+        ],
+        "correta": 0,
+        "explicacao": "A documentação recomenda imagem ou documento antes do texto quando possível. Funciona nas duas ordens, mas antes tende a render melhor."
+      },
+      {
+        "pergunta": "O que é base64 neste contexto?",
+        "opcoes": [
+          "Uma criptografia que protege o PDF",
+          "Um jeito de escrever os bytes de um arquivo só com letras e números, para caber no JSON",
+          "Um formato de compressão",
+          "Um tipo de modelo de visão"
+        ],
+        "correta": 1,
+        "explicacao": "Base64 não cifra nem comprime (aumenta o arquivo em cerca de 33%). Só traduz bytes para texto seguro para JSON."
+      },
+      {
+        "pergunta": "Como a documentação descreve o custo de cada página de um PDF?",
+        "opcoes": [
+          "Um preço fixo por página, além dos tokens",
+          "Só o texto, a imagem é grátis",
+          "Texto extraído (cerca de 1.500 a 3.000 tokens) mais a imagem da página (até 1.568 tokens), sem taxa extra de PDF",
+          "Só a imagem, o texto é grátis"
+        ],
+        "correta": 2,
+        "explicacao": "Cada página gera as duas entradas e vale o preço normal de entrada. Por isso contar tokens antes é uma boa prática."
+      },
+      {
+        "pergunta": "Um release de 12 páginas, no pior caso (3.000 + 1.568 tokens por página), tem quantos tokens, aproximadamente?",
+        "opcoes": [
+          "Cerca de 5,5 mil",
+          "Cerca de 550 mil",
+          "Cerca de 55",
+          "Cerca de 55 mil"
+        ],
+        "correta": 3,
+        "explicacao": "12 x 4.568 = 54.816 tokens. No Haiku 5.5 isso custa cerca de US$ 0,0055 de entrada, já que o preço é US$ 0,10 por milhão."
+      },
+      {
+        "pergunta": "Por que o script recusa rodar se o PDF passa de 100 mil tokens?",
+        "opcoes": [
+          "Porque acima de 100 mil tokens o Haiku 5.5 cobra 5 vezes mais em todas as tarifas",
+          "Porque a API não aceita mais que 100 mil tokens",
+          "Porque a contagem de tokens deixa de ser grátis",
+          "Porque o raciocínio é desligado"
+        ],
+        "correta": 0,
+        "explicacao": "A janela do Haiku 5.5 é de 1 milhão de tokens, mas prompts acima de 100 mil pagam 5x. O script protege o seu orçamento."
+      },
+      {
+        "pergunta": "Qual prática reduz o risco de números errados ao ler um release em PDF?",
+        "opcoes": [
+          "Pedir ao modelo que não erre",
+          "Pedir a página de cada número, aceitar 'não consta' e conferir os valores no documento",
+          "Usar sempre o menor max_tokens",
+          "Enviar o PDF duas vezes na mesma requisição"
+        ],
+        "correta": 1,
+        "explicacao": "Pedir a fonte e permitir 'não consta' reduz chutes e facilita a conferência. Números críticos sempre se verificam."
+      },
+      {
+        "pergunta": "Quanto custa em tokens uma imagem de 1.200 x 800 pixels pela fórmula da documentação (teto não atingido)?",
+        "opcoes": [
+          "1.568 tokens",
+          "960 tokens",
+          "1.247 tokens",
+          "34 tokens"
+        ],
+        "correta": 2,
+        "explicacao": "ceil(1200/28) x ceil(800/28) = 43 x 29 = 1.247. A fórmula conta blocos de 28 pixels."
+      },
+      {
+        "pergunta": "Qual das origens (source.type) o curso usa por padrão para o PDF?",
+        "opcoes": [
+          "url, sempre",
+          "file, enviando para a Files API toda vez",
+          "path, com o caminho do arquivo",
+          "base64, com o arquivo lido do seu computador"
+        ],
+        "correta": 3,
+        "explicacao": "Base64 é previsível e não depende de a organização permitir busca por URL ou de o endereço continuar vivo."
+      }
+    ],
+    "6.9": [
+      {
+        "pergunta": "Qual a ideia central do prompt caching?",
+        "opcoes": [
+          "Guardar a resposta do modelo para devolvê-la sem processar",
+          "Guardar um prefixo do prompt que se repete, pagando uma escrita um pouco mais cara e leituras muito mais baratas",
+          "Comprimir o prompt",
+          "Guardar a chave de API"
+        ],
+        "correta": 1,
+        "explicacao": "O cache é do prefixo do prompt (entrada), não da resposta. A resposta continua sendo gerada a cada chamada."
+      },
+      {
+        "pergunta": "Quais são os multiplicadores do cache de 5 minutos sobre o preço de entrada?",
+        "opcoes": [
+          "Escrita 0,1x e leitura 1,25x",
+          "Escrita 2x e leitura 1x",
+          "Escrita 1,25x e leitura 0,1x",
+          "Escrita 1x e leitura 0,5x"
+        ],
+        "correta": 2,
+        "explicacao": "Gravar custa 25% a mais; ler custa um décimo. Por isso o cache se paga já na segunda chamada com o mesmo prefixo."
+      },
+      {
+        "pergunta": "Onde você deve colocar o que muda a cada chamada (a pergunta) em relação ao marcador cache_control?",
+        "opcoes": [
+          "Antes do marcador",
+          "Dentro do bloco marcado",
+          "Em outro arquivo",
+          "Depois do marcador, para não alterar o prefixo guardado"
+        ],
+        "correta": 3,
+        "explicacao": "O cache vale para o prefixo idêntico até o marcador. Qualquer mudança antes dele invalida o cache."
+      },
+      {
+        "pergunta": "A primeira chamada mostra cache_creation_input_tokens grande e cache_read_input_tokens 0. Depois, o inverso. O que isso significa?",
+        "opcoes": [
+          "Primeiro gravou o prefixo e depois leu do cache, pagando um décimo",
+          "O cache falhou nas duas",
+          "O modelo mudou",
+          "A segunda chamada não foi cobrada"
+        ],
+        "correta": 0,
+        "explicacao": "É o comportamento esperado: escrita na primeira, leituras nas seguintes. A segunda ainda é cobrada: leitura a 0,1x e a pergunta e a saída normais."
+      },
+      {
+        "pergunta": "Qual a validade padrão do cache e o que a renova?",
+        "opcoes": [
+          "1 hora, renovada a cada escrita",
+          "5 minutos, renovada a cada leitura",
+          "24 horas, fixa",
+          "Até você apagar, sem renovação"
+        ],
+        "correta": 1,
+        "explicacao": "O padrão é 5 minutos; cada acerto no cache renova o prazo sem custo extra. Existe a opção de 1 hora, com escrita mais cara."
+      },
+      {
+        "pergunta": "Com 40.000 tokens de prefixo e 3 chamadas no Haiku 5.5, qual a diferença aproximada de custo de ENTRADA do prefixo com e sem cache?",
+        "opcoes": [
+          "Com cache: US$ 0,12; sem: US$ 0,012",
+          "Iguais",
+          "Com cache: US$ 0,0058; sem cache: US$ 0,012 (cerca de metade)",
+          "Com cache sai 10 vezes mais barato"
+        ],
+        "correta": 2,
+        "explicacao": "Com cache: 40.000 x 0,125 + 2 x 40.000 x 0,01 = 5.800 (US$ 0,0058). Sem: 120.000 x 0,10 = 12.000 (US$ 0,012). Não chega a 10x porque a escrita custa 1,25x."
+      },
+      {
+        "pergunta": "Um prefixo de 300 tokens no Haiku 5.5 não parece ser guardado: os dois contadores de cache são 0. Por quê?",
+        "opcoes": [
+          "O cache só funciona com PDFs",
+          "Falta pagar a taxa de cache",
+          "O Haiku não suporta cache",
+          "O mínimo cacheável no Haiku 5.5 é 512 tokens; abaixo disso não há cache e não há erro"
+        ],
+        "correta": 3,
+        "explicacao": "Prompts abaixo do mínimo são processados normalmente, sem erro. Aumente o prefixo ou aceite que não compensa."
+      },
+      {
+        "pergunta": "Cuidado do Haiku 5.5 ao usar cache com prompts enormes:",
+        "opcoes": [
+          "Se o prompt total passar de 100 mil tokens, todas as tarifas daquela chamada sobem 5 vezes",
+          "O cache é desativado",
+          "As leituras ficam grátis",
+          "A validade cai para 1 minuto"
+        ],
+        "correta": 0,
+        "explicacao": "A contagem do prompt para o limite inclui tokens lidos e escritos no cache. A chamada acima do limite paga o preço maior."
+      }
+    ],
+    "6.10": [
+      {
+        "pergunta": "Qual o desconto da Batch API e qual a contrapartida?",
+        "opcoes": [
+          "25% de desconto e resposta instantânea",
+          "50% de desconto e resposta em milissegundos",
+          "50% no preço, em troca de receber o resultado depois (prazo de até 24 horas)",
+          "Sem desconto, mas sem limite de taxa"
+        ],
+        "correta": 2,
+        "explicacao": "O lote é assíncrono: a maioria termina em até 1 hora, e o limite é 24 horas. Não serve para quem está esperando na tela."
+      },
+      {
+        "pergunta": "Os resultados do lote chegam na mesma ordem em que você enviou os pedidos?",
+        "opcoes": [
+          "Sim, sempre",
+          "Sim, mas só no Haiku",
+          "Chegam em ordem alfabética",
+          "Não: ligue cada resultado ao pedido pelo custom_id"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação avisa que os resultados podem vir em qualquer ordem. Por isso cada pedido leva um custom_id seu."
+      },
+      {
+        "pergunta": "Quais pedidos de um lote são cobrados?",
+        "opcoes": [
+          "Só os que terminaram com result.type igual a succeeded",
+          "Todos, inclusive os expirados",
+          "Só os que deram erro",
+          "Nenhum: o lote é grátis"
+        ],
+        "correta": 0,
+        "explicacao": "errored, canceled e expired não são cobrados. Recusas de segurança aparecem como succeeded com stop_reason refusal."
+      },
+      {
+        "pergunta": "Qual o limite de tamanho de um lote?",
+        "opcoes": [
+          "10 pedidos",
+          "100.000 pedidos ou 256 MB, o que vier primeiro",
+          "1 milhão de pedidos",
+          "1 GB sem limite de pedidos"
+        ],
+        "correta": 1,
+        "explicacao": "Acima disso divida em mais de um lote."
+      },
+      {
+        "pergunta": "Quando o lote é a ferramenta errada?",
+        "opcoes": [
+          "Para classificar 5 mil manchetes",
+          "Para rodar avaliações de prompts",
+          "Para um chatbot em que uma pessoa espera a resposta",
+          "Para extrair dados de 300 releases"
+        ],
+        "correta": 2,
+        "explicacao": "Lote tem prazo de até 24 horas. Para interação em tempo real use chamadas normais, com streaming."
+      },
+      {
+        "pergunta": "Um pedido do lote volta com errored e invalid_request_error. O que fazer?",
+        "opcoes": [
+          "Reenviar o mesmo corpo até dar certo",
+          "Cancelar o lote inteiro",
+          "Ignorar: o erro é do servidor",
+          "Corrigir o corpo do pedido antes de reenviar só esse pedido"
+        ],
+        "correta": 3,
+        "explicacao": "invalid_request_error significa que o pedido está errado (por exemplo um parâmetro removido). Erros de servidor podem ser reenviados sem alterar."
+      },
+      {
+        "pergunta": "1.000 manchetes com 60 tokens de entrada e 300 de saída no Haiku 5.5 custam quanto em lote? (US$ 0,05 e US$ 0,25 por milhão)",
+        "opcoes": [
+          "Cerca de US$ 0,078",
+          "Cerca de US$ 0,156",
+          "Cerca de US$ 0,78",
+          "Cerca de US$ 0,0078"
+        ],
+        "correta": 0,
+        "explicacao": "1.000 x (60 x 0,05 + 300 x 0,25) / 1.000.000 = 1.000 x 78 / 1.000.000 = 0,078. Em preço normal seria 0,156."
+      },
+      {
+        "pergunta": "Qual valor de processing_status indica que todos os pedidos terminaram e os resultados estão prontos?",
+        "opcoes": [
+          "succeeded",
+          "ended",
+          "in_progress",
+          "done"
+        ],
+        "correta": 1,
+        "explicacao": "Os valores são in_progress, canceling e ended. succeeded é um tipo de resultado de cada pedido, não do lote."
+      }
+    ],
+    "6.11": [
+      {
+        "pergunta": "Qual é a vantagem do count_tokens em relação à estimativa por caracteres?",
+        "opcoes": [
+          "Conta também a saída",
+          "Dispensa a chave de API",
+          "É sempre exata ao centavo",
+          "É a contagem oficial para o modelo escolhido, e é gratuita"
+        ],
+        "correta": 3,
+        "explicacao": "Ela mede só a entrada, usa a chave e a documentação a chama de estimativa (pode diferir pouco). Mas é grátis e muito mais precisa que chutar."
+      },
+      {
+        "pergunta": "Por que contar tokens com o modelo que você vai usar?",
+        "opcoes": [
+          "Porque modelos novos usam um tokenizador que gera cerca de 30% mais tokens para o mesmo texto",
+          "Porque cada modelo tem uma chave diferente",
+          "Porque o count_tokens só funciona no Opus",
+          "Porque a contagem é paga em outros modelos"
+        ],
+        "correta": 0,
+        "explicacao": "A contagem de um modelo antigo subestima a de um modelo da geração 4.7 em diante. Recontar com o modelo-alvo evita surpresa."
+      },
+      {
+        "pergunta": "O que a contagem oficial NÃO consegue prever?",
+        "opcoes": [
+          "Os tokens do prompt de sistema",
+          "Os tokens de saída, incluindo o raciocínio",
+          "Os tokens de imagens",
+          "Os tokens das mensagens do usuário"
+        ],
+        "correta": 1,
+        "explicacao": "A saída só se conhece depois. Para orçar, meça a média de output_tokens em algumas chamadas reais."
+      },
+      {
+        "pergunta": "No custo_chamada da calculadora, quando o fator 5 é aplicado?",
+        "opcoes": [
+          "Sempre que o modelo é o Sonnet",
+          "Quando você usa lote",
+          "Quando o modelo é o Haiku e o prompt total (incluindo cache) passa de 100.000 tokens",
+          "Quando a saída passa de 1.000 tokens"
+        ],
+        "correta": 2,
+        "explicacao": "É a regra de preço do Haiku 5.5: acima de 100 mil tokens de prompt, todas as tarifas multiplicam por 5."
+      },
+      {
+        "pergunta": "Qual o custo de 1.000 chamadas com 8.000 tokens de entrada e 500 de saída no Sonnet 5.5 (US$ 2 e US$ 10 por milhão)?",
+        "opcoes": [
+          "US$ 1,05",
+          "US$ 2,10",
+          "US$ 210,00",
+          "US$ 21,00"
+        ],
+        "correta": 3,
+        "explicacao": "(8.000 x 2 + 500 x 10) / 1.000.000 = 0,021 por chamada; vezes 1.000 dá 21. No Haiku seriam US$ 1,05: o modelo importa 20 vezes."
+      },
+      {
+        "pergunta": "Para que servem os asserts do arquivo de testes da calculadora?",
+        "opcoes": [
+          "Conferir que as contas do programa batem com contas feitas à mão, e acusar se algo for alterado por engano",
+          "Acelerar o programa",
+          "Chamar a API para verificar preços",
+          "Ocultar erros"
+        ],
+        "correta": 0,
+        "explicacao": "assert interrompe o programa com erro se a afirmação for falsa. Testes baratos protegem a matemática do custo."
+      },
+      {
+        "pergunta": "Por que os preços ficam num único dicionário PRECOS, com data e fonte no comentário?",
+        "opcoes": [
+          "Porque o Python exige dicionários",
+          "Porque preços mudam e assim você corrige um lugar só",
+          "Porque a API devolve os preços sozinha",
+          "Porque reduz o custo dos tokens"
+        ],
+        "correta": 1,
+        "explicacao": "Mudou o preço? Edite uma linha. Espalhar números pelo código gera contas inconsistentes."
+      },
+      {
+        "pergunta": "Com um prompt idêntico de 8.000 tokens repetido em 1.000 chamadas no Haiku 5.5 com cache, o custo cai de US$ 1,05 para cerca de:",
+        "opcoes": [
+          "US$ 0,105",
+          "US$ 1,31",
+          "US$ 0,33",
+          "US$ 0,0033"
+        ],
+        "correta": 2,
+        "explicacao": "1 escrita (8.000 x 0,125 = 1.000), 999 leituras (8.000 x 0,01 = 80 cada) e 500 tokens de saída x 1.000 chamadas x 0,50 = 250.000: total 330.920 / 1.000.000, cerca de 0,33."
+      }
+    ],
+    "6.12": [
+      {
+        "pergunta": "Qual destes erros NÃO vale a pena repetir automaticamente?",
+        "opcoes": [
+          "404, porque o nome do modelo está errado",
+          "529 overloaded_error",
+          "500 api_error",
+          "429 de limite de velocidade com retry-after"
+        ],
+        "correta": 0,
+        "explicacao": "Erros 4xx (exceto 429 de velocidade) significam pedido errado: repetir não corrige. Sobrecarga, erro interno e limite de velocidade passam sozinhos com espera."
+      },
+      {
+        "pergunta": "Como se diferencia um 429 de limite de gastos de um 429 de limite de velocidade?",
+        "opcoes": [
+          "O de gastos é sempre 402",
+          "O de gastos traz error_code enforced_spend_limit_reached e não traz retry-after",
+          "O de velocidade nunca traz retry-after",
+          "Não há diferença"
+        ],
+        "correta": 1,
+        "explicacao": "Esperar não adianta no limite de gastos: o bloqueio dura até o limite subir ou o mês virar. Por isso a classe específica deve ser capturada antes de RateLimitError."
+      },
+      {
+        "pergunta": "O que é backoff exponencial com jitter?",
+        "opcoes": [
+          "Repetir imediatamente, sempre",
+          "Esperar um tempo fixo de 1 segundo",
+          "Esperar mais a cada falha (dobrando) com uma parte aleatória, para não sincronizar clientes",
+          "Trocar de chave a cada falha"
+        ],
+        "correta": 2,
+        "explicacao": "Dobrar a espera alivia o servidor; o jitter evita que vários clientes tentem de novo no mesmo instante."
+      },
+      {
+        "pergunta": "Por padrão, quantas vezes o SDK repete automaticamente uma chamada que falhou por motivo repetível?",
+        "opcoes": [
+          "Nenhuma",
+          "10 vezes",
+          "Até dar certo",
+          "2 vezes (3 tentativas no total)"
+        ],
+        "correta": 3,
+        "explicacao": "O padrão é max_retries=2. Você pode mudar com anthropic.Anthropic(max_retries=...) ou desligar com 0."
+      },
+      {
+        "pergunta": "A resposta chegou com status 200 e stop_reason refusal. O que isso significa?",
+        "opcoes": [
+          "O modelo recusou o pedido por política de segurança: não é um erro HTTP e exige tratamento seu",
+          "A API falhou e você será cobrado em dobro",
+          "O pedido ainda está sendo processado",
+          "A chave expirou"
+        ],
+        "correta": 0,
+        "explicacao": "Recusa é um resultado, não uma exceção. Reformule, limpe o histórico ou tente outro modelo (o Haiku 5.5 não tem fallback automático no servidor)."
+      },
+      {
+        "pergunta": "Com 20% de falha por tentativa e 5 tentativas independentes, qual a probabilidade de falha total?",
+        "opcoes": [
+          "20%",
+          "0,032%",
+          "1%",
+          "0,32%"
+        ],
+        "correta": 1,
+        "explicacao": "0,2 elevado a 5 = 0,00032, ou 0,032%. Sem tentativas, 20% falham."
+      },
+      {
+        "pergunta": "Para que guardar o request_id nos logs?",
+        "opcoes": [
+          "É a sua chave de API",
+          "Serve para repetir a chamada de graça",
+          "É o número que o suporte pede para localizar a sua requisição",
+          "Substitui o stop_reason"
+        ],
+        "correta": 2,
+        "explicacao": "Todo erro e toda resposta trazem um request_id (cabeçalho request-id). Registrá-lo acelera qualquer investigação."
+      },
+      {
+        "pergunta": "Por que o laço do curso usa max_retries=0 no cliente?",
+        "opcoes": [
+          "Porque o SDK não suporta repetição",
+          "Para a chamada ser mais barata",
+          "Porque o limite é 0 por padrão",
+          "Para as tentativas aparecerem no seu código, e você controlar mensagens, espera e limite"
+        ],
+        "correta": 3,
+        "explicacao": "O SDK repete sozinho por padrão. Para o laço próprio (e o registro de cada falha) mandar, desliga-se a repetição interna."
+      }
+    ],
+    "6.13": [
+      {
+        "pergunta": "Qual cuidado vale para a camada grátis da API do Gemini?",
+        "opcoes": [
+          "Ela é ilimitada",
+          "O que você envia pode ser usado pelo Google para melhorar produtos: use só texto público",
+          "Ela dá acesso ao Opus",
+          "Ela exige cartão de crédito sempre"
+        ],
+        "correta": 1,
+        "explicacao": "A página de preços diz que o conteúdo da camada grátis pode ser usado para melhorar produtos, e o da camada paga não. Nada de dados privados."
+      },
+      {
+        "pergunta": "O que é o OpenRouter?",
+        "opcoes": [
+          "Um modelo de linguagem próprio",
+          "Um banco vetorial",
+          "Um intermediário com uma chave e um endereço compatível com a OpenAI para acessar muitos modelos",
+          "Um navegador"
+        ],
+        "correta": 2,
+        "explicacao": "Ele repassa para vários provedores, sem acréscimo sobre o preço do provedor (há taxa na compra de créditos)."
+      },
+      {
+        "pergunta": "Qual a principal vantagem de rodar um modelo local com Ollama?",
+        "opcoes": [
+          "Qualidade superior à do Haiku em tudo",
+          "Velocidade maior que a nuvem em qualquer PC",
+          "Não precisar de disco",
+          "Custo zero por token e os dados não saem do computador"
+        ],
+        "correta": 3,
+        "explicacao": "O preço é o seu hardware, a energia e o tempo. Modelos pequenos costumam ser inferiores em tarefas difíceis."
+      },
+      {
+        "pergunta": "1.000 chamadas de 2.000 tokens de entrada e 500 de saída no Haiku 5.5 custam quanto, em preço de lista?",
+        "opcoes": [
+          "US$ 0,45",
+          "US$ 4,50",
+          "US$ 0,045",
+          "US$ 45"
+        ],
+        "correta": 0,
+        "explicacao": "Por chamada: (2.000 x 0,10 + 500 x 0,50) / 1.000.000 = 0,00045. Vezes 1.000 dá 0,45."
+      },
+      {
+        "pergunta": "Por que se recomenda isolar o provedor numa função como perguntar(texto)?",
+        "opcoes": [
+          "Para o código rodar mais rápido",
+          "Para trocar de provedor mexendo num lugar só",
+          "Para evitar pagar tokens",
+          "Porque o Python exige"
+        ],
+        "correta": 1,
+        "explicacao": "Se só uma função conhece o SDK, o resto do programa não muda ao trocar de fornecedor, e fica fácil comparar modelos."
+      },
+      {
+        "pergunta": "Qual o endereço OpenAI-compatível do servidor local do Ollama?",
+        "opcoes": [
+          "https://ollama.com/api",
+          "http://localhost:8080/chat",
+          "http://localhost:11434/v1/",
+          "https://openrouter.ai/api/v1"
+        ],
+        "correta": 2,
+        "explicacao": "O servidor local escuta na porta 11434 e oferece um endereço /v1/ compatível com a OpenAI (a chave exigida pelo cliente é ignorada)."
+      },
+      {
+        "pergunta": "Qual destas tarefas é a melhor candidata para um modelo local pequeno?",
+        "opcoes": [
+          "Analisar um release de 100 páginas com raciocínio complexo",
+          "Escrever um relatório regulatório final sem revisão",
+          "Resolver um problema de otimização novo",
+          "Classificar manchetes em positivo, negativo ou neutro, com dados que você não quer enviar"
+        ],
+        "correta": 3,
+        "explicacao": "Tarefas simples, de formato fixo, com dados sensíveis são o terreno do modelo pequeno. Tarefas difíceis pedem modelo maior e avaliação."
+      },
+      {
+        "pergunta": "Na tabela de preços do capítulo, o gpt-6-luna e o Claude Haiku 5.5 têm o mesmo preço de lista. Isso quer dizer que dão a mesma qualidade?",
+        "opcoes": [
+          "Não: preço de lista não mede qualidade; compare com um conjunto de testes da sua tarefa",
+          "Sim, o preço reflete a qualidade",
+          "Sim, porque são da mesma empresa",
+          "Depende só do idioma"
+        ],
+        "correta": 0,
+        "explicacao": "Preço por token e qualidade são coisas diferentes. O módulo 9 ensina a medir qualidade com evals."
+      }
+    ]
+  }
+}
