@@ -33177,3 +33177,237 @@ Faça o quiz do capítulo 11.9 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, importância por permutação: https://scikit-learn.org/stable/modules/permutation_importance.html
 - Breiman (2001), "Random Forests", Machine Learning 45: busque pelo título no Google Acadêmico.
 - *An Introduction to Statistical Learning*, capítulo 8: https://www.statlearning.com/
+
+
+## 11.10 Gradient boosting (XGBoost e LightGBM)
+
+### Por que isso importa
+
+Em dados tabulares (planilhas, bases de crédito, séries com atributos), o **gradient boosting** é, em geral, o modelo a ser batido: ganha a maioria das competições de dados estruturados e é a ferramenta cotidiana de bancos e fintechs para risco de crédito. Enquanto a floresta (11.9) treina árvores independentes e tira a média, o boosting treina árvores **em sequência, cada uma corrigindo os erros das anteriores**. Aqui você vê a conta completa à mão, com o mesmo gradiente do 11.2, e depois usa XGBoost e LightGBM.
+
+### Analogia
+
+> [!TIP]
+> Imagine um **analista júnior** que faz uma primeira previsão do PIB do ano: a média histórica. Um **segundo analista** olha só os erros do primeiro e tenta prevê-los: "você errou pouco em tempos calmos e muito em crises". Um **terceiro** corrige o que ainda sobrou, e assim por diante. Cada analista é fraco (uma árvore pequena), mas a soma das correções vai refinando a previsão. Para o analista não "decorar" a amostra, cada correção entra só em parte: é a **taxa de aprendizado**, a mesma ideia do passo no gradiente descendente.
+
+### Conceito
+
+**Modelo aditivo, ajustado por etapas.** A previsão é uma soma de árvores pequenas:
+
+$$
+F_M(x) = F_0 + \eta\sum_{m=1}^{M} f_m(x)
+$$
+
+$`F_0`$ é um ponto de partida (a média de $`y`$ em regressão), $`f_m`$ é a $`m`$-ésima árvore, $`M`$ é o número de árvores e $`\eta`$ (eta, `learning_rate`) é a taxa de aprendizado, tipicamente de 0,01 a 0,3.
+
+**Boosting é gradiente descendente no espaço das funções.** Seja $`L(y, F)`$ a perda. Na etapa $`m`$:
+
+1. Calcule, para cada observação, o **pseudo-resíduo**: o oposto do gradiente da perda em relação à previsão atual:
+
+$$
+r_{i,m} = -\left.\frac{\partial L(y_i, F)}{\partial F}\right|_{F = F_{m-1}(x_i)}
+$$
+
+2. Ajuste uma árvore pequena $`f_m`$ para prever $`r_{i,m}`$ a partir de $`x_i`$.
+3. Atualize: $`F_m = F_{m-1} + \eta f_m`$.
+
+Com a perda quadrática $`L = \tfrac{1}{2}(y - F)^2`$, o gradiente é $`F - y`$, então $`r_{i,m} = y_i - F_{m-1}(x_i)`$: **o resíduo comum**. Com a perda logística, e $`F`$ medindo o log das chances (11.6), o pseudo-resíduo é $`y_i - p_i`$, o mesmo "resíduo" do gradiente do logit. A mesma receita funciona para qualquer perda derivável (erro absoluto, quantílica, Poisson...). Compare com o 11.2: lá o gradiente atualiza **parâmetros**; aqui, **funções**.
+
+**XGBoost: aproximação de segunda ordem e regularização.** O XGBoost usa o gradiente $`g_i`$ e a derivada segunda (hessiana) $`h_i`$ de cada observação e penaliza a complexidade. Para uma folha com conjunto de observações $`I`$, definindo $`G = \sum_{i \in I} g_i`$ e $`H = \sum_{i \in I} h_i`$, o peso ótimo da folha e o ganho de um corte são:
+
+$$
+w^* = -\frac{G}{H + \lambda}, \qquad Ganho = \frac{1}{2}\left[\frac{G_E^2}{H_E + \lambda} + \frac{G_D^2}{H_D + \lambda} - \frac{(G_E + G_D)^2}{H_E + H_D + \lambda}\right] - \gamma
+$$
+
+$`\lambda`$ (`reg_lambda`) é uma penalidade L2 sobre o peso das folhas, como no Ridge (11.4); $`\gamma`$ (`gamma`) é o custo de criar uma folha a mais: cortes com ganho menor que $`\gamma`$ não são feitos. Com perda quadrática, $`g_i = F - y_i`$ e $`h_i = 1`$, então $`w^*`$ é a média dos resíduos "encolhida" por $`\lambda`$.
+
+**Hiperparâmetros principais.**
+
+| Parâmetro (XGBoost / LightGBM) | Efeito |
+| --- | --- |
+| `learning_rate` | Passo $`\eta`$; menor exige mais árvores e costuma generalizar melhor |
+| `n_estimators` | Número de árvores $`M`$; escolhido por **early stopping** |
+| `max_depth` / `num_leaves` | Complexidade de cada árvore (rasas: 3 a 6 níveis) |
+| `subsample`, `colsample_bytree` | Fração de linhas e de colunas por árvore (sorteio, como na floresta) |
+| `reg_lambda`, `reg_alpha` | Penalidades L2 e L1 nos pesos das folhas |
+| `min_child_weight` / `min_child_samples` | Mínimo de observações (ou de hessiana) por folha |
+| `scale_pos_weight` | Dá mais peso à classe rara |
+
+**Early stopping (parada antecipada).** Boosting, ao contrário da floresta, **sobreajusta** se você continuar adicionando árvores. Reserve um conjunto de validação, acompanhe a métrica a cada árvore e pare quando ela não melhorar por $`k`$ rodadas (`early_stopping_rounds`). A validação para parar **não** é o teste final.
+
+**XGBoost, LightGBM e os outros.**
+
+| | XGBoost 3.4.1 | LightGBM 4.7.0 | `HistGradientBoosting` (scikit-learn) |
+| --- | --- | --- | --- |
+| Crescimento da árvore | Por níveis (padrão) | Por folhas (leaf-wise): escolhe a folha de maior ganho | Por folhas |
+| Velocidade em bases grandes | Boa | Muito boa | Boa |
+| Variáveis categóricas | Suporte opcional | Suporte nativo | Suporte nativo |
+| Controle principal de complexidade | `max_depth` | `num_leaves` | `max_leaf_nodes` |
+| Instalação | `pip install xgboost` | `pip install lightgbm` | Já vem no scikit-learn |
+
+Os três dão resultados parecidos; o ganho vem de ajustar `learning_rate`, profundidade e parada antecipada, não da escolha da biblioteca. As duas bibliotecas têm instaladores prontos (wheels) para Windows (confirmados no PyPI em 18/12/2026), então `pip install` não exige compilar nada. Sobre versões: o site do XGBoost já mostra a 3.4.2 enquanto o PyPI listava a 3.4.1 em 18/12/2026 (confira com `pip index versions xgboost`); a API usada aqui é a mesma.
+
+### Exemplo numérico
+
+**Boosting à mão com 5 pontos** e árvores de um só corte ("tocos", stumps). $`x = (1, 2, 3, 4, 5)`$, $`y = (3{,}0;\ 3{,}5;\ 6{,}0;\ 8{,}0;\ 8{,}5)`$, $`\eta = 0{,}5`$, perda quadrática.
+
+- $`F_0 = \bar{y} = 5{,}8`$.
+- **Rodada 1.** Resíduos $`r = y - F_0 = (-2{,}8;\ -2{,}3;\ 0{,}2;\ 2{,}2;\ 2{,}7)`$. O melhor corte minimiza a soma dos quadrados dentro de cada lado: corte em 2,5 (esquerda: $`-2{,}8; -2{,}3`$, média $`-2{,}55`$; direita: $`0{,}2; 2{,}2; 2{,}7`$, média $`1{,}7`$). Atualização: $`F_1 = 5{,}8 + 0{,}5 \cdot (-2{,}55) = 4{,}525`$ para $`x \le 2{,}5`$, e $`5{,}8 + 0{,}5 \cdot 1{,}7 = 6{,}65`$ para os demais. EQM: 1,8087 (era 5,06 com a média).
+- **Rodada 2.** Resíduos $`y - F_1 = (-1{,}525;\ -1{,}025;\ -0{,}65;\ 1{,}35;\ 1{,}85)`$. Agora o melhor corte é em 3,5: esquerda média $`-1{,}0667`$, direita $`1{,}6`$. $`F_2 = (3{,}992;\ 3{,}992;\ 6{,}117;\ 7{,}45;\ 7{,}45)`$. EQM: 0,5287.
+- **Rodada 3.** Resíduos $`(-0{,}992;\ -0{,}492;\ -0{,}117;\ 0{,}55;\ 1{,}05)`$, corte em 3,5, médias $`-0{,}533`$ e $`0{,}8`$. $`F_3 = (3{,}725;\ 3{,}725;\ 5{,}85;\ 7{,}85;\ 7{,}85)`$. EQM: 0,2088.
+
+O `GradientBoostingRegressor` do scikit-learn, com 3 tocos e $`\eta = 0{,}5`$, devolve exatamente $`(3{,}725;\ 3{,}725;\ 5{,}85;\ 7{,}85;\ 7{,}85)`$. O erro cai de 5,06 para 1,81, 0,53 e 0,21: cada árvore fraca elimina boa parte do que restou.
+
+**Peso da folha com $`\lambda`$.** Na rodada 1, no corte em 2,5, com $`g_i = F_0 - y_i`$ e $`h_i = 1`$: lado esquerdo $`G_E = 5{,}1`$, $`H_E = 2`$; lado direito $`G_D = -5{,}1`$, $`H_D = 3`$. Com $`\lambda = 0`$: $`w_E = -5{,}1/2 = -2{,}55`$ e $`w_D = 5{,}1/3 = 1{,}7`$ (as médias). Com $`\lambda = 1`$: $`w_E = -5{,}1/3 = -1{,}70`$ e $`w_D = 5{,}1/4 = 1{,}275`$, ou seja, folhas encolhidas. O ganho do corte, com $`\lambda = 1`$ e $`\gamma = 0`$: $`\tfrac12\left[\tfrac{5{,}1^2}{3} + \tfrac{5{,}1^2}{4} - 0\right] = 7{,}586`$ (o último termo é zero porque $`G_E + G_D = 0`$). O XGBoost, com `max_depth=1`, `learning_rate=1` e `base_score=5.8`, produz exatamente esses pesos (você confere no exercício 3).
+
+**Crédito sintético** (20.000 clientes; 4 variáveis com sinal, incluindo uma interação idade × dívida, e 6 colunas de ruído; 25% para teste e, do treino, 20% para validação). Parada antecipada com paciência de 30 rodadas:
+
+| Modelo | Melhor rodada | AUC validação | AUC teste |
+| --- | --- | --- | --- |
+| XGBoost (`learning_rate=0,05`, `max_depth=3`) | 69 | 0,802 | 0,821 |
+| LightGBM (`learning_rate=0,05`, `num_leaves=8`) | 53 | 0,802 | 0,821 |
+
+Importâncias de ganho no XGBoost: dívida/renda 0,340, atrasos 0,378, renda 0,072, idade 0,041; as seis colunas de ruído juntas, 0,169 (média de 0,028 cada). Efeito da taxa de aprendizado, com 300 árvores fixas e sem parada: $`\eta = 0{,}5`$ dá AUC de teste de 0,783 (sobreajusta); $`\eta = 0{,}05`$ dá 0,820.
+
+### Mão na massa
+
+1. Crie `boosting.py` na pasta `ml` (o ambiente já tem `xgboost` e `lightgbm` do capítulo 11.1):
+
+```python
+import numpy as np
+import xgboost as xgb
+import lightgbm as lgb
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score
+
+# Boosting à mão com perda quadrática: 5 pontos, 1 variável, árvores de 1 corte (stumps)
+x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+y = np.array([3.0, 3.5, 6.0, 8.0, 8.5])
+F = np.full(5, y.mean()); eta = 0.5
+print("F0 =", F[0])
+
+def melhor_stump(x, r):
+    melhor = None
+    for corte in (x[:-1] + x[1:]) / 2:
+        esq, dir_ = r[x <= corte], r[x > corte]
+        sse = ((esq - esq.mean())**2).sum() + ((dir_ - dir_.mean())**2).sum()
+        if melhor is None or sse < melhor[0]:
+            melhor = (sse, corte, esq.mean(), dir_.mean())
+    return melhor
+
+for m in range(1, 4):
+    r = y - F                                   # resíduo = -gradiente da perda 1/2 (y-F)^2
+    sse, corte, v_esq, v_dir = melhor_stump(x, r)
+    F = F + eta * np.where(x <= corte, v_esq, v_dir)
+    print(f"rodada {m}: resíduos={np.round(r, 3)} corte={corte} folhas=({v_esq:.3f}, {v_dir:.3f}) F={np.round(F, 3)} EQM={np.mean((y-F)**2):.4f}")
+ref = GradientBoostingRegressor(n_estimators=3, learning_rate=0.5, max_depth=1, random_state=0).fit(x.reshape(-1, 1), y)
+print("sklearn (3 stumps):", np.round(ref.predict(x.reshape(-1, 1)), 3))
+
+# Dados sintéticos de crédito
+rng = np.random.default_rng(8)
+n = 20000
+div = rng.beta(2, 5, n); atr = rng.poisson(0.5, n); renda = rng.lognormal(1.8, 0.4, n); idade = rng.integers(20, 70, n)
+ruido = rng.normal(size=(n, 6))
+z = (-3.0 + 3.0 * div + 0.8 * atr - 0.1 * renda + 3.0 * ((div > 0.45) & (atr >= 1))
+     - 1.0 * (renda > 9) + 0.8 * ((idade < 28) & (div > 0.3)))
+y = rng.binomial(1, 1 / (1 + np.exp(-z)))
+X = np.column_stack([div, atr, renda, idade, ruido])
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+X_fit, X_val, y_fit, y_val = train_test_split(X_tr, y_tr, test_size=0.2, random_state=1, stratify=y_tr)
+
+mx = xgb.XGBClassifier(n_estimators=1000, learning_rate=0.05, max_depth=3, subsample=0.8,
+                       colsample_bytree=0.8, reg_lambda=1.0, eval_metric="auc",
+                       early_stopping_rounds=30, random_state=0)
+mx.fit(X_fit, y_fit, eval_set=[(X_val, y_val)], verbose=False)
+print(f"\nXGBoost : melhor rodada={mx.best_iteration} AUC validação={mx.best_score:.3f} AUC teste={roc_auc_score(y_te, mx.predict_proba(X_te)[:,1]):.3f}")
+
+ml = lgb.LGBMClassifier(n_estimators=1000, learning_rate=0.05, num_leaves=8, subsample=0.8, subsample_freq=1,
+                        colsample_bytree=0.8, reg_lambda=1.0, random_state=0, verbose=-1)
+ml.fit(X_fit, y_fit, eval_set=[(X_val, y_val)], eval_metric="auc",
+       callbacks=[lgb.early_stopping(30, verbose=False)])
+print(f"LightGBM: melhor rodada={ml.best_iteration_} AUC validação={ml.best_score_['valid_0']['auc']:.3f} AUC teste={roc_auc_score(y_te, ml.predict_proba(X_te)[:,1]):.3f}")
+print("importância (ganho) XGBoost:", np.round(mx.feature_importances_[:4], 3), "ruído somado:", round(float(mx.feature_importances_[4:].sum()), 3))
+for lr in [0.5, 0.05]:
+    m = xgb.XGBClassifier(n_estimators=300, learning_rate=lr, max_depth=3, random_state=0).fit(X_fit, y_fit)
+    print(f"learning_rate={lr}: AUC teste {roc_auc_score(y_te, m.predict_proba(X_te)[:,1]):.3f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.full(5, y.mean())`: vetor de 5 posições, todas iguais à média ($`F_0`$).
+> - `(x[:-1] + x[1:]) / 2`: pontos médios entre valores consecutivos de `x`, os cortes candidatos.
+> - `np.where(x <= corte, v_esq, v_dir)`: para cada posição, usa `v_esq` se a condição vale e `v_dir` caso contrário.
+> - `GradientBoostingRegressor(n_estimators=3, learning_rate=0.5, max_depth=1)`: o boosting do scikit-learn; aqui só serve para conferir a conta à mão.
+> - `eval_set=[(X_val, y_val)]` e `early_stopping_rounds=30`: o XGBoost avalia a métrica na validação após cada árvore e para se não melhorar em 30 rodadas; `mx.best_iteration` guarda a melhor.
+> - `subsample=0.8, colsample_bytree=0.8`: cada árvore usa 80% das linhas e 80% das colunas (sorteio, como na floresta).
+> - `callbacks=[lgb.early_stopping(30, verbose=False)]`: no LightGBM, a parada antecipada entra como um "callback" (função chamada a cada rodada); `verbose=-1` silencia o log.
+> - `mx.feature_importances_[4:].sum()`: soma a importância das seis colunas de ruído (da quinta em diante).
+
+2. Rode:
+
+```powershell
+python boosting.py
+```
+
+**O que você deve ver:**
+
+```text
+F0 = 5.8
+rodada 1: resíduos=[-2.8 -2.3  0.2  2.2  2.7] corte=2.5 folhas=(-2.550, 1.700) F=[4.525 4.525 6.65  6.65  6.65 ] EQM=1.8087
+rodada 2: resíduos=[-1.525 -1.025 -0.65   1.35   1.85 ] corte=3.5 folhas=(-1.067, 1.600) F=[3.992 3.992 6.117 7.45  7.45 ] EQM=0.5287
+rodada 3: resíduos=[-0.992 -0.492 -0.117  0.55   1.05 ] corte=3.5 folhas=(-0.533, 0.800) F=[3.725 3.725 5.85  7.85  7.85 ] EQM=0.2088
+sklearn (3 stumps): [3.725 3.725 5.85  7.85  7.85 ]
+
+XGBoost : melhor rodada=69 AUC validação=0.802 AUC teste=0.821
+LightGBM: melhor rodada=53 AUC validação=0.802 AUC teste=0.821
+importância (ganho) XGBoost: [0.34  0.378 0.072 0.041] ruído somado: 0.169
+learning_rate=0.5: AUC teste 0.783
+learning_rate=0.05: AUC teste 0.820
+```
+
+3. Em máquinas diferentes, o número exato de rodadas e a terceira casa da AUC podem variar um pouco (paralelismo e versões); o que não muda é o padrão: parada antecipada em dezenas de rodadas e AUC de teste perto de 0,82.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TypeError: fit() got an unexpected keyword argument 'early_stopping_rounds'` | Em versões recentes do XGBoost, a parada vai no construtor, não no `fit` | Passe `early_stopping_rounds=30` ao criar `XGBClassifier(...)` |
+| `UserWarning: ... Parameters: { ... } are not used` | Nome de parâmetro de outra biblioteca (por exemplo `num_leaves` no XGBoost) | Confira a documentação da biblioteca em uso |
+| AUC de treino altíssima e de teste caindo conforme `n_estimators` sobe | Boosting sobreajusta | Use `early_stopping_rounds`, reduza `learning_rate` e `max_depth` |
+| Parada antecipada com o conjunto de **teste** | Vazamento: o teste escolhe o número de árvores | Use um conjunto de validação separado; o teste fica intocado |
+| `[LightGBM] [Warning] No further splits with positive gain` | Dados pequenos para `num_leaves` ou `min_child_samples` | Reduza `num_leaves` ou `min_child_samples` |
+| `ModuleNotFoundError: No module named 'xgboost'` | Ambiente `.venv` não ativo ou pacote não instalado | Ative o `.venv` e rode `python -m pip install xgboost==3.4.1 lightgbm==4.7.0` |
+| Resultados diferentes entre execuções | Sorteios (`subsample`, `colsample`) sem semente | Fixe `random_state` |
+
+### Exercícios
+
+1. **Básico.** Confira à mão a rodada 2 do exemplo: calcule os resíduos de $`F_1`$, as médias dos dois lados do corte em 3,5, e $`F_2`$.
+2. **Intermediário.** No XGBoost com parada antecipada, compare `learning_rate` = 0,3; 0,1 e 0,03. Anote a rodada de parada e o AUC de teste. Qual o custo e qual o benefício de uma taxa menor?
+3. **Desafio.** No exemplo de 5 pontos, calcule o peso das folhas e o ganho do corte em 2,5 para $`\lambda`$ = 0, 1 e 5. Depois treine um `XGBRegressor(n_estimators=1, max_depth=1, learning_rate=1, reg_lambda=lambda, base_score=5.8, min_child_weight=0)` e compare as previsões menos $`F_0`$ com seus pesos.
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.10/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| Modelo aditivo | $`F_M = F_0 + \eta\sum f_m`$ | Árvores pequenas em sequência |
+| Pseudo-resíduo | $`-\partial L/\partial F`$ | Perda quadrática: o resíduo comum |
+| Peso da folha (XGBoost) | $`w^* = -G/(H + \lambda)`$ | $`\lambda`$ encolhe as folhas |
+| Ganho do corte | $`\tfrac12[\ldots] - \gamma`$ | $`\gamma`$ é o custo de uma folha |
+| `learning_rate` | Passo $`\eta`$ | Menor = mais árvores, mais estável |
+| Early stopping | Parar quando a validação não melhora | Validação, nunca o teste |
+| XGBoost vs LightGBM | Níveis vs folhas | Resultados parecidos |
+
+### Para ir além
+
+- Documentação do XGBoost: https://xgboost.readthedocs.io/en/stable/
+- Documentação do XGBoost, interface scikit-learn: https://xgboost.readthedocs.io/en/stable/python/sklearn_estimator.html
+- Documentação do LightGBM: https://lightgbm.readthedocs.io/en/stable/
+- Documentação do scikit-learn, gradient boosting: https://scikit-learn.org/stable/modules/ensemble.html#gradient-boosted-trees
+- Chen e Guestrin (2016), "XGBoost: A Scalable Tree Boosting System" (busque pelo título; o link não foi conferido).
