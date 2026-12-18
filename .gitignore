@@ -1,0 +1,28 @@
+# Segredos: nunca vão para o GitHub
+.env
+.env.*
+!.env.exemplo
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+
+# Sistema e editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code: configurações locais de cada máquina
+.claude/settings.local.json
+
+# Rascunhos pessoais
+rascunhos/

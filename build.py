@@ -1,0 +1,135 @@
+"""Gera site/index.html com a apostila, os quizzes, as provas e o glossário embutidos.
+
+Uso (na pasta do curso):  python build.py
+Só usa a biblioteca padrão do Python.
+"""
+import base64
+import json
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent
+SITE = RAIZ / "site"
+REPO = "https://github.com/gustavogigli/curso-ia"
+
+
+def ler(caminho):
+    return (RAIZ / caminho).read_text(encoding="utf-8")
+
+
+def ler_glossario():
+    """Cada termo é uma linha: - **Termo** (tradução): definição. [X.Y]"""
+    padrao = re.compile(r"^- \*\*(.+?)\*\*(?: \((.+?)\))?: (.+?)(?: \[(\d+\.\d+)\])?\s*$")
+    termos = []
+    for n, linha in enumerate(ler("glossario.md").splitlines(), 1):
+        if not linha.startswith("- **"):
+            continue
+        m = padrao.match(linha)
+        if not m:
+            sys.exit(f"glossario.md, linha {n}: formato inválido:\n  {linha}")
+        termo, traducao, definicao, capitulo = m.groups()
+        termos.append({"termo": termo, "traducao": traducao or "", "definicao": definicao, "capitulo": capitulo or ""})
+    return termos
+
+
+def ler_json(caminho):
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as erro:
+        sys.exit(f"{caminho.relative_to(RAIZ)}: JSON inválido ({erro})")
+
+
+def ler_quizzes():
+    return [ler_json(p) for p in sorted((RAIZ / "quizzes").glob("m*.json"))]
+
+
+def ler_provas():
+    """Junta cada prova (sem respostas) com o seu gabarito, pela id de cada questão."""
+    provas = []
+    for p in sorted((RAIZ / "provas").glob("*.json")):
+        prova = ler_json(p)
+        gabarito_path = RAIZ / "provas" / "gabaritos" / p.name
+        gabarito = {q["id"]: q for q in ler_json(gabarito_path)["questoes"]} if gabarito_path.exists() else {}
+        for q in prova["questoes"]:
+            g = gabarito.get(q["id"])
+            if g is None:
+                sys.exit(f"{p.name}: a questão {q['id']} não tem gabarito em provas/gabaritos/{p.name}")
+            q["correta"] = g["correta"]
+            q["explicacao"] = g.get("explicacao", "")
+        provas.append(prova)
+    return provas
+
+
+def fonte_css():
+    regras = []
+    fontes = [
+        ("Inter", 400, "inter-latin-400-normal.woff2"),
+        ("Inter", 600, "inter-latin-600-normal.woff2"),
+        ("Inter", 700, "inter-latin-700-normal.woff2"),
+        ("JetBrains Mono", 400, "jetbrains-mono-latin-400-normal.woff2"),
+        ("JetBrains Mono", 500, "jetbrains-mono-latin-500-normal.woff2"),
+    ]
+    for familia, peso, arquivo in fontes:
+        dados = base64.b64encode((SITE / "vendor" / "fonts" / arquivo).read_bytes()).decode()
+        regras.append(
+            f"@font-face{{font-family:'{familia}';font-style:normal;font-weight:{peso};font-display:swap;"
+            f"src:url(data:font/woff2;base64,{dados}) format('woff2')}}"
+        )
+    return "\n".join(regras)
+
+
+def katex_css():
+    css = (SITE / "vendor" / "katex.min.css").read_text(encoding="utf-8")
+    pasta = SITE / "vendor" / "katex-fonts"
+
+    def trocar(m):
+        arquivo = pasta / Path(m.group(1)).name
+        dados = base64.b64encode(arquivo.read_bytes()).decode()
+        return f"url(data:font/woff2;base64,{dados}) format(\"woff2\")"
+
+    css = re.sub(r"url\(fonts/([^)]+\.woff2)\) format\(\"woff2\"\)", trocar, css)
+    # remove as alternativas .woff e .ttf, que não vêm junto
+    css = re.sub(r",url\(fonts/[^)]+\.(?:woff|ttf)\) format\(\"(?:woff|truetype)\"\)", "", css)
+    return css
+
+
+def json_seguro(obj):
+    texto = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return texto.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+
+def main():
+    dados = {
+        "apostila": ler("APOSTILA.md"),
+        "glossario": ler_glossario(),
+        "quizzes": ler_quizzes(),
+        "provas": ler_provas(),
+        "repo": REPO,
+    }
+    html = (SITE / "src" / "template.html").read_text(encoding="utf-8")
+    pecas = {
+        "/*FONTES*/": fonte_css(),
+        "/*KATEX_CSS*/": katex_css(),
+        "/*ESTILO*/": (SITE / "src" / "style.css").read_text(encoding="utf-8"),
+        "/*DADOS*/": json_seguro(dados),
+        "/*MARKED*/": (SITE / "vendor" / "marked.umd.js").read_text(encoding="utf-8"),
+        "/*KATEX*/": (SITE / "vendor" / "katex.min.js").read_text(encoding="utf-8"),
+        "/*APP*/": (SITE / "src" / "app.js").read_text(encoding="utf-8"),
+    }
+    faltando = [m for m in pecas if m not in html]
+    if faltando:
+        sys.exit(f"template.html sem os marcadores {faltando}")
+    # Uma passada só: o conteúdo inserido nunca é relido como marcador
+    padrao = re.compile("|".join(re.escape(m) for m in pecas))
+    html = padrao.sub(lambda m: pecas[m.group(0)], html)
+    saida = SITE / "index.html"
+    saida.write_text(html, encoding="utf-8", newline="\n")
+    n_caps = len(re.findall(r"^## \d+\.\d+ ", dados["apostila"], flags=re.M))
+    n_quiz = sum(len(v) for q in dados["quizzes"] for v in q.get("capitulos", {}).values())
+    print(f"OK: {saida.relative_to(RAIZ)} gerado ({saida.stat().st_size // 1024} KB)")
+    print(f"    {n_caps} capítulos, {n_quiz} perguntas de quiz, {len(dados['glossario'])} termos, {len(dados['provas'])} prova(s)")
+
+
+if __name__ == "__main__":
+    main()
