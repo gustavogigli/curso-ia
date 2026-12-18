@@ -39275,3 +39275,144 @@ Faça o quiz do capítulo 14.1 no site (aba Quiz) ou leia as perguntas em `quizz
 - [White & Case: AI Omnibus entra em vigor](https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act): datas do AI Act depois da alteração.
 - [MobileTime: Câmara aprova urgência do PL de IA](https://mobiletime.com.br/noticias/16/12/2026/camara-urgencia-votar-ia): votação de 16/12/2026.
 - [Anthropic Economic Index, março de 2026](https://www.anthropic.com/research/economic-index-march-2026-report): como a IA é usada na prática (por exemplo, cerca de 49% das ocupações têm pelo menos um quarto das tarefas feitas com o Claude).
+
+
+## 14.2 Onde acompanhar novidades
+
+### Por que isso importa
+
+Você não consegue ler tudo, e ninguém consegue. O listing de "recentes" de uma única área do arXiv (cs.CL, linguagem) mostrava 651 entradas em 17/12/2026. O que separa quem acompanha o campo de quem se afoga nele é um sistema pequeno: poucas fontes boas, um horário fixo e um filtro para decidir o que merece leitura inteira.
+
+### Analogia
+
+> [!TIP]
+> Pense em como um economista acompanha a conjuntura. Ele não lê todos os jornais: lê a ata do Copom (fonte primária), o relatório de inflação do Banco Central, uma ou duas newsletters de gente que ele respeita e olha os dados do IBGE. O resto vira ruído. Em IA é igual: fonte primária, curadoria de poucos e dados.
+
+### Conceito
+
+**Quatro camadas de fonte**, da mais confiável para a mais rápida:
+
+| Camada | O que é | Vantagem | Risco | Exemplos que abri em 18/12/2026 |
+| --- | --- | --- | --- | --- |
+| 1. Primária | Blog oficial da empresa, documentação, notas de versão | É a fonte do fato (preço, ID, data) | Marketing: a empresa escolhe o que mostrar | Anthropic News, blog do Google DeepMind |
+| 2. Pesquisa | Papers (arXiv), relatórios de institutos | Método e dados abertos | Preprint não passou por revisão; pode ser retirado | arXiv cs.CL, Epoch AI, METR, Stanford AI Index |
+| 3. Curadoria | Newsletters e blogs de pessoas que leem tudo | Economiza tempo; traz contexto | Opinião do autor; atraso | Import AI (semanal, Jack Clark), blog do Simon Willison |
+| 4. Redes e vídeo | Posts, fios, podcasts | Rapidez | Erro, hype, nada de fonte | Evite como única fonte |
+
+Verifiquei que cada exemplo da tabela abre e tem conteúdo (detalhes no `links.md`). Outras fontes conhecidas, como o feed de papers do Hugging Face, a newsletter The Batch e o Latent Space, **eu não consegui abrir** nesta pesquisa; confira antes de assinar.
+
+**Uma regra para cada camada.**
+
+1. **Primárias:** olhe a data e o ID do modelo; compare com a sua tabela do 3.9.
+2. **Papers:** leia título, resumo e figura 1; se interessar, aplique o método do capítulo 13.10 (três passadas).
+3. **Curadoria:** assine no máximo duas; se você não abriu três edições seguidas, cancele.
+4. **Redes:** use só para saber *onde* procurar a fonte primária.
+
+**O que olhar num paper antes de gastar uma hora.**
+
+| Pergunta | Sinal bom | Sinal de alerta |
+| --- | --- | --- |
+| Quem escreve? | Instituição conhecida, código e dados abertos | Só resultados, sem código |
+| Foi revisado? | Publicado em periódico ou conferência | Preprint recente sem réplica |
+| A comparação é justa? | Linhas de base fortes, vários testes | Compara com um modelo velho |
+| O resultado foi retirado? | Versão final estável | "Withdrawn" no arXiv |
+
+**Um caso real de alerta.** O paper "Financial Statement Analysis with Large Language Models" (Kim, Muhn e Nikolaev, arXiv 2407.17866) dizia que o GPT-4 previa a direção dos lucros melhor que analistas. A página do arXiv, lida em 18/12/2026 (cópia de 23/11/2026), mostra que o artigo foi **retirado** depois de um coautor achar inconsistências nos dados e nas análises ao tentar replicar um trabalho anterior. Resultado bonito não é resultado verificado. Você vai ver o paper no 14.3.
+
+### Exemplo numérico
+
+**O funil de leitura.** Você tem 30 minutos por semana para papers. A listagem tem 651 entradas por vez; lendo só os títulos a 5 segundos cada:
+
+$$
+t_{\text{títulos}} = 651 \times 5 \text{ s} = 3.255 \text{ s} \approx 54 \text{ min}
+$$
+
+Isso já estoura o orçamento. Então você filtra antes por palavras-chave e por autor:
+
+| Etapa | Itens | Tempo por item | Tempo total |
+| --- | --- | --- | --- |
+| Títulos filtrados por busca (Ctrl+F: "finance", "economic", "forecast") | 40 | 5 s | 3 min 20 s |
+| Resumos | 8 | 60 s | 8 min |
+| Figura 1 e conclusão | 3 | 3 min | 9 min |
+| Leitura inteira, no sábado | 1 | 40 min | 40 min (fora do orçamento semanal) |
+| **Total na semana** | | | **20 min 20 s** |
+
+Sobram 9 min 40 s para anotar no seu feed. No ano, são 52 semanas × 20,3 min, cerca de 17,6 horas: uns 2.000 títulos varridos, 416 resumos lidos e 156 figuras vistas. Some a isso as leituras inteiras de sábado (uma por mês dá 12 papers, 8 horas) e você passa de 25 horas por ano, o que é pouco para ficar bem informado.
+
+### Mão na massa
+
+1. **Monte o seu feed de fontes.** Abra `exercicios\m14\14.2\fontes.csv` no Excel e acrescente 3 fontes sobre economia e finanças que você já usa (por exemplo, o blog do Banco Central, a página de working papers do BIS, a página de publicações do NBER). Para cada linha: nome, tipo, URL, frequência, o que acompanhar.
+
+**O que você deve ver:** a planilha com 7 linhas originais e as suas 3 novas, todas com URL completa.
+
+2. **Verifique se todos os links abrem.** Salve de volta como CSV (UTF-8) e rode:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m14\14.2
+py verifica_fontes.py fontes.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py verifica_fontes.py fontes.csv`: roda o script com o arquivo de fontes como argumento (`sys.argv[1]` dentro do script).
+> - Dentro do script, `urllib.request.urlopen(..., timeout=20)` abre a URL e desiste em 20 segundos; `resposta.status` é o código HTTP (200 = abriu).
+> - `HTTPError` pega códigos de erro (404, 403) e imprime o número em vez de quebrar.
+
+**O que você deve ver:**
+
+```text
+OK  200 Anthropic News
+OK  200 Google DeepMind Blog
+...
+10 fontes, 0 para conferir
+```
+
+Alguns sites respondem 403 a scripts mesmo abrindo no navegador. Nesse caso, abra no navegador e confirme à mão (veja "Erros comuns").
+
+3. **Faça a triagem semanal uma vez.** Marque 30 minutos. Abra `https://arxiv.org/list/cs.CL/recent`, use Ctrl+F para "econom" e "financ" e anote três títulos. Leia o resumo de um.
+
+**O que você deve ver:** uma lista de 3 títulos, 1 resumo lido e uma frase sua dizendo se o paper vale uma leitura inteira.
+
+4. **Peça ajuda ao professor.** No Claude Code, dentro da pasta do curso, pergunte ao subagente professor (14.7): "Explique o resumo deste paper em 5 linhas, com um exemplo numérico, e diga o que eu precisaria checar antes de confiar nele."
+
+**O que você deve ver:** uma explicação com analogia, um exemplo numérico e uma pergunta final do professor para você responder.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `VER 403` num site que abre no navegador | O site bloqueia clientes automáticos | Abra no navegador; se abrir, a fonte está bem |
+| `VER URLError` ou `TimeoutError` | Sem internet, proxy ou site fora do ar | Teste no navegador; tente de novo mais tarde |
+| `UnicodeDecodeError` ao ler o CSV | O Excel salvou em ANSI | Salve como "CSV UTF-8 (delimitado por vírgulas)" |
+| Mais de 10 newsletters e nenhuma lida | Assinatura por impulso | Regra: cancele a que você não abriu em três edições |
+| Citar um paper do arXiv como "fato" | Preprint não é revisão | Escreva "um preprint de X (2026) reporta..." e cheque se foi retirado |
+
+### Exercícios
+
+- **Básico.** Com 400 entradas e 4 segundos por título, quanto tempo leva a leitura de títulos? E se o filtro por palavra-chave reduzir para 25 títulos?
+- **Intermediário.** Monte o seu funil semanal com um orçamento de 25 minutos e preencha a tabela de etapas (itens, tempo por item, total). Mostre que fecha.
+- **Desafio.** Escolha um paper de economia ou finanças com LLM (um dos do 14.3 ou outro) e faça uma ficha de 8 linhas: quem, quando, dados, método, resultado, limite, status (publicado, preprint, retirado) e se você confiaria. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Camadas | Primária, pesquisa, curadoria, redes: use as redes só para achar a primária |
+| Filtro | Título, resumo, figura 1, leitura inteira: cada etapa descarta |
+| Orçamento | 30 minutos por semana bastam, se o funil for rigoroso |
+| Preprint | Pode ser retirado; confira o status |
+| Feed | Máximo de 2 newsletters; cancele o que não abrir |
+
+### Para ir além
+
+- [Anthropic News](https://www.anthropic.com/news): lançamentos e pesquisa da empresa (lido em 18/12/2026; a página mostrava itens de 15 a 17/12/2026).
+- [Google DeepMind Blog](https://deepmind.google/discover/blog/): lançamentos do Gemini e pesquisa.
+- [arXiv cs.CL, submissões recentes](https://arxiv.org/list/cs.CL/recent): títulos por dia.
+- [Epoch AI](https://epoch.ai/data-insights/ai-inference-price-trends): dados sobre custo e computação.
+- [METR](https://metr.org/blog/2026-11-20-q4-2026-capability-update/): medidas de capacidade de agentes.
+- [Import AI](https://importai.substack.com/): newsletter semanal de Jack Clark.
+- [Simon Willison's Weblog](https://simonwillison.net/): notas práticas e diárias sobre LLMs e ferramentas.
