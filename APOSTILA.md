@@ -1756,7 +1756,7 @@ A vantagem é que você consegue **adivinhar** comandos. Se `Copy-Item` copia, `
 > [!WARNING]
 > O alias empresta só o **nome**. Os parâmetros continuam sendo os do PowerShell. Em tutoriais de Linux você vai ver `ls -la`; no PowerShell isso dá erro, porque `Get-ChildItem` não tem parâmetro `-la`. O equivalente é `ls -Force` (mostra também os ocultos). Quando copiar um comando da internet, confira se ele foi escrito para PowerShell, CMD ou Bash.
 
-**Maiúsculas não importam.** No PowerShell, `Get-ChildItem`, `get-childitem` e `GET-CHILDITEM` são o mesmo comando. Nomes de pastas e arquivos no Windows também ignoram maiúsculas: `Downloads` e `downloads` são a mesma pasta. A convenção é escrever cmdlets com iniciais maiúsculas (fica mais legível). Cuidado: isso vale para o PowerShell, não para tudo. Dentro do Python (módulo 3), `Print` e `print` são coisas diferentes.
+**Maiúsculas não importam.** No PowerShell, `Get-ChildItem`, `get-childitem` e `GET-CHILDITEM` são o mesmo comando. Nomes de pastas e arquivos no Windows também ignoram maiúsculas: `Downloads` e `downloads` são a mesma pasta. A convenção é escrever cmdlets com iniciais maiúsculas (fica mais legível). Cuidado: isso vale para o PowerShell, não para tudo. Dentro do Python (módulo 6), `Print` e `print` são coisas diferentes.
 
 **Programas externos têm regras próprias.** Nem todo comando é um cmdlet. `git`, `python`, `node`, `code` e `claude` são programas instalados à parte. O PowerShell só os encontra e executa (como isso acontece é o assunto do capítulo 1.5). Eles costumam usar dois traços nas opções longas:
 
@@ -3160,7 +3160,7 @@ As saídas seguras:
 2. **Confira antes de instalar bibliotecas.** `Get-Command python -All` mostra quem está na frente.
 3. **Desative o atalho da Store**, se ele estiver atrapalhando: tecla Windows, procure "Aliases de execução de aplicativo" e desligue os itens do Python.
 
-No módulo 3 você vai criar ambientes virtuais (`.venv`), que resolvem isso de vez para cada projeto.
+No módulo 6 você vai criar ambientes virtuais (`.venv`), que resolvem isso de vez para cada projeto.
 
 **Mudar uma variável: na sessão ou para sempre.**
 
@@ -3307,7 +3307,7 @@ C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\python.exe
 Python 3.14.2
 ```
 
-O que importa é a **primeira linha**: ela diz qual Python roda quando você digita `python`. Se a primeira for `anaconda3`, anote: você está no terceiro cenário e deve usar `py` até o módulo 3.
+O que importa é a **primeira linha**: ela diz qual Python roda quando você digita `python`. Se a primeira for `anaconda3`, anote: você está no terceiro cenário e deve usar `py` até o módulo 6.
 
 5. Crie uma variável só nesta sessão e confira que ela some ao abrir outro terminal:
 
@@ -3401,7 +3401,7 @@ Faça o quiz do capítulo 1.5 no site (aba Quiz) ou leia as perguntas em `quizze
 
 ### Por que isso importa
 
-No módulo 3 você vai criar ambientes virtuais do Python, e o primeiro comando para ativá-los no PowerShell costuma falhar com "a execução de scripts foi desabilitada neste sistema". Neste capítulo você entende por que, ajusta a configuração uma vez, do jeito seguro, e nunca mais tropeça nisso.
+No módulo 6 você vai criar ambientes virtuais do Python, e o primeiro comando para ativá-los no PowerShell costuma falhar com "a execução de scripts foi desabilitada neste sistema". Neste capítulo você entende por que, ajusta a configuração uma vez, do jeito seguro, e nunca mais tropeça nisso.
 
 ### Analogia
 
@@ -3442,7 +3442,7 @@ O escopo que você vai usar é `CurrentUser`: muda só para você, sem pedir adm
 
 **5.1 e 7 guardam a configuração em lugares diferentes.** O Windows PowerShell 5.1 grava no Registro do Windows; o PowerShell 7 grava num arquivo de configuração próprio. Mudar num não muda no outro. Como o PowerShell 7 já vem com `RemoteSigned`, o problema costuma aparecer só no 5.1, que é o que o Windows Terminal e o VS Code abrem por padrão quando o 7 não está instalado.
 
-**Por que isso bloqueia o ambiente virtual do Python.** Um ambiente virtual (`.venv`, módulo 3) é uma pasta com um Python isolado para cada projeto. Para "entrar" nele no PowerShell, você roda o script `.venv\Scripts\Activate.ps1`. Com `Restricted`, o PowerShell se recusa:
+**Por que isso bloqueia o ambiente virtual do Python.** Um ambiente virtual (`.venv`, módulo 6) é uma pasta com um Python isolado para cada projeto. Para "entrar" nele no PowerShell, você roda o script `.venv\Scripts\Activate.ps1`. Com `Restricted`, o PowerShell se recusa:
 
 ```text
 .\.venv\Scripts\Activate.ps1 : O arquivo C:\Users\gusta\treino-terminal\.venv\Scripts\Activate.ps1
@@ -3604,7 +3604,7 @@ rm .venv -Recurse
 > [!NOTE]
 > **Lendo o código**
 > - `deactivate`: função criada pelo `Activate.ps1` que desfaz a ativação.
-> - `rm .venv -Recurse`: apaga a pasta do ambiente de teste (você vai criar ambientes de verdade no módulo 3).
+> - `rm .venv -Recurse`: apaga a pasta do ambiente de teste (você vai criar ambientes de verdade no módulo 6).
 
 **O que você deve ver:** o `(.venv)` some do prompt, e o `rm` não mostra nada:
 
@@ -3762,7 +3762,7 @@ O `~~` aponta o caractere 22, exatamente o `&&`, que não existe no 5.1 (capítu
 | Quem gerou | Onde está a informação principal | Leia |
 | --- | --- | --- |
 | PowerShell | Primeira linha (mensagem) e última (`FullyQualifiedErrorId`) | De cima para baixo |
-| Python (módulo 3 em diante) | **Última** linha. As de cima mostram o caminho até ela ("Traceback (most recent call last)", a chamada mais recente por último) | De baixo para cima |
+| Python (módulo 6 em diante) | **Última** linha. As de cima mostram o caminho até ela ("Traceback (most recent call last)", a chamada mais recente por último) | De baixo para cima |
 | Git | Linhas que começam com `fatal:` ou `error:`; as `hint:` são dicas | Procure `fatal:` |
 
 Veja um erro do Python que você vai encontrar logo:
@@ -5732,7 +5732,7 @@ print(dados)
 > - As linhas com `|`: uma tabela de 2 colunas; a linha `| --- | --- |` separa o cabeçalho.
 > - `[texto](endereço)`: link.
 > - `-` e `1.`: lista com marcadores e lista numerada.
-> - As três crases com `python`: bloco de código colorido. O código Python será explicado no módulo 3; aqui ele só ilustra a formatação.
+> - As três crases com `python`: bloco de código colorido. O código Python aparece a partir do módulo 6; aqui ele só ilustra a formatação.
 
 9. Veja como o Markdown fica formatado: com a aba do `README.md` ativa, aperte **Ctrl+Shift+V**.
 
