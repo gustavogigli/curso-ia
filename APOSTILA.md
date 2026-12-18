@@ -3396,3 +3396,307 @@ Faça o quiz do capítulo 1.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [about_Command_Precedence (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_command_precedence): a ordem alias, função, cmdlet e programa externo, e por que a pasta atual exige `.\`.
 - [Using Python on Windows (docs.python.org, em inglês)](https://docs.python.org/3/using/windows.html): o comando `py`, os "Aliases de execução de aplicativo" e a seção de solução de problemas quando `python` abre a Microsoft Store.
 
+
+## 1.6 Política de execução de scripts
+
+### Por que isso importa
+
+No módulo 3 você vai criar ambientes virtuais do Python, e o primeiro comando para ativá-los no PowerShell costuma falhar com "a execução de scripts foi desabilitada neste sistema". Neste capítulo você entende por que, ajusta a configuração uma vez, do jeito seguro, e nunca mais tropeça nisso.
+
+### Analogia
+
+> [!TIP]
+> Pense na portaria de um prédio. Algumas portarias não deixam entrar ninguém que não more lá (**Restricted**). Outras deixam entrar moradores à vontade, mas visitantes de fora só com crachá conferido (**RemoteSigned**). Outras exigem crachá de todo mundo, morador ou não (**AllSigned**). E algumas deixam a porta aberta (**Bypass**). A portaria não é um cofre: quem quer muito entrar pula o muro. Ela existe para impedir que alguém entre **sem querer**. A política de execução do PowerShell é essa portaria, e os "visitantes" são scripts baixados da internet.
+
+### Conceito
+
+**Script e política de execução.** Um **script** é um arquivo `.ps1` com uma sequência de comandos do PowerShell. A **política de execução** (execution policy) é a regra que diz quais scripts o PowerShell aceita rodar. Ela vale para arquivos de script (inclusive o seu perfil, capítulo 1.8), não para comandos digitados um a um.
+
+**As políticas que importam.**
+
+| Política | O que faz | Onde aparece |
+| --- | --- | --- |
+| `Restricted` | Aceita comandos digitados, mas **nenhum** script | Padrão do Windows PowerShell 5.1 em Windows de uso pessoal |
+| `RemoteSigned` | Scripts criados no seu computador rodam. Scripts **baixados da internet** só rodam se tiverem assinatura digital confiável ou se você os desbloquear | Padrão do PowerShell 7 no Windows e do Windows Server; o que o curso recomenda |
+| `AllSigned` | Só roda scripts assinados, inclusive os que você mesmo escreveu | Empresas com regras rígidas |
+| `Bypass` | Não bloqueia nada e não avisa | Uso pontual, numa execução específica |
+| `Undefined` | Nenhuma política definida neste escopo | Quando todos os escopos estão `Undefined`, vale o padrão (`Restricted` no 5.1) |
+
+Existe ainda `Unrestricted`, que roda tudo e só avisa antes de rodar scripts baixados. Você não precisa dela.
+
+**Como o Windows sabe que um arquivo veio da internet.** Quando você baixa um arquivo pelo navegador ou recebe por e-mail, o Windows grava uma marca escondida no arquivo, chamada **Mark of the Web** (marca da web), num "anexo" invisível do arquivo chamado `Zone.Identifier`. É essa marca que faz o Word abrir anexos em "Modo de Exibição Protegido". Com `RemoteSigned`, um `.ps1` com essa marca e sem assinatura é barrado. O cmdlet `Unblock-File` remove a marca, depois de você ter lido o script e confiado nele. Detalhe: arquivos de dentro de um `.zip` baixado e extraído pelo Explorador costumam herdar a marca.
+
+**Escopos.** A política pode ser definida em cinco lugares, chamados **escopos**. O PowerShell olha de cima para baixo e usa o **primeiro** que não estiver `Undefined`:
+
+| Ordem | Escopo | Quem define | Vale para |
+| --- | --- | --- | --- |
+| 1 | `MachinePolicy` | Política de Grupo (TI da empresa) | Todos os usuários do computador |
+| 2 | `UserPolicy` | Política de Grupo (TI da empresa) | O usuário atual |
+| 3 | `Process` | Você, para esta janela | Só esta sessão do PowerShell; some ao fechar |
+| 4 | `CurrentUser` | Você | Só a sua conta; não precisa de administrador |
+| 5 | `LocalMachine` | Administrador | Todos os usuários do computador |
+
+O escopo que você vai usar é `CurrentUser`: muda só para você, sem pedir administrador, e fica gravado. Por isso o comando recomendado (inclusive pela documentação oficial do Python) é:
+
+`Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
+
+**5.1 e 7 guardam a configuração em lugares diferentes.** O Windows PowerShell 5.1 grava no Registro do Windows; o PowerShell 7 grava num arquivo de configuração próprio. Mudar num não muda no outro. Como o PowerShell 7 já vem com `RemoteSigned`, o problema costuma aparecer só no 5.1, que é o que o Windows Terminal e o VS Code abrem por padrão quando o 7 não está instalado.
+
+**Por que isso bloqueia o ambiente virtual do Python.** Um ambiente virtual (`.venv`, módulo 3) é uma pasta com um Python isolado para cada projeto. Para "entrar" nele no PowerShell, você roda o script `.venv\Scripts\Activate.ps1`. Com `Restricted`, o PowerShell se recusa:
+
+```text
+.\.venv\Scripts\Activate.ps1 : O arquivo C:\Users\gusta\treino-terminal\.venv\Scripts\Activate.ps1
+não pode ser carregado porque a execução de scripts foi desabilitada neste sistema. Para obter mais
+informações, consulte about_Execution_Policies em https://go.microsoft.com/fwlink/?LinkID=135170.
+No linha:1 caractere:1
++ .\.venv\Scripts\Activate.ps1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ErrodeSegurança: (:) [], PSSecurityException
+    + FullyQualifiedErrorId : UnauthorizedAccess
+```
+
+Com `RemoteSigned`, o mesmo script roda, porque ele foi criado no seu computador pelo próprio Python (não veio da internet).
+
+**O que é seguro, e o que não é.**
+
+| Atitude | Avaliação | Por quê |
+| --- | --- | --- |
+| `RemoteSigned` no escopo `CurrentUser` | Seguro e recomendado | Libera seus scripts; continua barrando `.ps1` baixado sem assinatura |
+| `-ExecutionPolicy Bypass` numa única execução, para um script que você leu | Aceitável | Vale só para aquela execução (foi o que você fez no capítulo 1.3) |
+| `Set-ExecutionPolicy Unrestricted` ou `Bypass` permanente | Evite | Remove a única barreira contra rodar sem querer um script baixado |
+| `Unblock-File` em script que você não leu | Perigoso | Você está dizendo "confio" sem saber no que |
+
+> [!WARNING]
+> A política de execução **não é um sistema de segurança**. A própria documentação da Microsoft diz que ela é uma proteção contra acidentes, não contra ataques. Ela não olha comandos digitados nem colados. Lembre do instalador do Claude Code no módulo 0: `irm https://claude.ai/install.ps1 | iex` baixa um script e o executa direto na memória, sem passar pela política. A proteção de verdade é sua: só rode o que vem de fonte confiável (o site oficial do fabricante) e, sempre que puder, leia antes.
+
+### Exemplo numérico
+
+Imagine três scripts no seu computador:
+
+- **A:** `organizar.ps1`, que você escreveu no VS Code (sem marca da web, sem assinatura);
+- **B:** `limpar.ps1`, baixado de um fórum (com marca da web, sem assinatura);
+- **C:** `Activate.ps1` de um instalador oficial, baixado com assinatura digital válida.
+
+Quais rodam em cada política?
+
+| Política | A (local) | B (baixado, sem assinatura) | C (baixado, assinado) | Rodam |
+| --- | --- | --- | --- | --- |
+| `Restricted` | Não | Não | Não | 0 de 3 |
+| `RemoteSigned` | Sim | Não (só com `Unblock-File`) | Sim | 2 de 3 |
+| `AllSigned` | Não | Não | Sim (pergunta se confia no autor) | 1 de 3 |
+| `Bypass` | Sim | Sim | Sim | 3 de 3 |
+
+`RemoteSigned` é o ponto de equilíbrio: roda tudo o que você cria e barra justamente o caso B, o mais arriscado.
+
+Agora a precedência. Suponha que `Get-ExecutionPolicy -List` mostre `Process = Undefined`, `CurrentUser = RemoteSigned` e `LocalMachine = AllSigned`. Lendo de cima para baixo, o primeiro escopo definido é `CurrentUser` (posição 4), então a política efetiva é `RemoteSigned`, mesmo com `AllSigned` no `LocalMachine` (posição 5).
+
+### Mão na massa
+
+1. Veja a política efetiva e a de cada escopo:
+
+```powershell
+Get-ExecutionPolicy
+Get-ExecutionPolicy -List
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-ExecutionPolicy`: mostra a política que vale agora.
+> - `-List`: mostra os cinco escopos, na ordem de prioridade.
+
+**O que você deve ver:** no Windows PowerShell 5.1 de um computador pessoal que nunca foi configurado:
+
+```text
+Restricted
+
+        Scope ExecutionPolicy
+        ----- ---------------
+MachinePolicy       Undefined
+   UserPolicy       Undefined
+      Process       Undefined
+  CurrentUser       Undefined
+ LocalMachine       Undefined
+```
+
+Todos `Undefined`, então vale o padrão do 5.1: `Restricted`. No PowerShell 7, a primeira linha mostra `RemoteSigned` e o escopo `LocalMachine` aparece como `RemoteSigned`. Se `MachinePolicy` ou `UserPolicy` vierem preenchidos, o computador é gerenciado por uma empresa e você não vai conseguir mudar: fale com o suporte de TI.
+
+2. Crie um ambiente virtual de teste e tente ativá-lo (precisa do Python do módulo 0):
+
+```powershell
+cd ~\treino-terminal
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py -m venv .venv`: pede ao Python oficial (via lançador `py`, capítulo 1.5) para criar um ambiente virtual na pasta `.venv`. Leva alguns segundos.
+> - `.\.venv\Scripts\Activate.ps1`: tenta rodar o script de ativação. O `.\` é obrigatório porque a pasta atual não está no PATH.
+
+**O que você deve ver:** no 5.1, o erro mostrado no Conceito, que começa assim:
+
+```text
+.\.venv\Scripts\Activate.ps1 : O arquivo C:\Users\gusta\treino-terminal\.venv\Scripts\Activate.ps1
+não pode ser carregado porque a execução de scripts foi desabilitada neste sistema.
+```
+
+ No PowerShell 7, provavelmente funciona de primeira e o prompt ganha `(.venv)` na frente; nesse caso, rode `deactivate` e siga para o passo 3 mesmo assim, para deixar o 5.1 configurado.
+
+3. Mude a política só para a sua conta:
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-ExecutionPolicy RemoteSigned`: a política nova.
+> - `-Scope CurrentUser`: só para você, sem administrador e sem afetar outros usuários.
+
+**O que você deve ver:** no 5.1, uma confirmação:
+
+```text
+Alteração da Política de Execução
+A política de execução ajuda a proteger você de scripts em que não confia. A alteração da política
+de execução pode implicar exposição aos riscos de segurança descritos no tópico da Ajuda
+about_Execution_Policies em https://go.microsoft.com/fwlink/?LinkID=135170. Deseja alterar a
+política de execução?
+[S] Sim  [A] Sim para Todos  [N] Não  [T] Não para Todos  [U] Suspender  [?] Ajuda (o padrão é "N"):
+```
+
+Digite `S` e Enter. Repare que aqui o padrão é `N`: um Enter distraído **não** muda nada.
+
+4. Confira e ative o ambiente virtual de novo:
+
+```powershell
+Get-ExecutionPolicy -List
+.\.venv\Scripts\Activate.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: confirma que `CurrentUser` agora é `RemoteSigned`.
+> - Linha 2: a mesma ativação que falhou no passo 2.
+
+**O que você deve ver:**
+
+```text
+        Scope ExecutionPolicy
+        ----- ---------------
+MachinePolicy       Undefined
+   UserPolicy       Undefined
+      Process       Undefined
+  CurrentUser    RemoteSigned
+ LocalMachine       Undefined
+
+(.venv) PS C:\Users\gusta\treino-terminal>
+```
+
+O `(.venv)` no começo do prompt indica que o ambiente virtual está ativo.
+
+5. Saia do ambiente e apague a pasta de teste:
+
+```powershell
+deactivate
+rm .venv -Recurse
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `deactivate`: função criada pelo `Activate.ps1` que desfaz a ativação.
+> - `rm .venv -Recurse`: apaga a pasta do ambiente de teste (você vai criar ambientes de verdade no módulo 3).
+
+**O que você deve ver:** o `(.venv)` some do prompt, e o `rm` não mostra nada:
+
+```text
+(.venv) PS C:\Users\gusta\treino-terminal> deactivate
+PS C:\Users\gusta\treino-terminal> rm .venv -Recurse
+PS C:\Users\gusta\treino-terminal>
+```
+
+6. Agora rode o script de treino do jeito normal, sem `Bypass`:
+
+```powershell
+cd ~\cursos\curso-ia
+.\exercicios\m01\criar-bagunca.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.\exercicios\m01\criar-bagunca.ps1`: caminho relativo até o script, começando com `.\`.
+
+**O que você deve ver:** como a pasta de treino já existe, o script se recusa a mexer nela:
+
+```text
+AVISO: A pasta C:\Users\gusta\treino-terminal ja existe. Nada foi alterado.
+Para recomecar do zero, rode o script de novo com -Recriar no final.
+```
+
+Se em vez disso aparecer "...não está assinado digitalmente. Não é possível executar este script no sistema atual...", o arquivo tem a marca da web (o curso veio de um `.zip` baixado). Vá para o passo 7.
+
+7. Verifique a marca da web e, se for o caso, desbloqueie (o script é seu conhecido: você o leu no capítulo 1.3):
+
+```powershell
+Get-Item .\exercicios\m01\criar-bagunca.ps1 -Stream Zone.Identifier
+Unblock-File .\exercicios\m01\criar-bagunca.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Item ... -Stream Zone.Identifier`: procura o "anexo" invisível que guarda a marca da web.
+> - `Unblock-File`: remove a marca daquele arquivo.
+
+**O que você deve ver:** se o arquivo **não** tem marca, a primeira linha dá um erro dizendo que não foi possível abrir o fluxo (stream) `Zone.Identifier`, e está tudo bem. Se tem, ela mostra uma lista de propriedades que inclui estas linhas:
+
+```text
+FileName      : C:\Users\gusta\cursos\curso-ia\exercicios\m01\criar-bagunca.ps1
+Stream        : Zone.Identifier
+```
+
+O `Unblock-File` não mostra nada; depois dele, o passo 6 funciona.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `...não pode ser carregado porque a execução de scripts foi desabilitada neste sistema.` | Política `Restricted` (padrão do 5.1) | `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` |
+| `...não está assinado digitalmente. Não é possível executar este script no sistema atual.` | `RemoteSigned` e o arquivo tem marca da web | Leia o script; se confiar, `Unblock-File arquivo.ps1` |
+| Toda vez que abre o terminal aparece um erro citando `profile.ps1` ou `Microsoft.PowerShell_profile.ps1` | O seu perfil (capítulo 1.8) não pode rodar com `Restricted`. É comum quando o Anaconda rodou `conda init powershell` | Ajuste a política para `RemoteSigned` em `CurrentUser` |
+| Aviso de que a política foi atualizada, mas foi substituída por um escopo mais específico | Existe política em `Process` ou em Política de Grupo | `Get-ExecutionPolicy -List` mostra qual escopo está na frente |
+| `O acesso à chave do Registro 'HKEY_LOCAL_MACHINE\...' foi negado.` ao rodar `Set-ExecutionPolicy` | Você esqueceu o `-Scope CurrentUser` e tentou mudar o `LocalMachine` | Repita com `-Scope CurrentUser` |
+| Funciona no PowerShell 7 e falha no 5.1 | As versões guardam a política em lugares diferentes | Rode o `Set-ExecutionPolicy` também no 5.1 |
+| `O termo '.venv\Scripts\Activate.ps1' não é reconhecido...` | Faltou o `.\` no começo, ou você está na pasta errada | `pwd`, depois `.\.venv\Scripts\Activate.ps1` |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Rode `Get-ExecutionPolicy -List` e responda: qual é a sua política efetiva e de qual escopo ela vem?
+2. **Intermediário.** Abra uma janela nova e rode `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Restricted`. Tente rodar `.\exercicios\m01\criar-bagunca.ps1` a partir da pasta do curso. O que acontece? Feche a janela, abra outra e tente de novo. Explique a diferença usando a tabela de escopos.
+3. **Desafio.** Crie, na pasta de treino, um script `ola.ps1` com uma linha (`Write-Output 'Olá, Copom!'`), usando `Set-Content` com `-Encoding UTF8`. Rode-o com `.\ola.ps1`. Depois responda: por que ele roda com `RemoteSigned` mesmo sem assinatura, e o que mudaria se você tivesse recebido esse mesmo arquivo por e-mail?
+
+### Quiz
+
+Faça o quiz do capítulo 1.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Comando |
+| --- | --- | --- |
+| Política de execução | Regra que decide quais scripts `.ps1` rodam | `Get-ExecutionPolicy` |
+| `Restricted` | Nenhum script; padrão do 5.1 | |
+| `RemoteSigned` | Locais rodam; baixados só assinados ou desbloqueados | Recomendado |
+| Escopos | `MachinePolicy` > `UserPolicy` > `Process` > `CurrentUser` > `LocalMachine` | `Get-ExecutionPolicy -List` |
+| Configuração do curso | Uma vez, só para você, sem administrador | `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` |
+| Uma execução só | Libera um script específico, sem mudar nada | `powershell -ExecutionPolicy Bypass -File script.ps1` |
+| Marca da web | Indica arquivo baixado; barra o script no `RemoteSigned` | `Unblock-File script.ps1` |
+| Não é segurança de verdade | Evita acidentes; não impede quem cola comandos | Leia antes de rodar |
+| Ambiente virtual | `Activate.ps1` precisa de `RemoteSigned` | `.\.venv\Scripts\Activate.ps1` |
+
+### Para ir além
+
+- [about_Execution_Policies (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_execution_policies): a referência oficial com todas as políticas, escopos e a ordem de precedência.
+- [Set-ExecutionPolicy (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.security/set-executionpolicy): exemplos de mudança por escopo e o que acontece quando há Política de Grupo.
+- [Unblock-File (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.utility/unblock-file): como encontrar e desbloquear arquivos baixados.
+- [venv (docs.python.org, em inglês)](https://docs.python.org/3/library/venv.html): a documentação do Python que recomenda exatamente `RemoteSigned` com `-Scope CurrentUser` para ativar ambientes no PowerShell.
+
