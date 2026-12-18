@@ -39901,3 +39901,153 @@ Faça o quiz do capítulo 14.5 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - [Preços da API da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing): preços por milhão de tokens, para as suas contas de caso (página citada no briefing do curso como verificada em 18/12/2026; não reaberta por mim neste módulo).
 - Capítulos do curso que sustentam as respostas: 3.8 (preço por token), 5.9 e 9.1 (evals), 8.10 (avaliação de RAG), 9.4 e 9.5 (prompt injection e defesas), 13.1 (prompt, RAG ou fine-tuning).
+
+
+## 14.6 Carreiras em IA para quem vem de economia
+
+### Por que isso importa
+
+"Trabalhar com IA" não é um cargo: é um conjunto de papéis diferentes, com exigências e salários diferentes. Quem vem de Economia tem uma vantagem rara, que é saber medir efeito, desconfiar de correlação e traduzir números para decisão. Este capítulo mapeia os papéis, mostra números **com fonte e data** para o Brasil e para os Estados Unidos, e diz o que eu não consegui confirmar.
+
+### Analogia
+
+> [!TIP]
+> Pense na IA como uma nova usina de energia. Há quem projete a usina (pesquisa), quem a opere e ligue às casas (engenharia de IA), quem decida onde ela vale a pena e quanto custa a conta (economia e produto) e quem fiscalize (risco, auditoria e regulação). O economista raramente projeta turbinas; costuma estar muito bem posicionado nas três últimas funções.
+
+### Conceito
+
+**Os papéis, do mais técnico ao mais próximo da Economia.**
+
+| Papel | O que faz | Onde o curso preparou você |
+| --- | --- | --- |
+| Pesquisa em IA | Cria métodos e modelos | Módulos 11 a 13 (base; exige pós-graduação) |
+| Engenheiro de IA | Constrói produtos com APIs, RAG, agentes e evals | Módulos 6 a 9; projetos 2 a 8 |
+| Cientista de dados | Modela, prevê, comunica | Módulos 10 e 11 |
+| Analista de dados e BI | Extrai, limpa e mostra dados | Módulo 10 (falta SQL e uma ferramenta de BI) |
+| Risco, crédito e quant | Modelagem e validação em bancos e gestoras | Módulo 11, econometria |
+| Pesquisa econômica aplicada | Usa IA como instrumento de medida (14.3) | Módulos 8 e 14.3 |
+| Governança, risco e conformidade de IA | Inventário, auditoria, privacidade, regulação | Módulo 9 (9.4 a 9.6), 14.1 |
+| Produto e consultoria de IA | Define o que construir, mede o valor | Capítulo 14.5, projetos com custo e eval |
+
+**Por que governança importa agora.** O levantamento do Banco Central sobre IA no Sistema Financeiro Nacional, divulgado em 8/12/2026 (segundo reportagem do Finsiders Brasil), mostra que 760 de 1.365 instituições usam IA, mas só 53,4% têm inventário das soluções e só 27,8% passaram por auditoria interna. A própria conclusão relatada é que a adoção avança mais rápido que a governança. Em 2027 e 2028 o AI Act europeu passa a exigir mais de sistemas de alto risco, como crédito (14.1). Quem entende de crédito, de regulação e de IA é raro.
+
+**Números do mercado, com fonte e data.**
+
+| Dado | Valor | Data e fonte | Cuidado |
+| --- | --- | --- | --- |
+| Cientista de dados nos Estados Unidos, mediana salarial anual | US$ 120.230 | Maio de 2025; BLS, Occupational Outlook Handbook (página atualizada em 30/11/2026) | Mediana de todos os níveis; não é salário de estágio |
+| Cientista de dados nos EUA, crescimento projetado do emprego | 35% de 2025 a 2035 | BLS (idem) | Projeção, não promessa |
+| Cientista de dados nos EUA, número de empregos | 275.600 em 2025 | BLS (idem) | |
+| Especialista em IA e Machine Learning no Brasil | R$ 17,9 mil a R$ 23,5 mil (mediana R$ 20,2 mil) | Guia Salarial 2026 da Robert Half, citado pelo Canaltech em 28/12/2025 | Faixa do 25º ao 75º percentil; sem bônus e benefícios |
+| Engenheiro(a) de IA no Brasil | R$ 19,5 mil a R$ 27,1 mil (mediana R$ 25 mil) | idem | idem |
+| Especialista ou cientista de dados no Brasil | R$ 14,7 mil a R$ 24,6 mil (mediana R$ 19,1 mil) | idem | idem |
+| Analista de BI júnior, pleno e sênior no Brasil | R$ 7 mil, R$ 10 mil e R$ 14,2 mil (medianas) | idem | Área de dados, porta de entrada comum |
+
+> [!WARNING]
+> O Canaltech não informa se os valores do guia da Robert Half são mensais nem se são de CLT. É provável que sejam mensais, mas **eu não confirmei**: abra o guia da Robert Half antes de usar os números numa negociação. A página oficial da Robert Half que li hoje já mostra a edição "Guia Salarial Brasil 2027", mas a tabela exibida não traz esses cargos (traz gerentes e diretores), então os valores de 2026 não puderam ser conferidos na fonte original. Também não encontrei, com fonte aberta, salários de **estágio** em IA: peça a faixa ao recrutador e compare com vagas reais.
+
+**Experiência de entrada.** Os guias salariais listam profissionais com experiência; eles não dizem como está o mercado para quem está começando. Há pesquisa recente sobre o efeito da IA no emprego de jovens (por exemplo, o trabalho "Canaries in the Coal Mine?" do Stanford Digital Economy Lab, que apareceu nas minhas buscas e que **eu não abri**): leia antes de formar opinião. A estratégia de quem começa é não competir só com a IA no que ela faz bem, e sim mostrar projetos, evals e julgamento (14.4).
+
+**Fora do Brasil.** As vagas em inglês pedem os mesmos fundamentos, mais exposição a produção e inglês técnico. Caminhos comuns: estágio ou programa de verão em empresa global, mestrado fora (a pós-graduação abre pesquisa), ou empresas brasileiras que atendem o exterior. Eu não pesquisei requisitos de visto nem custos de mestrado: cada país muda, e a fonte são os sites oficiais das universidades e dos consulados.
+
+**Pós-graduação.** Para pesquisa, e para boa parte das vagas de cientista sênior e quant, mestrado ou doutorado pesa. Para engenharia de IA e produto, projetos e experiência pesam mais. Decida com base nas vagas que você quer, não por moda.
+
+### Exemplo numérico
+
+**1. Mensal para anual (se o guia for mensal).** Mediana de Engenheiro(a) de IA: R$ 25.000 por mês. Em 12 meses, R$ 300.000; com 13º, R$ 325.000. Para especialista em dados, R$ 19.100 × 12 = R$ 229.200. Diferença entre os dois papéis: $`(25.000 - 19.100)/19.100 = 30{,}9\%`$. Se os valores forem anuais (improvável), as contas mudam por completo: por isso a confirmação da fonte importa.
+
+**2. Crescimento nos EUA.** 35% sobre 275.600 empregos são $`0{,}35 \times 275.600 = 96.460`$ vagas a mais até 2035, chegando a 372.060 empregos. Em média, cerca de $`96.460/10 = 9.646`$ novos empregos por ano, fora as vagas de reposição, que a página não detalha na minha leitura.
+
+**3. Cobertura de habilidades de uma vaga.** Se uma vaga pede 6 habilidades e você cobre 4, a cobertura é $`4/6 = 67\%`$. As 2 que faltam definem o seu plano (14.7). No exemplo do exercício, SQL e Docker aparecem como lacunas; o curso não tem capítulo de SQL, e vale cobrir isso com materiais gratuitos.
+
+### Mão na massa
+
+1. **Colete 5 vagas reais.** Procure no LinkedIn, no Gupy ou no site de carreiras de bancos e gestoras vagas de estágio ou júnior em dados, IA ou risco. Para cada uma, anote: cargo, empresa, link, data da vaga e as habilidades que ela pede. Pergunte ao Claude para extrair:
+
+```text
+Leia o texto da vaga abaixo e devolva em uma linha, separado por ponto e vírgula,
+as habilidades técnicas pedidas, em minúsculas e sem acento: python;sql;...
+Não inclua habilidades que não estão no texto.
+
+[cole a vaga]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `separado por ponto e vírgula... em minúsculas e sem acento`: o formato bate com o que o script lê (`split(";")`).
+> - `Não inclua habilidades que não estão no texto`: evita alucinação; confira lendo a vaga.
+
+**O que você deve ver:** cinco linhas como `python;sql;apis de llm;git`.
+
+2. **Calcule as lacunas.** Edite `exercicios\m14\14.6\vagas_exemplo.csv` com as suas 5 vagas e `minhas_habilidades.txt` com o que você já faz de verdade (uma por linha), e rode:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m14\14.6
+py compara_vagas.py vagas_exemplo.csv minhas_habilidades.txt
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Counter()`: um dicionário que conta; `contagem[habilidade] += 1` soma 1 cada vez que a habilidade aparece.
+> - `pedidas & minhas`: interseção de dois conjuntos (o que a vaga pede **e** você tem).
+> - `contagem.most_common()`: as habilidades da mais para a menos frequente.
+
+**O que você deve ver:** com os dados de exemplo:
+
+```text
+5 vagas analisadas
+habilidade (vagas que pedem) -> voce tem?
+  python             5/5  sim
+  comunicacao        3/5  sim
+  sql                2/5  NAO
+  ...
+Exemplo A - analista de dados em banco: cobertura 4/6 = 67%
+...
+```
+
+3. **Escolha três papéis.** Entre os da tabela do Conceito, escolha três que lhe interessam e escreva, para cada um, uma linha: "por que eu", "que projeto meu prova" e "o que falta".
+
+**O que você deve ver:** uma tabela de 3 linhas e 3 lacunas, que viram metas do 14.7.
+
+4. **Converse com alguém da área.** Peça 20 minutos a um professor do Insper, a um veterano ou a alguém de uma gestora ou banco. Prepare 3 perguntas: que vaga eles abririam para alguém no seu estágio, o que um candidato fraco costuma errar e que projeto eles gostariam de ver.
+
+**O que você deve ver:** uma conversa marcada e anotações em 5 linhas.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Usar um salário de guia como "o salário do estágio" | Guia mostra percentis de profissionais com experiência | Pergunte a faixa à empresa e compare com vagas reais |
+| Comparar valores mensais com anuais | A fonte não informa a base | Confirme na fonte original antes de qualquer conta |
+| Candidatar-se só a "cientista de dados" | O título é só um dos caminhos | Procure também analista, risco, produto, governança |
+| Lista de habilidades gigante e sem projeto | Habilidade sem prova não convence | Para cada habilidade, ligue um repositório |
+| `UnicodeDecodeError` ao ler o CSV | O Excel salvou em ANSI | Salve como "CSV UTF-8" |
+| Desistir ao ver "5 anos de experiência" no estágio | Descrição copiada de outra vaga | Candidate-se se cobrir a maior parte das habilidades; pergunte |
+
+### Exercícios
+
+- **Básico.** Converta a mediana de Analista de BI Júnior (R$ 7.000 por mês, se mensal) em anual e compare com a de Engenheiro de IA. Calcule a razão.
+- **Intermediário.** Rode o `compara_vagas.py` com 5 vagas reais e liste as três habilidades mais frequentes que você não tem.
+- **Desafio.** Escreva um plano de uma página para o papel que você escolheu: 3 vagas-alvo, 3 lacunas, 3 projetos (podem ser o projeto final do 14.4) e uma meta de 12 meses. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Papéis | Pesquisa, engenharia, dados, risco, governança, produto: escolha pelo que você prova |
+| Vantagem | Medir efeito, desconfiar de correlação, traduzir para decisão |
+| Números | Sempre com fonte, data e base (mensal ou anual); percentis, não promessas |
+| Governança | Adoção no sistema financeiro brasileiro cresce mais que auditoria (BC, 8/12/2026) |
+| Método | Vagas reais, lacunas medidas, plano com projetos |
+
+### Para ir além
+
+- [BLS: Data scientists](https://www.bls.gov/ooh/math/data-scientists.htm): pagamento, crescimento e descrição do trabalho nos EUA.
+- [Canaltech: guia mostra profissões de tecnologia em alta em 2026](https://canaltech.com.br/mercado/salario-de-r-19-mil-guia-mostra-as-profissoes-de-tecnologia-em-alta-em-2026/): faixas do Guia Salarial 2026 da Robert Half.
+- [Robert Half: guia salarial de tecnologia](https://www.roberthalf.com/br/pt/insights/guia-salarial/tecnologia): a fonte original (a cópia lida mostrava a edição 2027 sem os cargos de IA).
+- [Finsiders Brasil: IA no setor financeiro cresce, mostra pesquisa do BC](https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/).
+- [Anthropic Economic Index, março de 2026](https://www.anthropic.com/research/economic-index-march-2026-report): como a IA entra nas tarefas das ocupações.
