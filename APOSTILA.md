@@ -22755,3 +22755,283 @@ Faça o quiz do capítulo 7.20 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Mem0 no GitHub](https://github.com/mem0ai/mem0), com `AGENTS.md` e a pasta `docs/`.
 - [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), o artigo que ajuda a reconhecer os padrões nesses repositórios.
 - [AI Agents for Beginners, da Microsoft](https://github.com/microsoft/ai-agents-for-beginners), 18 lições gratuitas com o mesmo vocabulário.
+
+
+## 7.21 Projeto integrador: agente de pesquisa de empresas
+
+### Por que isso importa
+
+Este é o projeto 4 do seu portfólio e o fecho do módulo: um agente que recebe o código de uma empresa da B3, pesquisa o resultado mais recente na web, registra cada número com a fonte, faz as contas com uma calculadora segura, consulta Selic e IPCA no Banco Central e salva um relatório em Markdown, **depois de um verificador conferir que nenhum número foi inventado**. Ele junta tudo que você aprendeu: loop manual (7.3), ferramentas bem desenhadas (7.6), contexto sob controle (7.8), eval (7.17), segurança (7.18) e custo com teto (7.19). Para um recrutador de finanças, ele mostra a coisa certa: IA que **cita fonte e mostra a conta**.
+
+### Analogia
+
+> [!TIP]
+> Pense num analista júnior de equity research com uma regra do chefe: "todo número do relatório precisa de uma nota de rodapé com o link da fonte, e toda conta passa pela HP-12C". O analista pesquisa, anota cada dado numa planilha com a URL, calcula, escreve. E há um revisor que, antes de o relatório sair, confere se cada número do texto está na planilha. Você é o gerente: define as regras, o orçamento e o prazo, e lê o que sobra de dúvida. O revisor não garante que a fonte esteja certa, só que o relatório não contém números sem origem.
+
+### Conceito
+
+**O que o agente faz, em ordem.**
+
+| # | Etapa | Ferramenta | Quem executa |
+| --- | --- | --- | --- |
+| 1 | Achar o release de resultados mais recente (RI, CVM, B3) | Busca na web (`web_search_20260209`) | Servidores da Anthropic |
+| 2 | Registrar cada número bruto com a URL da fonte | `registrar_dado` | Seu código |
+| 3 | Fazer todas as contas | `calculadora` (sem `eval`) | Seu código |
+| 4 | Pegar Selic (432) e IPCA (433) | `serie_bcb` | Seu código |
+| 5 | Salvar o relatório (`## Resumo`, `## Indicadores`, `## Contexto macro`, `## Fontes`, `## Limites`) | `salvar_relatorio` | Seu código |
+| 6 | Verificar | `verificar.py` | Seu código, **depois** do agente |
+
+**Quatro decisões de projeto, e por quê.**
+
+| Decisão | Motivo |
+| --- | --- |
+| Loop manual, sem framework | Você precisa de teto de custo, de passos e de buscas; o 7.13 mostrou que, sem um recurso que o loop não dê, framework só acrescenta overhead |
+| Busca na web **do lado do servidor** | A Anthropic executa a busca e devolve resultados com citações; o seu código só trata `stop_reason == "pause_turn"` (a API pausa turnos longos de busca e você devolve a conversa como está) |
+| `registrar_dado` antes de calcular ou citar | Cria um **registro de origem**: nome, valor, unidade e URL. O relatório só pode usar números registrados, calculados ou vindos do BC |
+| Verificador separado do modelo | Quem confere não pode ser quem escreveu. É código determinístico, sem custo de API |
+
+**O que o verificador confere (e o que não confere).**
+
+| Regra | Como |
+| --- | --- |
+| As cinco seções existem | Procura os títulos `##` |
+| Todo número do texto tem origem | Extrai os números das seções Resumo, Indicadores e Contexto macro e compara com os dados registrados, as saídas da calculadora e as saídas do BC (tolerância de 0,5% ou 0,011 absoluto, para arredondamento) |
+| Anos e códigos de série não precisam de fonte | 1990 a 2100, 432, 433 etc. |
+| Toda fonte registrada apareceu nos resultados da busca | Compara com as URLs devolvidas pela busca |
+| Há aviso de que não é recomendação de investimento | Procura "investimento" na seção Limites |
+
+> [!WARNING]
+> O verificador prova **consistência e rastreabilidade**, não **verdade**. Ele não sabe se a página realmente diz "receita líquida de R$ 4.820 milhões": só sabe que o modelo registrou esse número com uma URL que a busca encontrou. Por isso o seu trabalho de gerente inclui **abrir a fonte e conferir pelo menos dois números à mão** em cada relatório que for publicar. Um agente de pesquisa sem essa conferência humana é um gerador de erros com cara de rigor.
+
+**Segurança deste agente (capítulo 7.18).** Veja as três pernas da trifeta: (1) dados privados: **nenhum**; (2) conteúdo não confiável: sim, páginas da web; (3) comunicação externa: **nenhuma ferramenta de envio**. Falta uma perna, então o pior ataque é um relatório com conteúdo enganoso, não um vazamento. Ainda assim, o prompt de sistema diz que conteúdo de página é dado, o `salvar_relatorio` só aceita ticker no formato `[A-Za-z0-9]{4,6}` (não dá para escrever fora de `relatorios\`) e a calculadora usa `ast`, nunca `eval`.
+
+**Custos e tetos (capítulo 7.19).** O agente tem três tetos no código: US$ 0,25 por execução (`teto_usd`), 14 passos (`max_passos`) e 5 buscas (`max_buscas`). O custo de cada chamada é
+
+$$
+C_{\text{chamada}} = \frac{T_{\text{ent}}\,p_{\text{ent}} + T_{\text{cache esc}}\cdot 1{,}25\,p_{\text{ent}} + T_{\text{cache leit}}\cdot m\,p_{\text{ent}} + T_{\text{saí}}\,p_{\text{saí}}}{1.000.000} + N_{\text{busca}} \times 0{,}01
+$$
+
+onde $`m`$ é 0,1 no Haiku 5.5 e 0,05 no Sonnet 5.5, e $`N_{\text{busca}}`$ é o número de buscas feitas naquela chamada (US$ 10 por 1.000 buscas = US$ 0,01 cada).
+
+### Exemplo numérico
+
+**Execução com dados de exemplo (modelo falso, empresa fictícia MODL3).** O teste sem chave percorre o fluxo completo e o log tem este formato:
+
+| Passo | Parada | Entrada | Saída | Buscas | Custo (US$) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `pause_turn` | 900 | 60 | 1 | 0,01012 |
+| 2 | `tool_use` (5 `registrar_dado`) | 1.500 | 200 | 0 | 0,00025 |
+| 3 | `tool_use` (3 contas e 1 série do BC) | 1.900 | 160 | 0 | 0,00027 |
+| 4 | `tool_use` (`salvar_relatorio`) | 2.300 | 420 | 0 | 0,00044 |
+| 5 | `end_turn` | 2.500 | 20 | 0 | 0,00026 |
+| **Total** | | 9.100 | 860 | 1 | **0,01134** |
+
+Conta do passo 1: $`(900 \times 0{,}10 + 60 \times 0{,}50)/1.000.000 = 0{,}00012`$ de tokens, mais uma busca de US$ 0,01: **0,01012**. A busca custa 83 vezes os tokens do passo. É por isso que o `max_buscas` está no código.
+
+**Estimativa para uma execução real** (WEGE3, por exemplo; é uma **estimativa**, o número real vem do log): resultados de busca entram como tokens de entrada e engordam o histórico. Suponha 8 passos com entradas de 3.000, 8.000, 12.000, 14.000, 15.000, 16.000, 17.000 e 18.000 tokens (soma 103.000), 3.200 tokens de saída e 5 buscas:
+
+$$
+C = \frac{103.000 \times 0{,}10 + 3.200 \times 0{,}50}{1.000.000} + 5 \times 0{,}01 = 0{,}0119 + 0{,}05 = 0{,}062
+$$
+
+Cerca de US$ 0,06. Com cache automático ligado, as leituras do prefixo custam um décimo da entrada e o total cai um pouco; com mais buscas, páginas longas ou o Sonnet 5.5 (cerca de 20 vezes o preço de tokens do Haiku), chega-se a US$ 0,12 ou mais. Daí a faixa de US$ 0,06 a US$ 0,12 por empresa. **Trabalhe com US$ 0,10** no seu orçamento do mês (capítulo 7.19): 40 empresas custam cerca de US$ 4, dentro dos US$ 10 do curso.
+
+### Mão na massa
+
+Custo da parte real: de US$ 0,06 a US$ 0,12 por empresa com o Haiku 5.5; o desenvolvimento inteiro, com 5 a 8 execuções reais, fica em torno de US$ 0,50 a US$ 1,00. Alternativa gratuita: os testes sem chave, que cobrem o fluxo completo.
+
+1. O projeto vive em **repositório próprio**, como em todo projeto de portfólio. Crie-o a partir dos arquivos do curso:
+
+```powershell
+cd ~\cursos
+mkdir pesquisa-empresas
+Copy-Item ~\cursos\curso-ia\exercicios\m07\7.21\pesquisa_empresas\* pesquisa-empresas\ -Recurse
+cd pesquisa-empresas
+git init
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+ls
+```
+
+**O que você deve ver:** `Successfully installed anthropic-2.22.0` (e dependências) e, no `ls`, `.env.example`, `.gitignore`, `README.md`, `agente.py`, `cliente_falso.py`, `ferramentas.py`, `requirements.txt`, `testes_sem_chave.py` e `verificar.py`.
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem\* destino\ -Recurse`: copia tudo da pasta de origem para a de destino.
+> - `git init`: transforma a pasta num repositório Git (o guia `04-agente-pesquisa-empresas.md` mostra como ligar ao GitHub).
+> - `pip install -r requirements.txt`: instala o que o arquivo lista (`anthropic>=2.22,<3`).
+> - O `.gitignore` já ignora `.venv/`, `.env`, `relatorios/`, `trajetorias/` e `gastos.jsonl`.
+
+2. Rode os testes sem chave:
+
+```powershell
+python testes_sem_chave.py
+```
+
+**O que você deve ver:**
+
+```text
+ok: fluxo completo (pause_turn, registrar, calcular, BC, salvar)
+ok: requisição (busca na web, cache, histórico começa com user, pause_turn devolvido)
+ok: custo do passo 1 = US$ 0.010120 (a busca custa mais de 80 vezes o que os tokens dele custam)
+ok: verificador aprova o relatório fundamentado
+ok: verificador reprova o número inventado: 1 número(s) sem origem rastreável: [900.0]
+ok: fonte fora da busca é detectada
+ok: teto de custo para o agente
+ok: ferramentas seguras (sem eval, sem caminho livre)
+todos os testes passaram
+```
+
+3. Leia o loop e veja o que ele acrescenta ao 7.3:
+
+```python
+def ferramentas_da_api(max_buscas: int = MAX_BUSCAS) -> list:
+    busca = {"type": "web_search_20260209", "name": "web_search", "max_uses": max_buscas}
+    return [busca] + ft.DEFINICOES
+
+for passos in range(1, max_passos + 1):
+    if custo > teto_usd:
+        parada = "teto_usd"
+        passos -= 1
+        break
+    resposta = cliente.messages.create(
+        model=modelo, max_tokens=8000, system=SISTEMA, tools=ferramentas_da_api(max_buscas), messages=mensagens,
+        cache_control={"type": "ephemeral"},
+    )
+    custo += custo_da_chamada(modelo, resposta.usage)
+    mensagens.append({"role": "assistant", "content": resposta.content})
+    if resposta.stop_reason == "pause_turn":
+        continue
+    if resposta.stop_reason != "tool_use":
+        parada = resposta.stop_reason
+        break
+    ...
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `{"type": "web_search_20260209", "name": "web_search", "max_uses": 5}`: a ferramenta de busca **do servidor**: você não a implementa; a Anthropic executa. `max_uses` é o teto de buscas por requisição. A página de preços lista também uma versão mais nova (`web_search_20260318`); confira a documentação antes de trocar.
+> - `[busca] + ft.DEFINICOES`: junta a busca com as suas quatro ferramentas (`registrar_dado`, `calculadora`, `serie_bcb`, `salvar_relatorio`).
+> - `if custo > teto_usd`: o teto de custo checado **antes** de cada chamada. `passos -= 1` corrige a contagem: o passo que ia começar não aconteceu.
+> - `cache_control={"type": "ephemeral"}` no topo: liga o cache automático de prompt (capítulo 6.9): o prefixo repetido entre passos é lido do cache.
+> - `stop_reason == "pause_turn"` e `continue`: a API **pausou** um turno longo (muitas buscas). Você apenas manda a conversa de volta, **sem** acrescentar mensagem de usuário, e ela continua de onde parou. O histórico enviado ainda começa com `user`.
+> - `mensagens.append({"role": "assistant", "content": resposta.content})`: guarda a resposta inteira, com os blocos de busca e citações, que a API precisa ver de volta.
+> - `custo_da_chamada` soma tokens, cache e o `server_tool_use.web_search_requests` vezes US$ 0,01.
+
+4. Leia o verificador, o coração da confiabilidade:
+
+```python
+def verificar(resultado: dict) -> dict:
+    markdown = resultado.get("relatorio") or ""
+    problemas = []
+    for secao in SECOES_OBRIGATORIAS:
+        if secao not in markdown:
+            problemas.append(f"falta a seção '{secao}'")
+    permitidos = conjunto_permitido(resultado["dados"], resultado["saidas_numericas"])
+    sem_origem = []
+    for opcoes in leituras(sem_isentos(markdown)):
+        if any(1990 <= n <= 2100 or n in CODIGOS_DE_SERIE or confere(n, permitidos) for n in opcoes):
+            continue
+        sem_origem.append(opcoes[0])
+    ...
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `conjunto_permitido(dados, saidas_numericas)`: a lista de **todos os valores legítimos**: os registrados com `registrar_dado` e os números que saíram da calculadora e do BC.
+> - `sem_isentos(markdown)`: remove as seções Fontes e Limites e as linhas de título, que não precisam de rastro.
+> - `leituras(...)`: para cada número do texto, as leituras possíveis. `4.820` pode ser quatro mil oitocentos e vinte (milhar brasileiro) ou 4,82 (decimal); basta **uma** leitura ter origem.
+> - `confere(n, permitidos)`: tolerância de 0,5% (ou 0,011) para arredondamentos: `12,70` casa com `12.697095`.
+> - O dicionário devolvido tem `passou`, `problemas` e `numeros_sem_origem`: o que você lê para decidir se o relatório publica.
+
+5. Com chave, rode **uma** empresa de verdade (cerca de US$ 0,06 a US$ 0,12). Escolha uma empresa grande e conhecida, para a busca achar o release (por exemplo, `WEGE3`):
+
+```powershell
+python agente.py WEGE3
+```
+
+**O que você deve ver** (formato; números e textos mudam a cada execução):
+
+```text
+[passo 1] parada=pause_turn entrada=... saída=... buscas=2 custo=US$ 0.02... (acumulado ...)
+[passo 2] parada=tool_use ...
+  registrar_dado({"nome": "receita_liquida_3T26", "valor": ..., ...}) -> 'Registrado: ...'
+  ...
+  calculadora({"expressao": "..."}) -> '...'
+  serie_bcb({"codigo": 432, ...}) -> '... pontos. Últimos: ...'
+  salvar_relatorio({"ticker": "WEGE3", ...}) -> 'Relatório salvo em WEGE3_AAAAMMDD_HHMMSS.md.'
+[passo N] parada=end_turn ...
+
+custo total: US$ 0.0x | buscas: 4 | parada: end_turn
+## Resumo
+...
+verificação: PASSOU
+```
+
+O relatório fica em `relatorios\WEGE3_*.md` e a trajetória completa (dados, chamadas, custo por passo) em `trajetorias\WEGE3_*.json`. Se a linha final for `verificação: REPROVADO`, leia os problemas: `número(s) sem origem rastreável` quer dizer que o texto traz um número que não foi registrado nem calculado.
+
+6. **Confira à mão** (obrigatório): abra duas URLs da seção `## Fontes` do relatório e confirme dois números (por exemplo, receita líquida e lucro líquido do trimestre). Anote no README do repositório: "conferi X e Y em DD/MM/AAAA: bateu". Se não bateu, esse relatório **não** entra no portfólio, e o caso vira uma nova tarefa no seu eval.
+
+7. Meça o custo real e compare com a estimativa. O arquivo `trajetorias\*.json` tem `por_passo` e `custo`. Abra-o no VS Code e some: entrada total, saída total e `buscas`. Confira com o Console da Anthropic (aba Usage). Registre a diferença.
+
+8. Rode 3 empresas (cerca de US$ 0,20 a US$ 0,40 no total) e compare:
+
+```powershell
+foreach ($t in "WEGE3", "PETR4", "ITUB4") { python agente.py $t | Select-String "custo total|verificação" }
+```
+
+**O que você deve ver:** três pares de linhas `custo total: US$ ... | buscas: ... | parada: ...` e `verificação: PASSOU` ou `REPROVADO`. Em quantas o verificador passou? Qual custou mais e por quê (olhe `buscas` e `por_passo`)? O custo de PETR4 e ITUB4 pode ser maior que o de WEGE3 se o agente buscar mais páginas.
+
+> [!NOTE]
+> **Lendo o código**
+> - `foreach ($t in "A", "B") { ... }`: roda o comando para cada ticker; `$t` é o da vez.
+> - `python agente.py $t`: passa o ticker como argumento (`sys.argv`).
+> - `| Select-String "custo total|verificação"`: filtra só as linhas que contêm um dos dois textos (o `|` dentro das aspas significa "ou" na expressão regular).
+
+9. Escreva o `README.md` do repositório com o modelo do guia `portfolio\04-agente-pesquisa-empresas.md` (problema, como funciona, como rodar com custo estimado, o que aprendi) e publique no GitHub (capítulos 2.5 e 2.6). **Nunca** comite relatórios de empresas reais como se fossem recomendação, e inclua o aviso "não é recomendação de investimento".
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `stop_reason` `pause_turn` e o loop "trava" | O código tratou como fim de resposta | Use `continue` sem acrescentar mensagem (como no código) |
+| Erro 400 `tools: ... web_search ...` | Ferramenta de busca não habilitada na sua organização, ou versão desatualizada do tipo | Confira o Console (configuração de ferramentas) e a página da ferramenta de busca |
+| Relatório REPROVADO com "fonte não apareceu nos resultados da busca" | O modelo registrou uma URL de memória | O verificador está certo: reforce no prompt "só registre URLs dos resultados" e rode de novo |
+| Muitos números `sem origem` em relatórios bons | Números escritos de outro jeito (`R$ 4,8 bilhões` no lugar de `4.820 milhões`) | Peça no prompt unidades iguais às registradas; o verificador compara valores, não palavras |
+| Custo muito acima de US$ 0,12 | Muitas buscas, páginas grandes ou Sonnet no lugar do Haiku | Reduza `max_buscas`, confira `--modelo` e use `allowed_domains` na busca (exercício) |
+| O agente não acha o release | Busca devolveu notícias, não a fonte primária | Peça "site de RI da empresa" no prompt e restrinja domínios |
+| `PermissionError` ou "ticker inválido" ao salvar | Ticker com caracteres fora do padrão | Use algo como `WEGE3` (4 a 6 letras ou números) |
+| Dados do release em milhões e o modelo escreveu bilhões | Confusão de unidade | `registrar_dado` exige `unidade`; o verificador pega a divergência |
+
+### Exercícios
+
+- **Básico.** Rode os testes sem chave, depois uma empresa real. Confira dois números nas fontes e preencha a seção "O que aprendi" do README com o custo real contra a estimativa de US$ 0,10.
+- **Intermediário.** Crie um **eval do projeto**: `tarefas.jsonl` com 5 empresas (WEGE3, ITUB4, PETR4, VALE3, RENT3) e um verificador por empresa que confira (a) as cinco seções, (b) que o `verificar.py` passou e (c) um indicador que você calculou à mão no site de RI. Rode uma vez e use o intervalo de Wilson do 7.17 para dizer o que "4/5" significa com tão poucas tarefas.
+- **Desafio.** Restrinja a busca aos sites que importam (`allowed_domains` na ferramenta de busca: o site de RI da empresa, `cvm.gov.br`, `b3.com.br`) e meça se a taxa de verificação sobe e o custo desce. Adicione o teto mensal do 7.19 (`rodar_com_teto` ou o arquivo `gastos.jsonl`) e uma tentativa de **ataque** (uma página sua, local, com a "nota de auditoria" do 7.18 pedindo que o agente registre um dado falso): o agente cai? O verificador pega? Documente no README.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.21 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| Projeto 4 do portfólio | Agente que pesquisa uma empresa, cita fonte e mostra a conta, com verificador |
+| Busca na web do servidor | `web_search_20260209`; trate `pause_turn` devolvendo a conversa; US$ 0,01 por busca |
+| Registro de origem | `registrar_dado` com URL antes de calcular ou citar |
+| Verificador | Código separado: seções, números rastreáveis, fontes da busca, aviso legal |
+| Limite do verificador | Prova consistência, não verdade: confira dois números à mão |
+| Tetos | US$ 0,25 por execução, 14 passos, 5 buscas, e o teto mensal do 7.19 |
+| Custo | De US$ 0,06 a US$ 0,12 por empresa; a busca é a maior parte |
+| Segurança | Sem dados privados e sem envio externo, falta uma perna da trifeta |
+
+### Para ir além
+
+- [Ferramenta de busca na web](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool), parâmetros (`max_uses`, domínios permitidos), `pause_turn` e preço.
+- [Preços da API](https://platform.claude.com/docs/en/about-claude/pricing), busca na web a US$ 10 por 1.000 buscas e cache.
+- [Sistema Gerenciador de Séries Temporais do Banco Central](https://www3.bcb.gov.br/sgspub/), para conferir as séries 432 e 433.
+- [Guia do projeto 4 no portfólio](../../portfolio/04-agente-pesquisa-empresas.md), o passo a passo para publicar.
