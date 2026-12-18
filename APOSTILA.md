@@ -20700,3 +20700,277 @@ Faça o quiz do capítulo 7.12 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Managed Agents: visão geral](https://platform.claude.com/docs/en/managed-agents/overview), conceitos, beta e cabeçalho.
 - [claude-agent-sdk no PyPI](https://pypi.org/project/claude-agent-sdk/), versão e licença atuais.
 - [Exemplos de agentes (claude-agent-sdk-demos)](https://github.com/anthropics/claude-agent-sdk-demos), aplicações de demonstração da Anthropic.
+
+
+## 7.13 Frameworks de agentes: quando usar e quando não usar nenhum
+
+### Por que isso importa
+
+Depois do 7.3 e do 7.12, você sabe que um agente é um loop de dezenas de linhas. Frameworks prometem esconder esse loop, e alguns acrescentam o que o loop cru não tem: estado salvo, retomada depois de uma falha, vários agentes conversando. Vagas e tutoriais citam LangGraph, CrewAI e OpenAI Agents SDK o tempo todo. Neste capítulo você aprende o que cada um é hoje (versão, dono, licença), vê o mesmo mini-agente em dois deles e sai com um critério para decidir, inclusive o critério "não usar nenhum".
+
+### Analogia
+
+> [!TIP]
+> Um framework é como um template de planilha de orçamento. Se o seu orçamento tem a mesma forma do template, você ganha horas. Se o seu caso foge dele, passa mais tempo lutando contra as fórmulas travadas do que teria gasto montando a planilha do zero. E, se o autor do template abandona o arquivo, quem usa fica com uma planilha sem suporte.
+
+### Conceito
+
+**O que um framework entrega que o loop do 7.3 não entrega.**
+
+| Recurso | No loop à mão | Em frameworks |
+| --- | --- | --- |
+| Estado persistente (checkpoint) | Você grava a lista `mensagens` em arquivo | LangGraph salva cada passo e retoma depois de uma queda |
+| Humano no loop com pausa longa | Você escreve `input()` | LangGraph pausa o grafo e retoma dias depois |
+| Vários agentes e papéis | Funções que chamam funções | CrewAI (papéis), AG2 (conversas), OpenAI Agents (handoffs) |
+| Saída tipada | Você valida o JSON | Pydantic AI valida com modelos Pydantic |
+| Rastreamento (tracing) | Você imprime | Painéis próprios (LangSmith, o tracing do OpenAI Agents) |
+
+**Estado atual, conferido em 18/12/2026** (PyPI e repositórios):
+
+| Framework | Versão | Quem mantém | Licença | Python | Ideia central |
+| --- | --- | --- | --- | --- | --- |
+| LangGraph | 1.3.5 | LangChain, Inc. | MIT | 3.11+ | Agente como **grafo**: estado, nós, arestas, checkpoints |
+| CrewAI | 1.15.52 | CrewAI, Inc. | MIT (texto no repositório) | 3.10 a **menor que 3.14** | **Equipe** de agentes com papel, objetivo e tarefa |
+| OpenAI Agents SDK | 0.28.0 | OpenAI | MIT | 3.10+ | Poucos conceitos: Agent, Runner, handoffs, guardrails |
+| AG2 | 1.4.3 | Comunidade AG2 (ag2ai), nascida do AutoGen | Apache-2.0 | 3.11+ | Conversas entre agentes |
+| AutoGen (Microsoft) | 0.7.5 | Microsoft | MIT | 3.10+ | **Arquivado**: o repositório diz que não há mais correções, nem de segurança; sucessor é o Microsoft Agent Framework (`agent-framework` 1.29.0) |
+| Google ADK | 2.17.1 | Google | Apache-2.0 | 3.11+ | Agentes com integração à nuvem do Google e ao protocolo A2A |
+| Pydantic AI | 2.82.0 (`pydantic-ai`) | Pydantic Services (os autores do Pydantic) | MIT | 3.11+ | Agente como função tipada; validação forte de entrada e saída |
+
+Três observações sobre essa tabela. Primeiro, as versões **mudam toda semana**: na escrita do curso LangGraph era 1.3.4 e o OpenAI Agents SDK 0.27.0, e o PyPI já mostrava 1.3.5 e 0.28.0. Os testes deste capítulo rodaram nas versões antigas; releia a tabela antes de instalar. Segundo, o CrewAI não instala no Python 3.14 que você usa no curso: ele exige Python menor que 3.14, então precisa de um ambiente com Python 3.13. Terceiro, a **licença e o status do repositório** são parte da escolha: AutoGen, líder de 2024, hoje está arquivado, e quem construiu em cima dele precisa migrar. Escolher framework é apostar na continuidade de quem o mantém.
+
+> [!WARNING]
+> Regra do curso para qualquer coisa de terceiros: antes de instalar, olhe o repositório. Quem mantém? Quando foi o último commit? Qual a licença? Quantas dependências ele puxa (`pip install` mostra a lista)? Pacotes consagrados do PyPI como `langgraph` e `pydantic-ai` podem ser instalados normalmente, mas leia a lista de dependências, e não instale pacotes de nomes parecidos (typosquatting) digitados de memória.
+
+**Quando usar e quando não usar.**
+
+| Situação | Escolha | Por quê |
+| --- | --- | --- |
+| Agente com 3 a 6 ferramentas, uma tarefa por vez | **Nenhum** (o loop do 7.3 ou o Agent SDK) | Menos código para entender, depurar e pagar |
+| Fluxo longo que precisa retomar depois de falhas, ou com pausa para aprovação humana | LangGraph | Checkpoints e pausas são o forte dele |
+| Saída estruturada e validada, equipe que já usa Pydantic | Pydantic AI | Tipos fazem o trabalho chato |
+| Protótipo de "equipe" com papéis claros | CrewAI | Rápido de montar; cuidado com custo (capítulo 7.14) |
+| Quer o mínimo de conceitos e usa modelos da OpenAI | OpenAI Agents SDK | Pequeno; outros provedores entram por adaptador (no exemplo, via LiteLLM, que a documentação chama de beta) |
+| Ecossistema Google Cloud / A2A | Google ADK | Integração nativa |
+| Pesquisa de conversas multiagente | AG2 | Herdeiro do AutoGen original |
+
+O teste prático: **se você não consegue nomear o recurso do framework que o loop de 70 linhas não dá, não use o framework.** O agente de pesquisa do 7.21, por exemplo, não usa nenhum.
+
+**O mesmo agente, dois estilos.** O mini-agente do capítulo tem duas ferramentas do 7.3 (`calculadora` e `serie_bcb`) escritas **uma vez** em `ferramentas_comuns.py`, como funções comuns com docstring. Cada framework as recebe do seu jeito:
+
+| | LangGraph | Pydantic AI |
+| --- | --- | --- |
+| Estilo | Você desenha o grafo | Você passa as funções e ele esconde o loop |
+| Linhas do arquivo (sem comentários) | 37 | 19 |
+| Onde está o loop | Nas arestas `modelo` → `ferramentas` → `modelo` | Dentro de `run_sync` |
+| Controle de custo | Você soma `usage_metadata` | `resultado.usage` já soma |
+| Teto de passos | `recursion_limit` | Limites de uso (`UsageLimits`) |
+
+CrewAI (27 linhas) e OpenAI Agents SDK (19 linhas) também estão na pasta, para você ler; o CrewAI roda num ambiente Python 3.13 à parte.
+
+### Exemplo numérico
+
+O que um framework custa além do trabalho do modelo é **overhead de tokens**: prompts internos, descrições de ferramentas reformatadas, mensagens de roteamento. Fórmula:
+
+$$
+\text{overhead} = \frac{C_{\text{framework}} - C_{\text{base}}}{C_{\text{base}}}
+$$
+
+onde $`C_{\text{base}}`$ é o custo da mesma tarefa no loop do 7.3 e $`C_{\text{framework}}`$ o custo no framework, ambos medidos com o mesmo modelo.
+
+Exemplo **ilustrativo** (números inventados para mostrar a conta; você vai medir os seus): se o 7.3 gasta US$ 0,00049 na pergunta da Selic e um framework gasta US$ 0,00074,
+
+$$
+\text{overhead} = \frac{0{,}00074 - 0{,}00049}{0{,}00049} \approx 0{,}51
+$$
+
+ou seja, 51% a mais. Em 1.000 execuções por mês: US$ 0,49 contra US$ 0,74. Com o Haiku 5.5 a diferença em dólares é pequena; o argumento para evitar o framework quase nunca é o preço, e sim a **complexidade que você precisa entender para depurar**.
+
+Os testes sem chave do capítulo usam modelos falsos, então o custo que eles imprimem **não** mede nada real; só prova que a conta funciona: LangGraph, 1.600 tokens de entrada e 100 de saída: $`(1.600 \times 0{,}10 + 100 \times 0{,}50) / 1.000.000 = 0{,}00021`$, e Pydantic AI, 150 e 51: $`0{,}000041`$.
+
+### Mão na massa
+
+Custo da parte real: cerca de US$ 0,001 por execução com o Haiku 5.5 (2 a 3 chamadas de uns 1.000 tokens de entrada e 100 de saída). Alternativa gratuita: os testes sem chave, que rodam tudo com modelos falsos.
+
+1. No ambiente do módulo, instale os dois frameworks. `langgraph` é mantido pela LangChain, Inc.; `langchain-anthropic` é a ponte para o Claude; `pydantic-ai-slim` é a versão enxuta do Pydantic AI. Antes de instalar, abra a página de cada um no PyPI e confira o autor e a licença da tabela acima:
+
+```powershell
+cd ~\cursos\agentes
+.\.venv\Scripts\Activate.ps1
+pip install langgraph langchain-anthropic "pydantic-ai-slim[anthropic]" "openai-agents[litellm]"
+cd ~\cursos\curso-ia\exercicios\m07\7.13
+ls
+```
+
+**O que você deve ver:** instalação sem erros (ela puxa dezenas de pacotes: isso é o custo de um framework) e, no `ls`, `ferramentas_comuns.py`, `mini_langgraph.py`, `mini_pydantic_ai.py`, `mini_openai_agents.py`, `mini_crewai.py`, `testes_sem_chave.py` e `testes_crewai.py`.
+
+2. Rode os testes sem chave:
+
+```powershell
+python testes_sem_chave.py
+```
+
+**O que você deve ver:**
+
+```text
+[langgraph] entrada=1600 saída=100 custo estimado=US$ 0.000210
+ok: langgraph
+[pydantic-ai] requisições=2 entrada=150 saída=51 custo estimado=US$ 0.000041
+ok: pydantic-ai
+ok: openai-agents (monta e gera o schema; a chamada real precisa de chave)
+todos os testes passaram
+```
+
+3. Leia o LangGraph, onde cada peça é visível:
+
+```python
+class Estado(TypedDict):
+    messages: Annotated[list, add_messages]
+
+
+def construir_grafo(modelo):
+    ferramentas = [tool(comuns.calculadora), tool(comuns.serie_bcb)]
+    modelo_com_ferramentas = modelo.bind_tools(ferramentas)
+
+    def no_modelo(estado: Estado):
+        resposta = modelo_com_ferramentas.invoke([SystemMessage(comuns.SISTEMA)] + estado["messages"])
+        return {"messages": [resposta]}
+
+    grafo = StateGraph(Estado)
+    grafo.add_node("modelo", no_modelo)
+    grafo.add_node("ferramentas", ToolNode(ferramentas, handle_tool_errors=True))
+    grafo.add_edge(START, "modelo")
+    grafo.add_conditional_edges("modelo", tools_condition, {"tools": "ferramentas", END: END})
+    grafo.add_edge("ferramentas", "modelo")
+    return grafo.compile()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class Estado(TypedDict)`: o **estado** do grafo, um dicionário com uma chave `messages`. Cada nó lê o estado e devolve só o que mudou.
+> - `Annotated[list, add_messages]`: diz ao LangGraph "quando um nó devolver mensagens novas, **acrescente** à lista em vez de substituí-la". É o `mensagens.append(...)` do 7.3.
+> - `tool(comuns.calculadora)`: transforma a função comum em ferramenta; o docstring e as dicas de tipo viram o schema.
+> - `modelo.bind_tools(...)`: entrega os schemas ao modelo, como o parâmetro `tools=` do 7.2.
+> - `add_node("modelo", ...)` e `add_node("ferramentas", ToolNode(...))`: dois nós. `ToolNode` executa as ferramentas pedidas; `handle_tool_errors=True` devolve erros como texto ao modelo, igual ao `executar_ferramenta` do 7.3.
+> - `add_conditional_edges("modelo", tools_condition, ...)`: depois do nó do modelo, **decide** o caminho: se há pedido de ferramenta vai para `ferramentas`, senão termina (`END`). É o `if stop_reason != "tool_use"` do 7.3 desenhado como seta.
+> - `add_edge("ferramentas", "modelo")`: depois das ferramentas, volta ao modelo. Essa seta fecha o loop.
+> - `compile()`: congela o grafo; é nele que entram checkpoints e pausas, o motivo de existir do LangGraph.
+
+4. Agora o Pydantic AI, o oposto em tamanho:
+
+```python
+def criar_agente(modelo="anthropic:claude-haiku-5-5") -> Agent:
+    return Agent(
+        modelo,
+        instructions=comuns.SISTEMA,
+        tools=[comuns.calculadora, comuns.serie_bcb],
+    )
+
+
+def rodar(pergunta: str, modelo="anthropic:claude-haiku-5-5") -> str:
+    agente = criar_agente(modelo)
+    resultado = agente.run_sync(pergunta)
+    uso = resultado.usage
+    custo = (uso.input_tokens * 0.10 + uso.output_tokens * 0.50) / 1_000_000
+    print(f"[pydantic-ai] requisições={uso.requests} entrada={uso.input_tokens} saída={uso.output_tokens} custo estimado=US$ {custo:.6f}")
+    return resultado.output
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"anthropic:claude-haiku-5-5"`: o provedor e o modelo num texto só; a chave vem de `ANTHROPIC_API_KEY`.
+> - `instructions=`: o prompt de sistema. `tools=[funções]`: as duas funções comuns; os docstrings e tipos viram os schemas.
+> - `run_sync(pergunta)`: executa **todo** o loop (chamar, executar ferramentas, repetir) e devolve o resultado. Você não vê o loop, e por isso não o controla sem ler a documentação.
+> - `resultado.usage`: nesta versão (2.x) é uma propriedade com `requests`, `input_tokens` e `output_tokens`. Nas versões 1.x era um método: versões diferentes, código diferente, outro custo de depender de framework.
+> - A linha do `custo` repete a fórmula do 7.3: o framework soma tokens, mas **você** converte em dólares.
+
+5. Com chave, rode os dois com a mesma pergunta e compare custo e resposta com o `python ..\7.3\agente.py` (a pergunta do `PERGUNTA` em `ferramentas_comuns.py` é "Qual era a meta da Selic em 31/01/2025 e qual era em 31/01/2024? Diga a diferença em pontos percentuais."):
+
+```powershell
+python mini_langgraph.py
+python mini_pydantic_ai.py
+```
+
+**O que você deve ver** (formato; os números variam):
+
+```text
+[langgraph] entrada=... saída=... custo estimado=US$ 0.00...
+A meta da Selic era 13,25% em 31/01/2025 e 11,75% em 31/01/2024: diferença de 1,50 ponto percentual.
+[pydantic-ai] requisições=... entrada=... saída=... custo estimado=US$ 0.00...
+A meta da Selic era 13,25% ...
+```
+
+Preencha uma tabela com o custo de cada um, do 7.3 e do SDK do 7.12. Qual tem menos overhead?
+
+6. (Opcional) CrewAI exige Python menor que 3.14. Instale o 3.13 ao lado (`winget install Python.Python.3.13`), crie um ambiente à parte e rode só o teste sem chave:
+
+```powershell
+py -3.13 -m venv ~\cursos\agentes313
+~\cursos\agentes313\Scripts\Activate.ps1
+pip install "crewai[anthropic]==1.15.52"
+python testes_crewai.py
+```
+
+**O que você deve ver:**
+
+```text
+modelo: AnthropicCompletion claude-haiku-5-5
+ferramentas: ['calculadora', 'serie_bcb']
+1 pontos
+31/01/2025: 13.25
+ok: crewai monta e a ferramenta roda (a chamada ao modelo precisa de chave)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py -3.13 -m venv ...`: o lançador `py` escolhe a versão 3.13 do Python; `-m venv` cria o ambiente virtual com ela.
+> - `pip install "crewai[anthropic]==1.15.52"`: instala o CrewAI com o suporte ao Claude, travado na versão testada. As aspas protegem os colchetes no PowerShell.
+> - Se o `pip` responder que o pacote exige Python menor que 3.14, você ativou o ambiente errado (veja Erros comuns).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ERROR: Package 'crewai' requires a different Python: 3.14.x not in '<3.14,>=3.10'` | CrewAI não suporta 3.14 | Use um ambiente com Python 3.13 (`py -3.13 -m venv ...`) |
+| `TypeError` dizendo que o objeto de uso não é chamável | Código de Pydantic AI 1.x chamando `usage()` como função | Na versão 2.x, `usage` é propriedade: escreva `resultado.usage` |
+| `ModuleNotFoundError: agents.extensions.models.litellm_model` | Faltou o extra `[litellm]` | `pip install "openai-agents[litellm]"` |
+| `GraphRecursionError` no LangGraph | O grafo passou do `recursion_limit` (12 no exemplo) | O agente entrou em loop de ferramentas: melhore descrições (7.6) ou aumente o limite |
+| Versão do tutorial não bate com a instalada | Frameworks mudam de API a cada versão | Trave a versão (`pip install pacote==x.y.z`) e leia a documentação dessa versão |
+| Custo do framework muito acima do loop à mão | Prompts internos e mensagens extras | Meça o overhead (fórmula do capítulo); se importa, volte ao loop do 7.3 |
+
+### Exercícios
+
+- **Básico.** Rode `testes_sem_chave.py`. Para cada um dos sete frameworks da tabela, abra a página dele no PyPI e confirme versão e licença. Anote qualquer diferença em relação à tabela do capítulo (a tabela envelhece).
+- **Intermediário.** Rode `mini_langgraph.py` e `mini_pydantic_ai.py` cinco vezes cada com a pergunta da Selic e calcule o custo médio e o overhead contra o `agente.py` do 7.3 (fórmula do capítulo). Registre numa tabela com média e variação.
+- **Desafio.** Em `mini_langgraph.py`, acrescente um checkpoint (`MemorySaver` de `langgraph.checkpoint.memory`) e use `thread_id` para fazer **duas perguntas seguidas na mesma conversa** ("e em 31/01/2023?"). Explique em 5 linhas o que o checkpoint deu que o loop do 7.3 não dava sem você escrever código.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| O que frameworks dão | Estado persistente, pausa para humano, vários agentes, saída tipada, tracing |
+| Quando não usar | Poucas ferramentas e tarefa curta: o loop de 70 linhas basta |
+| LangGraph | Grafo explícito com checkpoints; mais código, mais controle |
+| Pydantic AI | Funções tipadas e loop escondido; menos código |
+| CrewAI | Equipe de papéis; exige Python menor que 3.14 |
+| AutoGen | Arquivado pela Microsoft; sucessor Microsoft Agent Framework; AG2 é a continuação da comunidade |
+| Escolha segura | Cheque dono, licença, última atividade e dependências antes de instalar |
+| Overhead | $`(C_{\text{framework}} - C_{\text{base}}) / C_{\text{base}}`$, medido com o mesmo modelo |
+
+### Para ir além
+
+- [LangGraph: visão geral](https://docs.langchain.com/oss/python/langgraph/overview), a documentação oficial.
+- [Pydantic AI](https://pydantic.dev/docs/ai/), documentação oficial (endereço indicado nos metadados do pacote no PyPI).
+- [OpenAI Agents SDK para Python](https://openai.github.io/openai-agents-python/), documentação oficial, com a seção de modelos de outros provedores.
+- [CrewAI](https://docs.crewai.com/), documentação oficial.
+- [AG2](https://docs.ag2.ai/), documentação oficial.
+- [Google ADK](https://google.github.io/adk-docs/), documentação oficial.
+- [Repositório do AutoGen (arquivado)](https://github.com/microsoft/autogen), com o aviso de arquivamento e o guia de migração.
+- [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), o artigo da Anthropic que recomenda começar sem framework.
+- [Agentic AI Engineering, de Ed Donner](https://github.com/ed-donner/agents), curso gratuito com vários dos frameworks acima.
