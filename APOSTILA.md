@@ -30505,3 +30505,209 @@ Faça o quiz do capítulo 10.13 no site (aba Quiz) ou leia as perguntas em `quiz
 - [10 minutos de pandas](https://pandas.pydata.org/docs/user_guide/10min.html), no site oficial.
 - [Novidades do pandas 3.0](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html): copy-on-write, tipo `str` e datas.
 - [API de agregados do IBGE](https://servicodados.ibge.gov.br/api/docs/agregados?versao=3), com o formato das URLs.
+
+
+## 10.14 Gráficos com matplotlib
+
+### Por que isso importa
+
+Um gráfico bem feito conta em dois segundos o que uma tabela de 18 linhas esconde: a Selic subindo de 10,5% para 15% enquanto a inflação ficava em torno de 5%. O matplotlib é a base de quase todos os gráficos em Python (o pandas e outras bibliotecas desenham por cima dele). Você precisa dele para relatórios, para o portfólio e para olhar os dados antes de modelar: um gráfico mostra o erro de digitação e o ponto fora da curva que uma média esconde.
+
+### Analogia
+
+> [!TIP]
+> Fazer um gráfico no matplotlib é **montar um quadro numa parede**. A **Figure** é a moldura inteira (o tamanho do papel). Cada **Axes** é uma tela dentro da moldura, com seus eixos x e y; uma moldura pode ter uma tela ou várias. Você pinta cada tela (`plot`, `bar`), escreve as legendas e o título, e só no fim **fotografa** o quadro (`savefig`) ou o pendura para ver (`show`).
+
+### Conceito
+
+**Figure e Axes.** O padrão recomendado é a interface orientada a objetos:
+
+```python
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(x, y)
+ax.set_title("...")
+fig.savefig("grafico.png")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `fig, ax = plt.subplots(figsize=(8, 4))`: cria a figura e um eixo; `figsize` é (largura, altura) em polegadas.
+> - `ax.plot(x, y)`: desenha a linha no eixo. `ax.set_title(...)`: o título.
+> - `fig.savefig("grafico.png")`: grava a figura num arquivo.
+
+`plt.subplots()` devolve a figura `fig` e um eixo `ax`. Com `plt.subplots(2, 1)` você recebe uma figura e dois eixos empilhados (`ax1, ax2`). Existe também a interface "de atalho" (`plt.plot(...)`, `plt.title(...)`), que funciona, mas esconde qual eixo você mexe e confunde quando há vários.
+
+**Tipos de gráfico.**
+
+| Quer mostrar | Método | Exemplo |
+| --- | --- | --- |
+| Evolução no tempo | `ax.plot(datas, valores)` | Selic e IPCA mês a mês |
+| Comparar categorias | `ax.bar(rotulos, valores)` | IPCA por mês, retorno por ativo |
+| Distribuição | `ax.hist(valores, bins=20)` | Retornos diários |
+| Relação entre duas variáveis | `ax.scatter(x, y)` | Estudo e salário |
+| Área sob a curva | `ax.fill_between(x, y)` | Juro real |
+
+**Enfeites que importam.** `ax.set_title("...", loc="left")` título à esquerda; `ax.set_xlabel` e `ax.set_ylabel` com **unidade** ("% ao ano"); `ax.grid(axis="y", color="#e5e5e5")` grade só horizontal e discreta; `ax.legend()` ou, melhor para poucas séries, um texto direto sobre a linha (`ax.text(x, y, "Selic", ...)`); `ax.spines[["top", "right"]].set_visible(False)` tira as bordas supérfluas; `fig.tight_layout()` ajusta as margens; `fig.autofmt_xdate()` inclina as datas.
+
+**Salvar ou mostrar.** `fig.savefig("arquivo.png", dpi=150)` grava (também `.pdf` e `.svg`). `plt.show()` abre uma janela. Num servidor, num teste ou onde não há tela, use o backend `Agg` (`matplotlib.use("Agg")`), que só desenha em arquivo. No notebook do VS Code (capítulo 10.1), a figura aparece sozinha embaixo da célula.
+
+**Gráficos honestos.** Regras que valem para qualquer biblioteca:
+
+| Regra | Por quê |
+| --- | --- |
+| Barras começam no zero | O comprimento da barra representa o valor; cortar o eixo exagera diferenças |
+| Linhas podem não começar no zero, mas diga a escala | A inclinação, não o comprimento, é o que importa |
+| Um eixo y por gráfico | Dois eixos de escalas diferentes sugerem correlações que não existem. Duas unidades? Dois gráficos empilhados |
+| Rótulo com unidade | "% ao ano", "R$ milhões" |
+| Cor com sentido | A mesma série tem a mesma cor em todos os gráficos; poucas cores |
+| Marque a fonte e se o dado é amostra | "Fonte: BCB (SGS 432, 433)" ou "amostra didática" |
+
+**Cores acessíveis.** Cerca de 1 em cada 12 homens tem alguma dificuldade em distinguir vermelho e verde. Use pares como azul e laranja (`#257de0` e `#f47230` no script), que continuam distinguíveis, e nunca dependa só da cor: rotule a linha.
+
+### Exemplo numérico
+
+Com a amostra, a meta da Selic foi de 11,75% (jan/2024) a 15,00% (jun/2025): $`+3{,}25`$ pontos percentuais. O IPCA em 12 meses ficou entre 4,56% e 5,53% (a partir de dez/2024). O juro real ex-post foi de 7,08% a 9,16%. Em um único gráfico de dois painéis, dá para ver que a Selic subiu mais rápido que a inflação, ou seja, o juro real **aumentou**. A escolha de painéis é do capítulo: Selic e IPCA têm a mesma unidade (% ao ano), então dividem o eixo do painel de cima; o juro real tem a sua história no painel de baixo, com a mesma escala de tempo (`sharex=True`).
+
+### Mão na massa
+
+1. Instale o matplotlib e confirme que o arquivo do capítulo 10.13 existe (o `juro_real.csv` sai do script `bcb_ibge.py`):
+
+```powershell
+~\cursos\venv-m10\Scripts\Activate.ps1
+pip install matplotlib==3.11.2
+cd ~\cursos\curso-ia\exercicios\m10\10.14
+ls ..\10.13\juro_real.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install matplotlib==3.11.2`: instala o matplotlib na versão do curso (projeto aberto, mantido pela comunidade e apoiado pela NumFOCUS).
+> - `ls ..\10.13\juro_real.csv`: `..` é a pasta acima. Se o arquivo não existir, volte ao 10.13 e rode `python bcb_ibge.py`.
+
+**O que você deve ver:** uma linha com `juro_real.csv` na lista.
+
+2. Leia o script `grafico_selic_ipca.py`, começando pelos dados:
+
+```python
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+AZUL, LARANJA, CINZA = "#257de0", "#f47230", "#666666"
+
+pasta = Path(__file__).resolve().parent
+df = pd.read_csv(pasta.parent / "10.13" / "juro_real.csv", index_col="data", parse_dates=True)
+print(df.index.dtype, df.shape)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `matplotlib.use("Agg")`: escolhe o backend que só grava arquivos, sem abrir janela. No Windows, para ver a janela, apague esta linha e o `import matplotlib` acima dela, e troque o `savefig` final por `plt.show()`.
+> - `import matplotlib.pyplot as plt`: o apelido `plt` é universal.
+> - `AZUL, LARANJA, CINZA = ...`: uma tupla desempacotada em três constantes de cor (códigos hexadecimais).
+> - `pd.read_csv(..., index_col="data", parse_dates=True)`: lê o CSV usando a coluna `data` como índice e convertendo-a para datas.
+> - O `from pathlib import Path` fica no topo do arquivo.
+
+3. A figura com dois painéis:
+
+```python
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True, height_ratios=[2, 1])
+
+ax1.plot(df.index, df["selic"], color=AZUL, linewidth=2)
+ax1.plot(df.index, df["ipca_12m"], color=LARANJA, linewidth=2)
+ax1.text(df.index[-1], df["selic"].iloc[-1] + 0.4, "Selic (meta)", color=AZUL, ha="right", fontsize=10)
+ax1.text(df.index[-1], df["ipca_12m"].iloc[-1] + 0.4, "IPCA 12 meses", color=LARANJA, ha="right", fontsize=10)
+ax1.set_ylabel("% ao ano")
+ax1.set_title("Selic e inflação (amostra didática)", loc="left")
+ax1.grid(axis="y", color="#e5e5e5")
+
+ax2.fill_between(df.index, df["juro_real"], color=AZUL, alpha=0.25)
+ax2.plot(df.index, df["juro_real"], color=AZUL, linewidth=2)
+ax2.set_ylabel("juro real, % a.a.")
+ax2.grid(axis="y", color="#e5e5e5")
+
+for ax in (ax1, ax2):
+    ax.spines[["top", "right"]].set_visible(False)
+
+fig.autofmt_xdate()
+fig.tight_layout()
+fig.savefig(pasta / "selic_ipca.png", dpi=150)
+print("gráfico salvo em", (pasta / "selic_ipca.png").name)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `plt.subplots(2, 1, figsize=(8, 6), sharex=True, height_ratios=[2, 1])`: uma figura de 8 por 6 polegadas, 2 linhas por 1 coluna de eixos; `sharex=True` compartilha o eixo do tempo; o painel de cima tem o dobro da altura. A atribuição `(ax1, ax2)` desempacota os dois eixos.
+> - `ax1.plot(df.index, df["selic"], color=AZUL, linewidth=2)`: a linha da Selic (x são as datas, y os valores). A segunda `plot` desenha o IPCA 12 meses sobre o **mesmo** eixo; os 11 primeiros valores são `NaN`, e o matplotlib simplesmente não desenha esses pontos.
+> - `ax1.text(x, y, "Selic (meta)", ...)`: um rótulo direto junto do fim da linha, na cor da série, no lugar de uma legenda. `ha="right"` alinha o texto à direita do ponto; `+ 0.4` o sobe um pouco.
+> - `ax1.set_ylabel`, `set_title(loc="left")` e `grid(axis="y")`: unidade no eixo, título à esquerda, grade só horizontal.
+> - `ax2.fill_between(...)`: pinta a área abaixo do juro real, com transparência (`alpha=0.25`).
+> - `ax.spines[["top", "right"]].set_visible(False)`: remove as bordas de cima e da direita, dentro de um `for` sobre os dois eixos.
+> - `fig.savefig(..., dpi=150)`: grava o PNG com 150 pontos por polegada.
+
+4. Rode e abra a imagem:
+
+```powershell
+python grafico_selic_ipca.py
+Invoke-Item selic_ipca.png
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python grafico_selic_ipca.py`: roda o script e grava `selic_ipca.png` ao lado dele.
+> - `Invoke-Item selic_ipca.png`: abre o arquivo no programa de imagens padrão do Windows (também funciona o apelido `ii`).
+
+**O que você deve ver:**
+
+```text
+datetime64[us] (18, 4)
+gráfico salvo em selic_ipca.png
+```
+
+E a imagem aberta: dois painéis. No de cima, uma linha azul (Selic) que cai de 11,75 para 10,50 e sobe até 15,00, com o rótulo "Selic (meta)" no fim, e uma linha laranja (IPCA 12 meses) entre 4,5 e 5,5 que só começa em dez/2024. No de baixo, a área azul do juro real, de 7,08 a 9,16.
+
+5. Para ver a janela interativa (zoom, mover, salvar), faça uma cópia do script como `grafico_janela.py`, apague as duas primeiras linhas do `matplotlib.use` e troque o `fig.savefig(...)` por `plt.show()`. A janela traz uma barra com lupa e setas.
+
+6. No notebook do VS Code, as mesmas linhas dentro de uma célula (sem o `Agg` e sem o `savefig`) mostram a figura abaixo da célula.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'matplotlib'` | Pacote não instalado no ambiente ativo | `pip install matplotlib` com o `venv-m10` ativo |
+| O script termina e nenhuma janela aparece | Backend `Agg`, ou faltou o `plt.show()` | Tire o `matplotlib.use("Agg")` e acrescente `plt.show()` |
+| `UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown` | `plt.show()` com o backend `Agg` | Escolha: gravar com `savefig` ou mostrar sem o `Agg` |
+| As datas do eixo x se sobrepõem | Rótulos longos num eixo estreito | `fig.autofmt_xdate()` |
+| `ValueError: x and y must have same first dimension` | Listas de tamanhos diferentes | Confira `len(x)` e `len(y)` |
+| Texto com acento aparece como quadrado | Fonte sem o caractere | Troque a fonte: `plt.rcParams["font.family"] = "DejaVu Sans"` |
+| Dois gráficos no mesmo arquivo se sobrepõem entre execuções | Figuras antigas ainda abertas na memória | `plt.close(fig)` ao terminar, principalmente em laços |
+| Gráfico enganoso: a diferença entre barras parece enorme | Eixo y de barras não começa no zero | `ax.set_ylim(bottom=0)` |
+
+### Exercícios
+
+1. **Básico.** `grafico_linha(datas, valores, titulo, caminho)`: linha com título à esquerda e rótulo no eixo y, salva em PNG. Devolve a `Figure`.
+2. **Intermediário.** `grafico_barras(rotulos, valores, caminho)`: barras com valores negativos em laranja e positivos em azul, com uma linha no zero. Use com o IPCA mensal da amostra (o mês de agosto de 2024 é negativo).
+3. **Desafio.** `painel(series, caminho)`: recebe um dicionário `{nome: (datas, valores)}` e desenha um subgráfico por série, empilhados, com eixo x compartilhado. Aplique à Selic, ao IPCA 12 meses e ao juro real do `juro_real.csv`.
+
+Arquivos em `exercicios/m10/10.14/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.14 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Figure e Axes | A moldura e as telas; use `fig, ax = plt.subplots()` |
+| `plot`, `bar`, `hist`, `scatter` | Tempo, categorias, distribuição, relação |
+| `savefig` / `show` | Grava arquivo / abre janela; `Agg` para sem tela |
+| Rótulos | Título, unidade nos eixos, rótulo direto na linha |
+| Honestidade | Barras no zero, um eixo y, fonte e "amostra" indicadas |
+| Cores | Azul e laranja; nunca só a cor para distinguir |
+
+### Para ir além
+
+- [Guia rápido do matplotlib](https://matplotlib.org/stable/users/explain/quick_start.html), no site oficial.
