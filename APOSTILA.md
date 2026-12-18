@@ -13497,3 +13497,167 @@ Faça o quiz do capítulo 5.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [1] Anthropic, Prompting best practices (seção "Thinking and reasoning"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - [2] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - Tutorial interativo da Anthropic, capítulo "Precognition (Thinking Step by Step)" (útil como história; a técnica manual foi em parte substituída pelo thinking): https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+## 5.6 Encadear prompts (prompt chaining)
+
+### Por que isso importa
+
+Uma tarefa grande, como "leia o release, extraia os números, compare com o trimestre anterior e escreva um parágrafo para o gestor", dá mais erro num prompt só do que em etapas. Encadear é o princípio de engenharia mais antigo aplicado a prompts: divida o problema, confira cada parte.
+
+### Analogia
+
+> [!TIP]
+> Numa linha de montagem de relatório, o primeiro analista só extrai os números, o segundo confere contra o documento, o terceiro escreve o texto. Cada um tem uma tarefa clara e o próximo só recebe o que foi aprovado. Se der erro, você sabe em qual posto.
+
+### Conceito
+
+**Prompt chaining** (encadeamento de prompts) é quebrar uma tarefa em etapas, cada uma com seu prompt, usando a saída de uma como entrada da próxima.
+
+**Vantagens.**
+
+| Vantagem | Por quê |
+| --- | --- |
+| Precisão | Cada etapa tem uma tarefa só |
+| Depuração | Você vê onde errou |
+| Verificação | Dá para conferir ou validar entre etapas |
+| Custo | Etapas simples podem usar modelo menor (Haiku 5.5) |
+| Reuso | A etapa "extrair" serve a várias análises |
+
+**Quando não encadear.** O guia atual diz que, com thinking adaptativo e subagentes, o modelo já decompõe muitas tarefas por conta própria; o encadeamento explícito vale quando você quer inspecionar as saídas intermediárias ou impor um pipeline fixo. [1] O artigo "Building effective agents", da Anthropic, descreve o encadeamento como o padrão de workflow mais simples e o recomenda quando a tarefa se decompõe de forma limpa em passos fixos, trocando um pouco de latência por mais precisão. [2] (O módulo 7.4 trata dos padrões de workflow.)
+
+**O padrão mais comum: rascunhar, revisar, refinar.** O guia o cita como o encadeamento típico: o modelo escreve, outra chamada critica contra critérios, uma terceira reescreve. Cada passo é uma chamada separada. [1]
+
+**Portas de verificação (gates).** Entre as etapas, coloque um teste que o seu código ou você fazem. Exemplos para um release:
+
+1. Etapa 1 extrai os números em JSON.
+2. Porta: os campos obrigatórios existem? Os números aparecem no texto-fonte?
+3. Etapa 2 calcula variações.
+4. Porta: a variação recalculada à mão bate?
+5. Etapa 3 escreve o texto.
+
+**Passar dado, não conversa.** Entre etapas, passe só o que a próxima precisa, em tags (5.4). Passar a conversa inteira infla o contexto e piora a atenção (5.8). Cada etapa recebe: instrução, o resultado enxuto da etapa anterior e, se necessário, o trecho do documento.
+
+**Custo de uma cadeia.** O custo é a soma das etapas. Como cada etapa repete parte do contexto, a entrada total pode crescer. O módulo 6.9 apresenta o prompt caching para reduzir isso.
+
+### Exemplo numérico
+
+Cadeia de 3 etapas sobre um release de 8.000 tokens, tudo no Claude Haiku 5.5 (entrada US$ 0,10 e saída US$ 0,50 por milhão de tokens):
+
+| Etapa | Entrada (tokens) | Saída (tokens) | Custo |
+| --- | --- | --- | --- |
+| 1. Extrair números em JSON | 8.000 + 200 = 8.200 | 300 | 8.200 x 0,10 / 10^6 + 300 x 0,50 / 10^6 = 0,00082 + 0,00015 = US$ 0,00097 |
+| 2. Calcular variações | 300 + 150 = 450 | 200 | 0,000045 + 0,0001 = US$ 0,000145 |
+| 3. Escrever parágrafo | 200 + 150 = 350 | 250 | 0,000035 + 0,000125 = US$ 0,00016 |
+| Total | 9.000 | 750 | US$ 0,001275 |
+
+$$
+\text{custo total} = \sum_{k=1}^{3} \left( \frac{E_k \times 0{,}10}{10^6} + \frac{S_k \times 0{,}50}{10^6} \right)
+$$
+
+Variáveis: $`E_k`$ é a entrada da etapa k em tokens; $`S_k`$ é a saída da etapa k; 0,10 e 0,50 são os preços por milhão de tokens. Somando: 9.000 x 0,10 / 10^6 = US$ 0,0009 de entrada e 750 x 0,50 / 10^6 = US$ 0,000375 de saída, total US$ 0,001275. Repare que só a etapa 1 lê o documento inteiro; as outras recebem resumos de poucas centenas de tokens. Fazer o mesmo num prompt único de 8.000 tokens de entrada e 750 de saída custaria 0,0008 + 0,000375 = US$ 0,001175, quase igual. A cadeia custa um pouco mais e compra checagem entre as etapas.
+
+### Mão na massa
+
+Vamos encadear à mão no chat, usando o Boletim Focus (Relatório de Mercado) de 11 de dezembro de 2026: https://www.bcb.gov.br/content/focus/focus/R20261211.pdf. Baixe e anexe.
+
+1. **Etapa 1: extrair.** Em conversa nova com o PDF, envie:
+
+```text
+<instrucoes>
+Do Relatório Focus anexo, extraia a mediana "Hoje" para IPCA, PIB total, Câmbio e Selic nos anos 2026 e 2027. Responda apenas com uma tabela Markdown de colunas indicador, ano, mediana. Se não encontrar um valor, escreva "não consta".
+</instrucoes>
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "mediana 'Hoje'": o Focus tem colunas de 4 semanas atrás, 1 semana atrás e hoje; o prompt diz qual.
+> - "apenas com uma tabela": saída limpa, pronta para a próxima etapa.
+> - "não consta": saída honesta.
+
+2. **Porta de verificação.** Abra o PDF e confira 2 valores da tabela. Se um estiver errado, corrija a tabela antes de seguir. O que o Focus tinha em 11/12/2026, segundo a leitura automática que fiz, foi IPCA 2026 em 5,20% e PIB 2026 em 1,70%: confira no PDF, porque a leitura de tabelas é frágil.
+3. **Etapa 2: calcular.** Em conversa nova (sem o PDF), cole a tabela corrigida e envie:
+
+```text
+<tabela>
+(cole aqui a tabela corrigida)
+</tabela>
+
+<instrucoes>
+Para IPCA, Câmbio e Selic, calcule a variação de 2026 para 2027 em pontos percentuais (para IPCA e Selic) ou em percentual (para Câmbio). Mostre a fórmula usada em cada linha. Responda com uma tabela.
+</instrucoes>
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Conversa nova: a etapa 2 só recebe o que precisa (a tabela), não o PDF inteiro.
+> - `<tabela>`: o dado passado de uma etapa para a outra.
+> - "pontos percentuais ou percentual": o modelo precisa saber qual diferença usar; taxas se subtraem em p.p., níveis variam em %.
+
+4. **Etapa 3: escrever.** Em conversa nova, cole a tabela de variações e peça:
+
+```text
+<dados>
+(cole aqui a tabela de variações)
+</dados>
+
+<instrucoes>
+Escreva um parágrafo de até 80 palavras para um gestor, descrevendo como o mercado espera que a inflação e a Selic evoluam de 2026 para 2027. Use só os números de <dados>. Não dê recomendação de investimento.
+</instrucoes>
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<dados>`: tabela já verificada.
+> - "Use só os números de `<dados>`": a etapa de escrita não pode buscar números por conta própria.
+> - "até 80 palavras": limite concreto.
+
+**O que você deve ver:**
+
+```text
+Etapa 1: tabela de 8 linhas (4 indicadores x 2 anos).
+Etapa 2: tabela com as variações e a fórmula de cada linha.
+Etapa 3: um parágrafo de no máximo 80 palavras que usa apenas os números da etapa 2.
+```
+
+No módulo 6, você vai ligar essas três etapas num script, com a porta de verificação feita por código (o valor extraído existe mesmo no texto?).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Erro da etapa 1 contamina o texto final | Faltou porta de verificação | Confira a saída antes de passá-la adiante |
+| Modelo da etapa 3 inventa número | Recebeu mais do que precisava ou nenhuma restrição | Passe só os dados e diga "use só os números de" |
+| Cadeia cara | Documento longo repetido em todas as etapas | Só a etapa 1 lê o documento; as outras leem resumos |
+| Formato muda entre etapas | Saída da etapa 1 sem formato fixo | Fixe tabela ou JSON e valide |
+| Cadeia desnecessária | Tarefa simples dividida à toa | Teste a versão de um prompt só e compare |
+| Perda de informação entre etapas | Etapa 1 resumiu demais | Peça os campos que a etapa 3 vai precisar |
+
+### Exercícios
+
+1. **Básico.** Refaça a cadeia de 3 etapas com o Focus de outra semana (use o mesmo padrão de URL, trocando a data, por exemplo `R20261204.pdf`; se não abrir, baixe pela página de publicações do BC).
+2. **Intermediário.** Rode a mesma tarefa num prompt único e compare o resultado e o tempo com a cadeia. Qual teve menos erros?
+3. **Desafio.** Desenhe, em uma tabela, uma cadeia de 4 etapas para "comparar dois releases de resultados da mesma empresa": entrada, saída, porta de verificação e modelo sugerido de cada etapa.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Encadeamento | Uma tarefa por prompt; saída vira entrada |
+| Porta de verificação | Teste entre etapas |
+| Dado enxuto | Passe só o necessário, em tags |
+| Rascunhar, revisar, refinar | O padrão clássico |
+| Quando evitar | Tarefa simples ou quando o modelo já decompõe sozinho |
+| Custo | Soma das etapas; exemplo de US$ 0,001275 |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices (seção "Chain complex prompts"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- [2] Anthropic, Building effective agents (padrão prompt chaining): https://www.anthropic.com/engineering/building-effective-agents
+- Tutorial interativo da Anthropic, apêndice "Chaining Prompts": https://github.com/anthropics/prompt-eng-interactive-tutorial
