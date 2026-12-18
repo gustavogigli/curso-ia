@@ -17598,3 +17598,208 @@ Faça o quiz do capítulo 6.13 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: C -->
 
 Até aqui, cada chamada à API era uma pergunta e uma resposta. Neste módulo o modelo ganha mãos: ele decide qual ferramenta usar, lê o resultado, decide de novo e só para quando acha que terminou. Isso é um agente. O módulo começa com um agente escrito à mão, sem framework, para você enxergar cada peça (o loop, as ferramentas, a memória, o contexto) e só depois apresenta o MCP, as skills, os subagentes, o Agent SDK e os frameworks, sabendo o que cada um esconde. Passa também por multiagentes, agentes de navegador, avaliação, segurança e custo, e fecha com o projeto de portfólio "agente de pesquisa de empresas". Todo capítulo termina com algo que roda no seu Windows, quase sempre com o Haiku 5.5 e o custo estimado ao lado. É o módulo mais longo do curso: reserve de 4 a 6 semanas, com cerca de 3 horas por capítulo, e faça os exercícios, porque é neles que o agente deixa de ser caixa-preta.
+
+
+## 7.1 O que é um agente: o loop pensar, agir, observar
+
+### Por que isso importa
+
+"Agente" virou palavra de marketing: tudo que usa IA hoje se chama agente. Se você não tiver uma definição precisa, vai pagar caro por complexidade que não precisava e escolher a arquitetura errada. Neste capítulo você aprende a definição de engenharia (um loop), a diferença entre workflow e agente, e quando cada um vale a pena. É a base de todo o módulo 7.
+
+### Analogia
+
+> [!TIP]
+> Imagine um analista júnior sentado diante do terminal da Bloomberg, com um checklist na mão. Você pergunta: "A Selic média de 2025 subiu ou caiu em relação a 2024?". Ele não responde de cabeça. Ele pensa ("preciso das duas séries"), age (digita o código da série), observa (lê os números na tela), pensa de novo ("agora preciso da média de cada ano"), age (usa a calculadora) e só responde quando o checklist diz que terminou. Se um número parecer estranho, volta uma etapa. Um **agente** é esse analista: o modelo é o cérebro dele, as ferramentas são o terminal e a calculadora, e o checklist são as suas instruções.
+
+### Conceito
+
+**Definição.** Um agente (agent) é um programa em que um modelo de linguagem decide, a cada passo, qual ação tomar, executa essa ação por meio de uma ferramenta, lê o resultado e repete, até decidir que acabou. O artigo "Building effective agents", da Anthropic, resume assim: agentes são, em essência, modelos usando ferramentas num laço, guiados pelo retorno do ambiente. O que define o agente é **quem controla o fluxo**: no agente, é o modelo.
+
+**O loop.** Quatro verbos, repetidos:
+
+| Verbo | O que acontece | Quem faz |
+| --- | --- | --- |
+| Pensar | O modelo olha a conversa até agora e decide a próxima ação (ou decide que acabou) | O modelo |
+| Agir | A ação escolhida é executada (buscar uma série, calcular, ler um arquivo) | O seu código |
+| Observar | O resultado volta para a conversa como mensagem | O seu código |
+| Repetir ou parar | Se o modelo pediu mais uma ação, volta ao primeiro verbo; se deu a resposta final, para | O modelo decide, o código obedece |
+
+Note a divisão de trabalho. O modelo **só produz texto**: ele escreve "quero chamar a ferramenta X com estes argumentos". Quem de fato executa é o seu programa. Isso importa para segurança (módulo 7.18): o agente só consegue fazer o que o seu código permitir.
+
+**Workflow versus agente.** O mesmo artigo faz uma distinção que organiza o resto do módulo:
+
+| | Workflow (fluxo de trabalho) | Agente |
+| --- | --- | --- |
+| Quem decide os passos | Você, no código, de antemão | O modelo, durante a execução |
+| Número de chamadas | Fixo ou quase fixo | Varia a cada execução |
+| Previsibilidade e custo | Alta | Menor |
+| Flexibilidade | Baixa: só faz o que foi desenhado | Alta: lida com perguntas que você não previu |
+| Bom para | Tarefas repetitivas e bem conhecidas | Tarefas abertas, com número de passos imprevisível |
+| Exemplo | "Para cada release: extrair números, calcular margens, resumir" | "Pesquise esta empresa e diga se vale a pena acompanhar" |
+
+Tudo que você fez no módulo 6 (chamar, extrair JSON, resumir) é uma **chamada única**. Encadear chamadas num fluxo fixo é um workflow (capítulo 7.4). Deixar o modelo escolher o próximo passo é um agente (capítulos 7.2 e 7.3).
+
+**As peças de um agente.**
+
+| Peça | Papel | Onde aparece no módulo |
+| --- | --- | --- |
+| Modelo | Decide | Toda chamada à API |
+| Instruções (prompt de sistema) | Dizem quem ele é e quando parar | 7.3 |
+| Ferramentas (tools) | O que ele consegue fazer no mundo | 7.2, 7.6, 7.9, 7.10 |
+| Contexto e memória | O que ele sabe naquele momento | 7.7 e 7.8 |
+| Condição de parada | Evita o loop infinito: resposta final, ou teto de passos | 7.3 |
+| Ambiente e permissões | Os limites do que o código deixa ele tocar | 7.18 |
+
+**Quando NÃO usar um agente.** A recomendação do artigo é começar pelo mais simples: uma chamada bem escrita; se não bastar, um workflow; só então um agente. Cada passo extra custa dinheiro, tempo e previsibilidade. Use um agente quando (1) você não sabe de antemão quantos passos serão necessários, (2) a tarefa exige consultar coisas que mudam (uma série do Banco Central, um arquivo novo), e (3) um erro ocasional é aceitável ou há um humano conferindo.
+
+**O custo de errar em cadeia.** Se cada passo acerta com probabilidade $`p`$ e os passos são independentes, a chance de uma tarefa de $`n`$ passos sair toda certa é:
+
+$$
+P = p^{n}
+$$
+
+onde $`P`$ é a probabilidade de a tarefa inteira estar certa, $`p`$ é a chance de acerto de um passo e $`n`$ é o número de passos. Com $`p = 0{,}95`$ e $`n = 10`$, $`P = 0{,}95^{10} \approx 0{,}60`$: um agente que acerta 95% de cada passo erra 4 tarefas em cada 10. É por isso que os capítulos 7.17 (avaliação) e 7.18 (segurança) existem.
+
+### Exemplo numérico
+
+Pergunta ao agente: "Qual a média da meta da Selic entre 29 e 30 de janeiro de 2025?". Na série 432 do SGS do Banco Central, a meta valia 12,25% a.a. em 29/01 e passou a 13,25% a.a. em 30/01 (o Copom elevou a taxa em 1 ponto percentual). O agente faria, na prática:
+
+| Passo | Pensar | Agir | Observar |
+| --- | --- | --- | --- |
+| 1 | Preciso do valor de 29/01 | `serie_bcb(432, 29/01/2025, 29/01/2025)` | 12.25 |
+| 2 | Preciso do valor de 30/01 | `serie_bcb(432, 30/01/2025, 30/01/2025)` | 13.25 |
+| 3 | Agora a média | `calculadora("(12.25 + 13.25) / 2")` | 12.75 |
+| 4 | Tenho tudo | (nenhuma) | resposta: 12,75% a.a. |
+
+Quatro chamadas ao modelo. Cada uma reenvia a conversa inteira, então a entrada **cresce** a cada passo. Suponha 900, 1.100, 1.250 e 1.400 tokens de entrada (a conversa mais as definições das ferramentas) e 120, 100, 80 e 60 tokens de saída:
+
+$$
+C = \frac{(900+1100+1250+1400) \times 0{,}10 + (120+100+80+60) \times 0{,}50}{1.000.000} = \frac{465 + 180}{1.000.000} \approx 0{,}00065
+$$
+
+Cerca de US$ 0,00065 para uma pergunta que uma chamada única (uns 150 tokens de entrada e 100 de saída, ou US$ 0,000065) responderia **sem acesso ao dado real**. O agente custa dez vezes mais e traz o número verdadeiro. A conta mostra também o padrão do módulo: o custo de entrada cresce mais rápido que o número de passos, porque cada passo reenvia tudo o que veio antes (o capítulo 7.8 ataca isso).
+
+### Mão na massa
+
+Neste capítulo você prepara o ambiente do módulo e roda um loop de brincadeira, **sem API e sem custo**: o "modelo" é um conjunto de regras escrito por você, para enxergar o formato do loop.
+
+1. Crie a pasta do ambiente do módulo, o ambiente virtual e instale o SDK (você fez o mesmo no 6.4):
+
+```powershell
+mkdir ~\cursos\agentes
+cd ~\cursos\agentes
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install anthropic
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir` e `cd`: criam e entram na pasta `agentes`, dentro de `cursos` na sua pasta de usuário (`~`).
+> - `py -3.14 -m venv .venv`: cria o ambiente virtual (a "bancada" do capítulo 6.4).
+> - `.\.venv\Scripts\Activate.ps1`: liga a bancada; o prompt ganha `(.venv)`.
+> - `pip install anthropic`: instala o SDK oficial da Anthropic dentro do `.venv`.
+
+**O que você deve ver:** o prompt com `(.venv)` na frente e, no fim do `pip`, `Successfully installed anthropic-2.22.0` (a versão pode ser mais nova).
+
+2. Entre na pasta dos exercícios do capítulo e rode o loop de brincadeira:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.1
+python loop_didatico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\curso-ia\exercicios\m07\7.1`: vai para a pasta do exercício dentro do repositório do curso (movido para `cursos` no capítulo 1.3). O ambiente continua ativado.
+> - `python loop_didatico.py`: roda o arquivo com o Python do `.venv`.
+
+**O que você deve ver:**
+
+```text
+passo 1: ação = {'acao': 'buscar', 'dia': '2025-01-29'}
+         observação = 12.25
+passo 2: ação = {'acao': 'buscar', 'dia': '2025-01-30'}
+         observação = 13.25
+passo 3: ação = {'acao': 'calcular', 'valores': [12.25, 13.25]}
+         observação = 12.75
+passo 4: ação = {'acao': 'responder', 'texto': 'A média dos dois dias é 12.75% a.a.'}
+A média dos dois dias é 12.75% a.a.
+```
+
+3. Abra `loop_didatico.py` no VS Code (`code loop_didatico.py`) e leia o arquivo inteiro. As partes que importam:
+
+```python
+def rodar(max_passos=6):
+    historico = [{"tipo": "pergunta", "texto": "Qual a média da meta Selic em 29 e 30/01/2025?"}]
+    for passo in range(1, max_passos + 1):
+        acao = modelo_de_mentira(historico)  # pensar
+        print(f"passo {passo}: ação = {acao}")
+        if acao["acao"] == "responder":  # parar
+            return acao["texto"]
+        valor = executar(acao)  # agir
+        print(f"         observação = {valor}")
+        historico.append({"tipo": "observacao", "valor": valor})  # observar
+    return "Parei: passos demais."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def rodar(max_passos=6):`: define uma **função** (um bloco com nome que você pode chamar). `max_passos=6` é um parâmetro com valor padrão: o teto de passos.
+> - `historico = [ {...} ]`: uma lista com um dicionário; é a "conversa" do agente.
+> - `for passo in range(1, max_passos + 1):`: repete de 1 até `max_passos`. É o laço do agente e **tem um teto**: sem ele, um agente confuso rodaria para sempre (e cobraria por isso).
+> - `acao = modelo_de_mentira(historico)`: o "modelo" olha o histórico e devolve a próxima ação. Num agente de verdade, aqui entra a chamada à API.
+> - `if acao["acao"] == "responder":`: se a ação for responder, encerra com `return`. A condição de parada é decisão do "modelo".
+> - `valor = executar(acao)`: o seu código executa a ferramenta.
+> - `historico.append(...)`: acrescenta a observação, para o próximo passo enxergá-la.
+> - `return "Parei: passos demais."`: só chega aqui se o laço esgotar o teto sem resposta final.
+> - O módulo 10 explica funções, listas, dicionários e laços a fundo.
+
+4. Provoque a parada de segurança: troque `def rodar(max_passos=6)` por `max_passos=2`, salve e rode de novo.
+
+**O que você deve ver:** só os passos 1 e 2 e a última linha `Parei: passos demais.`. Guarde essa ideia: **todo agente precisa de um teto de passos**.
+
+5. Desenhe, no papel ou num arquivo de texto, o loop da pergunta "Qual foi a Selic média de 2025?" com o mesmo formato da tabela do exemplo numérico: quais ferramentas o agente precisaria? Quantos pontos tem uma série diária de um ano? O que aconteceria com o contexto se a ferramenta devolvesse todos eles? (Você vai resolver esse problema no 7.6.)
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `python : O termo 'python' não é reconhecido` ou abre a Microsoft Store | O ambiente virtual não está ativado | Rode `~\cursos\agentes\.venv\Scripts\Activate.ps1`; o prompt deve mostrar `(.venv)` |
+| `a execução de scripts foi desabilitada neste sistema` ao ativar | Política de execução (capítulo 1.6) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| `No such file or directory` ao rodar `python loop_didatico.py` | Você não está na pasta do exercício | `cd ~\cursos\curso-ia\exercicios\m07\7.1` |
+| Chamou de "agente" um programa que faz sempre os mesmos 3 passos | É um workflow, não um agente | Tudo bem: workflow costuma ser a melhor escolha (7.4) |
+| O agente "roda para sempre" | Faltou teto de passos ou condição de parada | Sempre use `for ... in range(max_passos)`, nunca `while True` sem saída |
+
+### Exercícios
+
+**Básico.** Em `loop_didatico.py`, acrescente uma terceira data, `"2025-01-31"`, e faça o "modelo" calcular a média das três. Rode e confira. (Dica: o valor de 31/01/2025 é 13.25.)
+
+**Intermediário.** Classifique cada tarefa como "uma chamada", "workflow" ou "agente" e justifique em uma linha: (a) traduzir um release de inglês para português; (b) para cada um dos 20 releases de uma pasta, extrair a receita e somar; (c) "descubra por que o lucro da empresa X caiu, usando os documentos disponíveis"; (d) responder "o que é Selic?".
+
+**Desafio.** Calcule a probabilidade de sucesso de uma tarefa de 8 passos com $`p = 0{,}97`$ e com $`p = 0{,}90`$. Depois ache o $`p`$ mínimo para que uma tarefa de 8 passos acerte 90% das vezes (dica: $`p = 0{,}9^{1/8}`$). O que isso diz sobre o investimento em avaliar cada passo?
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Conceito | Ideia central |
+| --- | --- |
+| Agente | Modelo que decide a próxima ação, usa ferramentas e repete até concluir |
+| Loop | Pensar, agir, observar, repetir ou parar |
+| Quem executa | O seu código; o modelo só pede |
+| Workflow | Fluxo de passos fixos que você desenhou |
+| Agente versus workflow | A diferença é quem controla o fluxo |
+| Teto de passos | Obrigatório: protege o seu bolso |
+| Erro em cadeia | $`P = p^n`$: passos demais derrubam a confiabilidade |
+| Regra de ouro | Comece simples; só suba a complexidade quando a medição pedir |
+
+### Para ir além
+
+- [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o artigo-base do módulo; leia agora a introdução e a seção sobre agentes.
+- [Visão geral de tool use (documentação da Anthropic)](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview): o mecanismo que o capítulo 7.2 abre por dentro.
+- [AI Agents for Beginners (Microsoft)](https://github.com/microsoft/ai-agents-for-beginners): 18 lições, material gratuito e em vários idiomas.
