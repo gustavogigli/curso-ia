@@ -4953,3 +4953,485 @@ Faça o quiz do capítulo 2.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Apply to GitHub Education as a student (GitHub Docs)](https://docs.github.com/en/education/about-github-education/github-education-for-students/apply-to-github-education-as-a-student): requisitos e documentos aceitos.
 - [GitHub Student Developer Pack](https://education.github.com/pack): página do pacote.
 
+
+## 2.3 Primeiro repositório: init, add, commit, log e diff
+
+### Por que isso importa
+
+Estes oito comandos são 80% do Git que você vai usar na vida: criar um repositório, ver o estado, escolher o que entra na foto, tirar a foto, ver o histórico e comparar versões. Você vai praticar numa pasta de treino, onde errar não custa nada.
+
+### Analogia
+
+Volte ao fotógrafo do capítulo 2.1. O trabalho com ele tem um ritmo:
+
+1. Você contrata o fotógrafo para um projeto novo (`git init`).
+2. Pergunta "o que mudou desde a última foto?" (`git status`).
+3. Arruma no palco só o que quer na próxima foto (`git add`).
+4. Manda tirar a foto com uma legenda (`git commit -m`).
+5. Folheia o álbum (`git log`).
+6. Pede para ver lado a lado o que mudou (`git diff`), antes ou depois de arrumar o palco.
+7. Abre uma foto específica do álbum e vê o que ela trouxe de novo (`git show`).
+
+### Conceito
+
+**`git init`** transforma uma pasta comum em repositório: cria a subpasta oculta `.git`. Rode uma vez por projeto. Rodar dentro de um repositório que já existe não estraga nada, mas não tem por quê.
+
+**`git status`** é o painel de controle. Ele classifica cada arquivo:
+
+| Estado | Em inglês, na saída do Git | Significado |
+| --- | --- | --- |
+| Não rastreado | Untracked files | O Git vê o arquivo, mas ele nunca entrou numa foto |
+| Modificado | Changes not staged for commit | Mudou na mesa desde a última foto, mas não está no palco |
+| Preparado | Changes to be committed | Está no palco; entra na próxima foto |
+| Limpo | nothing to commit, working tree clean | Mesa igual à última foto |
+
+**`git add <arquivo>`** copia a versão **atual** do arquivo para o staging. Se você editar o arquivo de novo depois do `add`, a versão nova não está no palco: precisa de outro `add`. `git add .` adiciona tudo que mudou na pasta atual e nas subpastas (o ponto quer dizer "esta pasta").
+
+**`git commit -m "mensagem"`** grava no repositório tudo que está no staging, com a mensagem. Sem `-m`, o Git abre o VS Code para você escrever (porque você configurou `core.editor` no capítulo 2.2).
+
+**O hash.** Cada commit recebe um identificador de 40 caracteres hexadecimais (dígitos de 0 a 9 e letras de a a f), por exemplo `1dc118417f4952025faff13d6f65103af246073c`. Ele é calculado pelo algoritmo SHA-1 a partir de tudo que o commit contém: os arquivos, o autor, a data, a mensagem e o hash do commit anterior. Mude qualquer vírgula e o hash muda inteiro. Por isso o seu hash nunca vai ser igual ao desta apostila, mesmo que você digite os mesmos textos: a data e o autor são outros. Na prática você usa só os primeiros 7 caracteres (`1dc1184`), que o Git aceita no lugar do hash completo.
+
+**`git log`** lista os commits, do mais novo ao mais antigo. Variações úteis:
+
+| Comando | Mostra |
+| --- | --- |
+| `git log` | Hash completo, autor, data e mensagem |
+| `git log --oneline` | Hash curto e mensagem, um por linha |
+| `git log --oneline -3` | Só os 3 últimos |
+| `git log --oneline --graph` | Com um desenho das branches (útil a partir do 2.6) |
+
+**`git diff`** compara versões linha a linha:
+
+| Comando | Compara | Pergunta que responde |
+| --- | --- | --- |
+| `git diff` | Pasta de trabalho × staging | O que eu mudei e ainda não adicionei? |
+| `git diff --staged` | Staging × último commit | O que vai entrar na próxima foto? |
+| `git diff HEAD` | Pasta de trabalho × último commit | Tudo que mudou desde a última foto |
+
+`HEAD` é o nome que o Git dá ao commit em que você está agora, normalmente o último da branch atual. Na saída do diff, linhas que começam com `-` saíram e linhas com `+` entraram. Uma linha **alterada** aparece como uma saída e uma entrada.
+
+**`git show <hash>`** mostra um commit específico: metadados e o diff que ele introduziu. Sem hash, mostra o `HEAD`.
+
+### Exemplo numérico
+
+**Quantas combinações cabem num hash?** Cada caractere hexadecimal tem 16 valores possíveis. Com $`k`$ caracteres, o número de combinações $`N`$ é:
+
+$$
+N = 16^{k}
+$$
+
+- Hash completo, $`k = 40`$: $`N = 16^{40} = 2^{160} \approx 1{,}46 \times 10^{48}`$.
+- Hash curto, $`k = 7`$: $`N = 16^{7} = 268.435.456`$, cerca de 268 milhões.
+
+**Chance de dois commits terem o mesmo hash curto.** Pelo problema do aniversário, com $`n`$ commits e $`N`$ combinações, a probabilidade aproximada de pelo menos uma colisão é:
+
+$$
+P \approx \frac{n(n-1)}{2N}
+$$
+
+Para um projeto com $`n = 1.000`$ commits e hash de 7 caracteres:
+
+$$
+P \approx \frac{1.000 \times 999}{2 \times 268.435.456} = \frac{999.000}{536.870.912} \approx 0{,}0019 = 0{,}19\%
+$$
+
+Baixa, mas não zero. Quando há ambiguidade, o Git aumenta sozinho o tamanho do hash curto que mostra. Projetos com milhões de commits, como o kernel do Linux, aparecem com 12 caracteres.
+
+**Contando linhas num diff.** Você muda a frase "O IPCA de janeiro de 2024 foi de 0,42%." para "O IPCA de janeiro de 2024 foi de 0,42% (fonte: IBGE)." e acrescenta uma linha `2024-04,0.38` no CSV. O Git resume:
+
+```text
+ dados-ipca.csv        | 1 +
+ relatorio-inflacao.md | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `dados-ipca.csv | 1 +`: uma linha entrou no CSV.
+> - `relatorio-inflacao.md | 2 +-`: duas linhas mexidas no relatório, uma saiu e uma entrou. É a mesma frase, alterada.
+> - `2 insertions(+), 1 deletion(-)`: total de 2 entradas e 1 saída.
+
+Você mudou 2 coisas, mas o Git conta 3 linhas (2 + 1), porque a alteração vale como saída da versão velha mais entrada da nova.
+
+### Mão na massa
+
+Os dados do projeto de treino são reais: o IBGE divulgou IPCA de 0,42% em janeiro, 0,83% em fevereiro e 0,16% em março de 2024, e 4,83% no ano.
+
+1. Crie a pasta de treino e entre nela:
+
+```powershell
+New-Item -ItemType Directory -Path $HOME\treino-git\relatorio-ipca -Force
+Set-Location $HOME\treino-git\relatorio-ipca
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `New-Item -ItemType Directory`: cria uma pasta.
+> - `-Path $HOME\treino-git\relatorio-ipca`: cria `treino-git` e, dentro dela, `relatorio-ipca`.
+> - `-Force`: não reclama se a pasta já existir.
+> - `Set-Location`: entra na pasta.
+
+**O que você deve ver:** um quadro com `Mode`, `LastWriteTime`, `Length` e `Name`, com a linha `relatorio-ipca`. Depois, o prompt termina em `relatorio-ipca>`.
+
+2. Transforme a pasta em repositório:
+
+```powershell
+git init
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git init`: cria a pasta `.git` aqui dentro. A primeira branch se chama `main`, por causa da configuração do capítulo 2.2.
+
+**O que você deve ver** (com o seu nome de usuário do Windows):
+
+```text
+Initialized empty Git repository in C:/Users/gusta/treino-git/relatorio-ipca/.git/
+```
+
+3. Veja o estado:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: mostra branch atual e situação dos arquivos.
+
+**O que você deve ver:**
+
+```text
+On branch main
+
+No commits yet
+
+nothing to commit (create/copy files and use "git add" to track)
+```
+
+4. Crie o relatório no VS Code:
+
+```powershell
+code relatorio-inflacao.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code relatorio-inflacao.md`: abre o VS Code com esse arquivo. Como ele não existe, o VS Code abre uma aba vazia e cria o arquivo quando você salvar.
+
+**O que você deve ver:** o VS Code abre com uma aba `relatorio-inflacao.md` vazia. Digite as três linhas abaixo e, depois da última, aperte Enter uma vez, para o arquivo terminar com uma quebra de linha (o Git conta linhas assim). Salve com Ctrl+S e volte ao PowerShell (Alt+Tab).
+
+```text
+# Relatório de inflação
+
+O IPCA de janeiro de 2024 foi de 0,42%.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `#`: em Markdown, marca um título (capítulo 2.4).
+> - A linha em branco separa o título do parágrafo.
+
+5. Crie o CSV pelo PowerShell (só caracteres sem acento, para evitar problemas de codificação):
+
+```powershell
+Set-Content -Path dados-ipca.csv -Value 'mes,ipca_mensal', '2024-01,0.42', '2024-02,0.83', '2024-03,0.16'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content`: grava texto num arquivo, substituindo o conteúdo.
+> - `-Value 'a', 'b', ...`: cada item separado por vírgula vira uma linha.
+> - `mes,ipca_mensal`: cabeçalho; os números usam ponto decimal, padrão de CSV.
+
+**O que você deve ver:** nenhuma mensagem.
+
+6. Veja o estado de novo:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: o mesmo comando do passo 3; agora há dois arquivos novos na pasta.
+
+**O que você deve ver:**
+
+```text
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	dados-ipca.csv
+	relatorio-inflacao.md
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+Os dois arquivos estão na mesa, fora do álbum.
+
+7. Coloque os dois no palco e confira:
+
+```powershell
+git add relatorio-inflacao.md dados-ipca.csv
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git add` seguido de dois nomes: adiciona os dois ao staging de uma vez.
+
+**O que você deve ver:**
+
+```text
+On branch main
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached <file>..." to unstage)
+	new file:   dados-ipca.csv
+	new file:   relatorio-inflacao.md
+```
+
+8. Tire a primeira foto:
+
+```powershell
+git commit -m "docs: cria relatório e dados do IPCA"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-m "..."`: a mensagem do commit. O prefixo `docs:` segue o padrão do capítulo 2.8.
+
+**O que você deve ver:**
+
+```text
+[main (root-commit) 1dc1184] docs: cria relatório e dados do IPCA
+ 2 files changed, 7 insertions(+)
+ create mode 100644 dados-ipca.csv
+ create mode 100644 relatorio-inflacao.md
+```
+
+`root-commit` indica o primeiro commit do repositório. `1dc1184` é o hash curto (o seu será outro). `7 insertions` são as 3 linhas do relatório mais as 4 do CSV.
+
+9. Veja o histórico, curto e completo:
+
+```powershell
+git log --oneline
+git log
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git log --oneline`: uma linha por commit.
+> - `git log`: versão completa, com hash de 40 caracteres, autor e data.
+
+**O que você deve ver:**
+
+```text
+1dc1184 docs: cria relatório e dados do IPCA
+commit 1dc118417f4952025faff13d6f65103af246073c
+Author: Gustavo Silva <12345678+seu-usuario@users.noreply.github.com>
+Date:   Fri Dec 18 10:15:31 2026 -0300
+
+    docs: cria relatório e dados do IPCA
+```
+
+Conte os caracteres do hash completo: 40. Os 7 primeiros são o hash curto da linha de cima.
+
+10. Acrescente fevereiro ao relatório. No VS Code, adicione esta linha no fim de `relatorio-inflacao.md` (na linha vazia que ficou depois de janeiro), aperte Enter de novo e salve:
+
+```text
+O IPCA de fevereiro de 2024 foi de 0,83%.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - A linha nova do relatório, com o IPCA de fevereiro de 2024 (0,83%).
+
+Depois, no PowerShell:
+
+```powershell
+git status
+git diff
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git diff`: mostra o que mudou na mesa e ainda não foi para o palco.
+
+**O que você deve ver:**
+
+```text
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   relatorio-inflacao.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+diff --git a/relatorio-inflacao.md b/relatorio-inflacao.md
+index 880628c..3e01c83 100644
+--- a/relatorio-inflacao.md
++++ b/relatorio-inflacao.md
+@@ -1,3 +1,4 @@
+ # Relatório de inflação
+ 
+ O IPCA de janeiro de 2024 foi de 0,42%.
++O IPCA de fevereiro de 2024 foi de 0,83%.
+```
+
+Leia o diff de baixo para cima: a linha com `+` é a nova. `@@ -1,3 +1,4 @@` quer dizer "na versão velha, a partir da linha 1, 3 linhas; na nova, a partir da linha 1, 4 linhas". As linhas sem sinal são contexto, para você se localizar.
+
+11. Mande para o palco e compare as duas formas de diff:
+
+```powershell
+git add relatorio-inflacao.md
+git diff
+git diff --staged
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git diff` (depois do add): vazio, porque mesa e palco agora são iguais.
+> - `git diff --staged`: mostra o que está no palco em relação à última foto.
+
+**O que você deve ver:** o primeiro `git diff` não imprime nada. O `git diff --staged` imprime o mesmo diff do passo 10.
+
+12. Tire a segunda foto:
+
+```powershell
+git commit -m "docs: adiciona IPCA de fevereiro"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `commit -m`: grava no histórico o que está no staging (a linha de fevereiro).
+
+**O que você deve ver:**
+
+```text
+[main e8e7fa8] docs: adiciona IPCA de fevereiro
+ 1 file changed, 1 insertion(+)
+```
+
+13. Faça duas mudanças de uma vez. No VS Code, troque `0,42%.` por `0,42% (fonte: IBGE).` na linha de janeiro e salve. No PowerShell, acrescente abril ao CSV e veja o resumo:
+
+```powershell
+Add-Content -Path dados-ipca.csv -Value '2024-04,0.38'
+git diff --stat
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content`: acrescenta uma linha no fim do arquivo, sem apagar o resto.
+> - `git diff --stat`: em vez das linhas, mostra só a contagem por arquivo.
+
+**O que você deve ver:**
+
+```text
+ dados-ipca.csv        | 1 +
+ relatorio-inflacao.md | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+```
+
+É o exemplo numérico desta seção.
+
+14. Adicione tudo e faça o commit:
+
+```powershell
+git add .
+git commit -m "docs: cita a fonte e inclui abril"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git add .`: adiciona todas as mudanças da pasta atual e subpastas.
+
+**O que você deve ver:**
+
+```text
+[main e4bb978] docs: cita a fonte e inclui abril
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+```
+
+15. Abra a última foto com `git show`:
+
+```powershell
+git show
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git show` sem argumentos: mostra o `HEAD`, o commit mais recente. Para outro commit, passe o hash curto: `git show 1dc1184`.
+
+**O que você deve ver:** o cabeçalho do commit (hash, autor, data, mensagem) seguido do diff dos dois arquivos, com `-O IPCA de janeiro de 2024 foi de 0,42%.` e `+O IPCA de janeiro de 2024 foi de 0,42% (fonte: IBGE).` no relatório e `+2024-04,0.38` no CSV. Se a saída não couber na tela, aperte espaço para avançar e `q` para sair.
+
+16. Confira o histórico final:
+
+```powershell
+git log --oneline
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `log --oneline`: um commit por linha, do mais novo ao mais antigo.
+
+**O que você deve ver:**
+
+```text
+e4bb978 docs: cita a fonte e inclui abril
+e8e7fa8 docs: adiciona IPCA de fevereiro
+1dc1184 docs: cria relatório e dados do IPCA
+```
+
+Três fotos, do mais novo para o mais antigo. Não apague esta pasta: ela é usada até o capítulo 2.11.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `nothing added to commit but untracked files present` | Você rodou `git commit` sem `git add` antes | Rode `git add <arquivo>` e depois o commit |
+| `no changes added to commit` | Arquivos modificados, mas nenhum no staging | Mesmo caso: `git add` antes do commit |
+| O VS Code abriu uma aba `COMMIT_EDITMSG` | Você rodou `git commit` sem `-m` | Escreva a mensagem na primeira linha, salve e feche a aba. Para cancelar, feche sem escrever nada |
+| `git diff` não mostra nada, mas você mudou o arquivo | A mudança já está no staging, ou o arquivo não foi salvo | Use `git diff --staged`; confira se a aba do VS Code não tem um ponto branco (não salva) |
+| `warning: in the working copy of 'x', LF will be replaced by CRLF the next time Git touches it` | O arquivo foi salvo com LF; com `core.autocrlf true` o Git avisa que vai converter | É só um aviso. O commit fica certo |
+| Acentos aparecem como `Ã³` ou `├│` no `git log` | O console do Windows PowerShell 5.1 não está em UTF-8 | Use o Windows Terminal com PowerShell 7, ou rode `[Console]::OutputEncoding = [Text.Encoding]::UTF8` na sessão |
+| `\ No newline at end of file` no diff, e a contagem de linhas sai diferente da apostila | A última linha do arquivo ficou sem Enter | Abra o arquivo, vá ao fim da última linha, aperte Enter e salve. Para o VS Code fazer isso sozinho, ative a configuração `files.insertFinalNewline` |
+| `fatal: ambiguous argument 'abc1234': unknown revision` | Hash digitado errado ou de outro repositório | Copie o hash de `git log --oneline` deste repositório |
+
+### Exercícios
+
+1. **Básico.** No repositório de treino, acrescente março ao relatório ("O IPCA de março de 2024 foi de 0,16%."), confira com `git diff`, adicione e faça o commit com a mensagem `docs: adiciona IPCA de março`. Entregue a saída de `git log --oneline`.
+2. **Intermediário.** Faça duas mudanças (uma no CSV com `2024-05,0.46` e outra no relatório) e grave-as em **dois commits separados**, um por arquivo. Mostre com `git show --stat` que cada commit tem um arquivo só.
+3. **Desafio.** Pegue o hash completo do seu primeiro commit e calcule: quantos bits ele tem? Quantos hashes curtos de 8 caracteres existem? Para um repositório com 5.000 commits, qual a chance aproximada de colisão com 7 caracteres e com 8?
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Comando | O que faz |
+| --- | --- |
+| `git init` | Cria o repositório (pasta `.git`) |
+| `git status` | Mostra o estado: não rastreado, modificado, preparado |
+| `git add <arquivo>` / `git add .` | Leva mudanças para o staging |
+| `git commit -m "msg"` | Grava o staging no histórico |
+| `git log --oneline` | Histórico resumido |
+| `git diff` | Mesa × palco |
+| `git diff --staged` | Palco × último commit |
+| `git show <hash>` | Um commit e o diff que ele trouxe |
+| Hash | 40 caracteres hexadecimais; os 7 primeiros bastam no dia a dia |
+
+### Para ir além
+
+- [Pro Git em português, capítulo 2 (Fundamentos do Git)](https://git-scm.com/book/pt-br/v2): gravação de mudanças, histórico e diff, com mais exemplos.
+- [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): o primeiro nível ensina commits com desenho.
+
