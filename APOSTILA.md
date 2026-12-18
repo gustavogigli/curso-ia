@@ -35943,3 +35943,229 @@ Faça o quiz do capítulo 12.8 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PyTorch: `nn.Embedding`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.Embedding.html)
 - [A Neural Probabilistic Language Model, Bengio et al., JMLR 2003](https://www.jmlr.org/papers/v3/bengio03a.html)
 - [Efficient Estimation of Word Representations in Vector Space (word2vec), Mikolov et al., 2013](https://arxiv.org/abs/1301.3781)
+
+
+## 12.9 Self-attention, com a fórmula softmax(QKᵀ/√d)V passo a passo
+
+### Por que isso importa
+
+A self-attention (autoatenção) é a ideia que fez os transformers vencerem tudo: permite que cada palavra olhe para as outras e decida em quais prestar atenção. É o coração do GPT e do Claude. A fórmula parece intimidadora, mas é só um produto de matrizes, um softmax e outro produto de matrizes, e você vai calcular uma à mão.
+
+### Analogia
+
+> [!TIP]
+> No Excel você conhece o PROCV: procura um valor na primeira coluna de uma tabela e devolve o conteúdo da linha onde achou, só se a chave for **idêntica**. A atenção é um PROCV "suave": a pergunta (**query**, Q) é comparada com a etiqueta de cada linha (**key**, K), e em vez de devolver só a linha que bate exatamente, devolve uma **média ponderada** do conteúdo (**value**, V) de todas as linhas, com mais peso para as etiquetas mais parecidas com a pergunta. Cada palavra faz uma pergunta ao resto da frase e monta a sua resposta com um pouco de cada uma.
+
+### Conceito
+
+**Do embedding às três matrizes.** Uma sequência de $`T`$ tokens, cada um com embedding de dimensão $`d_{\text{modelo}}`$, forma a matriz $`\mathbf{X}`$ de $`T\times d_{\text{modelo}}`$. Três matrizes de pesos aprendidas geram as três versões de cada token:
+
+$$
+\mathbf{Q}=\mathbf{X}\mathbf{W}_Q,\qquad \mathbf{K}=\mathbf{X}\mathbf{W}_K,\qquad \mathbf{V}=\mathbf{X}\mathbf{W}_V
+$$
+
+Cada $`\mathbf{W}`$ tem $`d_{\text{modelo}}\times d_k`$; logo $`\mathbf{Q}`$, $`\mathbf{K}`$ e $`\mathbf{V}`$ têm $`T\times d_k`$ (para $`\mathbf{V}`$ a segunda dimensão pode ser outra, mas costuma ser a mesma).
+
+**A fórmula.** Da proposta original do transformer (Vaswani et al., 2017):
+
+$$
+\text{Atenção}(\mathbf{Q},\mathbf{K},\mathbf{V}) = \text{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}\right)\mathbf{V}
+$$
+
+**Passo a passo, com dimensões.**
+
+| Passo | Conta | Forma | Significado |
+| --- | --- | --- | --- |
+| 1 | $`\mathbf{S}=\mathbf{Q}\mathbf{K}^\top`$ | $`T\times T`$ | $`S_{ij}`$: o quanto o token $`i`$ "combina" com o token $`j`$ (produto interno) |
+| 2 | $`\mathbf{S}/\sqrt{d_k}`$ | $`T\times T`$ | escalonamento (explicado abaixo) |
+| 3 | softmax em cada **linha** | $`T\times T`$ | pesos de atenção: cada linha soma 1 |
+| 4 | pesos $`\times\ \mathbf{V}`$ | $`T\times d_k`$ | a saída do token $`i`$ é a média dos $`\mathbf{v}_j`$ ponderada por $`\text{peso}_{ij}`$ |
+
+O produto interno do passo 1 é a mesma conta do cosseno do 8.2, sem normalizar. A saída do token $`i`$ é $`\sum_j w_{ij}\mathbf{v}_j`$, com $`w_{ij}\ge0`$ e $`\sum_j w_{ij}=1`$: uma **combinação convexa** dos valores.
+
+**Por que dividir por $`\sqrt{d_k}`$.** Se os componentes de $`\mathbf{q}`$ e $`\mathbf{k}`$ são independentes, com média 0 e variância 1, o produto interno $`\sum_{i=1}^{d_k}q_ik_i`$ tem média 0 e variância $`d_k`$, ou seja, desvio padrão $`\sqrt{d_k}`$. Com $`d_k=64`$ as pontuações oscilam em torno de $`\pm8`$. O softmax com números dessa escala fica saturado: um peso vai para perto de 1 e os demais para 0, e o gradiente some (o mesmo problema do 12.1). Dividir por $`\sqrt{d_k}`$ devolve desvio padrão 1.
+
+**Máscara causal.** Num modelo que gera texto (como o GPT), o token $`i`$ não pode ver os tokens $`j>i`$, senão o treino "colaria" da resposta. Antes do softmax, as pontuações com $`j>i`$ recebem $`-\infty`$ ($`e^{-\infty}=0`$), e o peso do futuro vira zero. A matriz de pesos fica triangular inferior.
+
+**Várias cabeças (multi-head).** Em vez de uma atenção só, divide-se a dimensão em $`h`$ cabeças, cada uma com o seu $`\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V`$ e $`d_k=d_{\text{modelo}}/h`$. Cada cabeça pode se especializar em um tipo de relação (concordância de gênero, referência de pronome, o verbo anterior). As saídas são concatenadas e passam por uma última matriz $`\mathbf{W}_O`$ ($`d_{\text{modelo}}\times d_{\text{modelo}}`$). O custo total é o mesmo de uma cabeça grande.
+
+**Posição.** A atenção trata a sequência como um conjunto: embaralhar as palavras embaralha a saída do mesmo jeito. Para saber a ordem, soma-se ao embedding de cada token um embedding de **posição** (uma tabela aprendida de $`T_{\max}\times d_{\text{modelo}}`$, como no mini-GPT).
+
+**Custo.** A matriz $`T\times T`$ cresce com o quadrado do contexto: dobrar o contexto quadruplica o trabalho e a memória da atenção. Por isso janelas longas são caras (capítulo 3.3) e há muita pesquisa para baratear isso.
+
+### Exemplo numérico
+
+Três tokens, $`d_k=2`$, com $`\mathbf{Q}`$, $`\mathbf{K}`$, $`\mathbf{V}`$ já calculados:
+
+$$
+\mathbf{Q}=\mathbf{K}=\begin{pmatrix}1&0\\0&1\\1&1\end{pmatrix},\qquad
+\mathbf{V}=\begin{pmatrix}2&0\\0&4\\2&2\end{pmatrix}
+$$
+
+**Passo 1.** $`\mathbf{Q}\mathbf{K}^\top`$: cada entrada é o produto interno de uma linha de $`\mathbf{Q}`$ com uma de $`\mathbf{K}`$.
+
+$$
+\mathbf{S}=\begin{pmatrix}1&0&1\\0&1&1\\1&1&2\end{pmatrix}
+$$
+
+**Passo 2.** Divida por $`\sqrt2=1{,}4142`$:
+
+$$
+\frac{\mathbf{S}}{\sqrt2}=\begin{pmatrix}0{,}7071&0&0{,}7071\\0&0{,}7071&0{,}7071\\0{,}7071&0{,}7071&1{,}4142\end{pmatrix}
+$$
+
+**Passo 3.** Softmax por linha. Linha 1: $`e^{0{,}7071}=2{,}0281`$, $`e^0=1`$, $`e^{0{,}7071}=2{,}0281`$; soma $`5{,}0562`$; pesos $`(0{,}4011;\ 0{,}1978;\ 0{,}4011)`$. Linha 3: $`e^{0{,}7071}=2{,}0281`$ (duas vezes) e $`e^{1{,}4142}=4{,}1133`$; soma $`8{,}1695`$; pesos $`(0{,}2483;\ 0{,}2483;\ 0{,}5035)`$. O token 3 tem a pergunta $`(1,1)`$, que combina mais com a sua própria etiqueta $`(1,1)`$ (pontuação 2), então dá mais peso a si mesmo.
+
+$$
+\mathbf{A}=\begin{pmatrix}0{,}4011&0{,}1978&0{,}4011\\0{,}1978&0{,}4011&0{,}4011\\0{,}2483&0{,}2483&0{,}5035\end{pmatrix}
+$$
+
+**Passo 4.** Saída $`=\mathbf{A}\mathbf{V}`$. Linha 1: $`0{,}4011\cdot(2,0)+0{,}1978\cdot(0,4)+0{,}4011\cdot(2,2) = (0{,}8022+0{,}8022;\ 0{,}7912+0{,}8022) = (1{,}6044;\ 1{,}5933)`$.
+
+$$
+\text{saída}=\begin{pmatrix}1{,}6044&1{,}5933\\1{,}1978&2{,}4067\\1{,}5035&2{,}0000\end{pmatrix}
+$$
+
+**Com máscara causal.** O token 1 só enxerga a si mesmo: pesos $`(1,0,0)`$ e saída $`(2,0)`$. O token 2 vê os tokens 1 e 2: pontuações $`(0;\ 0{,}7071)`$, pesos $`(0{,}3302;\ 0{,}6698)`$, saída $`0{,}3302\cdot(2,0)+0{,}6698\cdot(0,4)=(0{,}6605;\ 2{,}6790)`$. O token 3 vê todos, e a sua linha não muda: $`(1{,}5035;\ 2{,}0000)`$.
+
+**O efeito do $`\sqrt{d_k}`$, medido.** Com 10.000 pares de vetores normais, o desvio padrão de $`\mathbf{q}\cdot\mathbf{k}`$ foi 2,02 para $`d=4`$, 8,14 para $`d=64`$ e 22,59 para $`d=512`$ (bem perto de $`\sqrt{d}`$: 2, 8 e 22,6). Dividindo, ficam todos em 1,0. Para 8 pontuações com desvio padrão 8, o maior peso do softmax sem escalonar é 1,0 (saturado: o gradiente é nulo) e com escalonar é 0,64.
+
+### Mão na massa
+
+1. Rode o programa:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.9\self_attention.py .
+python self_attention.py
+```
+
+**O que você deve ver:**
+
+```text
+Q K^T =
+ tensor([[1., 0., 1.],
+        [0., 1., 1.],
+        [1., 1., 2.]])
+Q K^T / sqrt(d) =
+ tensor([[0.7071, 0.0000, 0.7071],
+        [0.0000, 0.7071, 0.7071],
+        [0.7071, 0.7071, 1.4142]])
+pesos (softmax por linha) =
+ tensor([[0.4011, 0.1978, 0.4011],
+        [0.1978, 0.4011, 0.4011],
+        [0.2483, 0.2483, 0.5035]])
+soma de cada linha: [1.0, 1.0, 1.0]
+saida = pesos @ V =
+ tensor([[1.6044, 1.5933],
+        [1.1978, 2.4067],
+        [1.5035, 2.0000]])
+
+pesos causais =
+ tensor([[1.0000, 0.0000, 0.0000],
+        [0.3302, 0.6698, 0.0000],
+        [0.2483, 0.2483, 0.5035]])
+saida causal =
+ tensor([[2.0000, 0.0000],
+        [0.6605, 2.6790],
+        [1.5035, 2.0000]])
+
+formas: X (3, 4) | Q (3, 2) | K (3, 2) | V (3, 2)
+forma da saida: (3, 2)
+d=   4 | desvio padrao de q.k =   2.02 | depois de /sqrt(d) = 1.01
+d=  64 | desvio padrao de q.k =   8.14 | depois de /sqrt(d) = 1.02
+d= 512 | desvio padrao de q.k =  22.59 | depois de /sqrt(d) = 1.00
+maior peso sem escala: 1.0
+maior peso com escala: 0.642772912979126
+
+formato por cabeca (B, h, T, C/h): (2, 4, 5, 2)
+```
+
+Tudo bate com a conta à mão. (As quatro últimas medições dependem de números aleatórios com semente fixa; os valores podem diferir um pouco no seu computador, mas o padrão se mantém.)
+
+2. O programa inteiro é a fórmula traduzida:
+
+```python
+pontos = Q @ K.T
+escalado = pontos / math.sqrt(d)
+pesos = F.softmax(escalado, dim=-1)
+saida = pesos @ V
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `K.T`: a transposta de `K` (de `T x d` para `d x T`), para que `Q @ K.T` dê a matriz `T x T`.
+> - `F.softmax(escalado, dim=-1)`: softmax ao longo do **último** eixo, ou seja, em cada linha. `dim=-1` significa "a última dimensão" e é o padrão na atenção.
+> - `pesos @ V`: média ponderada dos valores, uma por token.
+
+3. A máscara causal:
+
+```python
+mascara = torch.tril(torch.ones(3, 3))
+mascarado = escalado.masked_fill(mascara == 0, float("-inf"))
+pesos_c = F.softmax(mascarado, dim=-1)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `torch.tril(torch.ones(3, 3))`: matriz triangular inferior de 1s (e 0s acima da diagonal): o token $`i`$ pode ver $`j\le i`$.
+> - `masked_fill(mascara == 0, float("-inf"))`: onde a máscara é 0 (o futuro), troca a pontuação por $`-\infty`$. O softmax transforma isso em peso 0.
+
+4. As projeções e as cabeças:
+
+```python
+X = torch.randn(3, 4)
+Wq, Wk, Wv = (torch.randn(4, 2) for _ in range(3))
+q, k, v = X @ Wq, X @ Wk, X @ Wv
+...
+q = x.view(B, T, h, C // h).transpose(1, 2)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `X @ Wq`: a projeção $`\mathbf{Q}=\mathbf{X}\mathbf{W}_Q`$; na prática os pesos são aprendidos, aqui são aleatórios só para mostrar as formas.
+> - `.view(B, T, h, C // h)`: separa as `C` colunas em `h` cabeças de `C // h` colunas cada (`//` é a divisão inteira).
+> - `.transpose(1, 2)`: leva a dimensão das cabeças para antes de `T`, deixando `(B, h, T, C/h)`: o PyTorch então calcula a atenção das `h` cabeças ao mesmo tempo, em lote. É o que o mini-GPT do 12.12 faz.
+
+5. Experimente: troque `V` por `[[1,0],[0,1],[1,1]]` e preveja a saída antes de rodar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Pesos que não somam 1 | Softmax no eixo errado | `dim=-1` (linhas da matriz de pesos) |
+| `nan` na saída com máscara | Uma linha inteira de $`-\infty`$ | Garanta que cada token vê pelo menos a si mesmo (diagonal da máscara) |
+| `RuntimeError: shape '[2, 5, 4, 3]' is invalid for input of size 80` | $`d_{\text{modelo}}`$ não é divisível pelo número de cabeças | Escolha `n_embd` múltiplo de `n_head` |
+| Atenção que "enxerga o futuro" e perda irrealisticamente baixa | Máscara causal ausente ou errada | Teste: mudar o último token não pode mudar as saídas anteriores (12.10) |
+| Pesos quase 0 ou 1 | Sem a divisão por $`\sqrt{d_k}`$ | Divida por `math.sqrt(d_k)` |
+
+### Exercícios
+
+1. **Básico.** Refaça à mão a linha 2 da matriz de pesos (sem máscara) e a linha 2 da saída. Confira com o programa.
+2. **Intermediário.** Com $`\mathbf{Q}=\mathbf{K}=\begin{pmatrix}1&0\\0&1\end{pmatrix}`$ e $`\mathbf{V}=\begin{pmatrix}10&0\\0&10\end{pmatrix}`$, calcule a atenção sem máscara. Depois multiplique $`\mathbf{Q}`$ e $`\mathbf{K}`$ por 10 e calcule de novo: o que acontece com os pesos? Relacione com a falta do $`\sqrt{d_k}`$.
+3. **Desafio.** Implemente uma função `atencao(Q, K, V, causal)` que funcione para tensores `(B, h, T, d)` e verifique que ela dá o mesmo resultado que `torch.nn.functional.scaled_dot_product_attention` (com `is_causal=True`) com `torch.allclose`.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Q, K, V | três projeções de $`\mathbf{X}`$: pergunta, etiqueta, conteúdo |
+| Fórmula | $`\text{softmax}(\mathbf{Q}\mathbf{K}^\top/\sqrt{d_k})\,\mathbf{V}`$ |
+| Pesos | matriz $`T\times T`$, linhas somam 1 |
+| $`\sqrt{d_k}`$ | mantém o desvio padrão das pontuações em 1 e o softmax vivo |
+| Máscara causal | $`-\infty`$ no futuro; obrigatória em modelos que geram texto |
+| Multi-head | $`h`$ atenções em paralelo, concatenadas |
+| Custo | cresce com $`T^2`$ |
+
+### Para ir além
+
+- [Attention Is All You Need, Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)
+- [The Illustrated Transformer, de Jay Alammar](https://jalammar.github.io/illustrated-transformer/)
+- [PyTorch: `scaled_dot_product_attention`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.functional.scaled_dot_product_attention.html)
