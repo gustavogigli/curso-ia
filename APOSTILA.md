@@ -31338,3 +31338,241 @@ Faça o quiz do capítulo 11.1 no site (aba Quiz) ou leia as perguntas em `quizz
 - Mullainathan e Spiess (2017), "Machine Learning: An Applied Econometric Approach", Journal of Economic Perspectives: https://www.aeaweb.org/articles?id=10.1257/jep.31.2.87
 - Varian (2014), "Big Data: New Tricks for Econometrics", Journal of Economic Perspectives: https://www.aeaweb.org/articles?id=10.1257/jep.28.2.3
 - James, Witten, Hastie, Tibshirani, *An Introduction to Statistical Learning* (com versão em Python, ISLP): https://www.statlearning.com/
+
+
+## 11.2 Regressão em ML: função de perda, solução fechada e gradiente
+
+### Por que isso importa
+
+Treinar um modelo é resolver um problema de otimização: escolher parâmetros que minimizem uma **função de perda** (loss function, o "custo" do erro). Para o MQO, existe uma fórmula direta, $`(X'X)^{-1}X'y`$. Para quase todo o resto (logit, boosting, redes neurais), não existe, e o computador desce a "ladeira" da perda aos poucos: o **gradiente descendente**. Entender os dois caminhos no MQO, onde dá para conferir tudo à mão, é a base do módulo 12 inteiro.
+
+### Analogia
+
+> [!TIP]
+> Imagine achar o ponto mais baixo de um vale. A **solução fechada** é ter o mapa topográfico e calcular onde fica o fundo: um só cálculo, exato, mas o mapa precisa caber na sua mesa. O **gradiente descendente** é estar no vale no meio da neblina: você sente a inclinação sob os pés, dá um passo para baixo, sente de novo, e repete. O tamanho do passo é a **taxa de aprendizado** (learning rate): pequeno demais e você leva a tarde toda; grande demais e você pula para o outro lado do vale e sobe cada vez mais.
+
+### Conceito
+
+**O modelo e a perda.** Com $`n`$ observações e $`p`$ variáveis, o modelo linear é $`\hat{y} = X\beta`$, onde $`X`$ é a matriz $`n \times p`$ (primeira coluna de 1s para o intercepto), $`\beta`$ o vetor de $`p`$ parâmetros e $`y`$ o vetor de $`n`$ valores observados. A perda quadrática média é:
+
+$$
+L(\beta) = \frac{1}{n}\,(y - X\beta)'(y - X\beta)
+$$
+
+**Derivando a solução fechada, passo a passo.**
+
+1. Expanda o produto: $`L(\beta) = \frac{1}{n}\left(y'y - 2\beta'X'y + \beta'X'X\beta\right)`$. (Os dois termos cruzados são iguais, pois $`y'X\beta`$ é um escalar e igual a sua transposta $`\beta'X'y`$.)
+2. Derive em relação ao vetor $`\beta`$. Usando $`\partial(\beta'a)/\partial\beta = a`$ e $`\partial(\beta'A\beta)/\partial\beta = 2A\beta`$ para $`A`$ simétrica:
+
+$$
+\nabla L(\beta) = \frac{1}{n}\left(-2X'y + 2X'X\beta\right) = -\frac{2}{n}X'(y - X\beta)
+$$
+
+3. Iguale a zero: $`X'X\beta = X'y`$ (as **equações normais**).
+4. Se $`X'X`$ é invertível (as colunas de $`X`$ são linearmente independentes, "posto completo"):
+
+$$
+\hat{\beta} = (X'X)^{-1}X'y
+$$
+
+É o estimador de MQO que você conhece da econometria. A segunda derivada, $`\frac{2}{n}X'X`$, é positiva semidefinida, então $`L`$ é **convexa**: o ponto crítico é um mínimo global e não há "vales falsos".
+
+**Na prática, não se inverte a matriz.** Calcular $`(X'X)^{-1}`$ explicitamente é lento e numericamente instável. Resolve-se o sistema $`X'X\beta = X'y`$ (`np.linalg.solve`) ou usa-se decomposições (QR, SVD), como o `LinearRegression` do scikit-learn faz. Custo da solução fechada: cerca de $`O(np^2 + p^3)`$, ótimo para $`p`$ pequeno, caro quando $`p`$ chega a milhares.
+
+**Gradiente descendente.** Em vez de resolver, repita:
+
+$$
+\beta_{t+1} = \beta_t - \eta\,\nabla L(\beta_t)
+$$
+
+onde $`\eta`$ (eta) é a taxa de aprendizado. O gradiente aponta a direção de maior subida da perda; andar no sentido oposto a reduz. Três variantes:
+
+| Variante | Quantas observações por passo | Quando usar |
+| --- | --- | --- |
+| Batch (em lote) | Todas as $`n`$ | Bases pequenas |
+| Estocástica (SGD) | Uma | Fluxos de dados, muito ruidosa |
+| Mini-batch | Um pedaço (32, 256...) | Padrão em deep learning (módulo 12) |
+
+**Por que ainda usar gradiente se existe a fórmula?** (1) Para modelos sem fórmula fechada, como o logit (11.6) e as redes neurais. (2) Quando $`n`$ ou $`p`$ são enormes. (3) Porque funciona com qualquer perda diferenciável, não só a quadrática.
+
+**Padronizar as variáveis** (subtrair a média e dividir pelo desvio) é quase obrigatório no gradiente descendente: se uma variável está em milhares (renda) e outra em unidades (filhos), a perda vira um "vale" comprido e estreito, e a descida zigzagueia. Na solução fechada, a escala não importa.
+
+### Exemplo numérico
+
+**Solução fechada.** Quatro pessoas: anos de estudo $`x = (10, 12, 14, 16)`$ e salário em R$ mil $`y = (3, 4, 4, 6)`$. A matriz $`X`$ tem uma coluna de 1s e a coluna $`x`$.
+
+- $`X'X = \begin{pmatrix} 4 & 52 \\ 52 & 696 \end{pmatrix}`$: o 4 é $`n`$; o 52 é $`\sum x`$; o 696 é $`\sum x^2 = 100+144+196+256`$.
+- $`X'y = \begin{pmatrix} 17 \\ 230 \end{pmatrix}`$: $`17 = \sum y`$ e $`230 = \sum xy = 30+48+56+96`$.
+- Determinante: $`4 \cdot 696 - 52^2 = 2784 - 2704 = 80`$.
+- Inversa: $`\frac{1}{80}\begin{pmatrix} 696 & -52 \\ -52 & 4 \end{pmatrix}`$.
+- $`\hat{\beta} = \frac{1}{80}\begin{pmatrix} 696\cdot 17 - 52\cdot 230 \\ -52\cdot 17 + 4\cdot 230 \end{pmatrix} = \frac{1}{80}\begin{pmatrix} -128 \\ 36 \end{pmatrix} = \begin{pmatrix} -1{,}6 \\ 0{,}45 \end{pmatrix}`$.
+
+Cada ano a mais de estudo associa-se a R$ 450 a mais de salário nesta amostra minúscula.
+
+**Gradiente descendente com 3 iterações.** Padronizamos: $`\bar{x} = 13`$, desvio $`s = \sqrt{5} \approx 2{,}236`$, então $`x_s = (-1{,}342;\,-0{,}447;\,0{,}447;\,1{,}342)`$. Centralizamos $`y`$ ($`\bar{y} = 4{,}25`$): $`y_c = (-1{,}25;\,-0{,}25;\,-0{,}25;\,1{,}75)`$. O modelo tem um só parâmetro $`w`$ ($`\hat{y}_c = w\,x_s`$), com gradiente
+
+$$
+\nabla L(w) = \frac{2}{n}\sum_i (w\,x_{s,i} - y_{c,i})\,x_{s,i} = \frac{2}{4}\left(w\sum x_s^2 - \sum x_s y_c\right) = 2w - 2{,}0125
+$$
+
+pois $`\sum x_s^2 = 4`$ e $`\sum x_s y_c = 1{,}677+0{,}112-0{,}112+2{,}349 = 4{,}025`$. Com $`w_0 = 0`$ e $`\eta = 0{,}3`$:
+
+| Iteração | $`w`$ antes | Gradiente $`2w - 2{,}0125`$ | $`w`$ depois ($`w - 0{,}3 \cdot grad`$) | Perda |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | $`-2{,}0125`$ | 0,6037 | 0,3370 |
+| 2 | 0,6037 | $`-0{,}8050`$ | 0,8452 | 0,2009 |
+| 3 | 0,8452 | $`-0{,}3220`$ | 0,9418 | 0,1791 |
+
+O ótimo é $`w^* = 4{,}025/4 = 1{,}0062`$. Note o padrão: o erro $`w_t - w^*`$ é multiplicado por $`1 - 2\eta = 0{,}4`$ a cada passo ($`1{,}006 \to 0{,}403 \to 0{,}161 \to 0{,}064`$). Se $`\eta > 1`$, o fator $`|1 - 2\eta|`$ passa de 1 e o método **diverge**. Voltando à escala original: inclinação $`= w^*/s = 1{,}0062/2{,}236 = 0{,}45`$, a mesma da solução fechada.
+
+### Mão na massa
+
+1. Na pasta `ml` (com o ambiente ativo), crie `ols_closed.py`:
+
+```python
+import numpy as np
+
+# 4 observações: x = anos de estudo, y = salário em R$ mil
+x = np.array([10.0, 12.0, 14.0, 16.0])
+y = np.array([3.0, 4.0, 4.0, 6.0])
+X = np.column_stack([np.ones(4), x])      # primeira coluna de 1s = intercepto
+
+XtX = X.T @ X
+Xty = X.T @ y
+print("X'X =\n", XtX)
+print("X'y =", Xty)
+beta = np.linalg.solve(XtX, Xty)          # resolve (X'X) beta = X'y
+print("beta =", beta)
+print("beta pela inversa =", np.linalg.inv(XtX) @ Xty)
+
+# Gradiente descendente em dados padronizados
+xs = (x - x.mean()) / x.std()
+ys = y - y.mean()
+w, lr = 0.0, 0.3
+for it in range(1, 4):
+    erro = w * xs - ys
+    grad = 2 * np.mean(erro * xs)
+    w = w - lr * grad
+    print(f"iter {it}: grad = {grad:.4f}, w = {w:.4f}, perda = {np.mean((w*xs-ys)**2):.4f}")
+print("w ótimo (solução fechada):", np.sum(xs*ys)/np.sum(xs*xs))
+
+# Gradiente descendente completo, 3 parâmetros, dados simulados
+rng = np.random.default_rng(0)
+n = 500
+Z = np.column_stack([np.ones(n), rng.normal(size=n), rng.normal(size=n)])
+b_ver = np.array([1.0, 2.0, -1.0])
+yy = Z @ b_ver + rng.normal(0, 0.5, n)
+b = np.zeros(3)
+for it in range(201):
+    grad = (2 / n) * Z.T @ (Z @ b - yy)
+    b = b - 0.1 * grad
+    if it in (0, 1, 2, 10, 50, 200):
+        print(it, np.round(b, 4), round(np.mean((Z@b-yy)**2), 4))
+print("fechada:", np.round(np.linalg.solve(Z.T@Z, Z.T@yy), 4))
+b = np.zeros(3)
+for it in range(6):
+    b = b - 1.2 * (2 / n) * Z.T @ (Z @ b - yy)   # passo grande demais
+    print("lr=1.2 iter", it, np.round(b, 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `X.T @ X`: `.T` transpõe a matriz e `@` é o produto matricial do NumPy ($`X'X`$). Não confunda com `*`, que multiplica elemento a elemento.
+> - `np.linalg.solve(A, b)`: resolve $`A\beta = b`$ sem calcular a inversa; é a forma recomendada.
+> - `np.mean(erro * xs)`: média elemento a elemento do produto; com o fator 2 é a fórmula do gradiente para um parâmetro.
+> - `Z.T @ (Z @ b - yy)`: o gradiente matricial $`X'(X\beta - y)`$ de uma vez, para os 3 parâmetros.
+> - `f"{grad:.4f}"`: formata o número com 4 casas decimais dentro do texto.
+
+2. Rode:
+
+```powershell
+python ols_closed.py
+```
+
+**O que você deve ver:**
+
+```text
+X'X =
+ [[  4.  52.]
+ [ 52. 696.]]
+X'y = [ 17. 230.]
+beta = [-1.6   0.45]
+beta pela inversa = [-1.6   0.45]
+iter 1: grad = -2.0125, w = 0.6037, perda = 0.3370
+iter 2: grad = -0.8050, w = 0.8452, perda = 0.2009
+iter 3: grad = -0.3220, w = 0.9418, perda = 0.1791
+w ótimo (solução fechada): 1.0062305898749053
+0 [ 0.2081  0.4069 -0.1907] 4.1756
+1 [ 0.3742  0.7316 -0.3453] 2.7637
+2 [ 0.5067  0.9906 -0.4708] 1.8605
+10 [ 0.942   1.8449 -0.9096] 0.3003
+50 [ 1.0247  2.0127 -1.0134] 0.2548
+200 [ 1.0247  2.0127 -1.0134] 0.2548
+fechada: [ 1.0247  2.0127 -1.0134]
+lr=1.2 iter 0 [ 2.5   4.88 -2.29]
+lr=1.2 iter 1 [-1.06 -2.08  0.62]
+lr=1.2 iter 2 [ 3.95  7.86 -3.12]
+lr=1.2 iter 3 [-3.05 -6.35  1.74]
+lr=1.2 iter 4 [ 6.65 13.97 -4.65]
+lr=1.2 iter 5 [ -6.68 -15.11   3.8 ]
+```
+
+3. Leia a saída: os números das 3 primeiras iterações batem com a tabela feita à mão. Depois de 50 iterações o gradiente descendente chegou à solução fechada (1,0247; 2,0127; −1,0134, perto do verdadeiro 1, 2, −1; a diferença é ruído amostral). Com $`\eta = 1{,}2`$ os parâmetros oscilam e crescem: divergência.
+
+4. Compare com o scikit-learn. Acrescente ao fim do arquivo:
+
+```python
+from sklearn.linear_model import LinearRegression
+m = LinearRegression().fit(Z[:, 1:], yy)       # sem a coluna de 1s: o sklearn põe o intercepto sozinho
+print("sklearn:", np.round(np.r_[m.intercept_, m.coef_], 4))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Z[:, 1:]`: todas as linhas, da segunda coluna em diante (descarta a coluna de 1s).
+> - `np.r_[a, b]`: concatena o intercepto e os coeficientes num vetor só.
+
+**O que você deve ver** (última linha):
+
+```text
+sklearn: [ 1.0247  2.0127 -1.0134]
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `numpy.linalg.LinAlgError: Singular matrix` | $`X'X`$ não é invertível: colunas colineares (por exemplo, dummies de todas as categorias mais o intercepto) | Remova uma coluna redundante ou use `np.linalg.lstsq` |
+| Perda cresce a cada iteração, ou aparece `nan` | Taxa de aprendizado grande demais | Divida $`\eta`$ por 10 e padronize as variáveis |
+| Gradiente descendente muito lento | $`\eta`$ pequeno, ou variáveis em escalas diferentes | Padronize e aumente $`\eta`$ com cuidado |
+| `ValueError: operands could not be broadcast together` | Formas incompatíveis, como `y` com forma $`(n,1)`$ somado a $`(n,)`$ | Confira `.shape` de cada objeto |
+| Coeficientes enormes e de sinais opostos com solução fechada | Quase colinearidade: $`X'X`$ mal condicionada | Veja o desafio e o Ridge (11.4) |
+
+### Exercícios
+
+1. **Básico.** Para $`x = (1, 2, 3)`$ e $`y = (2, 2, 4)`$, monte $`X'X`$ e $`X'y`$ à mão e resolva $`\hat{\beta}`$. Confira com `np.linalg.solve`.
+2. **Intermediário.** No problema de 1 parâmetro do exemplo (gradiente $`2w - 2{,}0125`$), conte as iterações até $`|grad| < 10^{-6}`$ para $`\eta`$ = 0,05; 0,3; 0,5; 0,9; 1,0 e 1,1. Relacione com o fator $`|1 - 2\eta|`$.
+3. **Desafio.** Crie duas colunas quase idênticas ($`b = a + \text{ruído de desvio } 10^{-4}`$), com $`y = 1 + 2a + b + \varepsilon`$. Resolva por `solve`, por `lstsq` e por gradiente descendente. O que os dados conseguem identificar: cada coeficiente, ou só a soma deles? Por que o gradiente, partindo de zero, acaba dividindo a soma igualmente?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.2/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula | Lembre |
+| --- | --- | --- |
+| Perda quadrática média | $`L(\beta) = \frac{1}{n}(y - X\beta)'(y - X\beta)`$ | É o EQM no treino |
+| Gradiente | $`\nabla L = -\frac{2}{n}X'(y - X\beta)`$ | Aponta para onde a perda sobe |
+| Solução fechada | $`\hat{\beta} = (X'X)^{-1}X'y`$ | Use `solve`, não a inversa |
+| Gradiente descendente | $`\beta \leftarrow \beta - \eta \nabla L`$ | $`\eta`$ grande demais diverge |
+| Convexidade | Hessiana $`\frac{2}{n}X'X`$ semidefinida positiva | Um só mínimo global |
+| Padronização | $`(x - \bar{x})/s`$ | Essencial para o gradiente, irrelevante para a fórmula |
+
+### Para ir além
+
+- Documentação do scikit-learn sobre regressão linear (mínimos quadrados): https://scikit-learn.org/stable/modules/linear_model.html
+- Documentação do scikit-learn sobre gradiente descendente estocástico: https://scikit-learn.org/stable/modules/sgd.html
+- *An Introduction to Statistical Learning*, capítulo 3 (regressão linear): https://www.statlearning.com/
