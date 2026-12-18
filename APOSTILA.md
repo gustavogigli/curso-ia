@@ -8611,3 +8611,8 @@ Faça o quiz do capítulo 2.13 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Quickstart for GitHub Pages (GitHub Docs)](https://docs.github.com/en/pages/quickstart): o site de usuário passo a passo.
 - [Managing your profile README (GitHub Docs)](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme): requisitos do README de perfil.
 
+
+# Módulo 3. Como um LLM funciona, versão intuitiva
+<!-- bloco: B -->
+
+Neste módulo você abre a caixa-preta sem precisar de programação: entende que um modelo de linguagem prevê o próximo pedaço de texto, o que são tokens e janela de contexto, por que a temperatura deixou de ser um botão seu, como o modelo é treinado, por que ele alucina, quando usar um modelo pequeno ou grande e quanto ele pensa, e como calcular o custo de uma tarefa antes de rodar. Fecha com o panorama de empresas e modelos, pesquisado em 18/12/2026 em fontes oficiais, e com o uso de projetos, artefatos e anexos no Claude.ai. Ao final você consegue estimar tokens e custos à mão, numa planilha e no PowerShell, escolher modelo e esforço com critério e desconfiar do que o modelo diz com método. Não há chave de API nem Python: a mão na massa usa o chat do Claude.ai, o Claude Code pelo plano e contas. Leva em torno de 10 a 14 horas, em dez capítulos de 60 a 90 minutos.
