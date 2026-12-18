@@ -824,3 +824,234 @@ Faça o quiz do capítulo 0.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Versões do Node.js (em inglês)](https://nodejs.org/en/about/previous-releases): quais linhas são LTS e até quando recebem correções.
 - [Instalação do Anaconda no Windows (em inglês)](https://www.anaconda.com/docs/getting-started/anaconda/install/windows-gui-install): por que a Anaconda não recomenda a opção "Add Anaconda3 to my PATH".
 
+
+## 0.4 Configurando o VS Code
+
+### Por que isso importa
+
+O VS Code vai ser a sua mesa de trabalho: você abre a pasta de um projeto, vê os arquivos ao lado, edita, roda comandos no terminal embutido e conversa com o Claude no mesmo lugar. Dez minutos de configuração agora evitam arquivos não salvos e espaços invisíveis que quebram código depois.
+
+### Analogia
+
+> [!TIP]
+> Pense no VS Code como uma **mesa de estudo bem montada**. A pasta aberta é a gaveta do projeto: tudo o que está nela fica à mão, no painel da esquerda. O terminal integrado é a calculadora presa na mesa, que já sabe em que gaveta você está. As extensões são os acessórios que você encaixa conforme a matéria: um para Python, outro para notebooks, outro para conversar com o Claude.
+
+### Conceito
+
+**1. Abrir uma pasta, não um arquivo.** No VS Code você quase sempre abre uma **pasta** inteira (em inglês *workspace*, "espaço de trabalho"). Assim, o painel lateral mostra a árvore de arquivos, a busca procura no projeto todo, e o terminal integrado começa nessa pasta. Abrir um arquivo solto funciona, mas perde tudo isso.
+
+**2. Confiança na pasta.** Na primeira vez que você abre uma pasta, o VS Code pergunta se você confia nos autores dos arquivos. Se você disser que não, ele entra no **Modo Restrito** (*Restricted Mode*): não roda nada automaticamente e bloqueia o terminal. Para pastas suas e para o `curso-ia`, confie. Para uma pasta baixada de um desconhecido, não.
+
+**3. As partes da tela.**
+
+| Parte | Onde fica | Atalho |
+| --- | --- | --- |
+| Barra de atividades | Coluna de ícones na extrema esquerda | |
+| Explorador (lista de arquivos) | Painel esquerdo | `Ctrl` + `Shift` + `E` |
+| Editor | Centro | |
+| Terminal integrado | Painel de baixo | `` Ctrl + ` `` (crase) ou `Ctrl` + `J` |
+| Extensões | Ícone de quatro quadradinhos na barra de atividades | `Ctrl` + `Shift` + `X` |
+| Paleta de comandos | Caixa de busca de comandos no topo | `Ctrl` + `Shift` + `P` |
+
+No teclado brasileiro ABNT2, a crase é tecla "morta" e `` Ctrl + ` `` às vezes não responde. Use `Ctrl` + `J` (mostra e esconde o painel de baixo) ou o menu **Terminal** > **Novo Terminal**.
+
+**4. O comando `code`.** O instalador colocou o VS Code no PATH, então no terminal `code .` abre a pasta atual no VS Code. O ponto é o caminho relativo "aqui" do 0.1. É o jeito mais rápido de ir do terminal para o editor.
+
+**5. Extensões do curso.**
+
+| Extensão | ID | Para quê | Obrigatória? |
+| --- | --- | --- | --- |
+| Python (Microsoft) | `ms-python.python` | Destaque de sintaxe, execução e depuração de Python; instala junto o Python Debugger | Sim |
+| Jupyter (Microsoft) | `ms-toolsai.jupyter` | Abrir e rodar notebooks `.ipynb` dentro do VS Code | Sim |
+| Portuguese (Brazil) Language Pack | `MS-CEINTL.vscode-language-pack-pt-BR` | Menus em português | Opcional |
+| Claude Code (Anthropic) | `anthropic.claude-code` | Painel de conversa com o Claude ao lado dos arquivos | Recomendada |
+
+Sobre o pacote de idioma: a documentação, os vídeos e as respostas do Claude costumam citar os menus em inglês. Muita gente prefere manter o VS Code em inglês por isso. Este capítulo mostra os nomes em português com o original entre parênteses, para servir nos dois casos.
+
+**6. A extensão do Claude Code.** Ela existe, é oficial (publicada pela Anthropic) e é o jeito recomendado de usar o Claude Code dentro do VS Code. Exige VS Code 1.94 ou mais novo e um plano pago do Claude (Pro, Max, Ultra, Team ou Enterprise) ou uma conta do Console com pagamento por uso. Ela já traz a própria cópia do Claude Code para o painel; o login é compartilhado com o Claude Code de terminal que você instala no 0.5. Com um arquivo aberto, o ícone do Claude (uma estrela laranja) aparece no canto superior direito do editor.
+
+**7. Duas configurações que valem a pena.**
+
+- **Salvamento automático** (*Auto Save*). Por padrão, o VS Code só salva quando você aperta `Ctrl` + `S`. Se você roda um script esquecendo de salvar, roda a versão velha e não entende por que a mudança "não funcionou". Com `afterDelay`, ele salva sozinho 1.000 milissegundos (1 segundo) depois que você para de digitar.
+- **Mostrar espaços em branco** (*Render Whitespace*). Espaço, tabulação e espaço no fim da linha são invisíveis. Em Python, a indentação (o recuo no começo da linha) faz parte do código, e misturar tabulação com espaço dá erro. Com a opção `all`, cada espaço vira um pontinho `·` e cada tabulação, uma seta `→`.
+
+### Exemplo numérico
+
+**Um espaço que custa uma tarde.** Você baixa do Banco Central um CSV cuja primeira linha é `data;valor `, com um espaço depois de `valor`. A palavra que você vê tem 5 letras; o nome da coluna tem 6 caracteres. No módulo de pandas, você vai pedir a coluna `"valor"` e o Python vai responder que ela não existe, porque `"valor"` (5 caracteres) e `"valor "` (6 caracteres) são textos diferentes. Com espaços visíveis, você vê `data;valor·` na hora.
+
+| Texto | Caracteres | Com espaços visíveis |
+| --- | --- | --- |
+| `valor` | 5 | `valor` |
+| `valor ` | 6 | `valor·` |
+| quatro espaços + `print` | 9 | `····print` |
+| uma tabulação + `print` | 6 | `→   print` |
+
+As duas últimas linhas parecem idênticas sem a opção ligada, mas para o Python são indentações diferentes.
+
+**Quanto o salvamento automático protege.** Com `afterDelay` de 1.000 ms, o máximo que você perde numa queda de energia é o que digitou no último segundo. Sem ele, perde tudo desde o último `Ctrl` + `S`: se você salva a cada 10 minutos em média, a perda esperada é de 5 minutos de trabalho, 300 vezes mais.
+
+### Mão na massa
+
+**1. Abra a pasta do curso pelo terminal.** Abra o Terminal na pasta `Downloads\curso-ia` (botão direito > **Abrir no Terminal**, como no 0.2) e rode:
+
+```powershell
+code .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code`: abre o VS Code (o atalho `code.cmd` que o instalador pôs no PATH).
+> - `.`: "a pasta atual". O VS Code abre a pasta inteira, não um arquivo.
+
+**O que você deve ver:** o VS Code abre. Na primeira vez, aparece a pergunta "Você confia nos autores dos arquivos nesta pasta?" (*Do you trust the authors of the files in this folder?*). Clique em **Sim, confio nos autores** (*Yes, I trust the authors*). O painel esquerdo mostra as pastas `exercicios`, `quizzes`, `site` e os arquivos `CLAUDE.md`, `APOSTILA.md`.
+
+Alternativa sem terminal: no VS Code, **Arquivo** > **Abrir Pasta...** (*File* > *Open Folder...*) e escolha `curso-ia`.
+
+**2. Abra o terminal integrado.** Aperte `Ctrl` + `J` (ou `` Ctrl + ` ``, ou menu **Terminal** > **Novo Terminal**).
+
+**O que você deve ver:** um painel embaixo, com o prompt
+
+```text
+PS C:\Users\gusta\Downloads\curso-ia>
+```
+
+O terminal integrado já começa na pasta aberta. Ele é um PowerShell como o do Windows Terminal, só que dentro do editor.
+
+**3. Instale as extensões pelo terminal integrado.** Rode um comando por vez:
+
+```powershell
+code --install-extension ms-python.python
+code --install-extension ms-toolsai.jupyter
+code --install-extension anthropic.claude-code
+code --install-extension MS-CEINTL.vscode-language-pack-pt-BR
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code --install-extension`: pede ao VS Code que baixe e instale uma extensão do Marketplace (a loja oficial de extensões do VS Code).
+> - `ms-python.python`: ID da extensão. A parte antes do ponto é a editora (`ms-python`, da Microsoft); depois do ponto, o nome.
+> - A última linha (pacote de idioma) é opcional. Pule se preferir os menus em inglês.
+
+**O que você deve ver** (para cada uma):
+
+```text
+Installing extensions...
+Installing extension 'ms-python.python'...
+Extension 'ms-python.python' v2026.x.x was successfully installed.
+```
+
+Alternativa pela interface: `Ctrl` + `Shift` + `X`, digite o nome (por exemplo "Claude Code"), confira que a editora é **Anthropic** e clique em **Instalar** (*Install*). Desconfie de extensões com nome parecido e outra editora.
+
+**4. Confira a lista.**
+
+```powershell
+code --list-extensions
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--list-extensions`: lista os IDs de todas as extensões instaladas, uma por linha.
+
+**O que você deve ver** (a ordem e alguns itens extras podem variar, porque Python e Jupyter instalam extensões companheiras):
+
+```text
+anthropic.claude-code
+ms-ceintl.vscode-language-pack-pt-br
+ms-python.debugpy
+ms-python.python
+ms-python.vscode-pylance
+ms-toolsai.jupyter
+...
+```
+
+**5. Ative o idioma (se instalou o pacote).** `Ctrl` + `Shift` + `P`, digite `display` e escolha **Configure Display Language**. Escolha **Português (Brasil)** e clique em **Restart** quando ele pedir.
+
+**O que você deve ver:** o VS Code reabre com os menus em português (**Arquivo**, **Editar**, **Seleção**...).
+
+**6. Ligue o salvamento automático e os espaços visíveis.** Pelos menus:
+
+- **Arquivo** > **Salvamento Automático** (*File* > *Auto Save*): fica com um sinal de marcado.
+- **Exibir** > **Aparência** > **Renderizar Espaço em Branco** (*View* > *Appearance* > *Render Whitespace*).
+
+Ou, de forma exata, edite o arquivo de configurações: `Ctrl` + `Shift` + `P`, digite `user settings json` e escolha **Preferências: Abrir as Configurações do Usuário (JSON)** (*Preferences: Open User Settings (JSON)*). Deixe o conteúdo assim (se já houver outras linhas, acrescente só as duas do meio, com vírgula entre elas):
+
+```json
+{
+  "files.autoSave": "afterDelay",
+  "editor.renderWhitespace": "all"
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `{` e `}`: abrem e fecham a lista de configurações, no formato JSON.
+> - `"files.autoSave": "afterDelay"`: salva sozinho depois de uma pausa (1.000 ms por padrão). Outros valores: `"off"` (desligado), `"onFocusChange"` (ao trocar de arquivo), `"onWindowChange"` (ao trocar de janela).
+> - `,`: separa uma configuração da próxima. Faltar a vírgula é o erro mais comum em JSON.
+> - `"editor.renderWhitespace": "all"`: mostra todos os espaços e tabulações. O padrão, `"selection"`, só mostra no texto selecionado.
+
+**O que você deve ver:** abra `CLAUDE.md`; os espaços entre as palavras viram pontinhos cinza claros. Digite algo: o ponto branco de "não salvo" na aba some sozinho em cerca de 1 segundo.
+
+**7. Escolha o Python do curso.** `Ctrl` + `Shift` + `P`, digite `Python: Select Interpreter` (**Python: Selecionar Interpretador**).
+
+**O que você deve ver:** uma lista com pelo menos duas opções, parecida com:
+
+```text
+Python 3.14.11 64-bit        ~\AppData\Local\Programs\Python\Python314\python.exe
+Python 3.1x.x ('base')       ~\anaconda3\python.exe
+```
+
+Escolha o **Python 3.14**. O `('base')` é o ambiente principal do Anaconda, que continua disponível para as disciplinas. O `~` é um apelido para a sua pasta de usuário.
+
+**8. Entre na extensão do Claude Code.** Abra qualquer arquivo (por exemplo `CLAUDE.md`) e clique no ícone do Claude, a estrela laranja no canto superior direito do editor. Na tela de login, clique em **Claude.ai subscription** e termine no navegador.
+
+**O que você deve ver:** um painel de conversa com uma caixa de texto embaixo. Se você ainda não tem plano pago, pare aqui: o 0.5 explica as opções. Não precisa conversar agora; a primeira conversa guiada é no 0.5, pelo terminal.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `code : O termo 'code' não é reconhecido...` | Terminal aberto antes da instalação, ou VS Code instalado sem **Add to PATH** | Feche e abra o Terminal; se persistir, reinstale o VS Code marcando **Add to PATH** |
+| Faixa "Modo Restrito" no topo; terminal não abre | Você clicou "Não, não confio" | `Ctrl` + `Shift` + `P` > **Workspaces: Manage Workspace Trust** > **Confiar** |
+| `` Ctrl + ` `` não faz nada | Crase é tecla morta no teclado ABNT2 | Use `Ctrl` + `J` ou o menu **Terminal** > **Novo Terminal** |
+| Mudou o código, rodou, e nada mudou | Arquivo não salvo (ponto branco na aba) | Ligue o salvamento automático (passo 6) |
+| VS Code mostra erro ao salvar `settings.json` | Falta vírgula ou aspas no JSON | Compare com o bloco do passo 6; cada linha, menos a última, termina com vírgula |
+| Ícone do Claude não aparece | Nenhum arquivo aberto, ou extensão não instalada | Abra um arquivo; confira `code --list-extensions` |
+| A extensão "Claude Code" instalada é de outra editora | Extensão de terceiros com nome parecido | Desinstale e instale `anthropic.claude-code` |
+| Python 3.14 não aparece em **Selecionar Interpretador** | VS Code aberto antes do Python ser instalado | Feche e abra o VS Code |
+
+### Exercícios
+
+Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
+
+1. **Básico.** Abra a pasta `Documents\insper\2026-2\econometria` no VS Code com `code .` a partir do Windows Terminal. Abra o terminal integrado. Entregue: o prompt que aparece no terminal integrado.
+2. **Intermediário.** Instale as extensões pelo terminal e rode `code --list-extensions`. Entregue: a lista completa e quais itens dela você não instalou diretamente (as companheiras).
+3. **Desafio.** Com os espaços visíveis, crie em `econometria` um arquivo `teste-espacos.txt` com três linhas: `selic` (sem espaço), `selic ` (com um espaço no fim) e uma linha que comece com uma tabulação seguida de `ipca`. Entregue: uma descrição do que aparece em cada linha e quantos caracteres cada linha tem.
+
+### Quiz
+
+Faça o quiz do capítulo 0.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Abrir pasta | `code .` no terminal, ou **Arquivo > Abrir Pasta** |
+| Confiança | Confie nas suas pastas; Modo Restrito para desconhecidas |
+| Terminal integrado | `Ctrl` + `J` ou `` Ctrl + ` ``; começa na pasta aberta |
+| Extensões | Python, Jupyter, Claude Code; idioma opcional |
+| `code --install-extension` | Instala uma extensão pelo ID |
+| Salvamento automático | `"files.autoSave": "afterDelay"` (1 segundo) |
+| Espaços visíveis | `"editor.renderWhitespace": "all"` |
+| Interpretador | **Python: Select Interpreter** > Python 3.14 |
+
+### Para ir além
+
+- [Usar o Claude Code no VS Code (documentação oficial, em inglês)](https://code.claude.com/docs/en/vs-code): instalação da extensão, requisitos e a primeira conversa.
+- [Terminal integrado do VS Code (em inglês)](https://code.visualstudio.com/docs/terminal/basics): atalhos, perfis de shell e pasta inicial.
+- [Edição básica e salvamento automático (em inglês)](https://code.visualstudio.com/docs/editing/codebasics): as opções de `files.autoSave`.
+- [Linha de comando do VS Code (em inglês)](https://code.visualstudio.com/docs/configure/command-line): `code .`, `--install-extension` e `--list-extensions`.
+- [Idioma de exibição (em inglês)](https://code.visualstudio.com/docs/configure/locales): **Configure Display Language** e pacotes de idioma.
+- [Tutorial de Python no VS Code (em inglês)](https://code.visualstudio.com/docs/python/python-tutorial): a extensão Python e a escolha de interpretador.
+- [Notebooks Jupyter no VS Code (em inglês)](https://code.visualstudio.com/docs/datascience/jupyter-notebooks): criar e rodar notebooks, escolher o kernel.
+- [Portuguese (Brazil) Language Pack no Marketplace](https://marketplace.visualstudio.com/items?itemName=MS-CEINTL.vscode-language-pack-pt-BR): a página oficial do pacote de idioma.
+
