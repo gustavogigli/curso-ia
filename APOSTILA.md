@@ -14541,3 +14541,150 @@ Faça o quiz do capítulo 6.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Versionamento da API e o cabeçalho `anthropic-version`](https://platform.claude.com/docs/en/api/versioning)
 - [Códigos de status HTTP, MDN (gratuito)](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Status)
 - [Dados abertos do Banco Central: Sistema Gerenciador de Séries Temporais](https://dadosabertos.bcb.gov.br/)
+
+
+## 6.2 Conta no Console, créditos, limite de gastos e chave de API
+
+### Por que isso importa
+
+A API cobra por token, direto no seu cartão. Um laço com defeito pode gastar dezenas de dólares enquanto você dorme. Neste capítulo você monta, antes de escrever uma linha de Python, três proteções: créditos pré-pagos (o máximo que sai do seu bolso), um limite mensal de gastos e uma chave guardada do jeito certo. Seu teto é US$ 20 por mês e o curso mira em US$ 10.
+
+### Analogia
+
+> [!TIP]
+> Pense em um cartão de transporte pré-pago. Você carrega R$ 50, e quando o saldo acaba a catraca para. Não existe "fatura surpresa". Os **créditos** da API funcionam assim. O **limite de gastos** é um segundo cinto de segurança: mesmo com saldo sobrando, você diz à catraca "não deixe passar mais de X por mês". E a **chave de API** é o próprio cartão: quem o tiver na mão gasta o seu saldo.
+
+### Conceito
+
+**Duas contas diferentes.** A assinatura do Claude (Pro ou Max, a que você usa no site e no Claude Code, capítulo 0.5) e a conta da API são produtos separados, com cobranças separadas. O plano não dá créditos de API, e os créditos de API não dão acesso ao site. A conta da API mora no **Claude Console**, em `platform.claude.com`.
+
+**Hierarquia do Console.**
+
+| Nível | O que é | Para você |
+| --- | --- | --- |
+| Organização | A conta que paga | Uma, só sua |
+| Workspace (espaço de trabalho) | Divisão interna para separar projetos, com limites e chaves próprios | A "default" já existe; você pode criar uma chamada `curso-ia` |
+| Chave de API | Credencial de um workspace | Uma por projeto, nomeada |
+
+**Créditos.** A API não tem camada grátis. Você compra créditos na página **Billing** (Cobrança) e o uso desconta do saldo. Pontos que a ajuda oficial e a página de preços confirmam: o valor mínimo de compra é US$ 5; os créditos valem por um ano e a compra não é reembolsável. Existe a opção de **recarga automática** (auto-reload), que compra mais créditos quando o saldo cai: para você, deixe desligada.
+
+**Limite mensal de gastos (spend limit).** Na página **Spend limits** (Limites de gastos), você define o **Monthly spend limit**. Quando o mês alcança o valor, a API recusa novas chamadas até o mês seguinte. O erro vem como HTTP `429` com o código `enforced_spend_limit_reached` (capítulo 6.12). O limite não pode passar do teto do nível (tier) da sua conta: nos níveis normais, centenas de dólares, então US$ 10 é aceito. Contas novas podem começar no nível "Evaluation", com limites menores; os limites sobem sozinhos com o uso.
+
+**Limites de taxa (rate limits).** Além do dinheiro, há limites de velocidade: requisições por minuto (RPM), tokens de entrada por minuto (ITPM) e de saída por minuto (OTPM). Para o Haiku 5.5, no nível "Start", a documentação lista 4.000 RPM, 2.000.000 ITPM e 400.000 OTPM. Para estudo, você nunca chega perto.
+
+**Chave de API.** Um texto longo que começa com `sk-ant-`. O Console mostra a chave completa **uma única vez**, na criação. Os campos da tela de criação:
+
+| Campo | O que significa | Recomendação |
+| --- | --- | --- |
+| Nome | Rótulo para você se lembrar | `curso-ia-notebook` (qual projeto e qual máquina) |
+| Expires (expira) | Validade da chave; não dá para mudar depois | Algo como 90 dias; você recria quando vencer |
+| Linked account | Em nome de quem a chave age | Seu nome, marcado "(you)" |
+| Scope (escopo) | Em qual workspace a chave funciona | O workspace do curso |
+
+Se o botão **Create key** estiver desabilitado, seu papel na organização não permite criar chaves.
+
+**Login sem chave.** A documentação oficial também descreve a CLI `ant`, com `ant auth login`, que abre o navegador e dispensa a chave. Em 18/12/2026, a página da CLI só traz instalação no Windows via WSL (Linux dentro do Windows), então este curso não usa esse caminho. Fica o registro: se um dia você usar WSL, a alternativa existe. No curso, a chave fica numa variável de ambiente do Windows, como você aprendeu no 1.5.
+
+### Exemplo numérico
+
+Quantas chamadas cabem em US$ 10? Considere uma chamada típica do curso no Haiku 5.5: 2.000 tokens de entrada e 500 de saída (preços por milhão de tokens: US$ 0,10 e US$ 0,50).
+
+$$
+C = \frac{t_{ent} \times p_{ent} + t_{sai} \times p_{sai}}{1.000.000}
+$$
+
+Com $`t_{ent} = 2000`$, $`p_{ent} = 0{,}10`$, $`t_{sai} = 500`$ e $`p_{sai} = 0{,}50`$:
+
+$$
+C = \frac{2000 \times 0{,}10 + 500 \times 0{,}50}{1.000.000} = \frac{200 + 250}{1.000.000} = 0{,}00045
+$$
+
+Cada chamada custa US$ 0,00045. Em US$ 10 cabem $`10 / 0{,}00045 \approx 22.222`$ chamadas. Se o mesmo trabalho fosse feito no Sonnet 5.5 (US$ 2 e US$ 10 por milhão), o custo por chamada seria $`(2000 \times 2 + 500 \times 10)/1.000.000 = 0{,}009`$ e caberiam só 1.111 chamadas. O modelo importa 20 vezes. Por isso o padrão do curso é o Haiku.
+
+Em reais: com o dólar a R$ 5,50 (valor só ilustrativo), US$ 10 são R$ 55, mais o IOF e o câmbio do seu cartão.
+
+### Mão na massa
+
+1. Abra `https://platform.claude.com/` no navegador e crie a conta (ou entre, se já tiver). Use o e-mail que você usa nas contas do curso. O cadastro pode pedir verificação por e-mail ou telefone.
+2. Vá em **Billing** (`platform.claude.com/settings/billing`), clique em **Buy credits** e compre **US$ 10** (os créditos são seus por um ano). Se o Console perguntar sobre **auto-reload**, deixe desligado.
+3. Crie um workspace para o curso: **Workspaces** (`platform.claude.com/settings/workspaces`) > **Create workspace**, nome `curso-ia`. (Se a conta for nova e você não vir esse botão, siga com o workspace padrão.)
+4. Defina o limite de gastos: **Spend limits** (`platform.claude.com/spending/spend-limits`). Em **Workspace limits**, escolha `curso-ia`, clique em **Set limit** ao lado de **Monthly spend limit** e digite **10**. Faça o mesmo no limite da organização. Os dois limites ficam em US$ 10, abaixo do seu teto de US$ 20.
+5. Crie a chave: **API keys** (`platform.claude.com/keys/api-keys`) > **Create key**. Se aparecer uma janela oferecendo outras formas de conectar, escolha **Somewhere else**. Nome: `curso-ia-notebook`. Expires: 90 dias. Linked account: o seu nome. Scope: `curso-ia`. Clique para criar.
+6. **Copie a chave agora** (ela não aparece de novo). Não cole em e-mail, WhatsApp, documento nem no chat do Claude.
+7. Guarde a chave em uma variável de ambiente do usuário, pela tela do Windows: tecla Windows, digite "variáveis de ambiente", abra **Editar as variáveis de ambiente para sua conta**. Em **Variáveis de usuário**, clique em **Novo...**. Nome da variável: `ANTHROPIC_API_KEY`. Valor da variável: cole a chave. **OK** em todas as janelas.
+8. **Feche todos os terminais e o VS Code** e abra o PowerShell de novo (o terminal só enxerga variáveis criadas antes de abrir, capítulo 1.5). Confira sem imprimir a chave:
+
+```powershell
+if ($env:ANTHROPIC_API_KEY) { "definida, com $($env:ANTHROPIC_API_KEY.Length) caracteres" } else { "NÃO definida" }
+$env:ANTHROPIC_API_KEY.StartsWith("sk-ant-")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$env:ANTHROPIC_API_KEY`: lê a variável de ambiente. Se ela não existe, o resultado é vazio, que o `if` trata como falso.
+> - `if (...) { ... } else { ... }`: escolhe o que mostrar conforme a condição.
+> - `$( ... )` dentro das aspas: calcula a expressão e coloca o resultado no texto.
+> - `.Length`: o tamanho do texto (só o número, nunca a chave).
+> - `.StartsWith("sk-ant-")`: pergunta se o texto começa com esse prefixo; responde `True` ou `False`.
+
+**O que você deve ver:**
+
+```text
+definida, com 108 caracteres
+True
+```
+
+O número exato de caracteres pode variar.
+
+9. Veja o painel de uso: **Usage** (`platform.claude.com/spending/api-usage`). Está zerado. Você voltará aqui no 6.4 para ver a primeira chamada aparecer.
+
+> [!WARNING]
+> Se o Claude Code, ao abrir, perguntar se deve usar uma `ANTHROPIC_API_KEY` encontrada no computador, **responda não** (como no 0.5). Se ele usar a chave, passa a cobrar da API em vez do seu plano.
+
+> [!CAUTION]
+> A chave dá poder de gastar seu dinheiro. Nunca em código, em repositório, em print, em vídeo ou em conversa com IA. O 6.3 mostra o que fazer se vazar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `NÃO definida` mesmo depois de criar a variável | Terminal aberto antes de criar a variável | Feche todos os terminais (e o VS Code) e abra de novo |
+| `NÃO definida` e o terminal é novo | Variável criada em "Variáveis do sistema" ou com nome errado | Confira que está em "Variáveis de usuário" e que o nome é exatamente `ANTHROPIC_API_KEY` |
+| Botão **Create key** desabilitado | Papel sem permissão, ou chave desativada pelo admin | Use a organização pessoal que você criou; confira o papel em **Members** |
+| Compra de créditos recusada | Cartão sem compras internacionais habilitadas | Habilite no app do banco; tente outro cartão |
+| `401 invalid x-api-key` na primeira chamada | Chave copiada com espaço sobrando, cortada ou revogada | Crie outra chave e cole de novo, sem espaços |
+| `429` com `enforced_spend_limit_reached` | Você atingiu o limite mensal que definiu | Confira **Usage**; suba o limite só se fizer sentido (teto do curso: US$ 20) |
+| Esqueci de copiar a chave | O Console mostra a chave só uma vez | Crie uma nova e apague a antiga na lista |
+
+### Exercícios
+
+1. **Básico.** Com preços do Haiku 5.5 (US$ 0,10 de entrada e US$ 0,50 de saída por milhão), calcule o custo de uma chamada com 1.000 tokens de entrada e 300 de saída. Quantas chamadas iguais cabem em US$ 10?
+2. **Intermediário.** Você pretende rodar 5.000 chamadas por semana por um mês (4 semanas) com 3.000 tokens de entrada e 400 de saída. Calcule o custo mensal no Haiku e no Sonnet 5.5. Algum cabe no teto de US$ 20?
+3. **Desafio.** Crie uma segunda chave, `teste-descartavel`, no workspace `curso-ia`, e depois revogue-a no Console (lista de chaves, opção de desativar ou apagar). Anote em três linhas o que mudou na tela. Esse é o ensaio do que você fará se uma chave vazar.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Item | Valor ou ação |
+| --- | --- |
+| Onde | Console, `platform.claude.com` |
+| Créditos | Pré-pagos, mínimo US$ 5, validade de 1 ano, sem reembolso |
+| Recarga automática | Desligada |
+| Limite mensal | US$ 10, no workspace e na organização (Spend limits) |
+| Chave | API keys > Create key; aparece uma vez; nome, validade e escopo |
+| Guardar a chave | Variável de usuário `ANTHROPIC_API_KEY`, pela tela do Windows |
+| Conferir | `.Length` e `.StartsWith("sk-ant-")`, nunca imprimir a chave |
+
+### Para ir além
+
+- [Obter uma chave de API (documentação oficial)](https://platform.claude.com/docs/en/get-api-key)
+- [Limites de taxa e limites de gastos](https://platform.claude.com/docs/en/api/rate-limits)
+- [Workspaces](https://platform.claude.com/docs/en/build-with-claude/workspaces)
+- [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
+- [Central de ajuda: créditos da API](https://support.claude.com/en/articles/8977456-api-credits)
+- [Autenticação pela CLI `ant` (alternativa sem chave)](https://platform.claude.com/docs/en/api/sdks/cli)
