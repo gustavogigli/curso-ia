@@ -1676,3 +1676,9 @@ Faça o quiz do capítulo 0.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Verificar a instalação do Claude Code (documentação oficial, em inglês)](https://code.claude.com/docs/en/setup): `claude --version` e `claude doctor`.
 - [Usando Python no Windows (em inglês)](https://docs.python.org/3/using/windows.html): a seção de solução de problemas sobre "Gerenciar aliases de execução de aplicativo".
 
+
+# Módulo 1. Terminal
+<!-- bloco: A -->
+
+Neste módulo você troca o mouse pelo teclado. Ao final, vai saber ler e montar comandos do PowerShell, navegar entre pastas sem o Explorador, criar, mover e apagar arquivos com segurança, espiar e pesquisar dentro de bases de dados do Banco Central e do IBGE, entender por que o Windows às vezes "não reconhece" um programa (o PATH), liberar scripts do jeito seguro, ler mensagens de erro sem pânico e montar atalhos pessoais no seu perfil. No caminho, você muda a pasta do curso para o lugar definitivo dela, `C:\Users\<usuário>\cursos\curso-ia`, onde ela vai morar até o fim. São 8 capítulos; reserve cerca de 7 horas, em 4 ou 5 sessões, com o terminal aberto ao lado do texto.
+
