@@ -28732,3 +28732,222 @@ Faça o quiz do capítulo 10.7 no site (aba Quiz) ou leia as perguntas em `quizz
 ### Para ir além
 
 - [Tutorial oficial: erros e exceções](https://docs.python.org/3/tutorial/errors.html), incluindo exceções próprias e `finally`.
+
+
+## 10.8 Arquivos, JSON e CSV
+
+### Por que isso importa
+
+Dados vivem em arquivos: a série do Banco Central em JSON, uma planilha exportada em CSV, o log de custos das suas chamadas à API em JSON Lines (o `registro.py` do 9.3), a chave no `.env` do 6.3. Ler e gravar arquivos com segurança, em qualquer pasta do Windows, com acentos preservados, é a base para tudo que vem depois (pandas, RAG, agentes que guardam memória em arquivo).
+
+### Analogia
+
+> [!TIP]
+> Abrir um arquivo é **pegar um livro na biblioteca**: você pede pelo caminho (a prateleira), abre, lê ou escreve, e **devolve** para outra pessoa poder usar. O `with open(...)` é o bibliotecário que devolve o livro sozinho, mesmo que você saia correndo por causa de um erro no meio da leitura. O JSON é um livro em formato universal, que qualquer linguagem lê. O CSV é uma planilha em texto simples: uma linha por registro, colunas separadas por um caractere.
+
+### Conceito
+
+**Caminhos com `pathlib`.** Em vez de montar textos com `\` (que só funciona no Windows e exige duplicar a barra em texto comum), use `Path`:
+
+| Expressão | Faz |
+| --- | --- |
+| `Path("dados") / "ipca.json"` | Junta partes de caminho com `/`, em qualquer sistema |
+| `Path(__file__).resolve().parent` | A pasta onde o **script** está (não a de onde você o rodou) |
+| `p.name`, `p.stem`, `p.suffix`, `p.parent` | Nome completo, nome sem extensão, extensão, pasta |
+| `p.exists()`, `p.is_file()` | Existe? É arquivo? |
+| `p.mkdir(exist_ok=True)` | Cria a pasta (sem erro se já existe) |
+| `p.glob("*.json")` | Lista arquivos que casam com o padrão |
+| `p.read_text(encoding="utf-8")` / `p.write_text(texto, encoding="utf-8")` | Lê/grava um arquivo de texto inteiro |
+
+**Por que `__file__`.** O caminho relativo `"dados/x.json"` depende da pasta **de onde você rodou** o comando. Se você rodar o script de outra pasta, dá `FileNotFoundError`. Ancorar no `__file__` torna o script independente do lugar.
+
+**Codificação.** O arquivo guarda bytes; o `encoding` diz como transformar em letras. O padrão do Python moderno é `utf-8`, mas versões do Windows já usaram `cp1252` por padrão, o que corrompe acentos. Regra do curso: **sempre** `encoding="utf-8"` ao abrir texto. Para CSV que será aberto no Excel brasileiro, use `utf-8-sig` (UTF-8 com uma marca no início que o Excel reconhece).
+
+**`open` e `with`.** `with open(caminho, "w", encoding="utf-8") as f:` abre, e fecha ao sair do bloco. Modos: `"r"` ler (padrão), `"w"` escrever (apaga o conteúdo antigo!), `"a"` acrescentar ao fim. Em CSV, acrescente `newline=""`.
+
+**JSON.** Formato de texto para dados aninhados. Mapeia para Python: objeto vira `dict`, lista vira `list`, texto vira `str`, número vira `int`/`float`, `true`/`false`/`null` viram `True`/`False`/`None`.
+
+| Função | Faz |
+| --- | --- |
+| `json.loads(texto)` / `json.dumps(obj)` | Texto para objeto / objeto para texto |
+| `json.load(arquivo)` / `json.dump(obj, arquivo)` | O mesmo, direto de/para um arquivo aberto |
+| `ensure_ascii=False` | Mantém os acentos no texto gravado |
+| `indent=2` | Deixa legível para humanos |
+
+**CSV.** O módulo `csv` lê e escreve linhas. No Brasil, o Excel costuma usar **ponto e vírgula** como separador (porque a vírgula é o decimal) e **vírgula decimal**. Por isso: `csv.writer(f, delimiter=";")`. `DictReader` entrega cada linha como dicionário usando o cabeçalho.
+
+**JSON Lines (`.jsonl`).** Um objeto JSON por linha, ideal para logs: você **acrescenta** uma linha sem reler o arquivo, e um erro numa linha não estraga as outras. É o formato do log de chamadas do 9.3.
+
+**Segredos.** O `.env` do 6.3 é um arquivo de texto `NOME=valor`; o `python-dotenv` o lê. Nunca grave chaves em JSON ou CSV que irão para o Git.
+
+### Exemplo numérico
+
+O log de custos em JSON Lines guarda uma linha por chamada. Duas chamadas ao Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada, US$ 0,50 de saída): a primeira com 2.000 tokens de entrada e 300 de saída, a segunda com 1.500 e 250.
+
+$$
+C_1 = \frac{2000 \times 0{,}10 + 300 \times 0{,}50}{10^6} = \frac{350}{10^6} = 0{,}000350
+\qquad
+C_2 = \frac{1500 \times 0{,}10 + 250 \times 0{,}50}{10^6} = \frac{275}{10^6} = 0{,}000275
+$$
+
+Total: US$ 0,000625. O script grava as duas linhas e depois soma lendo o arquivo de volta.
+
+### Mão na massa
+
+1. Rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.8
+python arquivos.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.8` e `python arquivos.py`: o script cria uma pasta `saida` ao lado dele, com os arquivos gerados.
+
+2. Ler JSON e escrever CSV no padrão brasileiro:
+
+```python
+aqui = Path(__file__).resolve().parent
+dados = aqui.parent / "dados"
+saida = aqui / "saida"
+saida.mkdir(exist_ok=True)
+
+pontos = json.loads((dados / "ipca_433_amostra.json").read_text(encoding="utf-8"))
+print(len(pontos), "pontos; primeiro:", pontos[0])
+
+caminho_csv = saida / "ipca.csv"
+with open(caminho_csv, "w", newline="", encoding="utf-8-sig") as f:
+    escritor = csv.writer(f, delimiter=";")
+    escritor.writerow(["data", "ipca_mensal_pct"])
+    for p in pontos:
+        escritor.writerow([p["data"], p["valor"].replace(".", ",")])
+print(caminho_csv.read_text(encoding="utf-8-sig").splitlines()[:3])
+
+with open(caminho_csv, newline="", encoding="utf-8-sig") as f:
+    linhas = list(csv.DictReader(f, delimiter=";"))
+valores = [float(l["ipca_mensal_pct"].replace(",", ".")) for l in linhas]
+print(len(linhas), "linhas; soma simples:", round(sum(valores), 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O topo do arquivo tem `import csv`, `import json` e `from pathlib import Path`.
+> - `aqui.parent / "dados"`: a pasta irmã `dados`, a partir da pasta do script. `saida.mkdir(exist_ok=True)` cria a pasta de saída.
+> - `.read_text(encoding="utf-8")`: lê o arquivo inteiro como texto; `json.loads` o converte em lista de dicionários.
+> - `open(caminho_csv, "w", newline="", encoding="utf-8-sig")`: `"w"` grava (apagando o que havia); `newline=""` evita linhas em branco no Windows; `utf-8-sig` deixa o Excel ler os acentos.
+> - `csv.writer(f, delimiter=";")`: escritor com ponto e vírgula. `writerow([...])` grava uma linha.
+> - `p["valor"].replace(".", ",")`: troca o ponto decimal pela vírgula no padrão brasileiro.
+> - `csv.DictReader(f, delimiter=";")`: lê cada linha como dicionário com as chaves do cabeçalho. `list(...)` consome tudo.
+> - `l["ipca_mensal_pct"].replace(",", ".")`: o caminho inverso, para voltar a `float`.
+
+3. JSON legível e JSON Lines:
+
+```python
+resumo = {"serie": 433, "pontos": len(pontos), "origem": "amostra didática", "unidade": "% ao mês"}
+(saida / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=2), encoding="utf-8")
+print((saida / "resumo.json").read_text(encoding="utf-8"))
+
+registro = saida / "chamadas.jsonl"
+registro.write_text("", encoding="utf-8")
+for modelo, entrada, saida_tokens in [("claude-haiku-5-5", 2000, 300), ("claude-haiku-5-5", 1500, 250)]:
+    evento = {
+        "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "modelo": modelo,
+        "custo_usd": round((entrada * 0.10 + saida_tokens * 0.50) / 1_000_000, 6),
+    }
+    with open(registro, "a", encoding="utf-8") as f:
+        f.write(json.dumps(evento, ensure_ascii=False) + "\n")
+total = sum(json.loads(l)["custo_usd"] for l in registro.read_text(encoding="utf-8").splitlines())
+print("custo total registrado: US$", round(total, 6))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `json.dumps(resumo, ensure_ascii=False, indent=2)`: transforma o dicionário em texto JSON legível, mantendo "didática" com acento.
+> - `registro.write_text("", ...)`: cria o arquivo vazio (e apaga um antigo).
+> - `datetime.now(timezone.utc).isoformat(timespec="seconds")`: o instante atual em UTC, como `2026-12-18T14:03:07+00:00`. (Os imports `from datetime import datetime, timezone` ficam no topo.)
+> - `open(registro, "a", ...)`: `"a"` acrescenta ao fim, sem apagar.
+> - `json.dumps(evento) + "\n"`: uma linha por evento: o formato JSON Lines.
+> - `sum(json.loads(l)["custo_usd"] for l in ...)`: lê cada linha de volta e soma o custo.
+
+4. Operações de caminho e o erro de arquivo inexistente:
+
+```python
+print(saida.name, saida.parent.name, caminho_csv.suffix, caminho_csv.stem)
+print(sorted(p.name for p in saida.glob("*.json*")))
+print(caminho_csv.exists(), (saida / "nao_existe.txt").exists())
+
+try:
+    open(saida / "nao_existe.txt", encoding="utf-8")
+except FileNotFoundError as erro:
+    print("FileNotFoundError:", Path(erro.filename).name)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `saida.name`, `.parent.name`, `.suffix`, `.stem`: pedaços do caminho (pasta, pasta-pai, extensão, nome sem extensão).
+> - `saida.glob("*.json*")`: arquivos cujo nome casa com o padrão; `*` vale por qualquer sequência. Pega `.json` e `.jsonl`.
+> - `.exists()`: `True` ou `False`, sem levantar erro.
+> - `except FileNotFoundError as erro:`: capturar o erro específico (capítulo 10.7). `erro.filename` guarda o caminho que faltou.
+
+**O que você deve ver:**
+
+```text
+18 pontos; primeiro: {'data': '01/01/2024', 'valor': '0.42'}
+['data;ipca_mensal_pct', '01/01/2024;0,42', '01/02/2024;0,83']
+18 linhas; soma simples: 7.69
+{
+  "serie": 433,
+  "pontos": 18,
+  "origem": "amostra didática",
+  "unidade": "% ao mês"
+}
+custo total registrado: US$ 0.000625
+saida 10.8 .csv ipca
+['chamadas.jsonl', 'resumo.json']
+True False
+FileNotFoundError: nao_existe.txt
+```
+
+5. Abra `saida\ipca.csv` no Excel (duplo clique): as colunas devem aparecer separadas e os acentos corretos. Abra `chamadas.jsonl` no VS Code e veja uma linha por chamada.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `FileNotFoundError: [Errno 2] No such file or directory` | Caminho relativo e você rodou de outra pasta | Ancore em `Path(__file__).resolve().parent` |
+| `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe7` | O arquivo está em `cp1252`/`latin-1` (comum em CSV antigo de órgãos públicos) | `encoding="latin-1"` (ou `cp1252`) ao abrir |
+| Acentos viram `Ã§Ã£` | Leu UTF-8 como outra codificação, ou o inverso | Defina `encoding="utf-8"` na leitura e na escrita |
+| No Excel, tudo numa coluna só | O Excel brasileiro espera `;`, e você gravou `,` | `csv.writer(f, delimiter=";")` |
+| Linhas em branco entre as linhas do CSV | Faltou `newline=""` no `open` | `open(..., newline="")` |
+| `json.decoder.JSONDecodeError` | O arquivo não é JSON válido (vírgula sobrando, aspas simples) | JSON exige aspas duplas e não aceita vírgula final |
+| `PermissionError` ao gravar | O arquivo está aberto no Excel | Feche o Excel e rode de novo |
+| O arquivo antigo "sumiu" | Abriu com `"w"` | Use `"a"` para acrescentar, ou grave em outro nome |
+
+### Exercícios
+
+1. **Básico.** `ler_pontos(caminho)`: lê um JSON do SGS e devolve uma lista de `(data_texto, valor_float)`.
+2. **Intermediário.** `salvar_csv_br(pontos, caminho)`: grava CSV com cabeçalho `data;valor`, ponto e vírgula, vírgula decimal e `utf-8-sig`.
+3. **Desafio.** `registrar_custo(caminho, modelo, tokens_entrada, tokens_saida)` acrescenta uma linha JSON com o custo do Haiku 5.5, e `somar_custos(caminho)` soma tudo (0.0 se o arquivo não existir).
+
+Arquivos em `exercicios/m10/10.8/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `Path` | Caminhos portáteis; ancore em `Path(__file__).resolve().parent` |
+| `with open(...)` | Abre e fecha sozinho; modos `r`, `w` (apaga), `a` |
+| `encoding="utf-8"` | Sempre, ao abrir texto |
+| JSON | `loads`/`dumps` (texto), `load`/`dump` (arquivo); `ensure_ascii=False` |
+| CSV brasileiro | `;`, vírgula decimal, `utf-8-sig`, `newline=""` |
+| JSON Lines | Um objeto por linha; ideal para logs |
+
+### Para ir além
+
+- [Módulo `json`](https://docs.python.org/3/library/json.html), [módulo `csv`](https://docs.python.org/3/library/csv.html) e [módulo `pathlib`](https://docs.python.org/3/library/pathlib.html), na documentação oficial.
