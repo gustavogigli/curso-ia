@@ -1,0 +1,890 @@
+{
+  "modulo": 12,
+  "titulo": "Deep learning e transformers",
+  "capitulos": {
+    "12.1": [
+      {
+        "pergunta": "Um neurônio recebe x = (0,8; 2,0) com pesos w = (1,5; 0,9) e viés b = -2,5. Qual é o valor de z, a pré-ativação?",
+        "opcoes": [
+          "1,2",
+          "3,0",
+          "0,5",
+          "-2,5"
+        ],
+        "correta": 2,
+        "explicacao": "z = 1,5·0,8 + 0,9·2,0 - 2,5 = 1,2 + 1,8 - 2,5 = 0,5. O 3,0 é a soma ponderada sem o viés, tentadora porque esquece o termo b; 1,2 é só a primeira parcela; -2,5 é só o viés."
+      },
+      {
+        "pergunta": "Por que uma rede com 10 camadas lineares, sem ativação entre elas, não é mais poderosa que uma regressão linear?",
+        "opcoes": [
+          "O produto de matrizes é outra matriz: W2(W1x) = (W2W1)x, então todas as camadas colapsam em uma",
+          "Porque 10 camadas dão gradientes grandes demais",
+          "Porque a regressão linear tem mais parâmetros",
+          "Porque camadas lineares não podem ser treinadas por gradiente"
+        ],
+        "correta": 0,
+        "explicacao": "A composição de transformações lineares é linear, e a rede inteira equivale a uma única matriz. A ideia de que 'não treina' é errada: dá para treinar, só não ganha poder. A não linearidade entre camadas é o que cria curvas."
+      },
+      {
+        "pergunta": "Qual é a derivada da sigmoid, e qual é o seu valor máximo?",
+        "opcoes": [
+          "σ(z)(1 - σ(z)), com máximo 1 em z = 0",
+          "1 - σ(z)², com máximo 1",
+          "e^(-z), sem máximo",
+          "σ(z)(1 - σ(z)), com máximo 0,25 em z = 0"
+        ],
+        "correta": 3,
+        "explicacao": "Derivando 1/(1+e^-z) pela regra da cadeia chega-se a σ(1-σ), que vale 0,5·0,5 = 0,25 em z = 0. O máximo 1 é o da tanh, cuja derivada é 1 - tanh²(z). Essa derivada pequena é a causa do gradiente que desaparece."
+      },
+      {
+        "pergunta": "Uma rede com 10 camadas ocultas sigmoides quase não treina as primeiras camadas. Qual a explicação, em ordem de grandeza?",
+        "opcoes": [
+          "As sigmoides produzem saídas negativas demais",
+          "O gradiente é multiplicado por derivadas de no máximo 0,25 em cada camada, e 0,25^10 é cerca de 10^-6",
+          "A rede tem parâmetros demais para a memória",
+          "A sigmoid não é diferenciável em z = 0"
+        ],
+        "correta": 1,
+        "explicacao": "Na retropropagação as derivadas locais se multiplicam; com fator máximo de 0,25, o sinal que chega às primeiras camadas é minúsculo. A sigmoid é diferenciável em todo ponto (a ReLU é que tem uma quina em 0), e suas saídas ficam entre 0 e 1, nunca negativas."
+      },
+      {
+        "pergunta": "Qual afirmação sobre a GELU é correta?",
+        "opcoes": [
+          "É idêntica à ReLU, só com outro nome",
+          "É a função max(0, z) com limite superior em 6",
+          "É z·Φ(z), em que Φ é a distribuição acumulada da normal padrão; uma ReLU suave usada em transformers",
+          "É a sigmoid multiplicada por 0,5"
+        ],
+        "correta": 2,
+        "explicacao": "GELU(z) = z·Φ(z). Para z grande positivo vale quase z; para z muito negativo, quase 0; perto de 0 tem curva e um pequeno mergulho negativo. A ReLU é max(0, z): parecida, mas com quina em zero. GELU(1) = 0,8413."
+      },
+      {
+        "pergunta": "A ReLU tem derivada 0 para z < 0. Qual risco isso traz?",
+        "opcoes": [
+          "A saída da rede passa de 1",
+          "Neurônios 'mortos': se z < 0 para todos os exemplos, o gradiente é 0 e o neurônio para de aprender",
+          "O treino fica determinístico demais",
+          "A rede perde as conexões residuais"
+        ],
+        "correta": 1,
+        "explicacao": "Com derivada 0, nenhum gradiente flui por aquele neurônio, e seus pesos não mudam mais. É o preço da ReLU, em troca de derivada 1 no lado positivo. GELU e variantes suavizam o problema. Saída acima de 1 não é problema da ReLU."
+      }
+    ],
+    "12.2": [
+      {
+        "pergunta": "X tem forma (32, 10) e W tem forma (10, 4). Qual a forma de XW + b, e quantos números tem b?",
+        "opcoes": [
+          "(10, 4), e b tem 10 números",
+          "(32, 10), e b tem 32 números",
+          "(4, 32), e b tem 4 números",
+          "(32, 4), e b tem 4 números"
+        ],
+        "correta": 3,
+        "explicacao": "No produto (m×n)(n×h) o 10 do meio some e o resultado é (32, 4). O viés tem um número por neurônio (4) e é somado a cada linha (broadcasting). Um viés com 32 números seria um por exemplo, não um por neurônio."
+      },
+      {
+        "pergunta": "Quantos parâmetros tem uma rede 784-128-10?",
+        "opcoes": [
+          "101.770",
+          "100.480",
+          "1.290",
+          "7.840"
+        ],
+        "correta": 0,
+        "explicacao": "Primeira camada: 784·128 + 128 = 100.480. Segunda: 128·10 + 10 = 1.290. Total 101.770. O 100.480 é só a primeira camada, o erro mais comum ao esquecer a segunda."
+      },
+      {
+        "pergunta": "Em uma rede de classificação com 5 classes, qual saída e qual ativação a última camada deve ter?",
+        "opcoes": [
+          "1 número com sigmoid",
+          "5 logits, passando por softmax",
+          "5 números com ReLU",
+          "1 número linear"
+        ],
+        "correta": 1,
+        "explicacao": "Para K classes excludentes usa-se K logits e softmax, que dá probabilidades que somam 1 (é o logit multinomial da econometria). Um neurônio com sigmoid serve para duas classes. ReLU na saída não gera probabilidades."
+      },
+      {
+        "pergunta": "Por que as bibliotecas subtraem o máximo dos logits antes de calcular o softmax?",
+        "opcoes": [
+          "Para forçar o resultado a somar 1",
+          "Para tornar as probabilidades mais extremas",
+          "Para evitar overflow em e^z, sem alterar o resultado, porque o fator e^(-c) cancela entre numerador e denominador",
+          "Para que o logit mais alto vire zero e seja ignorado"
+        ],
+        "correta": 2,
+        "explicacao": "Subtrair a mesma constante de todos os logits não muda o softmax (a constante cancela), e evita e^1000 = infinito. Que a soma seja 1 já é propriedade do softmax. O maior logit continua sendo o de maior probabilidade."
+      },
+      {
+        "pergunta": "Na convenção do curso (uma linha por exemplo), o que muda ao passar de 3 para 3 milhões de clientes no forward pass?",
+        "opcoes": [
+          "Só o número de linhas de X; as matrizes W e b não mudam e o código é o mesmo",
+          "O número de colunas de cada W",
+          "O número de parâmetros da rede",
+          "A ordem das multiplicações"
+        ],
+        "correta": 0,
+        "explicacao": "Os pesos dependem das colunas (variáveis) e dos neurônios, não de quantos exemplos há. Por isso a notação matricial escala: o mesmo X @ W + b processa qualquer lote. O número de parâmetros é fixo pela arquitetura."
+      },
+      {
+        "pergunta": "Para a regressão do IPCA do próximo mês (um valor real qualquer), qual configuração da camada de saída é adequada?",
+        "opcoes": [
+          "1 neurônio com sigmoid, com entropia cruzada",
+          "12 neurônios com softmax",
+          "1 neurônio com ReLU, que garante valores positivos",
+          "1 neurônio sem ativação (linear), com perda MSE"
+        ],
+        "correta": 3,
+        "explicacao": "Regressão pede saída irrestrita e perda quadrática. A sigmoid limitaria a 0-1, e o softmax serve a classes. A ReLU na saída bloquearia valores negativos, e o IPCA mensal pode ser negativo (deflação)."
+      }
+    ],
+    "12.3": [
+      {
+        "pergunta": "Um classificador deu probabilidade 0,10 à classe certa de um exemplo. Qual a perda de entropia cruzada desse exemplo?",
+        "opcoes": [
+          "0,10",
+          "0,90",
+          "2,30",
+          "0,23"
+        ],
+        "correta": 2,
+        "explicacao": "A perda é -ln(0,10) = 2,3026. O 0,90 seria o erro absoluto de probabilidade, e o 0,10 a própria probabilidade. A entropia cruzada cresce sem limite quando a probabilidade da classe certa vai a zero, punindo muito a confiança errada."
+      },
+      {
+        "pergunta": "Qual é a relação entre minimizar a entropia cruzada de um modelo logit e a econometria?",
+        "opcoes": [
+          "É o mesmo que maximizar a log-verossimilhança, ou seja, estimar por máxima verossimilhança",
+          "É o mesmo que MQO",
+          "É o mesmo que o método dos momentos generalizado",
+          "Não há relação"
+        ],
+        "correta": 0,
+        "explicacao": "A entropia cruzada média é o negativo da log-verossimilhança média do modelo de probabilidade. Minimizá-la é MV. O MQO minimiza a soma dos quadrados, que equivale a MV só sob erros normais."
+      },
+      {
+        "pergunta": "Com w = 0, b = 0, x = (1, 2, 3), y = (2, 3, 5), qual é ∂L/∂w do MSE?",
+        "opcoes": [
+          "-23",
+          "-7,67",
+          "15,33",
+          "-15,33"
+        ],
+        "correta": 3,
+        "explicacao": "∂L/∂w = (2/3)·Σ(ŷ-y)x = (2/3)(-2·1 - 3·2 - 5·3) = (2/3)(-23) = -15,33. O -23 esquece o fator 2/m; o sinal negativo significa que aumentar w reduz a perda, então a atualização w - η·g aumenta w."
+      },
+      {
+        "pergunta": "Na regressão do capítulo, η = 0,1 converge e η = 0,3 diverge. Por quê?",
+        "opcoes": [
+          "Porque 0,3 é maior que 0,25, o máximo da sigmoid",
+          "Para uma perda quadrática, o gradiente descendente converge só se η < 2/λmax, e o maior autovalor da Hessiana é cerca de 11,1",
+          "Porque o MSE não é convexo",
+          "Porque η deve ser sempre menor que 0,1"
+        ],
+        "correta": 1,
+        "explicacao": "O limite é 2/11,09 = 0,18: passos maiores ultrapassam o vale por mais do que andaram e o erro explode. O 0,25 da sigmoid não tem relação aqui (não há sigmoid) e o MSE de um modelo linear é convexo."
+      },
+      {
+        "pergunta": "Qual é o gradiente da entropia cruzada em relação ao logit z, para sigmoid, em um exemplo?",
+        "opcoes": [
+          "(p̂ - y)²",
+          "p̂(1 - p̂)",
+          "p̂ - y, o erro de previsão",
+          "y - 0,5"
+        ],
+        "correta": 2,
+        "explicacao": "Derivando L = -[y ln σ + (1-y) ln(1-σ)] e multiplicando por σ(1-σ), os termos se cancelam e sobra σ - y. A forma p̂(1-p̂) é a da derivada da sigmoid, que a entropia cruzada anula, evitando que o gradiente achate."
+      },
+      {
+        "pergunta": "Qual destas é a principal vantagem do mini-batch sobre o gradiente descendente em lote completo e sobre o SGD de 1 exemplo?",
+        "opcoes": [
+          "Garante o mínimo global",
+          "Equilibra custo por passo e ruído: poucos exemplos por atualização e gradiente menos ruidoso que o de 1 exemplo",
+          "Elimina a necessidade de taxa de aprendizado",
+          "Faz a perda de validação ser sempre menor"
+        ],
+        "correta": 1,
+        "explicacao": "Mini-batch (32 a 256) dá muitas atualizações por passada e um gradiente razoavelmente estável, e aproveita bem a GPU. Não garante mínimo global (a perda de redes é não convexa), e a taxa de aprendizado continua sendo necessária."
+      }
+    ],
+    "12.4": [
+      {
+        "pergunta": "Em L = (ReLU(w·x + b) - y)² com x = 2, w = 3, b = -1, y = 3, qual é ∂L/∂w?",
+        "opcoes": [
+          "4",
+          "12",
+          "2",
+          "8"
+        ],
+        "correta": 3,
+        "explicacao": "Forward: a = 6, z = 5, h = 5, d = 2, L = 4. Backward: ∂L/∂d = 2d = 4, passa por h e z (derivada 1), e ∂a/∂w = x = 2, então 4·2 = 8. O 4 é ∂L/∂b; o 12 é ∂L/∂x (4·w)."
+      },
+      {
+        "pergunta": "Um nó x alimenta duas operações do grafo. Como o backward trata os gradientes que chegam por cada caminho?",
+        "opcoes": [
+          "Soma os dois (acumula com +=)",
+          "Usa só o maior",
+          "Faz a média",
+          "Usa só o último que chegou"
+        ],
+        "correta": 0,
+        "explicacao": "Pela regra da cadeia total, os efeitos de caminhos distintos se somam: em f = x·x + x, df/dx = 2x + 1. Atribuir com = em vez de += perderia um dos caminhos e daria gradiente errado."
+      },
+      {
+        "pergunta": "Por que o backpropagation percorre o grafo da perda para os parâmetros, e não o contrário?",
+        "opcoes": [
+          "Porque o forward só pode ser feito de trás para frente",
+          "Porque há uma perda (um escalar) e milhões de parâmetros: um único percurso reverso dá todas as derivadas",
+          "Porque as derivadas só existem na saída",
+          "Porque economiza memória em relação ao forward"
+        ],
+        "correta": 1,
+        "explicacao": "O modo reverso calcula o gradiente de uma saída escalar em relação a todas as entradas em um percurso, com custo parecido ao do forward. O modo direto exigiria um percurso por parâmetro. Na verdade o backward precisa guardar os valores do forward, então usa mais memória."
+      },
+      {
+        "pergunta": "Na classe Valor do capítulo, qual o papel da ordenação topológica em retropropagar()?",
+        "opcoes": [
+          "Ordenar os valores do menor para o maior",
+          "Evitar o uso de recursão",
+          "Garantir que o gradiente de cada nó esteja completo (somado de todos os caminhos) antes de ser repassado aos pais",
+          "Remover nós repetidos do grafo"
+        ],
+        "correta": 2,
+        "explicacao": "Um nó só pode repassar o gradiente aos pais depois de receber a contribuição de todos os que o usam. Percorrer a ordem topológica ao contrário garante isso. Ela usa recursão (visitar) e não remove nós; só evita visitar duas vezes."
+      },
+      {
+        "pergunta": "Na forma matricial, dada a camada Z = A_ant·W + b, qual é ∂L/∂W?",
+        "opcoes": [
+          "A_antᵀ · (∂L/∂Z)",
+          "(∂L/∂Z) · A_antᵀ",
+          "A_ant · (∂L/∂Z)",
+          "Wᵀ · (∂L/∂Z)"
+        ],
+        "correta": 0,
+        "explicacao": "As dimensões ditam: A_antᵀ é n×m e ∂L/∂Z é m×h, e o produto é n×h, a forma de W. A expressão Wᵀ faz parte do gradiente que desce para a camada anterior, ∂L/∂A_ant = (∂L/∂Z)Wᵀ."
+      },
+      {
+        "pergunta": "Como conferir que o seu mini-autograd calcula os gradientes certos?",
+        "opcoes": [
+          "Verificar que a perda diminui no primeiro passo",
+          "Verificar que todos os gradientes são positivos",
+          "Comparar com o gradiente do passo anterior",
+          "Comparar cada gradiente com a diferença finita (L(p+h) - L(p-h)) / 2h, com h pequeno"
+        ],
+        "correta": 3,
+        "explicacao": "A checagem numérica de gradiente (gradient checking) é o teste padrão: o erro relativo deve ficar perto de 1e-7 a 1e-8. A perda diminuir no primeiro passo pode acontecer mesmo com gradiente errado em alguns termos, e o sinal dos gradientes varia."
+      }
+    ],
+    "12.5": [
+      {
+        "pergunta": "Qual o resultado de rodar loss.backward() duas vezes seguidas, sem zerar, quando o gradiente da primeira vez era 8?",
+        "opcoes": [
+          ".grad continua 8",
+          ".grad volta a 0",
+          ".grad passa a valer 16: os gradientes se acumulam",
+          "O PyTorch dá erro"
+        ],
+        "correta": 2,
+        "explicacao": "O PyTorch acumula em .grad a cada backward(). Por isso o laço de treino chama optimizer.zero_grad() antes de cada passo; esquecer disso soma os gradientes de todos os lotes sem dar erro, e o treino desanda."
+      },
+      {
+        "pergunta": "Qual a finalidade de requires_grad=True ao criar um tensor?",
+        "opcoes": [
+          "Pedir ao PyTorch que grave as operações e guarde .grad dele depois do backward",
+          "Impedir que o tensor mude de valor",
+          "Mover o tensor para a GPU",
+          "Converter o tensor para float64"
+        ],
+        "correta": 0,
+        "explicacao": "requires_grad liga o autograd para aquele tensor: o grafo é gravado e o gradiente fica em .grad. Mover para a GPU é .to('cuda'). Um tensor com gradiente pode, sim, mudar de valor (os parâmetros mudam a cada passo)."
+      },
+      {
+        "pergunta": "Ao avaliar o modelo (não treinar), por que usar with torch.no_grad():?",
+        "opcoes": [
+          "Zera os pesos do modelo",
+          "Impede que o modelo faça previsões erradas",
+          "É obrigatório para o modelo funcionar",
+          "Desliga a gravação do grafo, poupando memória e tempo"
+        ],
+        "correta": 3,
+        "explicacao": "Sem gradiente a avaliação não precisa guardar valores intermediários para um backward que nunca virá. Não altera os pesos nem as previsões; é uma otimização (e uma proteção contra gastar memória)."
+      },
+      {
+        "pergunta": "Você tem um array NumPy float64 e cria um tensor com torch.from_numpy. O modelo está em float32. O que costuma acontecer?",
+        "opcoes": [
+          "Funciona normalmente, com mais precisão",
+          "Erro de tipo (Float vs Double) ao passar pelo modelo; converta com .float()",
+          "O PyTorch converte sempre sem avisar",
+          "O tensor vira inteiro"
+        ],
+        "correta": 1,
+        "explicacao": "O padrão do PyTorch é float32 e o do NumPy é float64; misturar dá 'expected scalar type Float but found Double'. A conversão explícita .float() resolve. O tensor mantém o tipo float64 ao vir do NumPy."
+      },
+      {
+        "pergunta": "Por que o código deve escolher o dispositivo com 'cuda' if torch.cuda.is_available() else 'cpu'?",
+        "opcoes": [
+          "Porque a CPU não consegue treinar redes",
+          "Porque a GPU é sempre obrigatória no PyTorch",
+          "Para o mesmo script rodar no notebook sem GPU e no Colab com GPU, sem mudar uma linha",
+          "Para que o resultado seja idêntico nos dois"
+        ],
+        "correta": 2,
+        "explicacao": "O script se adapta ao ambiente. A CPU treina redes pequenas sem problema (todo este módulo roda nela). Resultados numéricos podem diferir um pouco entre CPU e GPU, e GPU não é obrigatória."
+      },
+      {
+        "pergunta": "O que o método .detach() faz num tensor?",
+        "opcoes": [
+          "Apaga o tensor da memória",
+          "Devolve um tensor sem ligação ao grafo, que não propaga gradiente",
+          "Zera o gradiente",
+          "Copia o tensor para a GPU"
+        ],
+        "correta": 1,
+        "explicacao": "detach() separa o tensor do grafo de autograd, útil para converter em NumPy (.detach().numpy()) ou usar valores sem gradiente. Zerar é .grad.zero_() e apagar é del."
+      }
+    ],
+    "12.6": [
+      {
+        "pergunta": "Qual é a ordem correta do ciclo de treino de cada lote?",
+        "opcoes": [
+          "forward, step, backward, zero_grad, perda",
+          "zero_grad, step, forward, backward, perda",
+          "perda, forward, backward, step",
+          "forward, perda, zero_grad, backward, step"
+        ],
+        "correta": 3,
+        "explicacao": "Primeiro prevê (forward), mede a perda, zera os gradientes antigos, calcula os novos (backward) e só então atualiza (step). Chamar step antes do backward atualizaria com gradiente velho; sem zero_grad, os gradientes acumulam."
+      },
+      {
+        "pergunta": "Por que usar BCEWithLogitsLoss, e não Sigmoid no modelo mais BCELoss?",
+        "opcoes": [
+          "Combina sigmoid e entropia cruzada numa fórmula numericamente estável e recebe logits",
+          "Porque é mais rápida em GPU",
+          "Porque dispensa os rótulos",
+          "Porque funciona só com 2 neurônios de saída"
+        ],
+        "correta": 0,
+        "explicacao": "Calcular sigmoid e depois log pode dar log(0) quando a saída satura; a versão combinada usa uma forma estável. Os rótulos continuam necessários, e a saída é 1 logit por exemplo. Ao usá-la, o modelo não deve ter Sigmoid no fim."
+      },
+      {
+        "pergunta": "A perda de treino cai e a de validação para de cair e sobe. Qual é o diagnóstico?",
+        "opcoes": [
+          "Taxa de aprendizado baixa demais",
+          "Overfitting: o modelo começa a decorar o treino; pare antes (early stopping) ou regularize",
+          "Erro na função de perda",
+          "O modelo precisa de mais épocas"
+        ],
+        "correta": 1,
+        "explicacao": "Esse é o sinal clássico de overfitting do capítulo 11.3. Mais épocas piorariam. Taxa baixa demais faria as duas curvas caírem devagar, juntas."
+      },
+      {
+        "pergunta": "Na tarefa das meias-luas, por que a regressão logística estaciona em cerca de 88% e a rede passa de 97%?",
+        "opcoes": [
+          "A rede tem mais dados de treino",
+          "A regressão logística usa outra perda",
+          "Uma reta não separa as classes; a rede, com ReLU entre camadas, desenha uma fronteira curva",
+          "A rede usa um otimizador melhor, só por isso"
+        ],
+        "correta": 2,
+        "explicacao": "Os dois recebem os mesmos dados e a mesma perda. A diferença é a capacidade: um neurônio só traça fronteira linear, e as camadas ocultas com não linearidade compõem curvas. A escolha do otimizador não faz uma reta separar duas luas."
+      },
+      {
+        "pergunta": "Para um problema tabular de inadimplência com 20 mil linhas, qual afirmação é a mais realista?",
+        "opcoes": [
+          "Gradient boosting costuma ser tão bom ou melhor que uma rede e treina mais rápido",
+          "Redes neurais sempre vencem boosting",
+          "Boosting não funciona com dados tabulares",
+          "É impossível comparar os dois"
+        ],
+        "correta": 0,
+        "explicacao": "Em dados tabulares pequenos e médios, XGBoost e LightGBM costumam ganhar ou empatar com redes, com menos ajuste. As redes brilham em texto, imagem, áudio e sequências. Comparar é possível e recomendável, como no capítulo 11.13."
+      },
+      {
+        "pergunta": "Qual é a função de model.eval() antes de medir a acurácia?",
+        "opcoes": [
+          "Calcular o gradiente da avaliação",
+          "Reiniciar os pesos",
+          "Aumentar a taxa de aprendizado",
+          "Desligar comportamentos exclusivos do treino, como o dropout"
+        ],
+        "correta": 3,
+        "explicacao": "eval() troca o modo do modelo: o dropout deixa de desligar neurônios ao acaso e as normalizações usam estatísticas fixas. Não toca nos pesos nem calcula gradiente (isso é no_grad)."
+      }
+    ],
+    "12.7": [
+      {
+        "pergunta": "O que um modelo de linguagem estima?",
+        "opcoes": [
+          "A categoria gramatical de cada palavra",
+          "A tradução de um texto",
+          "A distribuição de probabilidade do próximo símbolo dado o que veio antes",
+          "O sentimento da frase"
+        ],
+        "correta": 2,
+        "explicacao": "A decomposição P(x1..xT) = ΠP(xt | x<t) mostra que modelar a linguagem é modelar o próximo símbolo dado o passado. Tudo o mais (traduzir, resumir) é obtido usando essa capacidade."
+      },
+      {
+        "pergunta": "No corpus '[banana]', qual é P(n | a) pelo bigrama por contagem?",
+        "opcoes": [
+          "2/3",
+          "1/3",
+          "1",
+          "1/2"
+        ],
+        "correta": 0,
+        "explicacao": "Depois de 'a' aparecem 'n' (duas vezes, em ba-n-a-n-a) e o fim ']' (uma vez): 2 de 3. O 1/3 é a probabilidade do fim; 1 vale para a → n só se o 'a' final não existisse."
+      },
+      {
+        "pergunta": "Com vocabulário de 89 símbolos, qual perda de entropia cruzada tem um chute uniforme?",
+        "opcoes": [
+          "89",
+          "1/89",
+          "log10(89) ≈ 1,95",
+          "ln 89 ≈ 4,49"
+        ],
+        "correta": 3,
+        "explicacao": "A perda é -ln(1/V) = ln V = 4,49. O 1/89 é a probabilidade, e 89 seria a perplexidade (e^4,49), e não a perda. O ln base e é a convenção da entropia cruzada no PyTorch."
+      },
+      {
+        "pergunta": "O bigrama atingiu perda de validação de 2,34 no texto de Machado. Qual a perplexidade aproximada e como interpretá-la?",
+        "opcoes": [
+          "2,34: o modelo erra 2,34 símbolos por frase",
+          "e^2,34 ≈ 10,4: o modelo hesita, em média, entre cerca de 10 símbolos",
+          "89: o tamanho do vocabulário",
+          "0,43: a probabilidade de acerto"
+        ],
+        "correta": 1,
+        "explicacao": "A perplexidade é e^L, o número efetivo de opções igualmente prováveis. Com perda 2,34 são cerca de 10,4, contra 89 do chute. O 0,43 seria 1/2,34, sem significado."
+      },
+      {
+        "pergunta": "Por que a tabela do bigrama aprendida por gradiente chega perto da tabela de contagens?",
+        "opcoes": [
+          "Porque o gradiente copia as contagens",
+          "Porque o PyTorch usa contagem por baixo",
+          "Porque minimizar a entropia cruzada de logits por linha dá as frequências relativas, o estimador de máxima verossimilhança",
+          "Porque os pesos começam iguais às contagens"
+        ],
+        "correta": 2,
+        "explicacao": "A solução ótima da entropia cruzada, para um modelo sem restrições por linha, é a distribuição empírica. O gradiente descendente encontra essa solução, sem nunca contar. Os pesos começam em zero (distribuição uniforme)."
+      },
+      {
+        "pergunta": "Por que o modelo com contexto de 128 caracteres não pode usar uma tabela de contagens como o bigrama?",
+        "opcoes": [
+          "Porque contagens não funcionam com letras",
+          "A tabela teria V^128 linhas, e a maioria nunca apareceria no texto",
+          "Porque a perda não seria calculável",
+          "Porque o PyTorch não aceita tabelas"
+        ],
+        "correta": 1,
+        "explicacao": "O número de contextos possíveis cresce exponencialmente (89^128), então a contagem direta fica esparsa e inviável. A rede generaliza entre contextos parecidos. O trigrama já mostra o efeito: só 2.108 dos 7.921 contextos aparecem."
+      }
+    ],
+    "12.8": [
+      {
+        "pergunta": "O que é a linha i da tabela nn.Embedding(V, d)?",
+        "opcoes": [
+          "A frequência do símbolo i",
+          "O one-hot do símbolo i",
+          "O gradiente do símbolo i",
+          "O vetor de d números aprendido para o símbolo de índice i"
+        ],
+        "correta": 3,
+        "explicacao": "A tabela tem V linhas e d colunas; a linha i é o embedding do símbolo i, ajustado pelo gradiente. O one-hot tem V posições e é fixo; multiplicá-lo pela tabela seleciona a linha."
+      },
+      {
+        "pergunta": "Qual a vantagem do embedding sobre o one-hot?",
+        "opcoes": [
+          "Vetores densos e pequenos em que símbolos parecidos podem ficar próximos",
+          "Ocupa mais memória, mas treina mais rápido",
+          "Evita a necessidade de treino",
+          "Garante que todo símbolo seja equidistante"
+        ],
+        "correta": 0,
+        "explicacao": "Com one-hot todos os símbolos são equidistantes e o vetor tem V posições. O embedding comprime em d dimensões e, aprendido, coloca símbolos usados de forma parecida perto. Ser equidistante é justamente o defeito do one-hot."
+      },
+      {
+        "pergunta": "O modelo de contexto do capítulo tem embeddings de dimensão 10, contexto 6, camada oculta de 200 e saída de 89. Quantos parâmetros tem a camada oculta?",
+        "opcoes": [
+          "60",
+          "12.200",
+          "2.000",
+          "17.889"
+        ],
+        "correta": 1,
+        "explicacao": "Entrada de 6·10 = 60 números, 200 neurônios: 60·200 + 200 = 12.200. O 17.889 é a camada de saída (200·89 + 89) e o 890 é a tabela de embeddings."
+      },
+      {
+        "pergunta": "No experimento, o cosseno médio entre vogais foi 0,42 e entre vogal e consoante 0,01. O que isso mostra?",
+        "opcoes": [
+          "Que o cosseno mede a frequência das letras",
+          "Que as vogais têm vetores de norma maior",
+          "A rede, sem ser instruída, pôs vogais em direções parecidas, porque elas aparecem em contextos parecidos",
+          "Que a rede foi treinada com rótulos de vogal e consoante"
+        ],
+        "correta": 2,
+        "explicacao": "Ninguém disse à rede o que é vogal: a similaridade emergiu do objetivo de prever o próximo caractere. O cosseno compara direções, não frequência nem norma, e o treino não tinha rótulos."
+      },
+      {
+        "pergunta": "Qual limitação do modelo de contexto concatenado a atenção resolve?",
+        "opcoes": [
+          "Contexto fixo e curto, com parâmetros que crescem com o contexto",
+          "A falta de camadas ocultas",
+          "A necessidade de embeddings",
+          "O uso de softmax"
+        ],
+        "correta": 0,
+        "explicacao": "Concatenar k embeddings fixa o contexto em k e faz a camada oculta crescer com k. A atenção usa os mesmos pesos para qualquer posição e escolhe, por conteúdo, o que consultar. Embeddings e softmax continuam nos transformers."
+      },
+      {
+        "pergunta": "Qual a quantidade de parâmetros da tabela de embeddings de 50.000 tokens com d = 768?",
+        "opcoes": [
+          "768 mil",
+          "50 mil",
+          "3,84 bilhões",
+          "38,4 milhões"
+        ],
+        "correta": 3,
+        "explicacao": "V·d = 50.000 · 768 = 38.400.000. Em float32 são cerca de 154 MB. O 3,84 bilhões erraria três zeros; o 768 mil é só d·1.000."
+      }
+    ],
+    "12.9": [
+      {
+        "pergunta": "O que cada linha de softmax(QKᵀ/√d)V devolve para um token?",
+        "opcoes": [
+          "O vetor K do token mais parecido",
+          "A soma dos Q de todos os tokens",
+          "Uma média dos vetores V de todos os tokens (visíveis), ponderada pelos pesos de atenção",
+          "Uma probabilidade sobre o vocabulário"
+        ],
+        "correta": 2,
+        "explicacao": "Os pesos (linhas de softmax, somando 1) ponderam os valores V; a saída é uma combinação convexa. A probabilidade sobre o vocabulário vem só no fim do modelo, depois de vários blocos e da camada de saída."
+      },
+      {
+        "pergunta": "Com pontuações escaladas (0,7071; 0; 0,7071), quais são os pesos do softmax?",
+        "opcoes": [
+          "0,4011; 0,1978; 0,4011",
+          "0,33; 0,33; 0,33",
+          "0,5; 0; 0,5",
+          "0,7071; 0; 0,7071"
+        ],
+        "correta": 0,
+        "explicacao": "Exponenciais: 2,0281; 1; 2,0281, soma 5,0562; pesos 0,4011; 0,1978; 0,4011. O 0,5; 0; 0,5 seria um argmax duro."
+      },
+      {
+        "pergunta": "Por que dividir QKᵀ por √d_k?",
+        "opcoes": [
+          "Para que os pesos somem 1",
+          "Para economizar memória",
+          "Para que Q e K tenham a mesma norma",
+          "Porque o desvio padrão do produto interno cresce com √d_k; dividir mantém a escala em 1 e evita softmax saturado com gradiente nulo"
+        ],
+        "correta": 3,
+        "explicacao": "Com componentes de variância 1, q·k tem variância d_k (desvio √d_k). Sem dividir, com d_k grande, o softmax fica quase one-hot e o gradiente some. A soma 1 vem do softmax, e a divisão não altera memória nem normas."
+      },
+      {
+        "pergunta": "O que a máscara causal faz e por que é necessária num modelo que gera texto?",
+        "opcoes": [
+          "Esconde palavras aleatórias do texto",
+          "Zera os pesos de atenção para posições futuras, para a previsão de um token não 'colar' do que vem depois",
+          "Reduz o custo para linear",
+          "Remove tokens repetidos"
+        ],
+        "correta": 1,
+        "explicacao": "Põe -∞ nas pontuações com j > i, e o softmax dá peso 0. Sem ela, no treino a rede enxergaria o próprio alvo e a perda cairia sem que o modelo aprendesse a prever (o exercício do 12.12 mostra a perda caindo à metade). O custo continua quadrático."
+      },
+      {
+        "pergunta": "Qual o custo da atenção em função do comprimento T do contexto?",
+        "opcoes": [
+          "Cresce com T",
+          "Não depende de T",
+          "Cresce com T², porque a matriz de pesos é T×T",
+          "Cresce com log T"
+        ],
+        "correta": 2,
+        "explicacao": "QKᵀ tem T×T entradas: dobrar o contexto quadruplica a memória e o cálculo dessa parte. Por isso janelas longas custam caro e há muita pesquisa em atenção mais barata."
+      },
+      {
+        "pergunta": "Qual o papel de várias cabeças (multi-head)?",
+        "opcoes": [
+          "Aumentam o número de tokens",
+          "Cada cabeça aprende suas próprias projeções Q, K, V e pode se especializar em um tipo de relação; as saídas são concatenadas",
+          "Substituem a máscara causal",
+          "Servem para paralelizar o softmax apenas"
+        ],
+        "correta": 1,
+        "explicacao": "Com h cabeças de dimensão d/h, o custo total é parecido ao de uma cabeça grande, mas há h padrões de atenção em paralelo. Não mudam o número de tokens nem substituem a máscara."
+      }
+    ],
+    "12.10": [
+      {
+        "pergunta": "Qual das opções descreve um bloco transformer pré-norm?",
+        "opcoes": [
+          "LN(Atenção(x)) sem soma de x",
+          "Apenas atenção, sem MLP",
+          "MLP seguida de convolução",
+          "x + Atenção(LN(x)), depois + MLP(LN(·)), com conexões residuais"
+        ],
+        "correta": 3,
+        "explicacao": "O bloco soma a saída de cada subcamada ao que já existia (residual) e aplica a LayerNorm antes de cada subcamada. Sem o 'x +' o gradiente perde a autoestrada e redes fundas não treinam. O MLP é parte essencial."
+      },
+      {
+        "pergunta": "Quantos parâmetros tem um bloco com dimensão d = 768 (fórmula 12d² + 13d)?",
+        "opcoes": [
+          "7.087.872",
+          "589.824",
+          "2.359.296",
+          "768"
+        ],
+        "correta": 0,
+        "explicacao": "12·768² = 7.077.888 e 13·768 = 9.984; total 7.087.872. O 589.824 é só 768². Quatro d² vêm da atenção e oito d² do MLP."
+      },
+      {
+        "pergunta": "Por que o MLP expande para 4d e volta para d?",
+        "opcoes": [
+          "Para reduzir o número de parâmetros",
+          "Dá capacidade de processamento por token numa dimensão maior, mantendo a forma (B, T, d) para empilhar blocos",
+          "Para substituir o embedding",
+          "Porque a GELU exige 4d entradas"
+        ],
+        "correta": 1,
+        "explicacao": "A expansão aumenta a capacidade de cada token processar a informação; voltar a d mantém a forma do bloco, permitindo empilhá-los. Ela aumenta (não reduz) os parâmetros: 8d² por bloco."
+      },
+      {
+        "pergunta": "Qual teste detecta que a máscara causal está vazando o futuro?",
+        "opcoes": [
+          "Verificar se a perda é baixa",
+          "Contar os parâmetros",
+          "Alterar o último token e verificar se as saídas das posições anteriores permanecem iguais",
+          "Conferir se o softmax soma 1"
+        ],
+        "correta": 2,
+        "explicacao": "Num modelo causal, a saída da posição i só depende dos tokens até i. Se mudar o último token altera posições anteriores, há vazamento. Perda baixa é suspeita, mas não prova; contar parâmetros e somar o softmax não detectam o problema."
+      },
+      {
+        "pergunta": "Qual destas famílias é decoder-only?",
+        "opcoes": [
+          "GPT, Llama e Claude",
+          "BERT",
+          "T5",
+          "O transformer original de tradução"
+        ],
+        "correta": 0,
+        "explicacao": "Decoder-only usa atenção causal e gera um token por vez. O BERT é encoder-only (vê tudo, sem máscara), o T5 e o transformer original têm codificador e decodificador."
+      },
+      {
+        "pergunta": "Qual o papel da conexão residual no gradiente?",
+        "opcoes": [
+          "Elimina a necessidade de LayerNorm",
+          "Faz o gradiente ser sempre positivo",
+          "Dobra o número de parâmetros",
+          "A derivada de x + f(x) é 1 + f', então o gradiente chega às primeiras camadas por uma autoestrada, sem ser multiplicado por derivadas pequenas"
+        ],
+        "correta": 3,
+        "explicacao": "O 1 na soma garante um caminho em que o sinal passa intacto, o antídoto contra o gradiente que desaparece. Ela não substitui a LayerNorm (as duas se complementam) e não acrescenta parâmetros."
+      }
+    ],
+    "12.11": [
+      {
+        "pergunta": "Qual o passo central do BPE?",
+        "opcoes": [
+          "Dividir as palavras em sílabas",
+          "Remover as palavras raras",
+          "Fundir o par de símbolos adjacentes mais frequente num símbolo novo e repetir",
+          "Ordenar as palavras alfabeticamente"
+        ],
+        "correta": 2,
+        "explicacao": "O BPE conta pares adjacentes, funde o mais comum, registra a regra e repete. Não usa sílabas (é guiado por frequência) e não remove palavras: as raras viram sequências de pedaços."
+      },
+      {
+        "pergunta": "No exemplo (low×5, lower×2, newest×6, widest×3), o par (e, s) aparece quantas vezes?",
+        "opcoes": [
+          "9 (6 em newest e 3 em widest)",
+          "6",
+          "3",
+          "11"
+        ],
+        "correta": 0,
+        "explicacao": "O par 'es' ocorre em newest (6 vezes) e em widest (3), total 9. Empata com (s, t) e (t, _), e o programa fica com o primeiro encontrado. O 6 conta só newest."
+      },
+      {
+        "pergunta": "Qual a vantagem do BPE no nível de bytes sobre um vocabulário de palavras?",
+        "opcoes": [
+          "O vocabulário fica sempre menor que 256",
+          "Os tokens sempre coincidem com palavras",
+          "Elimina a necessidade de treinar o tokenizador",
+          "Nenhum texto é 'desconhecido': qualquer sequência de bytes pode ser representada"
+        ],
+        "correta": 3,
+        "explicacao": "Com os 256 bytes como símbolos iniciais, qualquer texto (idioma, emoji) é representável. O vocabulário final tem 256 mais as fusões, os tokens não coincidem necessariamente com palavras e o tokenizador ainda precisa ser treinado."
+      },
+      {
+        "pergunta": "Com 500 fusões nos primeiros 400 mil caracteres de Machado, o texto passou de 411.633 para 163.195 tokens. O que acontece ao aumentar o número de fusões?",
+        "opcoes": [
+          "As sequências ficam mais longas",
+          "As sequências ficam mais curtas, mas a tabela de embeddings cresce e os tokens raros são pouco treinados",
+          "O vocabulário diminui",
+          "Não há custo algum"
+        ],
+        "correta": 1,
+        "explicacao": "Mais fusões encurtam o texto (economizando atenção e janela de contexto), mas exigem V·d parâmetros de embedding e criam tokens raros. É o trade-off clássico; as fusões também rendem cada vez menos."
+      },
+      {
+        "pergunta": "Por que o português costuma gastar mais tokens que o inglês nos modelos populares?",
+        "opcoes": [
+          "O português tem mais letras por palavra, sempre",
+          "Os modelos cobram mais pelo português",
+          "Os tokenizadores foram treinados em corpora dominados por inglês, e acentos e flexões exigem mais pedaços",
+          "Porque o UTF-8 não suporta acentos"
+        ],
+        "correta": 2,
+        "explicacao": "As fusões mais frequentes vêm do inglês, e cada 'ã' ocupa 2 bytes. O UTF-8 suporta acentos (só gasta 2 bytes), e não é preço diferente: a cobrança é por token, e o português gera mais tokens."
+      },
+      {
+        "pergunta": "Ao codificar uma palavra nova, em que ordem se aplicam as regras de fusão?",
+        "opcoes": [
+          "Da mais recente para a mais antiga",
+          "Na ordem em que foram aprendidas no treino",
+          "Em ordem alfabética",
+          "Aleatória"
+        ],
+        "correta": 1,
+        "explicacao": "A ordem de treino define a prioridade; a codificação aplica sempre, entre os pares possíveis, a regra mais antiga. É isso que torna a tokenização determinística e igual à do treino."
+      }
+    ],
+    "12.12": [
+      {
+        "pergunta": "Qual é o alvo (y) de uma janela de entrada x = dados[i : i + T] no treino do mini-GPT?",
+        "opcoes": [
+          "O caractere final da janela",
+          "A janela inteira embaralhada",
+          "O primeiro caractere depois da janela",
+          "A mesma janela deslocada em 1: dados[i + 1 : i + T + 1]"
+        ],
+        "correta": 3,
+        "explicacao": "Cada posição da janela deve prever o caractere seguinte, então o alvo é a janela deslocada em 1, o que dá T exemplos de uma vez, graças à máscara causal. O 'primeiro caractere depois' daria só 1 exemplo por janela."
+      },
+      {
+        "pergunta": "Para que servem o aquecimento (warmup), o decaimento por cosseno e o gradient clipping?",
+        "opcoes": [
+          "Estabilizar o treino: passos pequenos no início, passos menores no fim e proteção contra gradientes explosivos",
+          "Acelerar a leitura do corpus",
+          "Aumentar o vocabulário",
+          "Impedir a geração de texto repetido"
+        ],
+        "correta": 0,
+        "explicacao": "O aquecimento evita passos grandes com pesos aleatórios; o decaimento refina no fim; o clipping limita a norma do gradiente. Nenhum mexe no vocabulário, na leitura de dados ou na geração."
+      },
+      {
+        "pergunta": "Na geração, o que muda ao baixar a temperatura de 1,0 para 0,3?",
+        "opcoes": [
+          "O modelo fica mais criativo",
+          "O modelo fica mais conservador: o softmax concentra a probabilidade nos caracteres mais prováveis",
+          "O modelo passa a gerar mais devagar",
+          "O modelo esquece o contexto"
+        ],
+        "correta": 1,
+        "explicacao": "Dividir os logits por τ < 1 amplia as diferenças e deixa a distribuição mais pontuda (texto mais repetitivo e seguro). Aumentar τ faz o oposto. Não muda a velocidade nem o contexto."
+      },
+      {
+        "pergunta": "O treino de 1.000 passos levou a perda de validação de 4,53 a 1,64. Que conclusão é mais correta?",
+        "opcoes": [
+          "O modelo entende o romance de Machado",
+          "A perda mostra que o modelo está pronto para uso real",
+          "O modelo aprendeu ortografia, pontuação e estilo, mas não o sentido: o texto gerado inventa palavras",
+          "Houve overfitting, já que a perda caiu"
+        ],
+        "correta": 2,
+        "explicacao": "A perplexidade caiu de 89 para cerca de 5, mas o texto continua sem sentido e com palavras inventadas. Perda de treino e de validação ainda andavam juntas, sem overfitting. Queda de perda não é sinônimo de compreensão."
+      },
+      {
+        "pergunta": "Ao remover a máscara causal, a perda de treino caiu a cerca da metade do valor normal, mas o texto gerado ficou péssimo. Por quê?",
+        "opcoes": [
+          "Cada posição passou a ver o próprio alvo e aprendeu a copiá-lo; na geração, o futuro não existe",
+          "A máscara serve só para economizar memória",
+          "O modelo ficou maior",
+          "O otimizador deixou de funcionar"
+        ],
+        "correta": 0,
+        "explicacao": "Sem máscara, a atenção lê o caractere seguinte, que é o alvo, e a perda cai sem que o modelo aprenda a prever. Na geração isso não está disponível. É a lição: perda baixa demais pode ser vazamento."
+      },
+      {
+        "pergunta": "Seu notebook está com muitos programas abertos e o treino ficou muito lento. O que tentar?",
+        "opcoes": [
+          "Usar mais threads que núcleos",
+          "Aumentar o tamanho do lote até travar",
+          "Desligar a validação",
+          "Limitar os threads (--threads 2), fechar programas e usar o preset cpu-rapido"
+        ],
+        "correta": 3,
+        "explicacao": "Threads demais disputando poucos núcleos podem deixar o treino mais lento; na máquina de teste, 4 threads brigando com outros processos dobraram o tempo. Lote maior aumenta o trabalho por passo, e a validação custa pouco."
+      }
+    ],
+    "12.13": [
+      {
+        "pergunta": "Pela fórmula C ≈ 6ND, qual a computação (FLOPs) de treinar um modelo de 70 bilhões de parâmetros em 1,4 trilhão de tokens?",
+        "opcoes": [
+          "Cerca de 9,8 × 10^10",
+          "Cerca de 1,2 × 10^12",
+          "Cerca de 5,9 × 10^23",
+          "Cerca de 5,9 × 10^13"
+        ],
+        "correta": 2,
+        "explicacao": "6 × 70×10^9 × 1,4×10^12 = 5,88×10^23. O 6 vem de ~2N no forward e ~4N no backward por token. As outras opções erram por muitas ordens de grandeza (confusão de unidades)."
+      },
+      {
+        "pergunta": "O que o Chinchilla (Hoffmann et al., 2022) mostrou?",
+        "opcoes": [
+          "Com o mesmo orçamento, um modelo menor treinado com mais dados (70 bi, 1,4 tri de tokens) superou o Gopher (280 bi, 300 bi de tokens); parâmetros e dados devem crescer juntos",
+          "Que quanto maior o modelo, sempre melhor, independentemente dos dados",
+          "Que dados não importam",
+          "Que a atenção é desnecessária"
+        ],
+        "correta": 0,
+        "explicacao": "Os autores argumentaram que os modelos da época estavam subtreinados (muito parâmetro, pouco dado) e propuseram cerca de 20 tokens por parâmetro. A ideia de que só o tamanho importa é a que o artigo contesta."
+      },
+      {
+        "pergunta": "Na lei de Kaplan L(N) = (Nc/N)^0,076, o que acontece com a perda ao multiplicar N por 10?",
+        "opcoes": [
+          "Cai 90%",
+          "Cai 7,6%",
+          "Fica igual",
+          "Cai cerca de 16% (fator 0,84)"
+        ],
+        "correta": 3,
+        "explicacao": "10^-0,076 = 0,84, queda de 16%. Dobrar N dá só 5,1%. São retornos decrescentes, mas previsíveis, em uma lei de potência."
+      },
+      {
+        "pergunta": "Por que o treino de um modelo exige muito mais memória que a inferência?",
+        "opcoes": [
+          "Porque o treino usa números maiores que a inferência por definição",
+          "Além dos pesos, guarda gradientes e estados do otimizador (cerca de 16 bytes por parâmetro, contra 2 em BF16)",
+          "Porque a inferência não usa pesos",
+          "Porque o treino usa o dobro de GPUs sempre"
+        ],
+        "correta": 1,
+        "explicacao": "Com precisão mista e Adam: pesos (2), gradientes (2) e estados do otimizador mais cópia em float32 (12), cerca de 16 bytes por parâmetro. Para 405 bilhões, 6,5 TB, razão pela qual é preciso dividir o modelo entre milhares de GPUs."
+      },
+      {
+        "pergunta": "Um modelo MoE tem 671 bilhões de parâmetros totais e ativa 37 bilhões por token. Qual afirmação é correta?",
+        "opcoes": [
+          "A computação depende dos 671 bi",
+          "A memória depende só dos 37 bi",
+          "A computação por token depende dos 37 bi ativos; a memória precisa acomodar os 671 bi",
+          "Tanto computação quanto memória dependem só dos 37 bi"
+        ],
+        "correta": 2,
+        "explicacao": "Em mistura de especialistas, cada token passa só por alguns especialistas (computação ativa), mas todos precisam estar carregados (memória total). Confundir os dois leva a comparar mal modelos."
+      },
+      {
+        "pergunta": "O Llama 3 405B foi treinado com cerca de 38 tokens por parâmetro, bem acima dos 20 do Chinchilla. Qual a razão mais plausível?",
+        "opcoes": [
+          "O Chinchilla estava errado",
+          "O treino acontece uma vez e a inferência bilhões de vezes: treinar mais um modelo menor barateia cada resposta",
+          "Faltava memória para tokens",
+          "Não havia dados suficientes"
+        ],
+        "correta": 1,
+        "explicacao": "Treinar além do ótimo de treino produz um modelo mais capaz por parâmetro, e menor para servir. O Chinchilla otimiza só o custo de treino. A razão prática é econômica, e não um erro do artigo."
+      }
+    ]
+  }
+}
