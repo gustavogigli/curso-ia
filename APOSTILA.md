@@ -17090,3 +17090,319 @@ Faça o quiz do capítulo 6.11 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Contagem de tokens (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/token-counting)
 - [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Biblioteca padrão do Python: argparse](https://docs.python.org/3/library/argparse.html)
+
+
+## 6.12 Erros, limites de taxa e novas tentativas
+
+### Por que isso importa
+
+Em produção, a API falha às vezes: servidor sobrecarregado, rede que cai, limite de velocidade, limite de gastos. Um programa que quebra no primeiro erro não serve para rodar sozinho de madrugada. Neste capítulo você aprende a ler cada erro, a separar os que valem uma nova tentativa dos que não valem, e a escrever uma função que tenta de novo do jeito educado: esperando mais a cada falha.
+
+### Analogia
+
+> [!TIP]
+> Você liga para um restaurante concorrido e dá **ocupado**. Se discar 50 vezes por segundo, só piora a fila para todo mundo. O jeito educado: espera 1 minuto, tenta; ainda ocupado, espera 2; depois 4. E com um toque de aleatoriedade, para que os 1.000 clientes que ligaram juntos não liguem de novo **juntos**. Mas se a atendente diz "o restaurante não existe" (erro seu), ou "o cartão foi recusado" (limite de gastos), ligar de novo não adianta: é preciso corrigir o problema.
+
+### Conceito
+
+**Anatomia de um erro.** Toda resposta de erro é um JSON com um objeto `error` (com `type` e `message`) e um `request_id`:
+
+```json
+{
+  "type": "error",
+  "error": {"type": "not_found_error", "message": "The requested resource could not be found."},
+  "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+}
+```
+
+O `request_id` também vem no cabeçalho `request-id` e no objeto de exceção do Python (`erro.request_id`). **Guarde-o** nos seus logs: é o que o suporte pede.
+
+**Os erros que você vai ver (documentação, 18/12/2026).**
+
+| Status | `error.type` | Classe no SDK | Causa | Repetir? |
+| --- | --- | --- | --- | --- |
+| 400 | `invalid_request_error` | `BadRequestError` | Pedido malformado ou parâmetro inválido (por exemplo `temperature`); também usado para alguns limites de gastos | Não: corrija |
+| 401 | `authentication_error` | `AuthenticationError` | Chave inválida, expirada ou revogada | Não: corrija a chave |
+| 402 | `billing_error` | `PaymentRequiredError` | Problema de pagamento ou cobrança | Não: resolva no Console |
+| 403 | `permission_error` | `PermissionDeniedError` | A chave não tem permissão para o recurso | Não |
+| 404 | `not_found_error` | `NotFoundError` | Recurso inexistente (por exemplo, nome de modelo errado) | Não: corrija |
+| 413 | `request_too_large` | `RequestTooLargeError` | Requisição maior que o limite | Não: reduza |
+| 429 | `rate_limit_error` | `RateLimitError` | Limite de velocidade, ou limite de gastos | **Sim**, esperando (exceto limite de gastos) |
+| 500 | `api_error` | `InternalServerError` | Falha interna do servidor | Sim |
+| 504 | `timeout_error` | (erro de servidor) | Tempo esgotado no servidor | Sim |
+| 529 | `overloaded_error` | `OverloadedError` | API temporariamente sobrecarregada | Sim |
+
+Se não houver resposta nenhuma (rede caiu, tempo esgotado), o SDK levanta `APIConnectionError` (e `APITimeoutError`, uma subclasse). Para todos os erros que vêm com status HTTP, a classe-mãe é `APIStatusError`, com os campos `status_code`, `type`, `api_message`, `request_id` e `details`.
+
+**Dois tipos de 429.**
+
+| Tipo | Como reconhecer | O que fazer |
+| --- | --- | --- |
+| Limite de velocidade (RPM, ITPM, OTPM) | `RateLimitError`; geralmente traz o cabeçalho `retry-after` (segundos) | Espere e tente de novo |
+| Limite de gastos | `EnforcedSpendLimitReachedError` (subclasse de `RateLimitError`), com `error_code` igual a `enforced_spend_limit_reached`; **não** traz `retry-after` | **Não** repita: o bloqueio dura até o limite subir ou o mês virar |
+
+Por isso, no `try/except`, capture a classe mais específica **antes** da mais geral. Se você capturar `RateLimitError` primeiro, o limite de gastos cairia no mesmo balde e o programa tentaria de novo, em vão, até desistir.
+
+**Limites de taxa.** São três medidores por minuto, aplicados por modelo: requisições (RPM), tokens de entrada (ITPM) e tokens de saída (OTPM). Para o Haiku 5.5 no nível Start: 4.000 RPM, 2.000.000 ITPM e 400.000 OTPM. O nível sobe automaticamente com o uso (Build: 10.000 RPM; Scale: 13.000 RPM). Os cabeçalhos de resposta mostram quanto resta: `anthropic-ratelimit-requests-remaining`, `anthropic-ratelimit-input-tokens-remaining`, `anthropic-ratelimit-output-tokens-remaining` e os `-reset` (quando o medidor reinicia). Aumentos bruscos de uso também podem gerar 429.
+
+**O que o SDK já faz sozinho.** Por padrão, o SDK repete a chamada até **2 vezes** (3 tentativas) em erros de conexão, tempo esgotado e status 408, 409, 429 e 5xx. Respeita `x-should-retry` e `retry-after` quando existem; senão espera de 0,5 a 8 segundos, com crescimento exponencial. Configurações:
+
+| Opção | Efeito |
+| --- | --- |
+| `anthropic.Anthropic(max_retries=5)` | Mais tentativas |
+| `anthropic.Anthropic(max_retries=0)` | Nenhuma (você controla) |
+| `client.with_options(max_retries=5).messages.create(...)` | Só nesta chamada |
+| `anthropic.Anthropic(timeout=30.0)` | Tempo máximo por tentativa (o padrão é 10 minutos) |
+
+Para a maioria dos programas, o padrão do SDK basta. Você escreve o seu laço quando quer registrar cada falha, tomar decisões (trocar de modelo, avisar o usuário) ou controlar o custo total.
+
+**Backoff exponencial com jitter.** Esperar $`w_k`$ segundos antes da tentativa $`k+1`$, com $`b`$ a espera inicial, $`c`$ o teto e jitter aleatório de até 50%:
+
+$$
+w_k = \min(b \cdot 2^{k-1},\, c) \times (1 + u), \qquad u \sim \text{Uniforme}(0;\ 0{,}5)
+$$
+
+**Erros que não são exceções.** A API pode responder 200 e mesmo assim o resultado não ser o que você quer. Olhe sempre o `stop_reason`:
+
+| `stop_reason` | O que fazer |
+| --- | --- |
+| `end_turn` | Seguir |
+| `max_tokens` | A resposta foi cortada: aumente `max_tokens` (o raciocínio também consome) |
+| `refusal` | O modelo recusou por política de segurança. É um 200, e a resposta traz `stop_details` com `type`, `category` e `explanation` (que podem ser `null`). Não repita o mesmo pedido: reformule, limpe o histórico (a conversa que causou a recusa) ou tente outro modelo. O Haiku 5.5 não tem fallback automático no servidor, então qualquer nova tentativa é sua |
+
+**Erros no meio do streaming** (6.6) chegam como `APIStatusError` dentro do laço, e o SDK não repete. Envolva o `with client.messages.stream(...)` num `try`.
+
+### Exemplo numérico
+
+Suponha que 20% das tentativas falhem por sobrecarga em horário de pico ($`p = 0{,}20`$), e que cada tentativa seja independente. Sem nova tentativa, 20% dos seus pedidos falham. Com $`n`$ tentativas, só falha o pedido em que **todas** falham:
+
+$$
+P(\text{falha total}) = p^{n} = 0{,}20^{5} = 0{,}00032 = 0{,}032\%
+$$
+
+Com 5 tentativas, 1.000 pedidos têm em média 0,32 falha (contra 200 sem nenhuma). O preço: esperas. Com $`b = 1`$ s, $`c = 30`$ s e sem jitter, as esperas são 1, 2, 4 e 8 s (4 esperas entre 5 tentativas), 15 s no pior caso. Se a falha for persistente (queda do serviço), a probabilidade de sucesso não melhora esperando 15 s: aí o programa precisa desistir com uma mensagem clara em vez de insistir por horas. E o dinheiro? Pedidos que falham com 429 ou 5xx **não geram tokens** e, em geral, não são cobrados; a tentativa que dá certo é cobrada uma vez.
+
+### Mão na massa
+
+Custo estimado: os testes de erro custam zero ou frações de centavo (o teste 3 gera 1 token de saída: 1 × US$ 0,50 / 1.000.000 = US$ 0,0000005).
+
+1. Na pasta `~\cursos\api-claude` (ambiente ativado), crie `provocar_erros.py` (também em `exercicios/m06/6.12/`):
+
+```python
+import anthropic
+
+# Teste 1: chave inválida -> 401 (não gasta nada; a chamada é recusada antes).
+cliente_ruim = anthropic.Anthropic(api_key="sk-ant-chave-que-nao-existe")
+try:
+    cliente_ruim.messages.create(
+        model="claude-haiku-5-5", max_tokens=16,
+        messages=[{"role": "user", "content": "oi"}],
+    )
+except anthropic.AuthenticationError as erro:
+    print("Teste 1:", erro.status_code, erro.type, "| id:", erro.request_id)
+
+# Os testes 2 e 3 usam a chave real da variável de ambiente.
+client = anthropic.Anthropic()
+
+# Teste 2: modelo inexistente -> 404 (não gasta nada).
+try:
+    client.messages.create(
+        model="claude-haiku-9-9", max_tokens=16,
+        messages=[{"role": "user", "content": "oi"}],
+    )
+except anthropic.NotFoundError as erro:
+    print("Teste 2:", erro.status_code, erro.type, "|", erro.api_message)
+
+# Teste 3: max_tokens=1 -> resposta cortada, stop_reason "max_tokens" (gasta frações de centavo).
+resposta = client.messages.create(
+    model="claude-haiku-5-5", max_tokens=1,
+    messages=[{"role": "user", "content": "Explique o que é a Selic."}],
+)
+print("Teste 3:", resposta.stop_reason, "| tokens de saída:", resposta.usage.output_tokens)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `anthropic.Anthropic(api_key="...")`: cria um cliente com uma chave dada à mão (aqui, uma falsa **de propósito**, para provocar o erro 401). Nunca faça isso com a chave real.
+> - `try: ... except ... as erro:`: tenta executar o bloco; se der o erro nomeado, executa o `except` em vez de quebrar o programa. `as erro` guarda o objeto do erro para você ler.
+> - `anthropic.AuthenticationError`, `anthropic.NotFoundError`: as classes de erro do SDK para 401 e 404.
+> - `erro.status_code`, `erro.type`, `erro.request_id`, `erro.api_message`: campos que o SDK extrai do JSON do erro (tabela do Conceito).
+> - `max_tokens=1`: manda o modelo parar depois de 1 token. A API aceita, e `stop_reason` vira `"max_tokens"`.
+> - O módulo 10 explica `try/except` a fundo.
+
+2. Rode:
+
+```powershell
+python provocar_erros.py
+```
+
+**O que você deve ver** (os ids de requisição mudam; a mensagem do teste 2 pode variar):
+
+```text
+Teste 1: 401 authentication_error | id: req_011C...
+Teste 2: 404 not_found_error | model: claude-haiku-9-9
+Teste 3: max_tokens | tokens de saída: 1
+```
+
+3. Veja a mensagem completa de um erro, sem tratá-lo. No PowerShell, rode:
+
+```powershell
+python -c "import anthropic; anthropic.Anthropic(api_key='sk-ant-x').messages.create(model='claude-haiku-5-5', max_tokens=5, messages=[{'role':'user','content':'a'}])"
+```
+
+**O que você deve ver:** um traceback (a lista de linhas que levou ao erro) terminando em algo como:
+
+```text
+anthropic.AuthenticationError: 401 invalid x-api-key (request_id: req_011C..., path: /v1/messages, type: authentication_error)
+```
+
+Aprenda a ler de baixo para cima: a última linha diz **o quê**, e as de cima, **onde**.
+
+4. Crie `chamada_robusta.py` (também em `exercicios/m06/6.12/`):
+
+```python
+import random
+import time
+
+import anthropic
+
+client = anthropic.Anthropic(max_retries=0)  # desliga as tentativas do SDK: as nossas aparecem
+
+
+def chamar_com_tentativas(pergunta, tentativas=5):
+    espera = 1.0  # segundos
+    for numero in range(1, tentativas + 1):
+        try:
+            resposta = client.messages.create(
+                model="claude-haiku-5-5",
+                max_tokens=2048,
+                messages=[{"role": "user", "content": pergunta}],
+            )
+        except anthropic.EnforcedSpendLimitReachedError:
+            # Limite de gasto do mês: esperar não adianta.
+            raise SystemExit("Limite de gastos do mês atingido. Veja o Console.")
+        except anthropic.RateLimitError as erro:
+            print(f"tentativa {numero}: limite de taxa (429), id {erro.request_id}")
+            sugerido = erro.response.headers.get("retry-after")
+            if sugerido:
+                espera = float(sugerido)
+        except anthropic.APIConnectionError:
+            print(f"tentativa {numero}: falha de conexão")
+        except anthropic.APIStatusError as erro:
+            if erro.status_code < 500:
+                raise  # erro nosso (400, 401, 403, 404): repetir não resolve
+            print(f"tentativa {numero}: erro {erro.status_code} ({erro.type})")
+        else:
+            if resposta.stop_reason == "max_tokens":
+                raise RuntimeError("Resposta cortada: aumente max_tokens.")
+            if resposta.stop_reason == "refusal":
+                raise RuntimeError("O modelo recusou o pedido: reformule ou troque de modelo.")
+            return resposta
+
+        if numero == tentativas:
+            break
+        pausa = espera + random.uniform(0, 0.5 * espera)  # jitter: um pouco de aleatoriedade
+        print(f"  esperando {pausa:.1f} s")
+        time.sleep(pausa)
+        espera = min(espera * 2, 30.0)
+
+    raise RuntimeError("Desisti depois de várias tentativas.")
+
+
+if __name__ == "__main__":
+    resposta = chamar_com_tentativas("Em uma frase, o que é o Copom?")
+    print("".join(b.text for b in resposta.content if b.type == "text"))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `max_retries=0`: desliga o repetidor do SDK, para o seu laço mandar.
+> - `for numero in range(1, tentativas + 1):`: repete de 1 até `tentativas` (o `range` não inclui o último número, por isso o `+ 1`).
+> - Os vários `except`, **do mais específico para o mais geral**: limite de gastos, depois limite de taxa, depois conexão, depois os demais erros com status.
+> - `erro.response.headers.get("retry-after")`: lê o cabeçalho que diz quantos segundos esperar. Se existir, vira a espera.
+> - `if erro.status_code < 500: raise`: para erros 4xx, `raise` relança o erro: o programa para, porque repetir não resolve.
+> - `else:` num `try`: roda **só se não houve erro**. Ali conferimos o `stop_reason`.
+> - `return resposta`: devolve o resultado e encerra a função (sai do laço).
+> - `random.uniform(0, 0.5 * espera)`: sorteia um número entre 0 e metade da espera: é o jitter.
+> - `time.sleep(pausa)`: pausa o programa.
+> - `espera = min(espera * 2, 30.0)`: dobra a espera, com teto de 30 s (backoff exponencial).
+> - `if __name__ == "__main__":` roda só quando o arquivo é executado diretamente.
+
+5. Rode:
+
+```powershell
+python chamada_robusta.py
+```
+
+**O que você deve ver:** só a resposta (uma frase sobre o Copom), porque nada falhou:
+
+```text
+O Copom é o Comitê de Política Monetária do Banco Central, que define a meta da taxa Selic.
+```
+
+6. Teste o laço sem gastar nada: provoque falhas de conexão. Troque a linha do cliente por `client = anthropic.Anthropic(max_retries=0, timeout=0.001)` (tempo máximo de um milésimo de segundo, impossível de cumprir) e rode de novo.
+
+**O que você deve ver:**
+
+```text
+tentativa 1: falha de conexão
+  esperando 1.3 s
+tentativa 2: falha de conexão
+  esperando 2.6 s
+tentativa 3: falha de conexão
+  esperando 5.4 s
+tentativa 4: falha de conexão
+  esperando 10.9 s
+tentativa 5: falha de conexão
+Traceback (most recent call last): ...
+RuntimeError: Desisti depois de várias tentativas.
+```
+
+As esperas dobram e têm um pouco de aleatoriedade (os números exatos mudam). Desfaça a alteração do `timeout` depois.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `401 invalid x-api-key` | Chave errada, vazia ou revogada | Recrie a chave (6.2) |
+| `404 not_found_error` | Nome do modelo errado (digitou `claude-haiku-5.5`, ou com data) | Use exatamente `claude-haiku-5-5` |
+| `429 rate_limit_error` com `retry-after` | Passou do limite de velocidade | Espere o que o cabeçalho diz; reduza o ritmo |
+| `429` com `enforced_spend_limit_reached` | Limite mensal de gastos atingido | Não repita. Confira o Usage e, se fizer sentido, suba o limite (teto do curso: US$ 20) |
+| `529 overloaded_error` | API sobrecarregada | Tente de novo com espera; considere o lote (6.10) |
+| `APITimeoutError` / `APIConnectionError` | Rede, VPN, tempo esgotado | Teste a rede; aumente o `timeout`; tente de novo |
+| `400` com `temperature` | Parâmetro removido nos modelos novos | Retire |
+| `stop_reason: "refusal"` | Recusa de segurança | Reformule, limpe o histórico ou troque de modelo |
+| Programa fica horas tentando | Laço sem limite de tentativas | Sempre tenha `tentativas` máximas e teto de espera |
+
+### Exercícios
+
+1. **Básico.** Qual a diferença de tratamento entre um 401, um 429 de velocidade, um 429 de limite de gastos e um 529? Monte uma tabela com "repetir?" e "o que fazer".
+2. **Intermediário.** Com $`p = 0{,}30`$ de falha por tentativa, calcule a probabilidade de falha total com 1, 3, 5 e 8 tentativas. A partir de quantas tentativas fica abaixo de 0,1%?
+3. **Desafio.** Acrescente ao `chamada_robusta.py` um registro em arquivo (`erros.log`) com data, número da tentativa, classe do erro e `request_id`. Depois, faça uma função que, diante de `refusal`, tente uma vez com `claude-sonnet-5-5` antes de desistir (e explique por que isso custa mais).
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Erros 4xx | Seus: corrija (exceto 429) |
+| Erros 5xx e 529 | Do servidor: repita com espera |
+| 429 de velocidade | Espere o `retry-after` |
+| 429 de gastos | Não repita: `EnforcedSpendLimitReachedError` |
+| SDK | 2 repetições por padrão; `max_retries`, `timeout` |
+| Backoff com jitter | Espera dobra a cada falha, com aleatoriedade |
+| `stop_reason` | Cheque `max_tokens` e `refusal` mesmo com status 200 |
+| `request_id` | Guarde nos logs |
+
+### Para ir além
+
+- [Erros da API (documentação oficial)](https://platform.claude.com/docs/en/api/errors)
+- [Como tratar erros no SDK](https://platform.claude.com/docs/en/api/handle-errors)
+- [Limites de taxa](https://platform.claude.com/docs/en/api/rate-limits)
+- [Recusas em streaming e fallback](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals)
+- [SDK Python: repetições e tempo limite](https://platform.claude.com/docs/en/api/sdks/python)
