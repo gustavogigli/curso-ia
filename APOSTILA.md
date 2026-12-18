@@ -26,7 +26,7 @@ Todo comando que você vai digitar no curso fala de arquivos e pastas: "rode est
 ### Analogia
 
 > [!TIP]
-> Um caminho é um **endereço postal**. "Brasil, SP, São Paulo, Rua Quatá, 300, sala 12" vai do geral para o específico, e cada vírgula separa um nível. No Windows, `C:\Users\gusta\Documents\Insper\lista-03.pdf` faz o mesmo: disco `C:`, depois a pasta `Users`, depois `gustavo`, e assim por diante até o arquivo. A barra invertida `\` faz o papel da vírgula.
+> Um caminho é um **endereço postal**. "Brasil, SP, São Paulo, Rua Quatá, 300, sala 12" vai do geral para o específico, e cada vírgula separa um nível. No Windows, `C:\Users\gusta\Documents\Insper\lista-03.pdf` faz o mesmo: disco `C:`, depois a pasta `Users`, depois `gusta`, e assim por diante até o arquivo. A barra invertida `\` faz o papel da vírgula.
 >
 > Um endereço completo funciona de qualquer lugar do mundo (caminho **absoluto**). Já "a sala ao lado" só faz sentido se você souber onde está agora (caminho **relativo**).
 
@@ -34,7 +34,7 @@ Todo comando que você vai digitar no curso fala de arquivos e pastas: "rode est
 
 **1. Arquivo, pasta e disco.** Um arquivo guarda dados (uma lista de exercícios, uma planilha da Selic). Uma pasta (em inglês, *folder* ou *directory*, "diretório") guarda arquivos e outras pastas. Tudo isso mora num disco, que o Windows chama por uma letra: quase sempre `C:`.
 
-**2. A pasta do usuário.** Cada pessoa que usa o Windows tem uma pasta própria dentro de `C:\Users`. A sua é algo como `C:\Users\gusta`. O nome exato depende de como a conta foi criada: com conta Microsoft, o Windows costuma usar as primeiras letras do e-mail (por exemplo `gusta`). Descubra o seu no passo 2 da Mão na massa e use-o no lugar de `gustavo` em todo o curso.
+**2. A pasta do usuário.** Cada pessoa que usa o Windows tem uma pasta própria dentro de `C:\Users`. No seu computador ela é `C:\Users\gusta`. O nome depende de como a conta foi criada: com conta Microsoft, o Windows costuma usar as primeiras letras do e-mail. Em outro computador, descubra o nome no passo 2 da Mão na massa e use-o no lugar de `gusta`.
 
 Dentro dela ficam as pastas que você já conhece. Repare que o Explorador mostra nomes em português, mas o nome real no disco é em inglês:
 
@@ -89,7 +89,7 @@ C:\Users\gusta\Documents\Insper\2026-2\econometria\listas\lista-03-regressao-mul
 > - `Documents\Insper\2026-2\econometria\listas\`: mais 5 níveis, do geral para o específico.
 > - `lista-03-regressao-multipla.pdf`: o arquivo; `.pdf` é a extensão.
 
-há 7 pastas (`Users`, `gustavo`, `Documents`, `Insper`, `2026-2`, `econometria`, `listas`), então a profundidade é 7. Conte também as barras invertidas: são 8, uma a mais que as pastas, porque a primeira vem logo depois de `C:`.
+há 7 pastas (`Users`, `gusta`, `Documents`, `Insper`, `2026-2`, `econometria`, `listas`), então a profundidade é 7. Conte também as barras invertidas: são 8, uma a mais que as pastas, porque a primeira vem logo depois de `C:`.
 
 **O limite de 260 caracteres.** A documentação do Windows define `MAX_PATH` = 260 caracteres para um caminho, contando `C:\`, o resto do caminho e um caractere invisível de término. Na prática, sobram **259 caracteres visíveis**. Programas modernos podem passar disso se o Windows estiver configurado, mas muitas ferramentas ainda quebram. A folga de um caminho é:
 
@@ -1711,7 +1711,7 @@ Tudo neste módulo funciona nas duas. Quando houver diferença, o texto avisa. P
 PS C:\Users\gusta>
 ```
 
-`PS` diz que é o PowerShell. `C:\Users\gusta` é a pasta onde você está agora. O `>` marca o fim do aviso. Você digita depois dele. Nos exemplos do curso, o seu nome de usuário aparece no lugar de `gustavo`.
+`PS` diz que é o PowerShell. `C:\Users\gusta` é a pasta onde você está agora. O `>` marca o fim do aviso. Você digita depois dele. Nos exemplos do curso aparece `gusta`, o seu nome de usuário neste computador.
 
 **As partes de um comando.** Veja este exemplo:
 
@@ -3080,7 +3080,7 @@ O erro mais comum depois de instalar qualquer programa é "O termo 'x' não é r
 | Variável | Exemplo de valor | Para que serve |
 | --- | --- | --- |
 | `$env:USERPROFILE` | `C:\Users\gusta` | Sua pasta de usuário (o mesmo que `$HOME` e `~`) |
-| `$env:USERNAME` | `gustavo` | Seu nome de usuário |
+| `$env:USERNAME` | `gusta` | Seu nome de usuário |
 | `$env:LOCALAPPDATA` | `C:\Users\gusta\AppData\Local` | Onde muitos programas se instalam "só para você" |
 | `$env:TEMP` | `C:\Users\gusta\AppData\Local\Temp` | Pasta de arquivos temporários |
 | `$env:Path` | `C:\WINDOWS\system32;C:\Program Files\Git\cmd;...` | A lista de pastas onde procurar programas |
@@ -3222,7 +3222,7 @@ $env:USERNAME
 
 ```text
 C:\Users\gusta
-gustavo
+gusta
 ```
 
 2. Veja o PATH quebrado em linhas e conte as pastas:

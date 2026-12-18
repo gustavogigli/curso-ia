@@ -118,6 +118,7 @@
         primeiro.innerHTML = primeiro.innerHTML.replace(/^\s*(<br\s*\/?>)?\s*:?\s*/, "");
         if (!primeiro.textContent.trim() && !primeiro.querySelector("img,code")) primeiro.remove();
       }
+      if (tipo === "tip" && rotulo === ROTULOS.tip && secaoDe(bq) === "Analogia") rotulo = "Analogia";
       const r = document.createElement("span"); r.className = "alerta-rotulo"; r.textContent = rotulo;
       bq.prepend(r);
     }
@@ -154,6 +155,11 @@
     }
     // Títulos internos com âncora
     for (const h of $$("h3, h4", el)) h.id = "s-" + slugGitHub(h.textContent);
+  }
+  function secaoDe(el) {
+    let n = el.previousElementSibling;
+    while (n && n.tagName !== "H3") n = n.previousElementSibling;
+    return n ? n.textContent.trim() : "";
   }
   function linkRepo(caminho) {
     if (location.protocol === "file:") return "../" + caminho;

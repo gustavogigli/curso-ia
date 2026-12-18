@@ -1,6 +1,6 @@
 # Soluções do Módulo 1. Terminal
 
-Tente cada exercício antes de ler a solução. As saídas mostradas são as do Windows PowerShell 5.1 em português. No PowerShell 7, tabelas e erros podem vir em formato mais curto e em inglês. Onde aparece `gustavo`, você verá o seu nome de usuário.
+Tente cada exercício antes de ler a solução. As saídas mostradas são as do Windows PowerShell 5.1 em português. No PowerShell 7, tabelas e erros podem vir em formato mais curto e em inglês. Onde aparece `gusta`, você verá o seu nome de usuário.
 
 Os exercícios de 1.3 em diante partem da pasta de treino organizada na Mão na massa do capítulo 1.3. Se ela estiver diferente, recrie com `.\exercicios\m01\criar-bagunca.ps1 -Recriar` e refaça os passos 8 a 12 do 1.3.
 

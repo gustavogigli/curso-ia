@@ -96,7 +96,7 @@ def katex_css():
 
 def json_seguro(obj):
     texto = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    return texto.replace("</", "<\\/").replace("<!--", "<\\!--")
+    return texto.replace("<", "\\u003c")
 
 
 def main():

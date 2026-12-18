@@ -4,12 +4,12 @@
   "capitulos": {
     "0.1": [
       {
-        "pergunta": "Você está em C:\\Users\\gustavo\\Documents\\insper\\2026-2\\econometria. Para onde leva o caminho relativo ..\\macro-ii?",
+        "pergunta": "Você está em C:\\Users\\gusta\\Documents\\insper\\2026-2\\econometria. Para onde leva o caminho relativo ..\\macro-ii?",
         "opcoes": [
-          "C:\\Users\\gustavo\\Documents\\insper\\2026-2\\econometria\\macro-ii",
+          "C:\\Users\\gusta\\Documents\\insper\\2026-2\\econometria\\macro-ii",
           "C:\\macro-ii",
-          "C:\\Users\\gustavo\\Documents\\insper\\2026-2\\macro-ii",
-          "C:\\Users\\gustavo\\macro-ii"
+          "C:\\Users\\gusta\\Documents\\insper\\2026-2\\macro-ii",
+          "C:\\Users\\gusta\\macro-ii"
         ],
         "correta": 2,
         "explicacao": "O .. sobe um nível (de econometria para 2026-2) e então entra em macro-ii. A resposta que termina em econometria\\macro-ii é tentadora, mas ignora o .. e trata macro-ii como subpasta de econometria."
@@ -28,16 +28,16 @@
       {
         "pergunta": "Qual é o caminho real no disco da pasta que o Explorador mostra como 'Documentos' (sem OneDrive)?",
         "opcoes": [
-          "C:\\Users\\gustavo\\Documentos",
-          "C:\\Documentos\\gustavo",
+          "C:\\Users\\gusta\\Documentos",
+          "C:\\Documentos\\gusta",
           "C:\\Program Files\\Documents",
-          "C:\\Users\\gustavo\\Documents"
+          "C:\\Users\\gusta\\Documents"
         ],
         "correta": 3,
         "explicacao": "O nome real é em inglês (Documents); o Explorador só traduz na exibição. Por isso, no terminal você digita Documents. Escrever Documentos é o erro mais comum de quem copia o nome que vê na tela."
       },
       {
-        "pergunta": "O caminho C:\\Users\\gustavo\\dados\\bcb\\selic\\selic_meta_2026.csv tem 52 caracteres. Qual a folga até o limite prático de 259?",
+        "pergunta": "O caminho C:\\Users\\gusta\\dados\\bcb\\selic\\selic_meta_2026.csv tem 52 caracteres. Qual a folga até o limite prático de 259?",
         "opcoes": [
           "208",
           "207",
@@ -64,7 +64,7 @@
           ".\\verificar-ambiente.ps1",
           "..\\dados\\bcb",
           "exercicios\\m00",
-          "C:\\Users\\gustavo\\cursos\\curso-ia"
+          "C:\\Users\\gusta\\cursos\\curso-ia"
         ],
         "correta": 3,
         "explicacao": "Caminho absoluto começa pela letra do disco e funciona de qualquer pasta. Os outros três dependem da pasta atual, inclusive o que começa com .\\, que significa 'aqui'."
@@ -94,7 +94,7 @@
         "explicacao": "O terminal desenha a janela e recebe o que você digita; o shell (PowerShell, CMD) entende e executa. Por isso uma mesma janela do Windows Terminal pode ter abas de PowerShell e de CMD."
       },
       {
-        "pergunta": "O prompt mostra 'C:\\Users\\gustavo>' sem 'PS' na frente. Em que shell você está?",
+        "pergunta": "O prompt mostra 'C:\\Users\\gusta>' sem 'PS' na frente. Em que shell você está?",
         "opcoes": [
           "PowerShell 5.1",
           "PowerShell 7",

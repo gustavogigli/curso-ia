@@ -1,6 +1,6 @@
 # Soluções do Módulo 0. Preparando o computador
 
-Os exemplos usam `gustavo` como nome da pasta de usuário. Troque pelo seu. Números de versão variam: o que importa é o formato.
+Os exemplos usam `gusta` como nome da pasta de usuário. Troque pelo seu. Números de versão variam: o que importa é o formato.
 
 ## 0.1 Arquivos, pastas e caminhos
 
@@ -36,15 +36,15 @@ C:\Users\gusta\dados\bcb\selic\selic.csv
 ```
 
 - Comprimento: $`L = 42`$ caracteres (conte letra por letra, incluindo `C:` e todas as `\`).
-- Profundidade: 5 pastas (`Users`, `gustavo`, `dados`, `bcb`, `selic`).
+- Profundidade: 5 pastas (`Users`, `gusta`, `dados`, `bcb`, `selic`).
 - Folga: $`259 - 42 = 217`$.
-- Caminho relativo a partir de `C:\Users\gusta\Documents\insper\2026-2\econometria`: suba até `gustavo` (4 níveis: `2026-2`, `insper`, `Documents`, `gustavo`) e desça:
+- Caminho relativo a partir de `C:\Users\gusta\Documents\insper\2026-2\econometria`: suba até `gusta` (4 níveis: `2026-2`, `insper`, `Documents`, `gusta`) e desça:
 
 ```text
 ..\..\..\..\dados\bcb\selic\selic.csv
 ```
 
-Se Documentos estiver no OneDrive (`C:\Users\gusta\OneDrive\Documentos\insper\2026-2\econometria`), é preciso um nível a mais: `..\..\..\..\..\dados\bcb\selic\selic.csv`. Se o seu nome de usuário tiver outro tamanho, $`L`$ muda: `gusta` no lugar de `gustavo` dá 40.
+Se Documentos estiver no OneDrive (`C:\Users\gusta\OneDrive\Documentos\insper\2026-2\econometria`), é preciso um nível a mais: `..\..\..\..\..\dados\bcb\selic\selic.csv`. Se o seu nome de usuário tiver outro tamanho, $`L`$ muda: `gusta` no lugar de `gusta` dá 40.
 
 Para conferir o comprimento no PowerShell (opcional, depois do 0.2):
 
