@@ -13957,3 +13957,176 @@ Faça o quiz do capítulo 5.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [1] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - Anthropic, Prompting best practices (seção sobre múltiplas janelas de contexto): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - Documentação do Claude Code (memória e comandos): https://code.claude.com/docs
+
+
+## 5.9 Testar prompts: casos de teste e comparação lado a lado
+
+### Por que isso importa
+
+Um prompt que funcionou duas vezes no chat não está testado. Você ajusta uma frase, a resposta de hoje melhora, e a de outro caso piora sem você ver. Testar é o que separa um prompt de um produto. E é a prévia do módulo 9, em que isto vira avaliação automática (evals).
+
+### Analogia
+
+> [!TIP]
+> Quando você roda uma regressão, não confia em um único ponto: olha o conjunto, compara especificações e checa se o resultado se mantém numa amostra fora do treino. Um prompt é uma especificação do modelo. Os casos de teste são a sua amostra, e o critério de acerto é a sua estatística de ajuste.
+
+### Conceito
+
+**Caso de teste** é um par: uma entrada e o que se espera como saída (ou o critério para julgar). **Conjunto de teste** é uma coleção deles. A documentação da Anthropic começa a seção de prompt engineering lembrando que o trabalho só compensa com critérios de sucesso claros e um jeito de testar contra eles. [1]
+
+**Os quatro ingredientes.**
+
+| Ingrediente | O que é | Exemplo (classificar tom de frase do Copom) |
+| --- | --- | --- |
+| Entradas | Casos variados, inclusive difíceis | 20 frases, 5 ambíguas |
+| Saída esperada ou critério | Gabarito ou regra | Rótulo correto; ou "cita o parágrafo" |
+| Métrica | Como contar acerto | Acurácia, taxa de campos corretos |
+| Versões do prompt | O que está sendo comparado | v1, v2, v3 |
+
+**Critério de acerto.** Antes de rodar, escreva como decidir se uma resposta está certa. Há quatro tipos:
+
+| Tipo | Quando | Exemplo |
+| --- | --- | --- |
+| Acerto exato | Resposta fechada | Rótulo `restritivo` ou valor `13,75` |
+| Regras verificáveis | Formato e conteúdo mínimos | "Tem tabela com 7 linhas"; "todo número aparece no documento" |
+| Comparação com gabarito aproximado | Números com tolerância | Variação percentual com erro menor que 0,1 p.p. |
+| Julgamento (humano ou outro modelo) | Texto livre | "O resumo menciona a decisão e a votação?" |
+
+Mantenha o critério o mais objetivo possível. O módulo 9.2 trata do "LLM como juiz", em que um modelo aplica um critério escrito a respostas abertas.
+
+**Quantos casos?** Poucos casos geram incerteza grande. Com acurácia verdadeira $`p`$ e $`n`$ casos, o erro-padrão da acurácia observada é
+
+$$
+EP = \sqrt{\frac{p(1-p)}{n}}
+$$
+
+Variáveis: $`p`$ é a probabilidade de acerto (estimada pela acurácia observada); $`n`$ é o número de casos; $`EP`$ é o erro-padrão. Com $`p = 0{,}8`$ e $`n = 10`$, $`EP = \sqrt{0{,}8 \times 0{,}2 / 10} = \sqrt{0{,}016} \approx 0{,}126`$, ou 12,6 pontos percentuais. Com $`n = 40`$, $`EP = \sqrt{0{,}16/40} = \sqrt{0{,}004} \approx 0{,}063`$, ou 6,3 p.p. Num intervalo aproximado de 95%, $`\pm 1{,}96 \times EP`$: com n = 10, mais ou menos 25 p.p.; com n = 40, mais ou menos 12 p.p. Em outras palavras, com 10 casos, 70% e 90% podem ser indistinguíveis. Você conhece essa lógica da estatística; aqui ela aparece como "quantos casos preciso para decidir entre v1 e v2".
+
+**Teste lado a lado.** Compare versões do prompt no mesmo conjunto, lado a lado, na mesma planilha. Regras:
+
+1. **Mude uma coisa por vez** entre versões.
+2. **Mesmos casos** para todas as versões.
+3. **Rode mais de uma vez** quando a resposta varia; os modelos não são determinísticos, e, em vários modelos atuais, você não consegue mais fixar a temperatura para reduzir a variação (3.4).
+4. **Separe casos de desenvolvimento e casos reservados.** Ajuste o prompt com os primeiros; só no fim, avalie nos reservados. É a mesma ideia de treino e teste do módulo 11: se você ajusta o prompt olhando todos os casos, ele "decora" (overfitting).
+5. **Registre tudo**: versão, data, modelo, resultado.
+
+**Onde guardar.** Uma planilha (Excel ou Google Sheets) ou um arquivo `.md`/`.csv` no Git. Colunas: `id`, `entrada`, `esperado`, `v1`, `v2`, `acerto_v1`, `acerto_v2`, `obs`. Git guarda o histórico das versões do prompt, que é uma vantagem enorme (você já sabe usar no módulo 2).
+
+**Prévia dos evals.** O que você faz à mão aqui, o módulo 9 faz em código: um script lê o conjunto, chama o modelo, aplica o critério e imprime a tabela. Por isso escreva os casos como dados (CSV), não como texto solto. No módulo 6 você rodará os mesmos casos pela API e, no 9.2, medirá acerto exato e LLM como juiz.
+
+**Mudou o modelo? Rode de novo.** Como visto nos capítulos anteriores, prompts escritos para modelos antigos podem atrapalhar os novos. O conjunto de teste é o seu seguro: troque o modelo, rode, compare.
+
+### Exemplo numérico
+
+Conjunto de 12 frases de política monetária (gabarito feito por você). Três versões:
+
+| Versão | Mudança | Acertos | Acurácia |
+| --- | --- | --- | --- |
+| v1 | Zero-shot (5.3) | 8 de 12 | 8/12 = 66,7% |
+| v2 | Três exemplos balanceados | 10 de 12 | 10/12 = 83,3% |
+| v3 | v2 mais critério explícito para "manter" | 11 de 12 | 11/12 = 91,7% |
+
+A diferença v3 menos v1 é 3 acertos, ou 25 p.p. Erro-padrão aproximado da v3: $`\sqrt{0{,}917 \times 0{,}083 / 12} = \sqrt{0{,}00634} \approx 0{,}080`$, ou 8 p.p. O intervalo de 95% fica em torno de 91,7 mais ou menos 15,6 p.p.: de 76% a 100% (limitado em 100%). O valor da v1 (66,7%) fica abaixo do limite inferior da v3 (76%), um indício de melhora. Já v2 (83,3%) está dentro do intervalo da v3: com 12 casos, você não pode afirmar que a v3 supera a v2. Os números são ilustrativos. Custo de rodar 3 versões em 12 casos pela API, com 400 tokens de entrada e 5 de saída por chamada no Haiku 5.5: 36 chamadas x (400 x 0,10 + 5 x 0,50) / 10^6 = 36 x 0,0000425 = US$ 0,00153. Testar é barato; não testar sai caro.
+
+### Mão na massa
+
+Você vai montar um conjunto de 12 casos e comparar três versões do prompt, no chat, usando uma planilha.
+
+1. Crie a pasta e o arquivo de casos com o PowerShell:
+
+```powershell
+cd $HOME\cursos\curso-ia\exercicios\m05
+Copy-Item casos-teste-modelo.csv casos-teste.csv
+notepad casos-teste.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd $HOME\cursos\curso-ia\exercicios\m05`: entra na pasta de exercícios do módulo.
+> - `Copy-Item casos-teste-modelo.csv casos-teste.csv`: copia o arquivo modelo (que veio no curso) para um arquivo seu; o modelo fica intacto.
+> - `notepad casos-teste.csv`: abre o arquivo no Bloco de Notas.
+
+**O que você deve ver:**
+
+```text
+O Bloco de Notas abre com uma linha de cabeçalho
+(id,entrada,esperado,v1,v2,v3,obs) e 12 linhas de frases com o rótulo esperado.
+```
+
+2. Confira o gabarito de cada linha. É seu: se discordar, corrija. Um gabarito errado estraga o teste.
+3. Abra o CSV no Excel (ou importe no Google Sheets). Escreva três versões do prompt no arquivo `prompts-v1-v2-v3.md` (copie do 5.3: zero-shot, 3 exemplos, 3 exemplos mais critério para "manter").
+4. Em conversas novas, rode cada versão com as 12 frases de uma vez e cole o rótulo em `v1`, `v2`, `v3`.
+5. Na planilha, crie colunas `acerto_v1` etc. com a fórmula (no Excel em português): `=SE(D2=C2;1;0)`. Some e divida por 12.
+
+> [!NOTE]
+> **Lendo o código**
+> - `=SE(D2=C2;1;0)`: compara o rótulo do modelo (coluna D) com o esperado (coluna C); vale 1 se for igual, 0 se não. No Excel em inglês seria `=IF(D2=C2,1,0)`.
+> - Soma das colunas: número de acertos; dividido por 12, acurácia.
+
+6. Repita cada versão uma segunda vez em outra conversa. Quantos rótulos mudaram entre a execução 1 e a 2? Isso mede a instabilidade.
+7. Preencha `obs` nas linhas em que os três falharam: são os casos difíceis; talvez falte um exemplo, talvez o gabarito seja duvidoso.
+
+**O que você deve ver:**
+
+```text
+Uma planilha com 12 linhas, as colunas v1, v2, v3 preenchidas, e três acurácias.
+Uma aula típica: v1 entre 60% e 80%, v2 e v3 um pouco acima; os valores variam.
+```
+
+8. Salve `casos-teste.csv`, `prompts-v1-v2-v3.md` e um `resultados.md` com a tabela, e faça um commit (módulo 2) com os comandos abaixo, um por linha.
+
+```powershell
+git add .
+git commit -m "docs(m05): casos de teste do classificador de tom"
+```
+
+**O que você deve ver:**
+
+```text
+[main abc1234] docs(m05): casos de teste do classificador de tom
+ 3 files changed, 40 insertions(+)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git add .`: coloca na área de preparação o que mudou a partir da pasta atual (`exercicios\m05`).
+> - `git commit -m "..."`: grava com a mensagem no padrão de commits do curso. No PowerShell 5.1 use `;` e não `&&` para encadear comandos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A v2 "melhorou" mas é ruído | Poucos casos (n pequeno) | Aumente o conjunto ou repita; compare com o erro-padrão |
+| Prompt ótimo nos casos de desenvolvimento, ruim em dados novos | Overfitting do prompt | Reserve casos que você não olha ao ajustar |
+| Resultados mudam a cada rodada | Variação natural do modelo | Rode 2 a 3 vezes e use a média |
+| Gabarito discutível | Você mesmo não tem certeza do rótulo | Reescreva o critério; marque o caso como ambíguo |
+| Comparação injusta | Mudou o prompt e o modelo juntos | Mude uma variável por vez |
+| `git commit` falha com "nothing to commit" | Arquivos não adicionados ou fora da pasta | Confira com `git status` |
+
+### Exercícios
+
+1. **Básico.** Execute o passo a passo e calcule a acurácia das 3 versões.
+2. **Intermediário.** Acrescente 8 casos (inclua 3 ambíguos), reserve 6 para teste final e calcule o erro-padrão da melhor versão.
+3. **Desafio.** Crie um conjunto de 10 casos para extração: dado um trecho de release, o prompt devolve `indicador;valor;unidade`. O critério é acerto exato do valor e da unidade. Compare duas versões do prompt e calcule o intervalo de 95%.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Caso de teste | Entrada, saída esperada, métrica |
+| Critério de acerto | Escreva antes de rodar; o mais objetivo possível |
+| Erro-padrão | $`\sqrt{p(1-p)/n}`$; com n pequeno, a incerteza é grande |
+| Lado a lado | Mesmos casos, uma mudança por vez, registrar |
+| Reservar casos | Evita overfitting do prompt |
+| Módulo 9 | A mesma ideia automatizada em código (evals) |
+
+### Para ir além
+
+- [1] Anthropic, Prompt engineering overview (critérios de sucesso e testes): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview
+- Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
