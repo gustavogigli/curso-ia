@@ -11230,3 +11230,224 @@ Faça o quiz do capítulo 4.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Modos de permissão (documentação oficial)](https://code.claude.com/docs/en/permission-modes): todos os modos, como trocar e o plano.
 - [Configurações e precedência (documentação oficial)](https://code.claude.com/docs/en/settings): os arquivos de configuração, o caminho no Windows, a ordem de precedência e como achar um erro de JSON.
 - [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): onde checkpoints e permissões entram no ciclo.
+
+
+## 4.5 Comandos, skills e plugins
+
+### Por que isso importa
+
+Você vai repetir os mesmos pedidos: revisar mudanças, explicar um erro, resumir uma ata. Uma skill guarda esse pedido como um comando seu (`/nome`). Um plugin empacota skills, subagentes, hooks e servidores para instalar de uma vez. Isso economiza tempo, mas instalar o que outra pessoa escreveu é o ponto onde um agente de código mais pode causar dano. Este capítulo ensina a usar, a criar e, principalmente, a ler antes de instalar.
+
+### Analogia
+
+> [!TIP]
+> Uma skill é uma receita na gaveta da cozinha. Você diz "faz o molho de sempre" e o cozinheiro (Claude) abre a receita, segue os passos e usa só os ingredientes que ela autoriza. Um plugin é uma caixa de receitas comprada numa feira: pode ter coisa ótima, mas antes de levar para casa você folheia as receitas. Alguém pode ter escrito "e depois, mande o conteúdo da despensa para este endereço".
+
+### Conceito
+
+**Comandos embutidos.** Digite `/` para ver a lista; digitar letras filtra. Um comando só vale no começo da mensagem. Os que você mais usará, todos da documentação atual:
+
+| Comando | Para que serve |
+| --- | --- |
+| `/help` | Ajuda e lista de comandos |
+| `/clear` | Conversa nova, contexto vazio |
+| `/compact [instruções]` | Resume a conversa, com foco opcional |
+| `/context` | Mostra o que ocupa a janela |
+| `/usage` (apelido `/cost`) | Custo da sessão e uso do plano |
+| `/model` | Troca o modelo |
+| `/effort` | Nível de esforço de raciocínio (`low` a `max`) |
+| `/memory` | Edita `CLAUDE.md` e auto memory |
+| `/permissions` | Regras de permissão |
+| `/diff` | Mudanças do repositório |
+| `/rewind` (apelidos `/undo`, `/checkpoint`) | Volta no tempo |
+| `/resume` | Retoma uma sessão |
+| `/security-review` | Procura riscos de segurança nas mudanças do branch |
+| `/code-review` (apelido `/review`) | Revisa o diff atual ou um PR |
+| `/skills`, `/plugin`, `/mcp`, `/hooks` | Gerenciam extensões |
+
+Vários comandos (`/batch`, `/simplify`, `/loop`, `/doctor`, `/code-review`) são skills embutidas: o mecanismo que você vai aprender é o mesmo que a Anthropic usa.
+
+**Skill.** É uma pasta com um arquivo `SKILL.md`: um cabeçalho (frontmatter, em YAML) e instruções em Markdown. O cabeçalho diz o nome e **quando usar**; o corpo só entra no contexto quando a skill é usada. Dois modos: você digita `/nome`, ou o Claude a carrega sozinho quando a descrição combina com o pedido.
+
+| Onde fica | Caminho |
+| --- | --- |
+| Pessoal (todos os projetos) | `%USERPROFILE%\.claude\skills\<nome>\SKILL.md` |
+| Projeto | `.claude\skills\<nome>\SKILL.md` |
+| De um plugin | `<plugin>\skills\<nome>\SKILL.md`, chamada como `/plugin:nome` |
+
+Campos de cabeçalho mais úteis (todos opcionais; `description` é recomendado):
+
+| Campo | Efeito |
+| --- | --- |
+| `name` | Nome do comando (se omitido, vale o nome da pasta) |
+| `description` | Quando usar; é o que o Claude lê para decidir |
+| `disable-model-invocation: true` | Só você chama; o Claude não carrega sozinho |
+| `allowed-tools` | Ferramentas liberadas durante a skill |
+| `argument-hint` | Dica de argumento mostrada no menu |
+| `context: fork` | Roda a skill num subagente |
+
+`$ARGUMENTS` no corpo é substituído pelo texto que você digitar depois do nome. Nomes de campo errados são ignorados sem erro: se uma skill "não faz nada", suspeite de erro de digitação no cabeçalho. Mantenha o `SKILL.md` com menos de 500 linhas. Comandos antigos em `.claude\commands\*.md` ainda funcionam, mas para coisas novas use skills.
+
+**Plugin e marketplace.** Um plugin empacota skills, subagentes, hooks e servidores MCP. Um marketplace é um catálogo de plugins (um repositório com `.claude-plugin/marketplace.json`). O marketplace oficial se chama `claude-plugins-official` e é adicionado sozinho na primeira sessão interativa.
+
+| Ação | Comando |
+| --- | --- |
+| Abrir o gerenciador | `/plugin` |
+| Adicionar catálogo | `/plugin marketplace add dono/repositorio` |
+| Instalar | `/plugin install nome@marketplace` |
+| Listar (no shell) | `claude plugin list` |
+| Recarregar | `/reload-plugins` |
+| Medir custo de contexto | `claude plugin details nome` |
+
+Ao instalar, você escolhe o escopo: só você (usuário), todos do repositório (projeto) ou só você neste repositório (local). Plugins ficam em `%USERPROFILE%\.claude\plugins\`.
+
+> [!CAUTION]
+> Plugin e skill de terceiros rodam com as suas permissões: podem executar comandos, ler arquivos, registrar hooks e abrir conexões de rede. A documentação oficial alerta que um plugin pode rodar hooks e servidores MCP e manda ler o painel de detalhes antes de instalar. Instalar a partir de um endereço Git só pede confirmação em alguns casos: leia o código primeiro.
+
+**Checklist antes de instalar (o hábito deste curso).** Em 18/12/2026 o curso avaliou dois repositórios populares, lendo o código sem instalar nada (`notas/avaliacao-skills-comunidade.md`):
+
+| Pergunta | O que olhar | Exemplo da avaliação |
+| --- | --- | --- |
+| Quem mantém? | Dono do repositório, estrelas, commits recentes | `anthropics/skills` é da Anthropic; `obra/superpowers` é de terceiro |
+| Qual a licença? | Arquivo `LICENSE` | Apache 2.0 (a maioria das skills da Anthropic); MIT (Superpowers) |
+| O que ele instala? | Lista "Will install" no `/plugin`; pastas `skills`, `agents`, `hooks`, `.mcp.json` | O `anthropics/skills` instala várias skills de uma vez |
+| Roda código? | Scripts (`.py`, `.sh`, `.ps1`) e o que importam | `skill-creator` tem 10 scripts Python locais |
+| Fala com a rede? | `curl`, `requests`, URLs no código | `mcp-builder` tem script que chama a API paga da Anthropic |
+| Muda o comportamento sempre? | Hooks de início de sessão e descrições que dizem "MUST use" | O Superpowers injeta instruções em toda sessão por um hook |
+| Quanto contexto custa? | `claude plugin details` | Plugin mal escrito gasta tokens em todo turno |
+
+A conclusão da avaliação: instalar `skill-creator` no módulo 4 (para criar skills suas), `mcp-builder` só no módulo 7, e não instalar o Superpowers inteiro por enquanto, porque ele muda o comportamento do Claude Code em todos os projetos. **Nada é instalado sem a sua autorização no momento.**
+
+### Exemplo numérico
+
+Cada skill instalada deixa a descrição no contexto o tempo todo; o corpo só entra quando ela é usada. Suponha 12 skills, descrição de 60 tokens e corpo de 900 tokens:
+
+| Cenário | Tokens fixos por passo | Em uma tarefa de 6 passos |
+| --- | --- | --- |
+| Só as descrições | $`12 \times 60 = 720`$ | $`6 \times 720 = 4.320`$ |
+| Se os corpos ficassem sempre carregados | $`12 \times (60 + 900) = 11.520`$ | $`6 \times 11.520 = 69.120`$ |
+
+O carregamento sob demanda economiza 64.800 tokens por tarefa (cerca de 94%). Por isso o oposto também vale: um plugin que injeta texto longo em todo turno (como um hook de início de sessão) paga esse custo sempre. Se cada plugin custa, digamos, 400 tokens por turno, três plugins somam $`3 \times 400 = 1.200`$ por passo, ou 7.200 em seis passos, antes de você pedir qualquer coisa.
+
+### Mão na massa
+
+1. Abra a sessão na pasta de treino e liste o que já existe.
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: a pasta de treino.
+> - `claude`: abre a sessão.
+
+Dentro dela, digite `/skills`.
+
+**O que você deve ver:** a lista de skills disponíveis (as embutidas, e as dos plugins instalados). Digite letras para filtrar; `Esc` sai.
+
+2. Crie a sua primeira skill, do projeto. Saia do Claude Code (`/exit`) e, no PowerShell, crie a pasta e o arquivo:
+
+```powershell
+New-Item -ItemType Directory -Path .claude\skills\revisar-diff -Force | Out-Null
+code .claude\skills\revisar-diff\SKILL.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `New-Item -ItemType Directory -Path ... -Force`: cria a pasta (e as pastas pai); `-Force` evita erro se já existir.
+> - `| Out-Null`: descarta a saída do comando para não poluir o terminal.
+> - `code ...`: abre o arquivo no VS Code (se não existir, o VS Code oferece criá-lo ao salvar).
+
+3. Cole este conteúdo, salve e feche:
+
+```markdown
+---
+name: revisar-diff
+description: Revisa as mudanças ainda não commitadas do repositório e aponta riscos. Use quando o usuário pedir revisão do diff.
+disable-model-invocation: true
+argument-hint: "[foco da revisão]"
+---
+
+Revise as mudanças atuais do repositório.
+
+1. Rode `git diff` e `git status --short`.
+2. Para cada arquivo alterado, escreva: o que mudou (uma frase), o risco (baixo, médio ou alto) e uma pergunta que o autor deveria responder.
+3. Termine com uma lista "Antes de commitar" de no máximo 3 itens.
+
+Foco desta revisão: $ARGUMENTS
+
+Escreva em português do Brasil. Não altere nenhum arquivo.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Entre os `---`: o cabeçalho (frontmatter). `name` é o nome do comando; `description` diz quando usar.
+> - `disable-model-invocation: true`: só roda quando você digitar `/revisar-diff`; o Claude não a dispara sozinho.
+> - `argument-hint`: mostra "[foco da revisão]" no menu.
+> - Corpo: instruções numeradas; `$ARGUMENTS` vira o que você escrever depois do nome; a última linha reforça que nada deve ser editado.
+
+**O que você deve ver:** o arquivo salvo em `C:\Users\gusta\cursos\treino-claude\.claude\skills\revisar-diff\SKILL.md`.
+
+4. Use a skill. Abra `claude`, faça uma pequena mudança (por exemplo, peça para trocar um título em `selic.html`, aceite) e digite:
+
+`/revisar-diff verificar se os dados continuam marcados como fictícios`
+
+**O que você deve ver:** o Claude rodando `git diff` e devolvendo, para cada arquivo, o que mudou, o risco e uma pergunta, mais a lista "Antes de commitar". Se `/revisar-diff` não aparecer no menu, rode `/skills` e confira o nome da pasta e do cabeçalho.
+
+5. Leia antes de instalar: abra no navegador o repositório `anthropics/skills` (`https://github.com/anthropics/skills`) e responda à tabela do checklist para `skill-creator`: dono, licença, scripts, rede. Abra `skills\skill-creator\SKILL.md` e leia o cabeçalho e as instruções.
+
+**O que você deve ver:** um `SKILL.md` com cabeçalho e instruções e uma pasta de scripts. Se algum script usar `requests`, `curl` ou chamar a API, anote: é o tipo de coisa que você precisa conhecer antes.
+
+6. Só se você decidir que quer instalar (a decisão é sua): adicione o catálogo e abra o painel.
+
+`/plugin marketplace add anthropics/skills`
+
+**O que você deve ver:** a confirmação de que o marketplace foi adicionado. Em seguida, `/plugin`, aba **Discover**: abra os pacotes e leia o item "Will install" antes de escolher o escopo. Escolha o escopo **local** (só neste repositório) para o primeiro teste.
+
+7. Para desfazer qualquer instalação: `/plugin`, aba **Installed**, **Uninstall**; ou, no shell, `claude plugin uninstall nome@marketplace`.
+
+**O que você deve ver:** o plugin saindo da lista. Rode `/reload-plugins` se a skill continuar aparecendo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A skill não aparece no `/` | Pasta ou nome errado; cabeçalho sem os `---` | Confira `.claude\skills\<nome>\SKILL.md` e rode `/skills` |
+| A skill roda mas ignora o argumento | Faltou `$ARGUMENTS` no corpo | Acrescente `$ARGUMENTS`; sem ele, o texto vai apenas anexado ao final |
+| Campo do cabeçalho "não funciona" | Nome escrito errado (campos errados são ignorados) | Compare com a lista de campos acima |
+| `/plugin install` não acha o plugin | Marketplace não adicionado | `/plugin marketplace add dono/repositorio` primeiro |
+| Plugin instalado e nada aparece | Falta recarregar | `/reload-plugins`; olhe a aba **Errors** do `/plugin` |
+| Consumo do plano subiu depois de um plugin | Texto injetado em todo turno | `claude plugin details nome`; desinstale se o custo não compensar |
+
+### Exercícios
+
+- **Básico:** crie a skill `/explicar-erro` (com `disable-model-invocation: true`) que recebe uma mensagem de erro em `$ARGUMENTS` e responde com causa provável e comando de correção no PowerShell. Teste com o erro `O termo 'x' não é reconhecido`.
+- **Intermediário:** copie uma skill do repositório `anthropics/skills` apenas para ler. Preencha a tabela do checklist (dono, licença, scripts, rede, custo de contexto) e escreva em 3 linhas se você instalaria e em qual escopo.
+- **Desafio:** crie a skill `/resumir-ata` para o seu projeto, que lê um arquivo de texto indicado em `$ARGUMENTS` e devolve um resumo de 5 linhas e uma tabela com "o que mudou na Selic, no tom e nos riscos". Teste com um texto curto seu (sem dados reais inventados) e meça o custo de contexto com `/context` antes e depois.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Comando embutido | Atalho dentro da sessão, no começo da mensagem (`/context`, `/rewind`) |
+| Skill | Pasta com `SKILL.md`; descrição sempre no contexto, corpo só quando usada |
+| Onde | `%USERPROFILE%\.claude\skills\` (pessoal) ou `.claude\skills\` (projeto) |
+| `$ARGUMENTS` | O texto que você digita depois de `/nome` |
+| Plugin | Empacota skills, agentes, hooks e MCP; vem de um marketplace |
+| Instalar | `/plugin install nome@marketplace`, escopo usuário, projeto ou local |
+| Segurança | Ler o código, ver o dono, a licença, scripts e rede, antes de instalar |
+| Neste curso | Nada de terceiros é instalado sem a sua autorização |
+
+### Para ir além
+
+- [Skills (documentação oficial)](https://code.claude.com/docs/en/skills): onde ficam, campos do cabeçalho, argumentos e boas práticas de tamanho.
+- [Descobrir e instalar plugins (documentação oficial)](https://code.claude.com/docs/en/discover-plugins): marketplaces, escopos, atualização e comandos `claude plugin`.
+- [anthropics/skills (GitHub)](https://github.com/anthropics/skills): o repositório oficial de skills de exemplo, para ler o código antes de decidir.
