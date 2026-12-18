@@ -12380,3 +12380,183 @@ Faça o quiz do capítulo 4.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Claude Code com Chrome (documentação oficial)](https://code.claude.com/docs/en/chrome): requisitos, permissões, exemplos e solução de problemas no Windows.
 - [Primeiros passos com o Claude no Chrome (Central de Ajuda)](https://support.claude.com/en/articles/12012173-getting-started-with-claude-in-chrome): documentação da extensão, com atalhos, tarefas agendadas e permissões.
 - [Dados e privacidade do Claude Code (documentação oficial)](https://code.claude.com/docs/en/data-usage): o que é enviado e guardado quando você usa o agente.
+
+
+## 4.10 Cursor, GitHub Copilot, Codex e outras ferramentas: tabela comparativa
+
+### Por que isso importa
+
+Você aprendeu o fluxo com o Claude Code, mas o mercado tem vários concorrentes e tudo muda rápido: planos, preços e até quem é dono de quê. Este capítulo dá um método para comparar, e uma tabela com preços e planos pesquisados em 18/12/2026, cada linha com a fonte oficial. A conclusão prática importa mais que a tabela: as habilidades que você aprendeu (ler o diff, CLAUDE.md, permissões, checkpoints, revisão) valem em qualquer ferramenta.
+
+### Analogia
+
+> [!TIP]
+> Escolher ferramenta de código com IA é como escolher onde fazer a academia. Há a academia de bairro barata (ferramenta aberta com a sua chave de API), a rede grande com plano mensal fixo (assinatura), a que cobra por aula usada (créditos) e a que tem de tudo, mas no prédio de outra empresa. O que decide não é o folheto: é quantas vezes você vai, o que treina e o quanto você precisa de personal (suporte e controle de segurança).
+
+### Conceito
+
+**Quatro formatos.** Quase tudo cai em um destes:
+
+| Formato | Exemplos | Como você paga |
+| --- | --- | --- |
+| Agente no terminal | Claude Code, Codex CLI, Gemini CLI, Aider, OpenCode | Assinatura do plano da empresa, ou a sua chave de API (tokens) |
+| Editor com IA (um VS Code modificado) | Cursor | Assinatura, com uso medido |
+| Extensão ou recurso dentro do seu editor e do GitHub | GitHub Copilot | Assinatura, com créditos de uso |
+| Agente na nuvem | Versões web dos acima | Parte do mesmo plano |
+
+**Como cobram.** Três modelos, às vezes misturados: assinatura fixa com limites por janela de tempo (Claude, Codex), assinatura com um pacote de créditos e cobrança extra depois (GitHub Copilot, Cursor), e pagar por token da API (Aider, OpenCode, ou o Claude Code com chave). Dois cuidados: a faixa de preço mais barata costuma ter limites que mudam, e os "modelos incluídos" mudam quase todo mês.
+
+**A tabela (pesquisada em 18/12/2026, valores em dólares por mês, para uso individual).** Preços em reais não foram pesquisados: confira o valor final com impostos e câmbio na tela de pagamento.
+
+| Ferramenta | Plano e preço (US$/mês) | O que a fonte diz | Fonte oficial |
+| --- | --- | --- | --- |
+| Claude Code (Anthropic) | Pro: US$ 20 mensal ou US$ 17 no plano anual (US$ 200 de uma vez). Max: US$ 100. Ultra: US$ 200. Plano grátis não inclui Claude Code | Pro, Max e Ultra incluem o Claude Code. Max é 5 vezes o uso do Pro; Ultra é 10 vezes e sem limite de 5 horas para contas verificadas | [claude.com/pricing](https://claude.com/pricing) |
+| Cursor | Hobby: grátis. Pro: US$ 20. Pro+: US$ 60. Ultra: US$ 200. Teams: US$ 40 e US$ 120 por usuário | Planos "legados" com dois pacotes de uso (modelos próprios e outros modelos), mais uso sob demanda. Atenção: em 18/12/2026, `cursor.com/pricing` redirecionou para `grok.com/pricing`, e a página de planos achada fica em `docs.grok.com` ("Pricing and plans, SpaceXSI Docs"); a mudança de dono ou de marca não é explicada na página | [Página de planos](https://docs.grok.com/build/agents-window/help/account-and-billing/pricing) |
+| GitHub Copilot | Free: US$ 0. Pro: US$ 10. Pro+: US$ 39. Max: US$ 100 | Free: 2.000 sugestões por mês e uso limitado de chat e agente. Pro: sugestões ilimitadas e US$ 15 em créditos de IA por mês. Pro+: US$ 70 em créditos, com modelos premium. Max: US$ 200 em créditos. Um crédito vale US$ 0,01. Existe um plano para estudantes verificados (a página não detalha) | [github.com/features/copilot/plans](https://github.com/features/copilot/plans) |
+| OpenAI Codex | Free: US$ 0. Go: US$ 8. Plus: US$ 20. Pro: de US$ 100 (US$ 100, 200 ou 500). Business: US$ 20 por usuário (anual) ou US$ 25 (mensal) | Plus inclui Codex na web, CLI, extensão de IDE e iOS. Limites medidos em mensagens por janela de 5 horas (Plus: de 350 a 3.000 mensagens no modelo menor e de 18 a 150 no maior; faixas aproximadas). Via API: US$ 2 por milhão de tokens de entrada e US$ 10 de saída no GPT-6.2 Sol | [learn.chatgpt.com/docs/pricing](https://learn.chatgpt.com/docs/pricing) |
+| Gemini CLI (Google) | Código aberto, licença Apache 2.0 | O acesso individual gratuito e os planos Google AI Pro e Ultra passaram para o Antigravity CLI em 18/06/2026; o Gemini CLI segue mantido principalmente para clientes corporativos do Gemini Code Assist | [github.com/google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli) |
+| Google Antigravity (app, CLI, extensões de IDE, SDK) | Individual: US$ 0. Google AI Pro: US$ 19,99 (ou US$ 199,99 por ano). Google AI Ultra: US$ 99,99 | Individual: cota semanal, funciona em macOS, Windows e Linux. Pro: cotas maiores (renovadas a cada 5 horas) e acesso aos modelos Claude Sonnet 5.5 e Opus 5.5 (só em assinatura sem teste). Os preços do Pro e do Ultra vêm da página de planos do Google, não da página do Antigravity | [antigravity.google/pricing](https://antigravity.google/pricing) e [one.google.com/about/google-ai-plans](https://one.google.com/about/google-ai-plans/) |
+| Aider | Código aberto; você paga a API do modelo que escolher | Roda no terminal, usa a sua chave de API (por exemplo `--api-key anthropic=...`), faz commit automático no Git. Instalação: `python -m pip install aider-install`, depois `aider-install` | [aider.chat](https://aider.chat/) |
+| OpenCode | Código aberto; opção OpenCode Go: US$ 10 | Agente de terminal, aplicativo de desktop e web; conecta vários provedores com `/connect`. No Windows: executável ou zip (a página diz que gerenciadores de pacote não são suportados) | [opencode.ai/docs](https://opencode.ai/docs/) |
+
+**Como escolher.** Quatro perguntas, nesta ordem:
+
+| Pergunta | Se a resposta for sim, olhe para |
+| --- | --- |
+| Quero ficar no terminal, com controle fino (hooks, subagentes, permissões)? | Claude Code, Codex CLI, Aider, OpenCode |
+| Prefiro um editor completo com a IA no lugar? | Cursor, Copilot no VS Code |
+| Quero o mais barato para começar? | Copilot Free ou Pro (US$ 10), plano Individual do Antigravity (US$ 0) |
+| Preciso de uma chave minha, sem assinatura? | Aider ou OpenCode com API (você controla o teto de gasto) |
+
+**O que não muda de ferramenta.** `CLAUDE.md` tem primos: o `AGENTS.md`, um arquivo de instruções reconhecido por vários agentes. O Claude Code consegue ler o `AGENTS.md` de um repositório no lugar do `CLAUDE.md`, e o `/init` detecta configurações do Codex e do Gemini CLI. Skills, MCP e checkpoints têm equivalentes em quase todas. O que muda é o nome do botão.
+
+> [!WARNING]
+> Tabela de preços de IA envelhece em semanas. Em 18/12/2026, uma das páginas (Cursor) já estava redirecionando para outro domínio. Antes de assinar, abra a página oficial e confira a data. Este capítulo é um retrato, não uma promessa.
+
+### Exemplo numérico
+
+Uma tarefa de código típica: 60.000 tokens de entrada e 5.000 de saída. Pelo preço da API da Anthropic (por milhão de tokens: Haiku 5.5, US$ 0,10 de entrada e US$ 0,50 de saída; Sonnet 5.5, US$ 2 e US$ 10; Opus 5.5, US$ 4 e US$ 20):
+
+$$
+C = \frac{T_{e} \cdot P_{e} + T_{s} \cdot P_{s}}{1.000.000}
+$$
+
+onde $`T_e`$ são os tokens de entrada, $`T_s`$ os de saída, $`P_e`$ e $`P_s`$ os preços por milhão. Para o Sonnet 5.5: $`C = (60.000 \cdot 2 + 5.000 \cdot 10) / 1.000.000 = (120.000 + 50.000) / 1.000.000 = 0{,}17`$, ou US$ 0,17.
+
+| Modelo | Conta | Custo por tarefa | Tarefas até US$ 20 |
+| --- | --- | --- | --- |
+| Haiku 5.5 | $`(60.000 \cdot 0{,}10 + 5.000 \cdot 0{,}50) / 10^6`$ | US$ 0,0085 | $`20 / 0{,}0085 \approx 2.353`$ |
+| Sonnet 5.5 | $`(60.000 \cdot 2 + 5.000 \cdot 10) / 10^6`$ | US$ 0,17 | $`20 / 0{,}17 \approx 117`$ |
+| Opus 5.5 | $`(60.000 \cdot 4 + 5.000 \cdot 20) / 10^6`$ | US$ 0,34 | $`20 / 0{,}34 \approx 58`$ |
+
+Leitura: com Sonnet, se você faz mais de uns 117 tarefas por mês desse tamanho, uma assinatura de US$ 20 (como o Claude Pro, que inclui o Claude Code) sai mais barata do que pagar por token. Com Haiku, a API só perde depois de milhares de tarefas, mas o Haiku resolve menos coisas. Por isso o curso usa o plano para o Claude Code e a API, com teto, para os scripts (módulo 6). As tarefas reais costumam ter mais tokens do que este exemplo: use-o como ordem de grandeza.
+
+### Mão na massa
+
+Aqui você não instala nada: instalar ferramenta de terceiros exige ler o código primeiro (4.5), e o objetivo é comparar com método.
+
+1. Abra cada fonte da tabela e anote a data. Confirme os preços das 3 ferramentas que mais interessam. Crie a planilha de decisão em Markdown, na pasta de treino:
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+Set-Content -Path comparativo.md -Encoding UTF8 -Value "# Comparativo de ferramentas`n`n| Ferramenta | Preco (US`$/mes) | Fonte | Data da consulta |`n| --- | --- | --- | --- |"
+Get-Content comparativo.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content -Path comparativo.md -Encoding UTF8 -Value "..."`: cria o arquivo com o texto entre aspas.
+> - `` `n `` (acento grave e n): quebra de linha dentro de aspas duplas no PowerShell.
+> - `` US`$ ``: o acento grave "protege" o `$`, que em aspas duplas seria lido como variável.
+> - `Get-Content comparativo.md`: imprime o arquivo para conferir.
+
+**O que você deve ver:**
+
+```text
+# Comparativo de ferramentas
+
+| Ferramenta | Preco (US$/mes) | Fonte | Data da consulta |
+| --- | --- | --- | --- |
+```
+
+2. Preencha as linhas na mão (VS Code), com as 3 ferramentas que você escolheu. Para cada uma, escreva o plano mais barato que atende, o preço e a fonte.
+
+**O que você deve ver:** uma tabela com 3 linhas, cada uma com um link da fonte oficial.
+
+3. Calcule o ponto de equilíbrio da tarefa do exemplo no PowerShell (fórmula do capítulo).
+
+```powershell
+$entrada = 60000
+$saida = 5000
+$custoSonnet = ($entrada * 2 + $saida * 10) / 1000000
+$custoSonnet
+20 / $custoSonnet
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$entrada = 60000` e `$saida = 5000`: guardam os tokens de entrada e de saída em variáveis.
+> - `($entrada * 2 + $saida * 10) / 1000000`: a fórmula do capítulo com os preços do Sonnet 5.5 (US$ 2 e US$ 10 por milhão).
+> - `$custoSonnet`: imprime o custo da tarefa.
+> - `20 / $custoSonnet`: quantas tarefas cabem em US$ 20.
+
+**O que você deve ver:**
+
+```text
+0.17
+117.647058823529
+```
+
+4. Refaça a conta para o Haiku 5.5 (preços US$ 0,10 e US$ 0,50) e para o Opus 5.5 (US$ 4 e US$ 20), trocando os dois multiplicadores.
+
+**O que você deve ver:** 0.0085 (cerca de 2.353 tarefas) e 0.34 (cerca de 58 tarefas).
+
+5. Teste a portabilidade do seu aprendizado: abra o Claude Code na pasta de treino e peça "Gere um AGENTS.md equivalente ao CLAUDE.md desta pasta, sem repetir o conteúdo; use `@CLAUDE.md` para importar." Leia o diff antes de aceitar.
+
+**O que você deve ver:** um `AGENTS.md` curto que aponta para o `CLAUDE.md`. Confira que ele não duplica as regras: duplicar gera conflito quando um arquivo muda e o outro não.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A página de preço mostra valor diferente do capítulo | Preços mudam em semanas | Use o valor da página, registre a data e atualize sua tabela |
+| Página oficial redireciona para outro domínio | Mudança de dono ou de marca | Confira o domínio de destino e a data; desconfie de páginas de terceiros |
+| `$custoSonnet` aparece vazio no PowerShell | Variável criada em outra janela | Rode as linhas na mesma sessão |
+| "US$/mes" virou "US/mes" no arquivo | O `$` foi lido como variável em aspas duplas | Use `` `$ `` ou aspas simples |
+| Comparou plano de entrada com plano caro | Níveis diferentes na mesma linha | Compare planos do mesmo nível de uso (Pro com Pro) |
+| A ferramenta mais barata saiu mais cara no mês | Cobrança por uso (créditos, API) | Faça a conta com o seu volume real de tokens |
+
+### Exercícios
+
+- **Básico:** monte a tabela do passo 1 com 3 ferramentas, com fonte e data.
+- **Intermediário:** calcule, com a fórmula do capítulo, o custo de uma tarefa de 150.000 tokens de entrada e 8.000 de saída no Sonnet 5.5, e diga em quantas tarefas por mês a assinatura de US$ 20 empata com a API. Atenção: para o Haiku 5.5, prompts acima de 100 mil tokens usam a faixa de preço maior (US$ 0,50 de entrada e US$ 2,50 de saída).
+- **Desafio:** escolha um cenário seu (por exemplo, "estudar para o curso e fazer um projeto de portfólio por mês") e escreva uma recomendação de uma página: ferramenta principal, ferramenta reserva, custo mensal total no pior caso e três riscos (preço, limite, privacidade dos dados). Cite a fonte e a data de cada preço.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Formatos | Agente de terminal, editor com IA, extensão, nuvem |
+| Cobrança | Assinatura, créditos ou tokens da API |
+| Claude Code | Incluído no Pro (US$ 20), Max (US$ 100) e Ultra (US$ 200) |
+| Copilot | Free, Pro US$ 10, Pro+ US$ 39, Max US$ 100; créditos de IA |
+| Codex | Go US$ 8, Plus US$ 20, Pro de US$ 100; limites por 5 horas |
+| Cursor | Planos legados: Pro US$ 20, Pro+ US$ 60, Ultra US$ 200; domínio redirecionando |
+| Google | Gemini CLI é aberto; o acesso individual migrou para o Antigravity |
+| Abertos | Aider e OpenCode: você traz a chave e controla o gasto |
+| Conta | $`C = (T_e P_e + T_s P_s)/10^6`$; compare com o plano fixo |
+| Portável | CLAUDE.md, diff, permissões, revisão: valem em qualquer uma |
+
+### Para ir além
+
+- [Preços do Claude (claude.com/pricing)](https://claude.com/pricing): planos Pro, Max e Ultra e o que cada um inclui.
+- [Planos do GitHub Copilot](https://github.com/features/copilot/plans): preços e créditos de IA.
+- [Preços do Codex](https://learn.chatgpt.com/docs/pricing): planos do ChatGPT com Codex e limites.
+- [Gemini CLI (GitHub)](https://github.com/google-gemini/gemini-cli): o status do projeto e a migração para o Antigravity.
+- [Aider](https://aider.chat/) e [OpenCode](https://opencode.ai/docs/): as opções abertas, para quem prefere pagar só a API.
