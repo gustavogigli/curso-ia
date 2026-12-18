@@ -31576,3 +31576,232 @@ Faça o quiz do capítulo 11.2 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn sobre regressão linear (mínimos quadrados): https://scikit-learn.org/stable/modules/linear_model.html
 - Documentação do scikit-learn sobre gradiente descendente estocástico: https://scikit-learn.org/stable/modules/sgd.html
 - *An Introduction to Statistical Learning*, capítulo 3 (regressão linear): https://www.statlearning.com/
+
+
+## 11.3 Treino, validação e teste: overfitting e o trade-off viés-variância
+
+### Por que isso importa
+
+Um modelo flexível o bastante sempre acerta os dados que já viu. O que interessa é acertar os que ainda não viu. Este capítulo ensina a separar os dados para medir isso honestamente e mostra, com uma decomposição matemática, por que um modelo mais complexo nem sempre prevê melhor. É a ideia mais importante do módulo.
+
+### Analogia
+
+> [!TIP]
+> Dois alunos se preparam para uma prova. O primeiro **decora as respostas** das provas dos últimos cinco anos e tira 10 nelas. O segundo **entende a matéria** e tira 8 nas mesmas provas. Na prova nova, com questões inéditas, o primeiro tira 4 e o segundo, 8. A "prova dos anos anteriores" é o conjunto de treino; a "prova nova", o conjunto de teste. O aluno que decorou **sobreajustou** (overfitting): aprendeu o ruído, não o padrão. Um backtest de estratégia financeira tem o mesmo risco: ajustar parâmetros até a estratégia "funcionar" no passado.
+
+### Conceito
+
+**Três conjuntos, três papéis.**
+
+| Conjunto | Para que serve | Proporção típica | Quantas vezes se usa |
+| --- | --- | --- | --- |
+| Treino (train) | Estimar os parâmetros ($`\beta`$, as folhas de uma árvore) | 60% | Quantas forem necessárias |
+| Validação (validation) | Escolher hiperparâmetros e comparar modelos | 20% | Muitas vezes |
+| Teste (test) | Medir o desempenho final, honesto | 20% | **Uma vez** |
+
+**Hiperparâmetro** é uma escolha sua feita antes de treinar (o grau do polinômio, a força da regularização). **Parâmetro** é o que o treino estima. Se você consulta o conjunto de teste para decidir algo, ele vira um segundo conjunto de validação e deixa de ser honesto: é o *data snooping* (bisbilhotar os dados) que você já conhece da econometria, quando testa dezenas de especificações e reporta a que deu significância.
+
+**Subajuste e sobreajuste.**
+
+| | Subajuste (underfitting) | Sobreajuste (overfitting) |
+| --- | --- | --- |
+| Modelo | Simples demais | Flexível demais |
+| Erro no treino | Alto | Baixo |
+| Erro no teste | Alto | Alto (muito maior que o do treino) |
+| Remédio | Mais variáveis, modelo mais flexível | Mais dados, regularização, modelo mais simples |
+
+**Decomposição viés-variância, passo a passo.** Suponha que o mundo funcione assim: $`y = f(x) + \varepsilon`$, com $`E[\varepsilon] = 0`$, $`Var(\varepsilon) = \sigma^2`$ e $`\varepsilon`$ independente do modelo. Treinamos o modelo em uma amostra aleatória e obtemos $`\hat{f}`$. Como a amostra de treino é sorteada, $`\hat{f}(x_0)`$ também é uma variável aleatória. Queremos o erro quadrático esperado num ponto novo $`x_0`$ (abrevio $`f = f(x_0)`$ e $`\hat{f} = \hat{f}(x_0)`$):
+
+1. Substitua $`y = f + \varepsilon`$ e expanda:
+
+$$
+E[(y - \hat{f})^2] = E[(f - \hat{f})^2] + 2E[(f - \hat{f})\varepsilon] + E[\varepsilon^2]
+$$
+
+O termo do meio é zero (independência e $`E[\varepsilon]=0`$), e $`E[\varepsilon^2] = \sigma^2`$.
+
+2. Some e subtraia $`E[\hat{f}]`$ (a previsão média sobre todas as amostras de treino possíveis) em $`E[(f - \hat{f})^2]`$:
+
+$$
+E[(f - \hat{f})^2] = \underbrace{(f - E[\hat{f}])^2}_{\text{viés}^2} + \underbrace{E\left[(\hat{f} - E[\hat{f}])^2\right]}_{\text{variância}}
+$$
+
+O termo cruzado some porque $`E[\hat{f} - E[\hat{f}]] = 0`$.
+
+3. Resultado:
+
+$$
+\underbrace{E[(y - \hat{f})^2]}_{\text{erro esperado}} = \underbrace{\left(f - E[\hat{f}]\right)^2}_{\text{viés}^2} + \underbrace{Var(\hat{f})}_{\text{variância}} + \underbrace{\sigma^2}_{\text{erro irredutível}}
+$$
+
+- **Viés ao quadrado:** quanto a previsão *média* erra o alvo, por o modelo ser simples demais para a verdade.
+- **Variância:** quanto a previsão muda de uma amostra de treino para outra, por o modelo ser sensível demais.
+- **$`\sigma^2`$:** o ruído do mundo; ninguém elimina.
+
+Modelos simples têm viés alto e variância baixa; modelos flexíveis, o inverso. A complexidade ótima é onde a soma é mínima. Em econometria você aceita viés zero (não viesado, MQO sob Gauss-Markov) e vive com a variância; em previsão, **vale trocar um pouco de viés por muito menos variância**. O 11.4 faz exatamente isso.
+
+### Exemplo numérico
+
+Simulamos $`f(x) = \sin(2\pi x)`$ com ruído de desvio 0,3 (então $`\sigma^2 = 0{,}09`$, o piso do erro) e ajustamos polinômios de grau 1 a 12 (modelo linear nos parâmetros, como no 11.1). Com 300 observações, dividimos em 180 treino, 60 validação e 60 teste.
+
+| Grau | EQM treino | EQM validação |
+| --- | --- | --- |
+| 1 | 0,2829 | 0,3232 |
+| 2 | 0,2823 | 0,3273 |
+| 3 | 0,0915 | 0,0972 |
+| 5 | 0,0834 | 0,0920 |
+| 9 | 0,0816 | 0,1002 |
+| 12 | 0,0816 | 0,0996 |
+
+O erro de treino nunca sobe com o grau (cada polinômio contém os anteriores). O de validação cai até o grau 5 e volta a subir: escolhemos o grau 5 e abrimos o teste uma única vez: EQM de teste 0,0834, próximo do piso de 0,09 (o teste é pequeno e ruidoso; ele pode ficar abaixo do piso por sorte amostral).
+
+**A decomposição na prática.** Repetimos 500 vezes: sorteamos uma amostra de treino de 40 pontos, ajustamos o modelo e prevemos em $`x_0 = 0{,}25`$, onde a verdade é $`f(0{,}25) = \sin(\pi/2) = 1`$.
+
+| Grau | Viés² | Variância | $`\sigma^2`$ | Soma | EQM medido direto |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0,2637 | 0,0146 | 0,0900 | 0,3683 | 0,3667 |
+| 3 | 0,0003 | 0,0070 | 0,0900 | 0,0973 | 0,0922 |
+| 9 | 0,0000 | 0,0173 | 0,0900 | 0,1073 | 0,1113 |
+
+Leitura: a reta (grau 1) erra por viés (previsão média cerca de 0,49 contra 1, daí $`0{,}513^2 = 0{,}2637`$). O grau 9 tem viés nulo, mas a variância é mais que o dobro da do grau 3. A soma bate com o erro medido direto (as pequenas diferenças vêm das 500 repetições). O grau 3 vence: nem simples nem flexível demais.
+
+### Mão na massa
+
+1. Crie `vies_variancia.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.metrics import mean_squared_error
+
+def f_real(x):                       # a "verdade" que o modelo não conhece
+    return np.sin(2 * np.pi * x)
+
+SIGMA = 0.3                          # desvio do ruído; sigma^2 = 0,09 é o erro irredutível
+rng = np.random.default_rng(1)
+
+def amostra(n):
+    x = rng.uniform(0, 1, n)
+    return x.reshape(-1, 1), f_real(x) + rng.normal(0, SIGMA, n)
+
+# 1) Treino / validação / teste: 60/20/20
+X, y = amostra(300)
+X_tr, X_tmp, y_tr, y_tmp = train_test_split(X, y, test_size=0.4, random_state=0)
+X_va, X_te, y_va, y_te = train_test_split(X_tmp, y_tmp, test_size=0.5, random_state=0)
+print("tamanhos:", len(X_tr), len(X_va), len(X_te))
+
+def modelo(grau):
+    return make_pipeline(PolynomialFeatures(grau, include_bias=False), LinearRegression())
+
+print("grau | EQM treino | EQM validação")
+melhor = None
+for grau in [1, 2, 3, 5, 9, 12]:
+    m = modelo(grau).fit(X_tr, y_tr)
+    e_tr = mean_squared_error(y_tr, m.predict(X_tr))
+    e_va = mean_squared_error(y_va, m.predict(X_va))
+    print(f"{grau:4d} | {e_tr:10.4f} | {e_va:10.4f}")
+    if melhor is None or e_va < melhor[1]:
+        melhor = (grau, e_va)
+print("grau escolhido na validação:", melhor[0])
+m = modelo(melhor[0]).fit(np.vstack([X_tr, X_va]), np.concatenate([y_tr, y_va]))
+print("EQM no teste (aberto uma vez):", round(mean_squared_error(y_te, m.predict(X_te)), 4))
+
+# 2) Decomposição viés-variância no ponto x0 = 0,25 com 500 amostras de treino de n=40
+x0 = np.array([[0.25]])
+print("\nverdade em x0:", round(float(f_real(0.25)), 4), "| sigma^2 =", SIGMA**2)
+print("grau | viés^2 | variância | sigma^2 | soma | EQM direto")
+for grau in [1, 3, 9]:
+    preds, erros = [], []
+    for _ in range(500):
+        Xs, ys = amostra(40)
+        p = modelo(grau).fit(Xs, ys).predict(x0)[0]
+        preds.append(p)
+        y_novo = f_real(0.25) + rng.normal(0, SIGMA)
+        erros.append((y_novo - p) ** 2)
+    preds = np.array(preds)
+    vies2 = (preds.mean() - f_real(0.25)) ** 2
+    var = preds.var()
+    print(f"{grau:4d} | {vies2:6.4f} | {var:9.4f} | {SIGMA**2:7.4f} | {vies2+var+SIGMA**2:.4f} | {np.mean(erros):.4f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `train_test_split` duas vezes: a primeira separa 60% para treino e 40% para um "resto", a segunda divide o resto ao meio (validação e teste, 20% cada).
+> - `make_pipeline(PolynomialFeatures(...), LinearRegression())`: encadeia duas etapas num só objeto com `.fit` e `.predict`. O 11.11 explica pipelines a fundo.
+> - `np.vstack([X_tr, X_va])` e `np.concatenate([y_tr, y_va])`: depois de escolher o grau, retreinamos com treino + validação juntos (mais dados) antes de abrir o teste.
+> - `preds.var()`: variância das 500 previsões em $`x_0`$, a estimativa da variância do modelo.
+> - O `for _ in range(500)` com `_`: laço cujo contador não será usado.
+
+2. Rode:
+
+```powershell
+python vies_variancia.py
+```
+
+**O que você deve ver:**
+
+```text
+tamanhos: 180 60 60
+grau | EQM treino | EQM validação
+   1 |     0.2829 |     0.3232
+   2 |     0.2823 |     0.3273
+   3 |     0.0915 |     0.0972
+   5 |     0.0834 |     0.0920
+   9 |     0.0816 |     0.1002
+  12 |     0.0816 |     0.0996
+grau escolhido na validação: 5
+EQM no teste (aberto uma vez): 0.0834
+
+verdade em x0: 1.0 | sigma^2 = 0.09
+grau | viés^2 | variância | sigma^2 | soma | EQM direto
+   1 | 0.2637 |    0.0146 |  0.0900 | 0.3683 | 0.3667
+   3 | 0.0003 |    0.0070 |  0.0900 | 0.0973 | 0.0922
+   9 | 0.0000 |    0.0173 |  0.0900 | 0.1073 | 0.1113
+```
+
+3. Mude `SIGMA = 0.3` para `0.6` e rode de novo. O piso sobe para 0,36 e o erro de todos os modelos sobe com ele: o ruído não tem remédio.
+
+4. Mude a amostra de treino da decomposição de 40 para 400 (`amostra(400)`). A variância dos graus 3 e 9 despenca, porque mais dados estabilizam o ajuste; o viés do grau 1 continua igual, porque a reta continua errada. **Mais dados curam variância, não viés.**
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| EQM de treino ótimo e de teste péssimo | Sobreajuste | Reduza a complexidade, regularize (11.4), junte mais dados |
+| Erro de treino e de teste ambos altos | Subajuste | Adicione variáveis ou use um modelo mais flexível |
+| O resultado "bom" some quando você pega dados novos | Você escolheu o modelo olhando o teste (data snooping) | Escolha só na validação e abra o teste uma vez |
+| Teste muito melhor que o piso $`\sigma^2`$ | Teste pequeno e sorte; ou vazamento (informação do teste no treino) | Aumente o teste; confira que nada do teste entrou no ajuste |
+| Variância absurda em graus altos | Potências de $`x`$ ficam quase colineares: instabilidade numérica | Padronize, use regularização ou outro tipo de modelo |
+| Dividir séries temporais com `train_test_split` embaralhado | Mistura futuro com passado | Separe por data; veja o 11.5 |
+
+### Exercícios
+
+1. **Básico.** Rode o script com `SIGMA = 0.6`. Qual é o novo piso $`\sigma^2`$? O EQM do grau escolhido em validação fica perto dele? Explique.
+2. **Intermediário.** Na decomposição em $`x_0`$, compare o grau 9 com amostras de treino de $`n = 40`$ e $`n = 400`$. Calcule a variância nos dois casos e explique por que o viés quase não muda.
+3. **Desafio.** Em vez de um só ponto, calcule o viés² e a variância médios numa grade de 49 pontos para os graus 1 a 12 (200 amostras de treino de $`n = 40`$ cada). Faça um gráfico com viés², variância e erro total (somando $`\sigma^2`$). Em que grau o erro total é mínimo? O que acontece nos graus muito altos?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.3/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| Treino / validação / teste | 60 / 20 / 20 | O teste se abre uma vez |
+| Hiperparâmetro | Escolhido antes de treinar | Decida na validação |
+| Decomposição | $`E[(y-\hat{f})^2] = \text{viés}^2 + Var(\hat{f}) + \sigma^2`$ | $`\sigma^2`$ ninguém reduz |
+| Modelo simples | Viés alto, variância baixa | Subajuste |
+| Modelo flexível | Viés baixo, variância alta | Sobreajuste |
+| Mais dados | Reduz a variância | Não conserta viés |
+
+### Para ir além
+
+- Documentação do scikit-learn, "Underfitting vs. Overfitting": https://scikit-learn.org/stable/auto_examples/model_selection/plot_underfitting_overfitting.html
+- Documentação do scikit-learn, seção de validação cruzada e divisão dos dados: https://scikit-learn.org/stable/modules/cross_validation.html
+- *An Introduction to Statistical Learning*, capítulo 2 (viés-variância): https://www.statlearning.com/
