@@ -24318,3 +24318,210 @@ Faça o quiz do capítulo 8.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Contextual Retrieval, da Anthropic (usa BM25 junto com embeddings)](https://www.anthropic.com/news/contextual-retrieval)
 - [rank-bm25 no PyPI](https://pypi.org/project/rank-bm25/)
 - [pgvector: exemplos de busca híbrida](https://github.com/pgvector/pgvector)
+
+
+## 8.7 Reranking: reordenar os achados com um juiz mais caprichoso
+
+### Por que isso importa
+
+A busca por vetores e por BM25 é rápida porque olha cada trecho sozinho, sem ver a pergunta junto com ele. Por isso o trecho certo às vezes aparece em 12º lugar, e o prompt só leva os 5 primeiros: o modelo nunca o vê. O reranking (reordenação) pega os 30 ou 50 candidatos da primeira busca e os reordena com um modelo mais caprichoso e mais lento, que lê pergunta e trecho **juntos**. Entram poucos trechos no prompt, mas os melhores.
+
+### Analogia
+
+> [!TIP]
+> Um processo seletivo. A **triagem** de currículos (primeira busca) lê 2.000 currículos em segundos, olhando palavras-chave, e separa 30. A **entrevista** (reranking) conversa com cada um dos 30 sobre a vaga específica, o que seria impossível com os 2.000. A triagem precisa ser rápida e não perder bons candidatos; a entrevista precisa ser precisa e escolher os 5 finalistas.
+
+### Conceito
+
+**Dois tipos de modelo.**
+
+| | Bi-encoder (embeddings) | Cross-encoder (reranker) |
+| --- | --- | --- |
+| Entrada | Um texto por vez | O par (pergunta, trecho) junto |
+| Saída | Um vetor | Uma nota de relevância |
+| Vetor dos trechos | Calculado **uma vez**, na indexação | Não existe: precisa rodar para cada par, na hora |
+| Custo por pergunta | Uma conta de embedding + comparação rápida | Uma passada do modelo **por candidato** |
+| Qualidade | Boa | Melhor, porque cada palavra da pergunta "olha" cada palavra do trecho |
+
+Como o cross-encoder é caro, ele só reordena uma lista curta. O desenho padrão tem **dois estágios**:
+
+1. **Recuperar** (alto recall): vetores + BM25 trazem de 30 a 150 candidatos.
+2. **Reordenar** (alta precisão): o reranker dá uma nota a cada candidato e você fica com os $`n`$ melhores (por exemplo 5).
+
+Este é o último passo do pipeline do artigo da Anthropic sobre Contextual Retrieval, e o que leva a taxa de falha do top-20 de 2,9% para 1,9% (capítulo 8.8).
+
+**Três jeitos de reordenar.**
+
+| Opção | Como | Custo | Quando |
+| --- | --- | --- | --- |
+| **Cross-encoder aberto** | `BAAI/bge-reranker-v2-m3` (Apache 2.0, 0,6 bilhão de parâmetros, multilíngue) no seu PC | zero, mas o modelo é grande (~2,3 GB) e a CPU é lenta | Privacidade, volume alto, sem API |
+| **API de reranking** | Voyage `rerank-2.5` (US$ 0,05 por milhão de tokens) ou `rerank-2.5-lite` (US$ 0,02); a Anthropic lista os rerankers da Voyage na documentação de embeddings | centavos | Melhor equilíbrio qualidade e esforço |
+| **LLM como reranker** | Você manda a pergunta e os candidatos para o Haiku 5.5 e pede os melhores | mais caro e mais lento que os outros, mas sem nada novo para instalar | Poucos candidatos; quando você já usa a API |
+
+**Reranking com LLM (listwise).** Em vez de dar uma nota por trecho, você mostra todos os candidatos numerados e pede a lista dos melhores, em ordem. Duas regras: mande o modelo responder **só com a lista** (fácil de ler) e **valide** a resposta (descarte números que não existem ou repetidos), porque modelos erram formato de vez em quando.
+
+**Quantos candidatos?** Mais candidatos aumentam a chance de o trecho certo estar na lista (recall), mas custam mais tokens e tempo no reranking. O ponto de partida comum: 20 a 50 candidatos, 3 a 8 finalistas. Meça com o capítulo 8.10.
+
+### Exemplo numérico
+
+**Efeito na métrica.** Numa pergunta, o trecho relevante ficou na posição 17 da primeira busca, entre 30 candidatos. Depois do reranking, passou para a posição 2.
+
+| Métrica | Antes | Depois |
+| --- | --- | --- |
+| recall@5 (o relevante está nos 5 primeiros?) | 0 | 1 |
+| Reciprocal rank (1 / posição) | 1/17 ≈ 0,059 | 1/2 = 0,5 |
+
+Sem reranking, o prompt (5 trechos) não tinha a resposta. Com ele, tem. (O capítulo 8.10 define essas métricas.)
+
+**Custo por pergunta.** 30 candidatos de 300 tokens: 9.000 tokens, mais 100 da pergunta e instruções, 9.100 no total.
+
+| Opção | Conta | Custo |
+| --- | --- | --- |
+| Cross-encoder local | roda no seu PC | US$ 0 |
+| Voyage `rerank-2.5` | 9.100 × 0,05 / 1.000.000 | ≈ US$ 0,00046 |
+| Haiku 5.5 (listwise), saída ~100 tokens, contando o raciocínio | (9.100 × 0,10 + 100 × 0,50) / 1.000.000 | ≈ US$ 0,00096 |
+
+(A Voyage pode contar os tokens do par de outra forma; confira o `total_tokens` devolvido.) Para comparar, uma resposta final do RAG com 5 trechos custa uns US$ 0,0004 (capítulo 8.1). Ou seja, o reranking com LLM **dobra** o custo por pergunta, e o da Voyage quase o dobra. Em troca, a qualidade da busca sobe. Só mantenha o reranking se a métrica do 8.10 subir.
+
+### Mão na massa
+
+Os trechos do arquivo são fictícios, só para testar o código.
+
+1. Copie e rode a parte local (sem chave, custo zero):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.7\*.py .
+python reranking.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Os três primeiros comandos entram na pasta, ativam o ambiente e copiam os arquivos do capítulo.
+> - `python reranking.py`: sem argumentos, o programa só monta o prompt e testa o leitor da resposta.
+
+**O que você deve ver:**
+
+```text
+Pergunta: O que o Copom decidiu sobre a Selic?
+
+Trechos candidatos:
+[1] A inflação de serviços segue pressionada pelo mercado de trabalho.
+[2] O Comitê decidiu, por unanimidade, manter a taxa Selic em 15,00% a.a.
+[3] O IPCA acumulado em 12 meses ficou acima do teto da meta.
+[4] A Selic é a taxa básica de juros da economia brasileira.
+[5] O time venceu a final do campeonato.
+
+Escolha os 2 trechos que melhor respondem à pergunta, do mais útil para o menos útil. Responda somente com uma lista JSON de números, por exemplo [3, 1].
+
+parse 1: [1, 3]
+parse 2: [1, 3]
+parse 3: []
+```
+
+2. Entenda o leitor da resposta, que é o ponto delicado:
+
+```python
+def ler_ranking(texto, n_candidatos):
+    achado = re.search(r"\[[^\]]*\]", texto)
+    if not achado:
+        return []
+    try:
+        numeros = json.loads(achado.group(0))
+    except json.JSONDecodeError:
+        return []
+    vistos = []
+    for n in numeros:
+        if isinstance(n, int) and 1 <= n <= n_candidatos and n not in vistos:
+            vistos.append(n)
+    return [n - 1 for n in vistos]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `re.search(r"\[[^\]]*\]", texto)`: procura o primeiro trecho entre colchetes. `\[` e `\]` são colchetes literais; `[^\]]*` significa "qualquer coisa que não seja `]`, quantas vezes for".
+> - `json.loads(...)`: transforma o texto `"[2, 4]"` numa lista de números do Python. Se o texto não for JSON válido, dá `JSONDecodeError`, e o `try/except` devolve lista vazia em vez de quebrar o programa (o módulo 10 ensina exceções).
+> - `isinstance(n, int)`: confere que é um inteiro. `1 <= n <= n_candidatos`: confere que o número existe. `n not in vistos`: descarta repetição.
+> - `[n - 1 for n in vistos]`: o prompt numera de 1, a lista do Python começa em 0; subtrai 1.
+> - Resultado do teste 2: `"[2, 4, 4, 9]"` vira `[1, 3]`, porque o `4` repetido e o `9` inexistente caem.
+
+3. Agora com o Haiku 5.5. **Custo estimado:** o prompt tem uns 230 tokens e a resposta uns 60 (com o raciocínio): (230 × 0,10 + 60 × 0,50) / 1.000.000 = US$ 0,000053, ou seja, 5 milésimos de centavo. Rode:
+
+```powershell
+python reranking.py --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"--api" in sys.argv`: só chama a API se você passou o argumento.
+> - `output_config={"effort": "low"}`: pede pouco raciocínio, porque a tarefa é simples (capítulo 6.4). Não há `temperature`, que os modelos novos não aceitam.
+> - `"".join(b.text for b in resposta.content if b.type == "text")`: junta os blocos de texto e ignora o bloco `thinking`.
+> - `resposta.usage`: mostra os tokens para a conta do custo.
+
+**O que você deve ver** (a resposta varia):
+
+```text
+resposta do modelo: [2, 4]
+  -> O Comitê decidiu, por unanimidade, manter a taxa Selic em 15,00% a.a.
+  -> A Selic é a taxa básica de juros da economia brasileira.
+tokens: 240 entrada, 55 saída
+custo real: US$ 0.000052
+```
+
+4. (Opcional, grátis, pesado) Rode o cross-encoder aberto. O modelo tem 0,6 bilhão de parâmetros: o download é de alguns gigabytes e a CPU demora. Só faça com espaço em disco e paciência:
+
+```powershell
+pip install sentence-transformers
+python cross_encoder.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `CrossEncoder("BAAI/bge-reranker-v2-m3")`: carrega o reranker multilíngue (licença Apache 2.0).
+> - `pares = [(PERGUNTA, trecho) for trecho in CANDIDATOS]`: monta um par para cada candidato.
+> - `modelo.predict(pares)`: devolve uma nota por par. As notas não têm limite fixo (podem ser negativas); maior significa mais relevante.
+> - `sorted(range(len(CANDIDATOS)), key=lambda i: notas[i], reverse=True)`: ordena as posições pela nota, da maior para a menor.
+
+**O que você deve ver:** cinco linhas com uma nota e o trecho, ordenadas da maior para a menor nota. Os trechos 2 e 4 (os da Selic) devem vir no topo e o do futebol por último. Os valores exatos você anota.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ler_ranking` devolve lista vazia | O modelo escreveu texto sem colchetes, ou JSON inválido | Reforce "somente uma lista JSON"; trate o caso (use a ordem original) |
+| O LLM devolve números repetidos ou fora da faixa | Alucinação de formato | A validação do `ler_ranking` descarta; complete com a ordem original |
+| O reranker piora o resultado | Candidatos ruins entram ou o prompt confunde | Meça com o 8.10 antes e depois; se piorou, não use |
+| Reranking lento | Muitos candidatos ou modelo grande em CPU | Reduza os candidatos (20 a 30) ou use API |
+| Custo sobe muito | 100 candidatos de 500 tokens a cada pergunta | Reduza candidatos e tamanho; o modelo `lite` da Voyage |
+| `AuthenticationError` | Chave da Anthropic ausente neste terminal | Capítulo 6.2 e 6.3 |
+
+### Exercícios
+
+1. **Básico.** Rode `reranking.py` sem `--api`. Mude `top_n` para 3 em `montar_prompt` e confira que o prompt pede 3 trechos.
+2. **Intermediário.** Calcule o custo do reranking com Haiku 5.5 para 40 candidatos de 250 tokens e 120 tokens de saída. Compare com o `rerank-2.5` da Voyage (US$ 0,05 por milhão) para os mesmos tokens de entrada.
+3. **Desafio.** Escreva `reordenar(indices_modelo, n_candidatos, top_n)` que complete a lista do modelo com os candidatos que faltam, na ordem original, até chegar a `top_n`. Use-o para nunca devolver menos trechos do que o pedido.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Dois estágios | Recuperar muitos (recall) e reordenar poucos (precisão) |
+| Cross-encoder | Lê pergunta e trecho juntos; melhor e mais lento que o bi-encoder |
+| Opções | `bge-reranker-v2-m3` (grátis), Voyage `rerank-2.5` (US$ 0,05/M), LLM (Haiku 5.5) |
+| Reranking com LLM | Pedir só a lista JSON e validar a resposta |
+| Custo | 30 candidatos de 300 tokens: ~US$ 0,0005 a ~US$ 0,001 por pergunta |
+| Regra | Só mantenha se a métrica do 8.10 subir |
+
+### Para ir além
+
+- [Embeddings e rerankers na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+- [Preços da Voyage AI (inclui os rerankers)](https://www.mongodb.com/docs/voyageai/management/billing/)
+- [Modelo BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3)
+- [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
