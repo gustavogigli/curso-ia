@@ -1,4 +1,4 @@
-"""Gera site/index.html com a apostila, os quizzes, as provas e o glossário embutidos.
+"""Gera site/index.html, o hub do curso, com a apostila, os quizzes, as provas, os projetos e os arquivos embutidos.
 
 Uso (na pasta do curso):  python build.py
 Só usa a biblioteca padrão do Python.
@@ -61,6 +61,53 @@ def ler_provas():
     return provas
 
 
+# Arquivos do repositório que o hub mostra e deixa baixar (exercícios, guias, enunciados, notas).
+# Ficam de fora: o próprio site, o que já vai embutido de outro jeito e os gabaritos (que só abrem depois da prova).
+INCLUIR = ["README.md", "CLAUDE.md", ".claude/agents", "exercicios", "portfolio", "provas", "notas"]
+IGNORAR_PASTAS = {"__pycache__", ".venv", "venv", "node_modules", ".git", ".pytest_cache", ".ipynb_checkpoints", "gabaritos"}
+
+
+def ler_arquivos():
+    arquivos = []
+    for item in INCLUIR:
+        base = RAIZ / item
+        candidatos = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
+        for p in candidatos:
+            rel = p.relative_to(RAIZ).as_posix()
+            if set(p.relative_to(RAIZ).parts[:-1]) & IGNORAR_PASTAS:
+                continue
+            if rel.startswith("provas/") and rel.count("/") == 1 and rel.endswith(".json"):
+                continue  # questões objetivas: já vão no modo prova
+            if p.name == ".env" or (p.name.startswith(".env") and not p.name.endswith(".example")):
+                continue  # nunca embutir segredos
+            if p.suffix in {".pyc", ".pyo"} or p.stat().st_size > 1_000_000:
+                continue
+            dados = p.read_bytes()
+            try:
+                arquivos.append({"p": rel, "t": dados.decode("utf-8")})
+            except UnicodeDecodeError:
+                arquivos.append({"p": rel, "b": base64.b64encode(dados).decode()})
+    arquivos.sort(key=lambda a: a["p"])
+    return arquivos
+
+
+def ler_projetos():
+    """Lê a tabela de portfolio/README.md: | n | projeto | liberado após | [guia](arquivo) |"""
+    projetos = []
+    for linha in ler("portfolio/README.md").splitlines():
+        m = re.match(r"^\| (\d+) \| (.+?) \| (.+?) \| \[[^\]]+\]\(([^)]+\.md)\) \|", linha)
+        if m:
+            n, titulo, apos, arquivo = m.groups()
+            projetos.append({"n": f"{int(n):02d}", "titulo": titulo, "apos": [int(x) for x in re.findall(r"\d+", apos)], "arquivo": "portfolio/" + arquivo})
+    if not projetos:
+        sys.exit("portfolio/README.md: tabela de projetos não encontrada")
+    return projetos
+
+
+def ler_gabaritos():
+    return {p.stem: p.read_text(encoding="utf-8") for p in sorted((RAIZ / "provas" / "gabaritos").glob("*.md"))}
+
+
 def fonte_css():
     regras = []
     fontes = [
@@ -105,6 +152,9 @@ def main():
         "glossario": ler_glossario(),
         "quizzes": ler_quizzes(),
         "provas": ler_provas(),
+        "projetos": ler_projetos(),
+        "gabaritos": ler_gabaritos(),
+        "arquivos": ler_arquivos(),
         "repo": REPO,
     }
     html = (SITE / "src" / "template.html").read_text(encoding="utf-8")
@@ -138,6 +188,7 @@ def main():
     n_quiz = sum(len(v) for q in dados["quizzes"] for v in q.get("capitulos", {}).values())
     print(f"OK: {saida.relative_to(RAIZ)} gerado ({saida.stat().st_size // 1024} KB)")
     print(f"    {n_caps} capítulos, {n_quiz} perguntas de quiz, {len(dados['glossario'])} termos, {len(dados['provas'])} prova(s)")
+    print(f"    {len(dados['projetos'])} projetos, {len(dados['arquivos'])} arquivos de exercícios e guias")
 
 
 if __name__ == "__main__":
