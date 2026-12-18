@@ -28262,3 +28262,252 @@ Faça o quiz do capítulo 10.5 no site (aba Quiz) ou leia as perguntas em `quizz
 ### Para ir além
 
 - [Tutorial oficial: mais ferramentas de controle de fluxo](https://docs.python.org/3/tutorial/controlflow.html): `if`, `for`, `range`, `break`/`else`, `match`.
+
+
+## 10.6 Funções
+
+### Por que isso importa
+
+Uma função é um pedaço de código com nome, que você escreve uma vez e chama quantas vezes quiser. Todo o agente do 7.3 é montado com funções: `calculadora`, `serie_bcb`, `executar_ferramenta`, `custo_da_chamada`. Quando o modelo "chama uma ferramenta", o que ele aciona no seu computador é uma função Python. Saber escrever funções limpas é o que torna o código testável e reaproveitável.
+
+### Analogia
+
+> [!TIP]
+> Uma função é uma **receita de cozinha**: tem um nome ("bolo de cenoura"), uma lista de ingredientes (os parâmetros), um modo de preparo (o corpo) e entrega um prato pronto (o valor devolvido). Quem pede o bolo não precisa saber o passo a passo. E os ingredientes que você usa dentro da cozinha ficam lá: a farinha da receita A não se mistura com a da receita B (escopo).
+
+### Conceito
+
+**Definir e chamar.**
+
+```python
+def juro_real(selic, inflacao):
+    """Juro real pela equação de Fisher, em % ao ano."""
+    return ((1 + selic / 100) / (1 + inflacao / 100) - 1) * 100
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def juro_real(selic, inflacao):` define a função; entre parênteses ficam os parâmetros.
+> - O texto entre três aspas logo abaixo é a docstring: a documentação da função.
+> - `return ...`: o valor que a função entrega a quem a chamou.
+
+`def` abre a definição, `juro_real` é o nome, `(selic, inflacao)` são os **parâmetros** (nomes dentro da função), o texto entre três aspas é a **docstring** (documentação), e `return` entrega o resultado. Chamar: `juro_real(15.0, 5.35)`; os valores passados são os **argumentos**. Uma função sem `return` devolve `None`.
+
+**Formas de passar argumentos.**
+
+| Forma | Exemplo | Quando |
+| --- | --- | --- |
+| Posicional | `juro_real(15.0, 5.35)` | Poucos argumentos, ordem óbvia |
+| Por nome (keyword) | `juro_real(inflacao=5.35, selic=15.0)` | A ordem deixa de importar; mais legível |
+| Valor padrão | `def resumo(valores, casas=2)` | Argumento opcional |
+| Só por nome | `def resumo(valores, *, em_percentual=False)` | Força o nome na chamada: evita `resumo(x, True)` sem sentido |
+| `*args` | `def somar(*numeros)` | Número variável de argumentos; chega como tupla |
+| `**kwargs` | `def f(**opcoes)` | Argumentos nomeados extras; chegam como dicionário |
+
+**Desempacotar na chamada.** `juro_real(**{"selic": 15.0, "inflacao": 5.35})` espalha o dicionário como argumentos nomeados. No agente do 7.3, `client.messages.create(..., **extras)` faz isso: `extras` é `{"cache_control": ...}` ou `{}`, e entra na chamada só quando existe.
+
+**Devolver vários valores.** `return a, b, c` devolve uma tupla; `menor, maior, media = f(x)` desempacota.
+
+**`None` como padrão.** Nunca use lista ou dicionário como valor padrão (`lista=[]`): o objeto é criado **uma vez**, na definição, e compartilhado entre chamadas. O padrão correto é `lista=None` e `if lista is None: lista = []`. É o que `rodar_agente` faz com `sistema=None`, `executor=None` e `historico=None` no 7.3.
+
+**Escopo.** Variáveis criadas dentro da função são **locais**: existem só enquanto ela roda. Variáveis de fora podem ser **lidas** de dentro, mas atribuir a um nome com o mesmo cria uma local nova. Evite alterar variáveis globais; passe valores por argumento e devolva por `return`.
+
+**Funções são valores.** Você pode passar uma função como argumento: `sorted(acoes, key=...)`. Para funções de uma linha, o `lambda`: `lambda par: par[1]` equivale a `def f(par): return par[1]`. Use `lambda` só para coisas pequenas.
+
+**Funções puras e efeitos colaterais.** Uma função **pura** depende só dos argumentos e só devolve valor (`vpl`). Uma com efeitos colaterais imprime, grava arquivos, chama APIs. Misture o mínimo possível: a lógica pura é fácil de testar, e o efeito fica nas bordas (o padrão do `executar_ferramenta` do 7.3).
+
+### Exemplo numérico
+
+O **valor presente líquido** (VPL) de um projeto com fluxos $`F_0, F_1, \dots, F_n`$ e taxa de desconto $`k`$:
+
+$$
+\text{VPL} = \sum_{t=0}^{n} \frac{F_t}{(1+k)^t}
+$$
+
+Um projeto custa R$ 1.000 hoje e paga 300, 400 e 500 nos anos 1, 2 e 3. Com $`k = 10\%`$:
+
+| t | Fluxo $`F_t`$ | Fator $`(1{,}10)^t`$ | Valor presente |
+| --- | --- | --- | --- |
+| 0 | -1.000 | 1,000 | -1.000,00 |
+| 1 | 300 | 1,100 | 272,73 |
+| 2 | 400 | 1,210 | 330,58 |
+| 3 | 500 | 1,331 | 375,66 |
+| | | **VPL** | **-21,04** |
+
+O VPL é negativo: a 10% ao ano, o projeto destrói R$ 21,04 de valor. A função `vpl` abaixo faz essa tabela inteira numa linha.
+
+### Mão na massa
+
+1. Rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.6
+python funcoes.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.6` e `python funcoes.py`: entram na pasta e rodam o script lido a seguir.
+
+2. As funções do capítulo:
+
+```python
+def juro_real(selic: float, inflacao: float) -> float:
+    """Juro real pela equação de Fisher, em % ao ano."""
+    return ((1 + selic / 100) / (1 + inflacao / 100) - 1) * 100
+
+
+def vpl(taxa: float, fluxos: list[float]) -> float:
+    """Valor presente líquido. fluxos[0] ocorre hoje (t=0)."""
+    return sum(f / (1 + taxa) ** t for t, f in enumerate(fluxos))
+
+
+def resumo(valores, casas=2, *, em_percentual=False):
+    """Média e extremos. `casas` tem padrão; `em_percentual` só vale por nome."""
+    media = sum(valores) / len(valores)
+    sufixo = "%" if em_percentual else ""
+    return f"média {media:.{casas}f}{sufixo}, mín {min(valores):.{casas}f}, máx {max(valores):.{casas}f}"
+
+
+def estatisticas(valores):
+    """Devolve vários valores de uma vez (na verdade, uma tupla)."""
+    return min(valores), max(valores), sum(valores) / len(valores)
+
+
+def somar_tudo(*numeros, **opcoes):
+    """*numeros vira tupla; **opcoes vira dicionário."""
+    total = sum(numeros)
+    return round(total, opcoes.get("casas", 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def juro_real(selic: float, inflacao: float) -> float:`: `: float` e `-> float` são dicas de tipo (capítulo 10.11), documentação que o Python ignora.
+> - `sum(f / (1 + taxa) ** t for t, f in enumerate(fluxos))`: soma uma sequência gerada na hora (expressão geradora, sem colchetes). `enumerate` entrega o tempo `t` (0, 1, 2...) e o fluxo `f`.
+> - `casas=2`: valor padrão; quem não passar nada usa 2.
+> - `*,`: tudo que vem depois só pode ser passado por nome.
+> - `{media:.{casas}f}`: um f-string aninhado; o número de casas vem da variável `casas`.
+> - `"%" if em_percentual else ""`: ternário do capítulo 10.5.
+> - `return min(...), max(...), ...`: devolve três valores numa tupla.
+> - `*numeros` junta os argumentos posicionais; `**opcoes` junta os nomeados; `opcoes.get("casas", 2)` lê com padrão.
+
+3. As chamadas:
+
+```python
+print(juro_real(15.0, 5.35))
+print(vpl(0.10, [-1000, 300, 400, 500]))
+print(resumo([0.42, 0.83, 0.16]))
+print(resumo([0.42, 0.83, 0.16], 1, em_percentual=True))
+menor, maior, media = estatisticas([3, 9, 6])
+print(menor, maior, media)
+print(somar_tudo(1.234, 2.345, 3.456, casas=1))
+
+print(juro_real(inflacao=5.35, selic=15.0))
+parametros = {"selic": 15.0, "inflacao": 5.35}
+print(juro_real(**parametros))
+
+acoes = [("PETR4", 38.42), ("VALE3", 62.10), ("ITUB4", 33.05)]
+print(sorted(acoes, key=lambda par: par[1]))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `vpl(0.10, [...])`: taxa como fração (0,10 é 10%), fluxos numa lista.
+> - `resumo([...], 1, em_percentual=True)`: o `1` vai para `casas` (posicional); `em_percentual` só aceita o nome.
+> - `menor, maior, media = estatisticas(...)`: desempacota a tupla devolvida.
+> - `somar_tudo(1.234, 2.345, 3.456, casas=1)`: três posicionais viram `numeros`; `casas=1` vai para `opcoes`.
+> - `juro_real(**parametros)`: espalha o dicionário como `selic=15.0, inflacao=5.35`.
+> - `sorted(acoes, key=lambda par: par[1])`: ordena os pares pelo preço (posição 1); `lambda` é uma função sem nome.
+
+4. Duas armadilhas: o argumento padrão mutável e o escopo:
+
+```python
+def adicionar_errado(item, lista=[]):
+    lista.append(item)
+    return lista
+
+
+print(adicionar_errado("a"), adicionar_errado("b"))
+
+
+def adicionar_certo(item, lista=None):
+    if lista is None:
+        lista = []
+    lista.append(item)
+    return lista
+
+
+print(adicionar_certo("a"), adicionar_certo("b"))
+
+taxa = 0.10
+
+
+def desconto(valor):
+    taxa = 0.50
+    return valor * (1 - taxa)
+
+
+print(desconto(100), taxa)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `lista=[]`: a lista padrão é criada uma única vez; a segunda chamada reaproveita a mesma lista, por isso o resultado repete `['a', 'b']` nas duas.
+> - `lista=None` mais `if lista is None:`: cria uma lista nova a cada chamada. Este é o padrão correto.
+> - `taxa = 0.50` dentro de `desconto`: cria uma `taxa` **local**; a de fora continua 0,10.
+
+**O que você deve ver:**
+
+```text
+9.159943046986218
+-21.03681442524436
+média 0.47, mín 0.16, máx 0.83
+média 0.5%, mín 0.2, máx 0.8
+3 9 6.0
+7.0
+9.159943046986218
+9.159943046986218
+[('ITUB4', 33.05), ('PETR4', 38.42), ('VALE3', 62.1)]
+['a', 'b'] ['a', 'b']
+['a'] ['b']
+50.0 0.1
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TypeError: juro_real() missing 1 required positional argument: 'inflacao'` | Faltou um argumento | Passe os dois, ou dê um valor padrão |
+| `TypeError: juro_real() takes 2 positional arguments but 3 were given` | Argumento a mais | Confira a chamada; talvez falte um `*args` |
+| A função devolve `None` | Esqueceu o `return` (só imprimiu) | Troque `print(x)` por `return x` e imprima fora |
+| `UnboundLocalError: cannot access local variable 'x'` | Atribuiu a `x` dentro da função e leu antes de atribuir | Passe `x` por argumento ou use outro nome |
+| A lista "lembra" valores entre chamadas | `lista=[]` como padrão | Use `lista=None` |
+| `TypeError: resumo() takes from 1 to 2 positional arguments but 3 were given` | Passou por posição um argumento "só por nome" | Escreva `em_percentual=True` |
+
+### Exercícios
+
+1. **Básico.** `vpl(taxa, fluxos)`: `vpl(0.10, [-1000, 1100])` deve dar 0.
+2. **Intermediário.** `media_movel(valores, janela=3)`, só com janelas completas (`media_movel([1, 2, 3, 4], 2)` dá `[1.5, 2.5, 3.5]`), e `aplicar(funcao, valores, **opcoes)`, que chama a função em cada valor repassando as opções.
+3. **Desafio.** `tir(fluxos)`: a taxa interna de retorno (a taxa que zera o VPL) pelo método da bisseção, usando a sua `vpl`. `tir([-1000, 1100])` dá 0,10.
+
+Arquivos em `exercicios/m10/10.6/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `def` / `return` | Define e devolve; sem `return`, devolve `None` |
+| Argumentos | Posicional, por nome, padrão, só por nome (`*`) |
+| `*args` / `**kwargs` | Juntam argumentos extras em tupla / dicionário |
+| `f(**dic)` | Espalha um dicionário como argumentos |
+| Padrão mutável | Use `None` e crie dentro |
+| Escopo | Variáveis de dentro são locais |
+| `lambda` | Função pequena e anônima, para `key=` |
+
+### Para ir além
+
+- [Tutorial oficial: definindo funções](https://docs.python.org/3/tutorial/controlflow.html#defining-functions) e [mais sobre argumentos](https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions).
