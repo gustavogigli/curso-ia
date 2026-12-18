@@ -32507,3 +32507,226 @@ Faça o quiz do capítulo 11.6 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, regressão logística: https://scikit-learn.org/stable/modules/linear_model.html
 - Documentação do statsmodels, classe `Logit` (busque "statsmodels Logit"; o link não foi conferido).
 - *An Introduction to Statistical Learning*, capítulo 4 (classificação): https://www.statlearning.com/
+
+
+## 11.7 Métricas: matriz de confusão, precisão, recall, F1 e AUC
+
+### Por que isso importa
+
+Um modelo que diz "ninguém vai dar calote" acerta 93% dos casos numa carteira com 7% de inadimplência, e não serve para nada. Em classificação, a escolha da métrica decide se você está medindo algo útil. Este capítulo mostra as métricas padrão, a conta de cada uma e como escolher o limiar de decisão pelo **custo** dos erros, o jeito que um banco de verdade pensa.
+
+### Analogia
+
+> [!TIP]
+> Pense no **detector de metais do aeroporto**. Se ele apita para quase todo mundo, nenhuma ameaça escapa (alto *recall*), mas a fila para e a maioria dos alarmes é falsa (baixa *precisão*). Se ele só apita para metal enorme, a fila anda, mas ameaças passam. Regular a sensibilidade é escolher um ponto na troca entre os dois erros, e o ponto certo depende do que custa deixar passar uma ameaça versus parar um passageiro inocente. A curva ROC mostra todos os pontos possíveis de regulagem de uma vez.
+
+### Conceito
+
+**Matriz de confusão.** Cruza o que o modelo previu com o que aconteceu. Aqui "positivo" é a classe de interesse (inadimplente):
+
+| | Previsto positivo | Previsto negativo |
+| --- | --- | --- |
+| **Real positivo** | VP (verdadeiro positivo, TP) | FN (falso negativo, FN): calote que passou |
+| **Real negativo** | FP (falso positivo): bom cliente recusado | VN (verdadeiro negativo, TN) |
+
+**Métricas a partir da matriz.**
+
+| Métrica | Fórmula | Pergunta que responde |
+| --- | --- | --- |
+| Acurácia (accuracy) | $`\frac{VP + VN}{VP + VN + FP + FN}`$ | Que fração acertei? (enganosa com classes desbalanceadas) |
+| Precisão (precision) | $`\frac{VP}{VP + FP}`$ | Dos que apontei como positivos, quantos eram? |
+| Recall (sensibilidade, taxa de verdadeiros positivos) | $`\frac{VP}{VP + FN}`$ | Dos positivos reais, quantos achei? |
+| Especificidade | $`\frac{VN}{VN + FP}`$ | Dos negativos reais, quantos reconheci? |
+| Taxa de falsos positivos (FPR) | $`\frac{FP}{FP + VN}`$ | = 1 − especificidade |
+| F1 | $`2\cdot\frac{\text{precisão}\cdot\text{recall}}{\text{precisão} + \text{recall}}`$ | Média harmônica de precisão e recall |
+
+A média harmônica do F1 pune desequilíbrios: precisão de 1,0 com recall de 0,01 dá F1 de 0,02, e não 0,5. O $`F_\beta`$ pesa o recall $`\beta`$ vezes mais que a precisão (use $`\beta = 2`$ quando perder um positivo custa caro).
+
+**Do escore à classe.** O modelo devolve probabilidades $`\hat{p}_i`$ (11.6). Subir o limiar torna o modelo mais exigente: menos positivos apontados, precisão sobe e recall cai. Baixar o limiar faz o inverso. **Não há limiar universal.**
+
+**Curva ROC e AUC.** Varie o limiar de 1 a 0 e, em cada ponto, calcule $`(FPR,\ TPR)`$ (a taxa de verdadeiros positivos é o recall). A linha resultante é a curva ROC (Receiver Operating Characteristic, "característica de operação do receptor", nome herdado do radar). A diagonal é o palpite aleatório. A **AUC** (Area Under the Curve, área sob a curva) vai de 0,5 (aleatório) a 1 (perfeito). Interpretação probabilística, a mais útil:
+
+$$
+AUC = P(\hat{p}_{positivo} > \hat{p}_{negativo})
+$$
+
+Sorteie um inadimplente e um adimplente ao acaso: a AUC é a chance de o modelo dar escore maior ao inadimplente (empates contam 1/2). A AUC mede **ordenação**, não calibração: não depende de limiar e não muda se você multiplicar todas as probabilidades por 0,5. Em crédito, o coeficiente de Gini é $`2 \cdot AUC - 1`$, e o KS é a maior distância vertical entre a curva ROC e a diagonal ($`\max(TPR - FPR)`$).
+
+**Curva precisão-recall (PR).** Com classes muito raras, a ROC parece boa mesmo com precisão ruim (o enorme número de negativos mantém a FPR pequena). A curva PR e sua área (`average_precision_score`) são mais honestas: o piso é a prevalência (a proporção de positivos), e não 0,5.
+
+**Escolhendo o limiar pelo custo.** Seja $`c_{FN}`$ o custo de um falso negativo (calote não detectado: perde-se o principal) e $`c_{FP}`$ o de um falso positivo (bom cliente recusado: perde-se a margem). O custo total no limiar $`t`$ é:
+
+$$
+C(t) = c_{FN}\cdot FN(t) + c_{FP}\cdot FP(t)
+$$
+
+Escolha o $`t`$ que minimiza $`C(t)`$ na validação. Se $`\hat{p}`$ for bem calibrada, a teoria diz que o limiar ótimo é $`t^* = \frac{c_{FP}}{c_{FP} + c_{FN}}`$: com $`c_{FN} = 10`$ e $`c_{FP} = 1`$, $`t^* = 1/11 \approx 0{,}09`$.
+
+**Métricas de regressão** (para o 11.2 a 11.5): EQM e RMSE (penalizam erros grandes), MAE (erro absoluto médio, robusto a outliers), $`R^2`$ fora da amostra (compara com o modelo que prevê sempre a média do treino). Cuidado com o MAPE (erro percentual) quando $`y`$ pode ser próximo de zero, como variações de inflação.
+
+### Exemplo numérico
+
+**Matriz com números.** Mil empréstimos, dos quais 100 viraram inadimplentes. O modelo aponta 90 como inadimplentes, e acerta 60 deles:
+
+| | Previsto inadimplente | Previsto adimplente |
+| --- | --- | --- |
+| **Inadimplente (100)** | VP = 60 | FN = 40 |
+| **Adimplente (900)** | FP = 30 | VN = 870 |
+
+- Acurácia: $`(60 + 870)/1000 = 0{,}930`$.
+- Precisão: $`60/(60 + 30) = 0{,}667`$.
+- Recall: $`60/(60 + 40) = 0{,}600`$.
+- F1: $`2 \cdot 0{,}667 \cdot 0{,}600/(0{,}667 + 0{,}600) = 0{,}632`$.
+- O modelo "ninguém é inadimplente" tem acurácia de $`900/1000 = 0{,}900`$, recall zero e custo máximo: a acurácia de 0,93 parece boa, mas o modelo só ganha 3 pontos do modelo inútil.
+
+**AUC à mão.** Três inadimplentes com escores 0,9; 0,7; 0,4 e três adimplentes com 0,8; 0,3; 0,2. Há $`3 \times 3 = 9`$ pares (positivo, negativo); conta-se 1 quando o escore do positivo é maior:
+
+| Positivo \ Negativo | 0,8 | 0,3 | 0,2 | Acertos |
+| --- | --- | --- | --- | --- |
+| 0,9 | 1 | 1 | 1 | 3 |
+| 0,7 | 0 | 1 | 1 | 2 |
+| 0,4 | 0 | 1 | 1 | 2 |
+
+$`AUC = 7/9 = 0{,}778`$. Pela curva: subindo o limiar de 0 a 1, os pontos $`(FPR, TPR)`$ são $`(0,0)`$, $`(0, \tfrac13)`$, $`(\tfrac13, \tfrac13)`$, $`(\tfrac13, 1)`$, $`(1, 1)`$ e a área sob a escada é $`\tfrac13 \cdot \tfrac13 + \tfrac23 \cdot 1 = \tfrac79`$, o mesmo número.
+
+**Carteira desbalanceada.** Base sintética com 20.000 clientes e 6,6% de inadimplência; logit com renda, endividamento e atrasos; 30% para teste (6.000 clientes, 395 inadimplentes). O modelo "ninguém" acerta 93,4%. O logit tem AUC de 0,722 e AUC-PR de 0,184 (o piso da PR é 0,066). Varrendo o limiar, com $`c_{FN} = 10`$ e $`c_{FP} = 1`$:
+
+| Limiar | VP | FP | FN | VN | Precisão | Recall | F1 | Custo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0,50 | 3 | 3 | 392 | 5602 | 0,500 | 0,008 | 0,015 | 3.923 |
+| 0,30 | 17 | 30 | 378 | 5575 | 0,362 | 0,043 | 0,077 | 3.810 |
+| 0,20 | 58 | 158 | 337 | 5447 | 0,269 | 0,147 | 0,190 | 3.528 |
+| 0,10 | 179 | 868 | 216 | 4737 | 0,171 | 0,453 | 0,248 | 3.028 |
+| 0,05 | 297 | 2625 | 98 | 2980 | 0,102 | 0,752 | 0,179 | 3.605 |
+
+Com o limiar padrão de 0,5, o modelo praticamente nunca aponta inadimplentes (recall de 0,8%). O custo mínimo está em torno de 0,10, perto do $`t^* = 0{,}09`$ da teoria, e 23% menor que o do limiar 0,5 (3.028 contra 3.923). O limiar que maximiza o F1 não é o do custo, porque o F1 trata os dois erros como iguais.
+
+### Mão na massa
+
+1. Crie `metricas.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (confusion_matrix, precision_score, recall_score, f1_score,
+                             roc_auc_score, average_precision_score, roc_curve, accuracy_score)
+
+# Matriz de confusão com números: 1.000 empréstimos, 100 viraram inadimplentes
+VP, FP, FN, VN = 60, 30, 40, 870
+acc = (VP + VN) / 1000
+prec = VP / (VP + FP)
+rec = VP / (VP + FN)
+f1 = 2 * prec * rec / (prec + rec)
+print(f"acurácia={acc:.3f} precisão={prec:.3f} recall={rec:.3f} F1={f1:.3f}")
+print("modelo bobo (ninguém inadimplente): acurácia =", 900 / 1000)
+
+# AUC à mão: 3 inadimplentes (y=1) e 3 bons pagadores (y=0)
+escore_pos = np.array([0.9, 0.7, 0.4])
+escore_neg = np.array([0.8, 0.3, 0.2])
+pares = [float((p > n) + 0.5 * (p == n)) for p in escore_pos for n in escore_neg]
+print("pares:", pares, "-> AUC =", sum(pares) / 9)
+y_s = np.array([1, 1, 1, 0, 0, 0]); s = np.r_[escore_pos, escore_neg]
+print("roc_auc_score:", round(roc_auc_score(y_s, s), 4))
+
+# Base sintética de crédito com ~7% de inadimplência
+rng = np.random.default_rng(5)
+n = 20000
+renda = rng.lognormal(8.0, 0.5, n)
+divida_renda = rng.beta(2, 5, n)
+atrasos = rng.poisson(0.4, n)
+z = -4.2 + 3.5 * divida_renda + 0.8 * atrasos - 0.0003 * (renda - 3000)
+y = rng.binomial(1, 1 / (1 + np.exp(-z)))
+X = np.column_stack([renda / 1000, divida_renda, atrasos])
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+m = LogisticRegression(max_iter=1000).fit(X_tr, y_tr)
+prob = m.predict_proba(X_te)[:, 1]
+print("\ntaxa de inadimplência:", y.mean().round(3))
+print("acurácia do 'ninguém inadimplente':", round(1 - y_te.mean(), 3))
+print("AUC:", round(roc_auc_score(y_te, prob), 3), "| AUC-PR:", round(average_precision_score(y_te, prob), 3))
+print("limiar | VP  FP  FN   VN | precisão recall  F1  | custo")
+C_FN, C_FP = 10.0, 1.0       # perder um calote custa 10x recusar um bom cliente
+for lim in [0.5, 0.3, 0.2, 0.1, 0.05]:
+    pred = (prob >= lim).astype(int)
+    vn, fp, fn, vp = confusion_matrix(y_te, pred).ravel()
+    pr = precision_score(y_te, pred, zero_division=0); rc = recall_score(y_te, pred); f = f1_score(y_te, pred)
+    print(f"{lim:5.2f}  | {vp:3d} {fp:4d} {fn:4d} {vn:5d} | {pr:6.3f} {rc:6.3f} {f:6.3f} | {C_FN*fn + C_FP*fp:7.0f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `(p > n) + 0.5 * (p == n)`: comparações dão `True`/`False`, que valem 1 e 0 na soma; o segundo termo dá meio ponto aos empates.
+> - `confusion_matrix(y_te, pred).ravel()`: o scikit-learn devolve a matriz com a ordem `[[VN, FP], [FN, VP]]` (classes em ordem crescente, 0 e depois 1); `.ravel()` a achata para desempacotar nessa ordem. Não é a mesma ordem da tabela deste capítulo.
+> - `predict_proba(X)[:, 1]`: probabilidade da classe 1 (a segunda coluna).
+> - `stratify=y`: mantém a proporção de inadimplentes igual no treino e no teste.
+> - `zero_division=0`: se o modelo não apontar nenhum positivo, a precisão é 0/0; este argumento a define como 0 sem erro.
+> - `(prob >= lim).astype(int)`: aplica o limiar e converte `True`/`False` em 1/0.
+
+2. Rode:
+
+```powershell
+python metricas.py
+```
+
+**O que você deve ver:**
+
+```text
+acurácia=0.930 precisão=0.667 recall=0.600 F1=0.632
+modelo bobo (ninguém inadimplente): acurácia = 0.9
+pares: [1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0] -> AUC = 0.7777777777777778
+roc_auc_score: 0.7778
+
+taxa de inadimplência: 0.066
+acurácia do 'ninguém inadimplente': 0.934
+AUC: 0.722 | AUC-PR: 0.184
+limiar | VP  FP  FN   VN | precisão recall  F1  | custo
+ 0.50  |   3    3  392  5602 |  0.500  0.008  0.015 |    3923
+ 0.30  |  17   30  378  5575 |  0.362  0.043  0.077 |    3810
+ 0.20  |  58  158  337  5447 |  0.269  0.147  0.190 |    3528
+ 0.10  | 179  868  216  4737 |  0.171  0.453  0.248 |    3028
+ 0.05  | 297 2625   98  2980 |  0.102  0.752  0.179 |    3605
+```
+
+3. Mude `C_FN` para 20 e procure o novo limiar de menor custo, trocando a lista de limiares. Ele deve descer: quanto mais caro o calote, menos exigente o banco fica ao apontar suspeitos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Acurácia de 93% e o modelo nunca acha um positivo | Classe rara e limiar 0,5 | Use recall, AUC-PR e escolha o limiar por custo |
+| Matriz de confusão "invertida" ao desempacotar | O scikit-learn ordena `[[VN, FP], [FN, VP]]` | Use `vn, fp, fn, vp = ...ravel()` |
+| `UndefinedMetricWarning: Precision is ill-defined` | Nenhum positivo previsto | `zero_division=0`, e reveja o limiar |
+| `ValueError: Only one class present in y_true` na AUC | O conjunto de teste (ou a dobra) não tem as duas classes | Use `stratify=y` e `StratifiedKFold` |
+| AUC passa de 0,95 de repente | Vazamento: uma variável contém a resposta (por exemplo, "foi cobrado") | Revise as variáveis e a data de cada informação |
+| Passar classe prevista no lugar de probabilidade para `roc_auc_score` | A AUC precisa de escores contínuos | Passe `predict_proba(X)[:, 1]` |
+| Probabilidades "boas" na AUC, mas inúteis para precificar | AUC mede ordem, não calibração | Confira a calibração (11.13) e o `brier_score_loss` |
+
+### Exercícios
+
+1. **Básico.** Uma carteira tem VP = 45, FP = 15, FN = 30 e VN = 910. Calcule acurácia, precisão, recall, F1 e especificidade, e compare a acurácia com a do modelo "ninguém inadimplente".
+2. **Intermediário.** Escores dos positivos: 0,8; 0,6; 0,6; 0,3. Escores dos negativos: 0,7; 0,6; 0,2; 0,1; 0,1. Calcule a AUC contando os 20 pares (empates valem 1/2) e confira com `roc_auc_score`.
+3. **Desafio.** Na base sintética do capítulo, ache o limiar de menor custo para $`c_{FN} = 10`$ e para $`c_{FN} = 20`$ (com $`c_{FP} = 1`$), e o limiar que maximiza o F1. Calcule também Gini e KS. Por que o limiar do F1 e o do custo diferem?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.7/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula | Lembre |
+| --- | --- | --- |
+| Precisão | $`VP/(VP+FP)`$ | Dos apontados, quantos eram |
+| Recall | $`VP/(VP+FN)`$ | Dos reais, quantos achei |
+| F1 | Média harmônica de precisão e recall | Trata FP e FN como iguais |
+| AUC | $`P(\hat{p}_{pos} > \hat{p}_{neg})`$ | Mede ordenação; 0,5 é aleatório |
+| AUC-PR | Área da curva precisão-recall | Piso é a prevalência |
+| Limiar por custo | $`t^* \approx c_{FP}/(c_{FP}+c_{FN})`$ | Probabilidade calibrada, custo decide |
+| Gini / KS | $`2AUC-1`$ / $`\max(TPR-FPR)`$ | Linguagem de risco de crédito |
+
+### Para ir além
+
+- Documentação do scikit-learn, métricas e avaliação: https://scikit-learn.org/stable/modules/model_evaluation.html
+- Documentação do scikit-learn, ajuste do limiar de decisão: https://scikit-learn.org/stable/modules/classification_threshold.html
+- Fawcett (2006), "An introduction to ROC analysis", Pattern Recognition Letters (busque pelo título no Google Acadêmico).
