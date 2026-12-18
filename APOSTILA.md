@@ -15707,3 +15707,275 @@ Faça o quiz do capítulo 6.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Tratamento de erros no streaming](https://platform.claude.com/docs/en/api/handle-errors)
 - [Recusas em streaming](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals)
 - [Erros da API e tempos limite](https://platform.claude.com/docs/en/api/errors)
+
+
+## 6.7 Saída estruturada em JSON com schema
+
+### Por que isso importa
+
+Para o seu programa usar a resposta do modelo (somar, gravar numa planilha, comparar com o mês anterior), ela precisa ter formato previsível. Pedir "responda em JSON" no prompt funciona quase sempre, e "quase" é o problema: um dia vem uma vírgula faltando, um texto antes do JSON ou um campo com nome diferente, e o programa quebra de madrugada. A **saída estruturada** (structured outputs) faz a API garantir que a resposta obedece a um molde que você define.
+
+### Analogia
+
+> [!TIP]
+> Pense em formulário impresso versus página em branco. Com a página em branco ("escreva os dados da reunião do Copom"), cada pessoa escreve de um jeito. Com o **formulário** (data, Selic anterior, Selic nova, decisão: alta, manutenção ou corte), todo mundo preenche os mesmos campos, e o caixa que recebe consegue processar sem interpretar nada. O **schema** (esquema) é o formulário, e a saída estruturada é um balcão que só aceita formulários preenchidos conforme o molde.
+
+### Conceito
+
+**JSON Schema** é um formato, ele mesmo escrito em JSON, para descrever outro JSON: quais campos existem, de que tipo são e quais são obrigatórios. Exemplo de molde de uma decisão do Copom:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "selic_nova": {"type": "number"},
+    "decisao": {"type": "string", "enum": ["alta", "manutencao", "corte"]},
+    "unanimidade": {"type": "boolean"}
+  },
+  "required": ["selic_nova", "decisao", "unanimidade"],
+  "additionalProperties": false
+}
+```
+
+| Elemento | Significado |
+| --- | --- |
+| `type` | `object`, `string`, `number`, `integer`, `boolean`, `array` |
+| `properties` | Campos do objeto e o tipo de cada um |
+| `enum` | Lista fechada de valores permitidos |
+| `required` | Campos que não podem faltar (aqui, liste todos) |
+| `additionalProperties: false` | Proíbe campos extras (obrigatório nesta API) |
+
+**Dois jeitos de usar no Python.**
+
+| Jeito | Como | Quando |
+| --- | --- | --- |
+| Pydantic (recomendado) | Você escreve uma **classe** com campos tipados e chama `client.messages.parse(..., output_format=MinhaClasse)`; o resultado vem em `resposta.parsed_output`, já validado | Quase sempre |
+| Schema à mão | `client.messages.create(..., output_config={"format": {"type": "json_schema", "schema": {...}}})` e depois `json.loads(texto)` | Quando você já tem o schema pronto ou não usa Pydantic |
+
+O Pydantic é a biblioteca que valida dados em Python; ela já veio instalada junto com o `anthropic`. Uma classe do Pydantic é uma lista de campos com tipos:
+
+```python
+class DecisaoCopom(BaseModel):
+    selic_nova: float
+    decisao: Literal["alta", "manutencao", "corte"]
+    unanimidade: bool
+```
+
+O SDK converte a classe em schema, envia em `output_config.format` e, na volta, valida e devolve um objeto `DecisaoCopom`.
+
+**O que a garantia cobre.** Enquanto a resposta termina normalmente (`stop_reason: "end_turn"`), o JSON obedece ao schema: nomes, tipos, campos obrigatórios. O que ela **não** garante:
+
+| Limite | Por quê |
+| --- | --- |
+| Os valores estarem **certos** | O molde garante o formato, não a verdade. O modelo pode extrair a Selic errada de um texto confuso |
+| Resposta completa | Se `stop_reason` for `max_tokens`, o JSON pode estar cortado. Aumente `max_tokens` e tente de novo |
+| Resposta dentro do molde numa recusa | Com `stop_reason: "refusal"`, a resposta pode não seguir o schema (você é cobrado mesmo assim) |
+| Maiúsculas em `enum` | A capitalização de valores `enum` não é garantida: compare sem diferenciar maiúsculas de minúsculas |
+
+**Regras do schema.** `additionalProperties` precisa ser `false` e todas as chaves devem estar listadas. Restrições como `minimum`, `maximum`, `minLength` e `maxLength` não são impostas pelo molde da API: o SDK as remove do schema enviado, anota-as na descrição do campo e, no `parse()`, valida a resposta localmente contra a classe original. Use classes aninhadas (uma classe dentro da outra) para objetos com campos conhecidos; um campo `dict` sem estrutura vira um objeto vazio.
+
+**Primeira chamada mais lenta.** A API compila o schema numa "gramática" na primeira vez que o vê, o que acrescenta latência. Depois, a gramática fica em cache por 24 horas desde o último uso. Mudar a estrutura do schema invalida o cache; mudar só nomes e descrições, não.
+
+**Combinações que não funcionam.** Citações (`citations`) junto com `output_config.format` retornam erro 400. Preenchimento prévio da resposta (prefill) é incompatível com JSON estruturado. Não ponha dados sensíveis nos nomes de campos nem em `enum`, porque o schema é processado à parte.
+
+**Dica sobre raciocínio.** Se o schema pede um campo "raciocínio" ou "explicação passo a passo" longa, pode haver recusa do tipo `reasoning_extraction`. Peça uma justificativa curta.
+
+### Exemplo numérico
+
+Você quer extrair, de 1.000 comunicados, a decisão do Copom. Cada pedido tem cerca de 1.500 tokens de entrada (o texto) e 300 de saída (o JSON e o raciocínio).
+
+$$
+C_{1} = \frac{1.500 \times 0{,}10 + 300 \times 0{,}50}{1.000.000} = \frac{150 + 150}{1.000.000} = 0{,}0003
+$$
+
+Custo de 1.000 pedidos: US$ 0,30 (e US$ 0,15 no modo em lote, 6.10). Agora o ganho de confiabilidade. Suponha (número hipotético, meça o seu) que o pedido "responda em JSON" só no prompt falhe em 3% das vezes: seriam 30 falhas em 1.000, cada uma exigindo detecção e nova tentativa. Com a saída estruturada, o formato falha só em casos de corte ou recusa, que você detecta pelo `stop_reason`. A economia não está nos centavos: está em não escrever (e depurar) código para consertar JSON quebrado.
+
+### Mão na massa
+
+Custo estimado: o comunicado de exemplo tem uns 130 tokens; com a instrução, 170 de entrada. Saída: o JSON (cerca de 60 tokens) mais o raciocínio, digamos 250 no total. $`(170 \times 0{,}10 + 250 \times 0{,}50)/1.000.000 = 0{,}000142`$, ou US$ 0,00014 por execução.
+
+1. Na pasta `~\cursos\api-claude` (ambiente ativado), crie `extrair_comunicado.py` (também em `exercicios/m06/6.7/`). O texto é **fictício**, escrito para o curso; não é um comunicado real do Banco Central.
+
+```python
+from typing import Literal
+
+import anthropic
+from pydantic import BaseModel
+
+PRECO_ENTRADA = 0.10
+PRECO_SAIDA = 0.50
+
+
+class DecisaoCopom(BaseModel):
+    selic_anterior: float
+    selic_nova: float
+    decisao: Literal["alta", "manutencao", "corte"]
+    unanimidade: bool
+    justificativa: str
+
+
+# Texto FICTÍCIO, escrito para o curso. Não é um comunicado real do Banco Central.
+COMUNICADO = """
+Comunicado (exemplo fictício). Em sua reunião, o Copom decidiu, por unanimidade,
+reduzir a taxa Selic de 14,50% a.a. para 14,25% a.a. O Comitê avalia que a inflação
+de serviços segue elevada, mas as expectativas de IPCA para o ano recuaram e a
+atividade econômica desacelera de forma gradual. O Comitê reforça que não hesitará
+em retomar o ciclo de alta caso o cenário se deteriore.
+"""
+
+client = anthropic.Anthropic()
+
+resposta = client.messages.parse(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[
+        {
+            "role": "user",
+            "content": "Extraia os dados da decisão do Copom no texto abaixo. "
+                       "Use ponto como separador decimal e 'justificativa' em uma frase.\n"
+                       + COMUNICADO,
+        }
+    ],
+    output_format=DecisaoCopom,
+)
+
+if resposta.stop_reason != "end_turn":
+    raise SystemExit(f"Resposta incompleta ou recusada: {resposta.stop_reason}")
+
+decisao = resposta.parsed_output
+print(decisao)
+print("variação em pontos-base:", round((decisao.selic_nova - decisao.selic_anterior) * 100))
+
+uso = resposta.usage
+custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+print(f"tokens: entrada {uso.input_tokens}, saída {uso.output_tokens}; custo US$ {custo:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from typing import Literal`: `Literal` restringe um campo a valores específicos (como um `enum`).
+> - `from pydantic import BaseModel`: a base das classes de molde.
+> - `class DecisaoCopom(BaseModel):`: define o molde. Cada linha recuada é um campo: `nome: tipo`. `float` é número com casas decimais; `bool` é verdadeiro/falso; `str` é texto.
+> - `COMUNICADO = """ ... """`: um texto de várias linhas entre três aspas.
+> - `client.messages.parse(...)`: igual ao `create`, mas valida a resposta contra o molde. `output_format=DecisaoCopom` entrega a classe.
+> - `"..." + COMUNICADO`: o `+` junta dois textos.
+> - `resposta.stop_reason != "end_turn"`: `!=` é "diferente de". Se o final não for normal, o programa para com uma mensagem (`raise SystemExit(...)`).
+> - `resposta.parsed_output`: o objeto já preenchido. Seus campos se acessam com ponto: `decisao.selic_nova`.
+> - `round(x)`: arredonda. Multiplicar a diferença por 100 converte pontos percentuais em pontos-base.
+> - O módulo 10 explica classes e tipos a fundo; por ora, trate a classe como um formulário.
+
+2. Rode:
+
+```powershell
+python extrair_comunicado.py
+```
+
+**O que você deve ver** (a justificativa pode variar):
+
+```text
+selic_anterior=14.5 selic_nova=14.25 decisao='corte' unanimidade=True justificativa='O Copom reduziu a Selic porque as expectativas de inflação recuaram e a atividade desacelera.'
+variação em pontos-base: -25
+tokens: entrada 171, saída 238; custo US$ 0.000136
+```
+
+Os números de tokens são aproximados e mudam a cada execução.
+
+3. Teste a garantia: edite o comunicado para uma decisão de **manter** a Selic e confira que `decisao` volta como `'manutencao'`, nunca com outro texto (como "manteve" ou "Manutenção").
+
+4. Veja o outro jeito, com o schema escrito à mão e sem Pydantic. Salve como `extrair_json_cru.py` (em `exercicios/m06/6.7/`):
+
+```python
+import json
+
+import anthropic
+
+client = anthropic.Anthropic()
+
+schema = {
+    "type": "object",
+    "properties": {
+        "selic_anterior": {"type": "number"},
+        "selic_nova": {"type": "number"},
+        "decisao": {"type": "string", "enum": ["alta", "manutencao", "corte"]},
+        "unanimidade": {"type": "boolean"},
+        "justificativa": {"type": "string"},
+    },
+    "required": ["selic_anterior", "selic_nova", "decisao", "unanimidade", "justificativa"],
+    "additionalProperties": False,
+}
+
+texto = (
+    "O Copom decidiu, por unanimidade, manter a taxa Selic em 14,50% a.a. "
+    "(exemplo fictício). A inflação de serviços segue pressionada."
+)
+
+resposta = client.messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=2048,
+    messages=[{"role": "user", "content": "Extraia a decisão do Copom:\n" + texto}],
+    output_config={"format": {"type": "json_schema", "schema": schema}},
+)
+
+texto_json = next(b.text for b in resposta.content if b.type == "text")
+dados = json.loads(texto_json)
+print(dados)
+print("decisão:", dados["decisao"].lower())
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `schema = { ... }`: um dicionário Python com a mesma estrutura do JSON Schema. Em Python, o booleano é `False` com F maiúsculo (em JSON é `false`).
+> - `output_config={"format": {...}}`: onde a API recebe o molde.
+> - `next(b.text for b in resposta.content if b.type == "text")`: pega o texto do primeiro bloco do tipo `text`. É uma forma compacta do laço `for` com `if` que você já usa.
+> - `json.loads(texto_json)`: converte o texto JSON em dicionário Python (`loads` = "load string").
+> - `dados["decisao"].lower()`: lê o campo `decisao` e põe em minúsculas, a defesa contra a capitalização do `enum` não ser garantida.
+
+**O que você deve ver:**
+
+```text
+{'selic_anterior': 14.5, 'selic_nova': 14.5, 'decisao': 'manutencao', 'unanimidade': True, 'justificativa': 'O Copom manteve a Selic por causa da inflação de serviços.'}
+decisão: manutencao
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TypeError` ao passar um `dict` em `output_format=` | Nas versões atuais do SDK, `output_format` aceita a classe Pydantic; o schema em dicionário vai em `output_config` | Use `output_config={"format": {...}}` com `create()`, ou a classe com `parse()` |
+| `400 ... additionalProperties` | Faltou `"additionalProperties": False` no schema à mão | Acrescente em todo objeto do schema |
+| `json.JSONDecodeError` | Resposta cortada (`stop_reason == "max_tokens"`) | Aumente `max_tokens`; cheque o `stop_reason` antes de ler o JSON |
+| `parsed_output` é `None` | Recusa ou resposta incompleta | Teste `stop_reason`; reformule o pedido |
+| Campo `dict` volta sempre `{}` | O molde de um dicionário livre não tem campos | Use uma classe aninhada com campos conhecidos |
+| Primeira chamada muito mais lenta que as seguintes | Compilação do schema (cache de 24 h) | Normal; mantenha o schema estável |
+| `400` com citações | `citations` não combina com `output_config.format` | Escolha um dos dois recursos |
+| Valor correto no formato, mas errado no conteúdo (Selic trocada) | O molde garante forma, não verdade | Valide com regras (a nova Selic é anterior ± múltiplo de 0,25?) e use evals (módulo 9) |
+
+### Exercícios
+
+1. **Básico.** Acrescente ao molde um campo `ipca_esperado: float` e ao texto uma frase com a expectativa de IPCA de 4,5%. Confirme que o campo vem preenchido com `4.5`.
+2. **Intermediário.** Escreva uma classe para extrair de um trecho de release: `empresa`, `trimestre`, `receita_liquida_milhoes` (número) e `lucro_liquido_milhoes` (número). Use um texto fictício de 3 frases sobre uma empresa da B3. Depois escreva um teste em Python que confira se `lucro <= receita`.
+3. **Desafio.** Rode a extração do comunicado em 5 textos fictícios (alta, manutenção, corte, texto sem decisão, texto com decisão ambígua). O que acontece no texto sem decisão? Altere o molde para aceitar `"decisao": "nao_informada"` e explique por que dar ao modelo uma saída honesta reduz alucinação (capítulo 3.6).
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Saída estruturada | A API garante que a resposta obedece ao schema |
+| Schema | JSON que descreve campos, tipos, `required`, `enum` |
+| Pydantic + `parse()` | Classe tipada; resultado em `parsed_output` |
+| Schema à mão | `output_config={"format": {"type": "json_schema", ...}}` + `json.loads` |
+| Garante | Forma (nomes, tipos, obrigatórios) |
+| Não garante | Verdade dos valores; resposta completa (`max_tokens`) ou não recusada |
+| Sempre | Cheque `stop_reason` antes de usar |
+
+### Para ir além
+
+- [Saídas estruturadas (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- [JSON Schema: introdução (json-schema.org)](https://json-schema.org/learn/getting-started-step-by-step)
+- [Documentação do Pydantic](https://pydantic.dev/docs/validation/latest/get-started/)
