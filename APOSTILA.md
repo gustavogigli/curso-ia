@@ -253,3 +253,266 @@ Faça o quiz do capítulo 0.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Extensões de nome de arquivo comuns no Windows (Suporte Microsoft)](https://support.microsoft.com/en-us/windows/common-file-name-extensions-in-windows-da4a4430-8e76-89c5-59f7-1cdbbc75cb01): o passo **Exibir > Mostrar > Extensões de nomes de arquivos** e uma lista de extensões.
 - [Relato "OneDrive is corrupting my Git repositories" (Microsoft Tech Community, em inglês)](https://techcommunity.microsoft.com/discussions/onedriveforbusiness/onedrive-is-corrupting-my-git-repositories/3898283): exemplo real de repositório que deixou de funcionar depois de sincronizado pelo OneDrive.
 
+
+## 0.2 Abrindo o PowerShell e o Windows Terminal
+
+### Por que isso importa
+
+Instalar ferramentas, rodar Python, usar Git e conversar com o Claude Code: tudo começa numa janela de texto com um cursor piscando. Se você souber abrir essa janela na pasta certa e ler o que ela mostra, metade dos erros de iniciante some antes de acontecer.
+
+### Analogia
+
+> [!TIP]
+> Pense num **balcão de atendimento** de banco. O balcão (o **terminal**) é só o lugar físico: tem vidro, microfone, vários guichês lado a lado. Quem entende o seu pedido é o **atendente** (o **shell**). O Windows tem dois atendentes: o PowerShell, moderno, e o CMD, antigo. Os dois podem atender no mesmo balcão, mas falam dialetos diferentes: um pedido que o PowerShell entende pode deixar o CMD confuso.
+
+### Conceito
+
+**1. Terminal versus shell.**
+
+| Peça | O que faz | No seu Windows |
+| --- | --- | --- |
+| Terminal (em inglês *terminal*, "a janela") | Desenha a janela, as abas, as cores; recebe o que você digita | **Windows Terminal**, o padrão no Windows 11 desde a versão 22H2 |
+| Shell ("interpretador de comandos") | Lê o comando, executa e devolve o resultado | **Windows PowerShell 5.1** (padrão), PowerShell 7, CMD |
+
+O Windows Terminal abre, por padrão, uma aba de Windows PowerShell. Você pode abrir abas de CMD ou de PowerShell 7 ao lado, na mesma janela.
+
+**2. O prompt.** Quando o PowerShell está pronto, ele mostra o **prompt** (o "convite" para você digitar):
+
+```text
+PS C:\Users\gusta>
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `PS`: você está no PowerShell. No CMD, essa sigla não aparece.
+> - `C:\Users\gusta`: a **pasta atual** (em inglês *working directory*), onde os comandos vão agir. Caminhos relativos partem daqui.
+> - `>`: fim do prompt. O que você digitar aparece depois dele.
+
+Quando você abre o terminal pelo menu Iniciar, a pasta atual é a sua pasta de usuário. Quando abre pelo Explorador, numa pasta, ela é essa pasta.
+
+**3. PowerShell 5.1, PowerShell 7 e CMD.**
+
+| | Windows PowerShell 5.1 | PowerShell 7 | CMD (Prompt de Comando) |
+| --- | --- | --- | --- |
+| Já vem no Windows? | Sim | Não (instala à parte) | Sim |
+| Programa | `powershell.exe` | `pwsh.exe` | `cmd.exe` |
+| Base | .NET Framework | .NET moderno (a 7.6 usa .NET 10) | Nenhuma; herança do MS-DOS |
+| Prompt | `PS C:\Users\gusta>` | `PS C:\Users\gusta>` | `C:\Users\gusta>` |
+| No curso | Padrão: tudo funciona nele | Tudo funciona nele também | Só para reconhecer e evitar |
+
+O PowerShell 7 não substitui o 5.1: os dois convivem lado a lado. O curso testa os comandos nos dois, então você não precisa instalar o 7 agora.
+
+**4. Administrador.** Uma janela "como administrador" (em inglês *elevated*, "elevada") pode mexer em qualquer coisa do sistema: arquivos do Windows, programas de todos os usuários. Ela é reconhecível porque o título começa com **Administrador:** e a pasta inicial costuma ser `C:\WINDOWS\system32`. No curso você quase nunca precisa dela:
+
+- Os instaladores que precisam de permissão pedem sozinhos, com a janela azul do Windows (Controle de Conta de Usuário, em inglês *UAC*). Você clica **Sim** ali, e o terminal continua comum.
+- O Claude Code se instala sem administrador.
+- Um erro digitado numa janela de administrador pode estragar o sistema; numa janela comum, o estrago fica limitado aos seus arquivos.
+- Arquivos criados como administrador podem ficar "presos" depois, sem permissão para a sua conta normal editar.
+
+Regra do curso: **nunca abra o terminal como administrador, a menos que um passo diga isso explicitamente.**
+
+### Exemplo numérico
+
+Repare quanto o prompt muda conforme a pasta atual, e como isso afeta um caminho relativo. O mesmo texto `.\verificar-ambiente.ps1` (o script que você vai rodar no 0.6) aponta para lugares diferentes:
+
+| Prompt | Pasta atual | `.\verificar-ambiente.ps1` vira | Existe? |
+| --- | --- | --- | --- |
+| `PS C:\Users\gusta>` | `C:\Users\gusta` | `C:\Users\gusta\verificar-ambiente.ps1` | Não |
+| `PS C:\Users\gusta\Downloads\curso-ia>` | a pasta do curso | `C:\Users\gusta\Downloads\curso-ia\verificar-ambiente.ps1` | Não |
+| `PS C:\Users\gusta\Downloads\curso-ia\exercicios\m00>` | a pasta do módulo | `C:\Users\gusta\Downloads\curso-ia\exercicios\m00\verificar-ambiente.ps1` | Sim |
+
+Um caminho relativo de 24 caracteres só funciona em 1 das 3 pastas. Por isso o hábito número 1 do terminal é: **leia o prompt antes de apertar Enter.** Ele diz onde você está.
+
+O mesmo vale para a versão do PowerShell. No Windows 11 atualizado, o número de versão tem quatro partes, por exemplo `5.1.26100.7019`: 5 (maior), 1 (menor), 26100 (o *build*, número de compilação do Windows) e 7019 (revisão). Para o curso, só importa o primeiro número: 5 significa Windows PowerShell; 7 significa PowerShell 7.
+
+### Mão na massa
+
+**1. Abra o Windows Terminal pelo menu Iniciar.**
+
+1. Aperte a tecla `Windows`, digite `terminal` e aperte `Enter`. (Alternativa: `Windows` + `X` e escolha **Terminal**. Não escolha **Terminal (Admin)**.)
+
+**O que você deve ver:**
+
+```text
+Windows PowerShell
+Copyright (C) Microsoft Corporation. Todos os direitos reservados.
+
+Instale o PowerShell mais recente para obter novos recursos e aprimoramentos! https://aka.ms/PSWindows
+
+PS C:\Users\gusta>
+```
+
+A aba de cima diz **Windows PowerShell**. O texto de boas-vindas pode variar um pouco; o que importa é a última linha, com `PS` e a sua pasta de usuário. Se aparecer um texto vermelho mencionando `profile.ps1`, veja Erros comuns.
+
+**2. Descubra a versão do PowerShell.** Digite (ou cole com `Ctrl` + `V`) e aperte `Enter`:
+
+```powershell
+$PSVersionTable.PSVersion
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$PSVersionTable`: uma variável que o próprio PowerShell cria com informações sobre ele. O `$` indica "variável".
+> - `.PSVersion`: o ponto pega só uma parte da variável, a versão.
+
+**O que você deve ver:**
+
+```text
+Major  Minor  Build  Revision
+-----  -----  -----  --------
+5      1      26100  7019
+```
+
+Os números de `Build` e `Revision` variam com a atualização do seu Windows. `Major` 5 e `Minor` 1 confirmam o Windows PowerShell 5.1.
+
+**3. Peça a pasta atual.**
+
+```powershell
+Get-Location
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Location`: comando do PowerShell (em inglês *cmdlet*, "comandinho") no formato Verbo-Substantivo: "obter localização". Devolve a pasta atual, a mesma que o prompt mostra.
+
+**O que você deve ver:**
+
+```text
+Path
+----
+C:\Users\gusta
+```
+
+**4. Visite o CMD e volte.** Digite `cmd` e aperte `Enter`. Isso abre o atendente antigo dentro do mesmo balcão.
+
+```powershell
+cmd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cmd`: roda o programa `cmd.exe`, o Prompt de Comando. Ele passa a atender nesta aba até você sair.
+
+**O que você deve ver:**
+
+```text
+Microsoft Windows [versão 10.0.26100.7019]
+(c) Microsoft Corporation. Todos os direitos reservados.
+
+C:\Users\gusta>
+```
+
+Repare: o `PS` sumiu. Agora digite um comando que só o PowerShell conhece (é o começo do instalador do Claude Code, que você vai usar no 0.5):
+
+```text
+irm
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `irm`: apelido de `Invoke-RestMethod`, comando do PowerShell que baixa conteúdo da internet. O CMD não sabe o que é isso.
+
+**O que você deve ver:**
+
+```text
+'irm' não é reconhecido como um comando interno
+ou externo, um programa operável ou um arquivo em lotes.
+```
+
+Volte ao PowerShell:
+
+```text
+exit
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `exit`: encerra o shell atual (o CMD). Como ele foi aberto de dentro do PowerShell, você volta para o PowerShell.
+
+**O que você deve ver:**
+
+```text
+PS C:\Users\gusta>
+```
+
+**5. Abra o terminal direto numa pasta pelo Explorador.**
+
+1. No Explorador, vá até `Downloads`.
+2. Clique com o botão direito na pasta `curso-ia` e escolha **Abrir no Terminal**. (Se não aparecer, clique em **Mostrar mais opções** e procure de novo.)
+
+**O que você deve ver:** uma janela nova do Windows Terminal com o prompt
+
+```text
+PS C:\Users\gusta\Downloads\curso-ia>
+```
+
+Atalho alternativo: entre na pasta pelo Explorador, clique na barra de endereço, digite `powershell` e aperte `Enter`. Abre uma janela de PowerShell já naquela pasta.
+
+**6. Conheça quatro teclas que você vai usar sempre.**
+
+| Tecla | O que faz |
+| --- | --- |
+| `Ctrl` + `V` ou botão direito | Cola o texto copiado |
+| Seta para cima | Traz de volta o comando anterior (histórico) |
+| `Tab` | Completa nomes de comandos, pastas e arquivos |
+| `Ctrl` + `C` | Interrompe um comando que travou ou demora demais |
+
+Teste o `Tab`: no prompt de `curso-ia`, digite `Get-Loc` e aperte `Tab`. O PowerShell completa para `Get-Location`.
+
+**7. Limpe a tela e feche.** `cls` limpa a tela (o histórico continua na seta para cima). Para fechar, digite `exit` ou feche a janela no X.
+
+```powershell
+cls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cls`: apelido de *clear screen*, "limpar a tela". Funciona no PowerShell e no CMD.
+
+**O que você deve ver:** a janela fica vazia, só com o prompt na primeira linha.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Texto vermelho ao abrir, citando `profile.ps1` e "a execução de scripts foi desabilitada neste sistema" | Em algum momento o Anaconda rodou `conda init powershell`, que criou um script de perfil; o Windows bloqueia scripts por padrão | Por enquanto, ignore: o terminal funciona. O 1.6 resolve de vez |
+| `'irm' não é reconhecido como um comando interno ou externo` | Você está no CMD, não no PowerShell | Digite `exit`, ou abra uma aba nova de PowerShell. Confira o `PS` no prompt |
+| `The token '&&' is not a valid statement separator` | Você colou um comando de CMD no PowerShell 5.1 | Use a versão do comando para PowerShell |
+| Prompt `PS C:\WINDOWS\system32>` e título "Administrador:" | Abriu **Terminal (Admin)** ou "Executar como administrador" | Feche e abra de novo sem administrador |
+| Colou um comando e nada acontece | O comando está esperando o `Enter`, ou faltou o fim de uma aspa (aparece `>>`) | Aperte `Enter`; se aparecer `>>`, aperte `Ctrl` + `C` e cole de novo |
+| Aspas "curvas" (“ ”) dão erro | O texto foi copiado de Word ou de um site que troca aspas | Redigite as aspas retas `"` no terminal |
+| **Abrir no Terminal** não aparece no botão direito | Menu resumido do Windows 11 | Clique em **Mostrar mais opções**, ou use o atalho da barra de endereço (`powershell` + `Enter`) |
+
+### Exercícios
+
+Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
+
+1. **Básico.** Abra o Terminal pelo menu Iniciar, rode `$PSVersionTable.PSVersion` e `Get-Location`. Entregue: os quatro números da versão e a pasta atual.
+2. **Intermediário.** Pelo Explorador, abra o terminal na pasta `Documents\insper\2026-2\econometria` que você criou no 0.1, usando **Abrir no Terminal**. Depois abra de novo a mesma pasta usando o truque da barra de endereço. Entregue: o prompt exato das duas janelas e qual é o título da aba em cada uma.
+3. **Desafio.** Na mesma aba, entre no CMD com `cmd`, rode `dir` e depois `irm`; volte com `exit` e rode `dir` e `irm` no PowerShell. Entregue: uma tabela dizendo o que cada comando fez em cada shell e uma frase explicando por que `dir` funciona nos dois e `irm` não.
+
+### Quiz
+
+Faça o quiz do capítulo 0.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Terminal | A janela (Windows Terminal), com abas |
+| Shell | Quem entende o comando: PowerShell 5.1, PowerShell 7 ou CMD |
+| Prompt | `PS C:\pasta>`: shell e pasta atual; leia antes do Enter |
+| PowerShell 5.1 | Já vem no Windows (`powershell.exe`); padrão do curso |
+| PowerShell 7 | Opcional (`pwsh.exe`); convive com o 5.1 |
+| CMD | Prompt sem `PS`; não entende `irm` |
+| Abrir no Terminal | Botão direito na pasta, no Explorador |
+| Administrador | Quase nunca; só quando um passo pedir |
+
+### Para ir além
+
+- [O que é o Windows Terminal (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/windows/terminal/): a diferença entre o aplicativo de terminal e os shells que ele hospeda.
+- [Windows Terminal passa a ser o padrão no Windows 11 (blog da Microsoft, em inglês)](https://devblogs.microsoft.com/commandline/windows-terminal-is-now-the-default-in-windows-11/): o que mudou na versão 22H2 e onde trocar o terminal padrão.
+- [Diferenças entre Windows PowerShell 5.1 e PowerShell 7 (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/powershell/scripting/whats-new/differences-from-windows-powershell): `powershell.exe` versus `pwsh.exe` e a base em .NET.
+- [Instalar o PowerShell 7 no Windows (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows): para quando quiser experimentar o 7; o comando é `winget install --id Microsoft.PowerShell --source winget`.
+- [Guia de terminal para iniciantes do Claude Code (em inglês)](https://code.claude.com/docs/en/terminal-guide): como reconhecer PowerShell e CMD pelo prompt.
+
