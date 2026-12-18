@@ -39569,3 +39569,179 @@ Faça o quiz do capítulo 14.3 no site (aba Quiz) ou leia as perguntas em `quizz
 - [BIS: Project Spectrum](https://www.bis.org/publ/othp109.htm)
 - [Kim, Muhn e Nikolaev (retirado do arXiv): página com o aviso](https://arxiv.org/abs/2407.17866v3)
 - [Finsiders Brasil: IA no setor financeiro cresce, mostra pesquisa do BC](https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/)
+
+
+## 14.4 Portfólio e perfil do GitHub
+
+### Por que isso importa
+
+O guia [perfil-github.md](portfolio/perfil-github.md) já ensinou o básico: foto, bio, README de perfil, repositórios fixados, descrição e tópicos. Este capítulo parte dali e responde a outra pergunta: **com até 9 projetos prontos, qual história o seu portfólio conta, e como você a conta em 30 segundos?** Portfólio não é depósito de código: é um argumento.
+
+### Analogia
+
+> [!TIP]
+> Um portfólio é o **prospecto de uma oferta de ações**. Ninguém lê as 300 páginas do anexo: lê o resumo, vê os números e decide se vale aprofundar. Cada repositório fixado é uma página do resumo; o README é o anexo de quem quiser conferir.
+
+### Conceito
+
+**1. Escolha a tese.** Um portfólio com nove projetos soltos diz "fiz o curso". Um portfólio com tese diz "construo sistemas de IA para análise econômica, medidos com evals e custo controlado". A tabela liga cada projeto a uma competência que uma vaga de dados ou IA pede.
+
+| Projeto | Competência que demonstra |
+| --- | --- |
+| 1. Site pessoal | Publicação, Git e GitHub Pages |
+| 2. Chatbot de terminal | Uso de API, custo, tratamento de erro |
+| 3. Resumidor financeiro | Saída estruturada e prompts em documentos reais |
+| 4. Agente de pesquisa de empresas | Agentes com ferramentas |
+| 5. Servidor MCP do Banco Central | Integração com dados públicos e protocolo aberto |
+| 6. RAG das atas do Copom | Recuperação de informação e avaliação de RAG |
+| 7. Multiagente de investimento | Orquestração e limites de multiagentes |
+| 8. Evals em finanças | Medição e comparação de modelos |
+| 9. Mini-GPT | Entendimento de baixo nível |
+| 10. Projeto final | Escolha, escopo e entrega (guia `10-projeto-final.md`) |
+
+**2. Pontue e fixe até seis.** Dê de 0 a 2 pontos a cada projeto em seis critérios: README completo, roda do zero em outra máquina, tem números (custo, métrica, tempo), tem demonstração visível (print, GIF ou site), relevância para a vaga que você quer e diferencial de economia. O máximo é 12. Os seis maiores viram os seus repositórios fixados; o resto continua público, sem destaque.
+
+**3. Cada README precisa de um "resultado em uma linha" no topo.** Antes do problema, uma linha com o número que importa:
+
+| Fraco | Forte |
+| --- | --- |
+| "RAG sobre as atas do Copom" | "RAG sobre as atas do Copom: acerta a ata certa em 9 de 10 perguntas de teste (recall@5 = 0,90), a US$ 0,01 por pergunta" |
+| "Chatbot com a API" | "Chatbot de terminal: uma conversa de 10 turnos custa cerca de US$ 0,003, com novas tentativas e streaming" |
+
+Os números acima são exemplos de formato: use os **seus**, medidos pelos seus evals. Inventar número num README é o jeito mais rápido de perder a confiança de quem lê.
+
+**4. Higiene que recrutadores técnicos checam.**
+
+| Item | Como verificar |
+| --- | --- |
+| Segredos no histórico | `git log -p \| Select-String "sk-ant"` não pode achar nada (guia do projeto 2) |
+| Dados sensíveis ou pesados | Nada de arquivos de clientes, `.env`, pastas `dados\` grandes; use `.gitignore` |
+| Licença | Arquivo `LICENSE`; para dados de terceiros, cite a fonte e a licença deles |
+| Aviso | Projetos de finanças: "Isto é um estudo, não é recomendação de investimento" |
+| Instruções que rodam | Clone em outra pasta e siga o README do zero (critério dos guias) |
+| Atividade | Último commit recente; projetos mortos, arquive (Settings, Archive) em vez de apagar |
+
+**5. O pitch de 30 segundos, por projeto.** Três frases: o problema, o que você construiu e o resultado com número. Exemplo de modelo (use o seu número):
+
+> "A ata do Copom tem páginas demais para achar a decisão que importa. Montei um RAG que responde com a citação da ata. Nos meus 20 testes, ele acertou a ata certa em 18 (90%) e custou menos de US$ 0,01 por pergunta."
+
+**6. O perfil complementa o LinkedIn.** O GitHub mostra o código; o LinkedIn mostra a trajetória. Coloque nos dois a mesma tese e os mesmos links. Em "Projetos" do LinkedIn, use uma linha por projeto fixado, com o link do repositório.
+
+### Exemplo numérico
+
+**O orçamento de um minuto.** O guia do perfil diz que recrutadores passam menos de um minuto no perfil. Tome esse minuto como orçamento de 60 segundos e distribua (é uma hipótese de trabalho, não um dado de pesquisa):
+
+| Elemento | Tempo | Pergunta que o visitante responde |
+| --- | --- | --- |
+| Foto, nome e bio | 10 s | Quem é e o que faz? |
+| README de perfil | 15 s | Qual é a tese? |
+| 6 repositórios fixados (descrição de cada um) | 6 × 5 s = 30 s | Isto é relevante? |
+| Um README aberto | 5 s | Há um número e um "como rodar"? |
+| **Total** | **60 s** | |
+
+**A pontuação.** O script do exercício, com as notas de exemplo do arquivo `portfolio_notas.csv`, dá ao RAG das atas $`2+2+2+1+2+2 = 11`$ de 12. Dividido por 12, é 92%. O site pessoal ($`2+2+0+2+1+0 = 7`$) tem 58%: continua útil, mas não precisa ser fixado quando há seis projetos mais fortes.
+
+### Mão na massa
+
+1. **Pontue o seu portfólio.** Copie `exercicios\m14\14.4\portfolio_notas.csv`, troque as notas pelas suas (0, 1 ou 2) e rode:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m14\14.4
+py pontua_portfolio.py portfolio_notas.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `criterios = [c for c in linhas[0].keys() if c != "projeto"]`: monta a lista dos nomes de coluna, menos `projeto` (uma compreensão de lista; o capítulo 10.4 mostra o formato).
+> - `resultado.sort(key=lambda par: (-par[0], par[1]))`: ordena do maior para o menor total (o sinal de menos inverte) e, em empate, por nome.
+> - `enumerate(resultado, start=1)`: numera as posições a partir de 1.
+
+**O que você deve ver:**
+
+```text
+1. 06-rag-atas-copom              11/12  FIXAR
+2. 08-evals-financas              11/12  FIXAR
+3. 09-mini-gpt                    10/12  FIXAR
+4. 03-resumidor-financeiro         9/12  FIXAR
+5. 05-servidor-mcp-bcb             9/12  FIXAR
+6. 04-agente-pesquisa-empresas     8/12  FIXAR
+7. 01-site-pessoal                 7/12  -----
+8. 02-chatbot-terminal             7/12  -----
+9. 07-multiagente-investimento     7/12  -----
+```
+
+(com as notas de exemplo; as suas serão outras).
+
+2. **Liste os seus repositórios reais.** Com o GitHub CLI logado (capítulo 2.5):
+
+```powershell
+gh repo list --limit 20 --json name,description,pushedAt,url
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `gh repo list`: lista os repositórios da sua conta.
+> - `--json name,description,pushedAt,url`: pede só estes campos, em JSON; `pushedAt` é a data do último envio.
+
+**O que você deve ver:** uma lista em JSON. Procure os de `description` vazia (`""`) e os com `pushedAt` de meses atrás: são os que precisam de ajuste ou arquivamento.
+
+3. **Reescreva o README de perfil.** Use o modelo do guia como ponto de partida e acrescente: (a) uma tese de uma frase; (b) os seis fixados, cada um com uma linha de resultado e o número; (c) "Estou procurando": estágio em dados, IA aplicada a finanças ou pesquisa econômica. Peça ao Claude uma revisão:
+
+```text
+Leia o README de perfil abaixo como um recrutador de uma gestora ou banco.
+Responda: (1) em 10 segundos, o que você entendeu que eu faço? (2) que
+afirmação sem número ou sem prova você cortaria? (3) o que falta para eu
+parecer alguém que entrega? Não reescreva; só aponte.
+
+[cole o README]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `como um recrutador de uma gestora ou banco`: define o papel (capítulo 5.2).
+> - `Não reescreva; só aponte`: você mantém a autoria do texto e recebe só a crítica.
+
+**O que você deve ver:** três respostas curtas. Aplique as que fizerem sentido e ignore as que pedirem inventar números.
+
+4. **Teste de "outra máquina".** Escolha o seu projeto mais forte, clone numa pasta nova e siga o README do zero. Anote cada tropeço e corrija o README.
+
+**O que você deve ver:** um commit `docs: corrige passos do README` com os tropeços que você achou.
+
+5. **Escreva três pitches de 30 segundos** (problema, o que construiu, resultado com número) e grave-os no celular uma vez. Ouça: se passar de 40 segundos, corte.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `gh: command not found` ou "gh não é reconhecido" | GitHub CLI não instalado ou terminal antigo | `winget install GitHub.cli`, terminal novo, `gh auth login` |
+| Projetos com número no README que você não consegue reproduzir | Número digitado de memória ou de uma execução antiga | Rode de novo e registre data, modelo e comando |
+| Seis projetos fixados, todos parecidos | Sem critério de diversidade | Fixe pelo menos um de dados, um de agentes e um de avaliação |
+| Perfil com dezenas de repositórios de treino | Nada foi arquivado | Arquive ou deixe privados os de exercício |
+| Chave aparece no histórico do Git | Comitou o `.env` | Revogue a chave no Console (capítulo 6.2) antes de qualquer outra coisa; depois limpe o histórico |
+| README promete o que o código não faz | Escrito antes de terminar | Edite para o que existe hoje; coloque o resto em "Próximos passos" |
+
+### Exercícios
+
+- **Básico.** Reescreva as linhas de resultado de três READMEs seus no formato "o que + número + custo".
+- **Intermediário.** Escreva a tese do seu portfólio em uma frase e mapeie cada projeto fixado a uma competência, como na tabela do Conceito. Se um projeto não se encaixa, tire-o dos fixados.
+- **Desafio.** Peça a um amigo (ou ao Claude, no papel de recrutador) que dê 60 segundos ao seu perfil e diga o que entendeu. Compare com a sua tese; ajuste até coincidirem. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Tese | Uma frase que une os projetos |
+| Pontuação | Seis critérios, 0 a 2; fixe os seis maiores |
+| README | Resultado com número no topo; só números que você mediu |
+| Higiene | Sem segredos, com licença, aviso e instruções testadas |
+| Pitch | Problema, solução, resultado em 30 segundos |
+
+### Para ir além
+
+- [Guia do perfil do GitHub do curso](portfolio/perfil-github.md): foto, bio, README de perfil e fixados.
+- [Documentação do GitHub sobre o README de perfil](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme): citada no guia do perfil.
+- [Guia do projeto final](portfolio/10-projeto-final.md): o décimo projeto.
