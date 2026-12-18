@@ -19825,3 +19825,311 @@ Faça o quiz do capítulo 7.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Conectar o Claude Code a servidores MCP (guia rápido)](https://code.claude.com/docs/en/mcp-quickstart): `claude mcp add`, escopos, solução de problemas.
 - [Referência completa do MCP no Claude Code](https://code.claude.com/docs/en/mcp): OAuth, `.mcp.json`, variáveis, limites de saída.
 - [Servidores de referência (GitHub)](https://github.com/modelcontextprotocol/servers): filesystem, fetch, git, memory e outros, com o aviso de que são implementações de referência.
+
+
+## 7.10 MCP II: criar o seu servidor MCP em Python
+
+### Por que isso importa
+
+No 7.3, a ferramenta `serie_bcb` estava presa dentro do `agente.py`. Se você quisesse usá-la no Claude Code, teria que reescrevê-la. Um **servidor MCP** resolve isso: você escreve as séries do Banco Central uma única vez, e o Claude Code, o seu agente e qualquer outro host MCP passam a usá-las. É também um item de portfólio forte: um servidor pequeno, testado e documentado que um recrutador consegue conectar ao Claude Code em um minuto (o guia do projeto 5 detalha). Neste capítulo você lê, testa e conecta o `servidor_bcb.py`, e depois o liga ao agente do 7.3.
+
+### Analogia
+
+> [!TIP]
+> Um servidor MCP é o **guichê** de um departamento. Você escreve o cardápio do guichê ("buscar série, últimos valores, listar séries comuns"), define o formulário de cada pedido (parâmetros) e o que ele devolve. Quem chega ao guichê (o Claude Code, o seu agente) não precisa saber como o departamento funciona por dentro, só ler o cardápio. E há uma regra de etiqueta: o guichê conversa por um **canal exclusivo** (a saída padrão). Se alguém dentro do departamento gritar pelo canal (um `print()`), a conversa se perde.
+
+### Conceito
+
+**Anatomia de um servidor em Python.** Com o SDK oficial `mcp` (versão 2.3.0 em 18/12/2026), um servidor tem quatro peças:
+
+| Peça | Código | O que gera |
+| --- | --- | --- |
+| O servidor | `mcp = MCPServer("bcb-series", instructions="...")` | Nome e instruções gerais que o cliente lê ao conectar |
+| Ferramentas | `@mcp.tool()` sobre uma função | Nome (da função), descrição (da docstring) e `input_schema` (dos tipos) |
+| Prompts | `@mcp.prompt()` | Um modelo de pedido que o usuário escolhe (vira comando `/` no Claude Code) |
+| Execução | `mcp.run(transport="stdio")` | Liga o servidor ao canal de entrada e saída |
+
+Também existe o `@mcp.resource("series://comuns")`, que expõe dados como um "arquivo" que o aplicativo pode carregar (o exercício desafio usa).
+
+**Os tipos viram o schema.** O SDK lê as anotações de tipo da função (`codigo: int`, `data_inicial: str`) e monta o JSON Schema que o modelo vai ler, exatamente como o `input_schema` do 7.2. Um parâmetro com valor padrão (`quantidade: int = 12`) vira opcional. Para descrever **cada parâmetro** (que, como o 7.6 mostrou, ajuda muito o modelo), use `Annotated[int, Field(description="...")]`, com o `Field` do `pydantic` (já instalado junto com o `mcp`). A docstring, sozinha, vira só a descrição da ferramenta: seções `Args:` dentro dela ficam como texto, e **não** viram descrições de parâmetros no schema.
+
+**Importante: mcp 2 trocou o nome.** Tutoriais mais antigos usam `from mcp.server.fastmcp import FastMCP`. Na versão 2 do SDK, esse módulo foi removido e a classe é `MCPServer`, em `from mcp.server.mcpserver import MCPServer`. Se você copiar um tutorial antigo e receber `No module named 'mcp.server.fastmcp'`, é isso.
+
+**O canal do protocolo é a saída padrão.** No transporte stdio, o cliente lê as respostas do servidor linha a linha pela saída padrão, esperando JSON-RPC. Se o seu código escrever qualquer outra coisa ali (um `print("debug")`), o cliente não consegue interpretar a linha e registra `Failed to parse JSONRPC message from server`. Regras:
+
+1. Nunca use `print()` em servidor stdio.
+2. Para depurar, escreva no **stderr**: `print("depuração", file=sys.stderr)`.
+3. Bibliotecas que imprimem em `stdout` (ou avisos) também causam o problema.
+
+**Erros devem voltar como texto útil.** Se a sua função levantar uma exceção, o SDK a converte num resultado de erro (`is_error`). Mas uma mensagem escrita por você, como `Erro: use datas no formato dd/mm/aaaa, por exemplo 31/01/2025.`, ensina o modelo a corrigir (7.6). O `servidor_bcb.py` captura os erros esperados (data inválida, HTTP 400, rede fora) e devolve mensagens claras.
+
+**Testar em três níveis.**
+
+| Nível | Como | Usa rede? |
+| --- | --- | --- |
+| 1. Unidade | Importar o servidor e trocar `baixar_json` por uma resposta salva | Não |
+| 2. Protocolo | O `Client` do SDK abre o servidor (na memória ou por stdio) e chama as ferramentas | Só se a ferramenta usar |
+| 3. Host real | Conectar ao Claude Code e pedir em linguagem natural | Sim |
+
+**Segurança do seu próprio servidor.** Mesmo sendo seu, o servidor é uma porta: valide entradas (as datas passam por `datetime.strptime`; o código vira `int`), limite saídas (`MAX_PONTOS = 60`) e **não ponha ferramentas que escrevem** sem necessidade. Este servidor só **lê** dados públicos. Quando um servidor precisa de chave (uma API privada), ela vai em variável de ambiente, nunca no código ou no `.mcp.json` versionado.
+
+### Exemplo numérico
+
+A série 432 (meta da Selic, diária) de 29/01/2025 a 30/01/2025 devolve 2 pontos. A saída da ferramenta `buscar_serie`:
+
+```text
+Meta da taxa Selic (SGS 432), unidade: % a.a.; 2 pontos.
+29/01/2025: 12.25
+30/01/2025: 13.25
+```
+
+Já uma série diária de 10 anos teria uns 2.500 pontos. A uns 8 tokens por linha, seriam 20.000 tokens, ou $`20.000 \times 0{,}10 / 1.000.000 = \text{US\$ } 0{,}002`$ **por passo** em que esse resultado ficasse no histórico. Com `MAX_PONTOS = 60`, a resposta traz só os 60 últimos pontos (uns 480 tokens, US$ 0,00005) e avisa: `Mostrando só os últimos 60; peça um período menor para ver tudo.` O corte é de 98% do contexto, o que é a técnica "cortar na fonte" do 7.8, agora dentro do servidor.
+
+E o custo de **ter** o servidor conectado: as três ferramentas e a instrução somam uns 1.400 caracteres, ou uns 400 tokens por chamada (US$ 0,00004 no Haiku 5.5).
+
+### Mão na massa
+
+1. Entre na pasta (ambiente do módulo ativado; o `mcp` foi instalado no 7.9):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.10
+ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\7.10` e `ls`: entram na pasta do capítulo e listam os arquivos.
+
+**O que você deve ver:** `agente_mcp.py`, `cliente_teste.py`, `servidor_bcb.py`, `teste_agente_mcp.py` e `teste_sem_rede.py`.
+
+2. Leia o servidor. Primeiro o cabeçalho e uma ferramenta:
+
+```python
+from typing import Annotated
+
+from mcp.server.mcpserver import MCPServer
+from pydantic import Field
+
+mcp = MCPServer(
+    "bcb-series",
+    instructions=(
+        "Séries temporais públicas do Banco Central do Brasil (SGS). "
+        "Use listar_series_comuns para descobrir códigos e buscar_serie ou ultimos_valores para os dados."
+    ),
+)
+
+
+@mcp.tool()
+def ultimos_valores(
+    codigo: Annotated[int, Field(description="Código da série no SGS, por exemplo 433 (IPCA mensal).")],
+    quantidade: Annotated[int, Field(description="Quantos valores trazer, de 1 a 60.")] = 12,
+) -> str:
+    """Devolve os N valores mais recentes de uma série do SGS (Banco Central do Brasil)."""
+    quantidade = max(1, min(int(quantidade), MAX_PONTOS))
+    try:
+        url = URL_SGS.format(codigo=codigo, caminho=f"/ultimos/{quantidade}", consulta="formato=json")
+        return formatar(codigo, baixar_json(url))
+    except urllib.error.HTTPError as erro:
+        return f"Erro: o Banco Central respondeu HTTP {erro.code}. Confira o código."
+    except urllib.error.URLError as erro:
+        return f"Erro: falha de conexão ({erro.reason})."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `MCPServer("bcb-series", instructions=...)`: cria o servidor. O nome aparece no cliente; `instructions` é um texto geral que o host pode mostrar ao modelo.
+> - `@mcp.tool()`: um **decorador** (uma linha com `@` acima de uma função) que registra a função como ferramenta MCP. O nome da ferramenta é o da função; a descrição é a docstring entre aspas triplas. O módulo 10 explica decoradores.
+> - `Annotated[int, Field(description=...)]`: diz "este parâmetro é um inteiro" **e** guarda uma descrição, que o SDK coloca no schema. `= 12` torna `quantidade` opcional.
+> - `-> str`: a ferramenta devolve texto. O cliente recebe um bloco de conteúdo do tipo `text`.
+> - `max(1, min(int(quantidade), MAX_PONTOS))`: força `quantidade` a ficar entre 1 e 60, mesmo que o modelo peça 5.000. Nunca confie no valor que chega.
+> - `URL_SGS.format(...)`: a mesma URL do SGS do 7.3, agora com `/ultimos/N` para pedir os N últimos valores (endpoint `.../dados/ultimos/N`).
+> - `except urllib.error.HTTPError` e `URLError`: erros do Banco Central e de rede viram texto `Erro: ...` em português, com a orientação de correção.
+
+3. Rode o teste sem rede. Ele troca `baixar_json` por uma resposta salva e chama as ferramentas por um cliente MCP **na memória**, sem subprocesso e sem internet:
+
+```powershell
+python teste_sem_rede.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `servidor_bcb.baixar_json = lambda url: EXEMPLO`: substitui o download por uma lista fixa de dois pontos (12.25 e 13.25).
+> - `async with Client(servidor_bcb.mcp) as cliente`: o `Client` do SDK aceita o objeto do servidor diretamente e conversa com ele na memória. `await cliente.call_tool("buscar_serie", {...})` é exatamente o que um host faria. `async` e `await` são exigidos pelo SDK (o módulo 10 explica).
+> - O segundo teste passa a data `2025-01-29` (formato errado) e afirma que a resposta **começa com `Erro:`**.
+
+**O que você deve ver:**
+
+```text
+Meta da taxa Selic (SGS 432), unidade: % a.a.; 2 pontos.
+29/01/2025: 12.25
+30/01/2025: 13.25
+IPCA, variação mensal (SGS 433), unidade: %; 2 pontos.
+29/01/2025: 12.25
+30/01/2025: 13.25
+ok
+```
+
+(Os valores do IPCA são os do exemplo salvo, repetidos de propósito: o teste só confere o formato, não o dado real.)
+
+4. Teste pelo **protocolo real**, com o servidor como subprocesso, por stdio. Este passo precisa de internet só se você chamar uma série; o script chama `listar_series_comuns`, que não usa rede:
+
+```powershell
+python cliente_teste.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python cliente_teste.py`: roda o cliente de teste, que inicia o `servidor_bcb.py` como subprocesso (stdio), lista as ferramentas e chama `listar_series_comuns`, que não usa rede.
+
+**O que você deve ver:**
+
+```text
+ferramenta: listar_series_comuns
+ferramenta: buscar_serie
+ferramenta: ultimos_valores
+432: Meta da taxa Selic (% a.a., diária)
+433: IPCA, variação mensal (%, mensal)
+1: Dólar comercial, venda (R$, diária)
+24363: IBC-Br, índice de atividade econômica (índice, mensal)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `StdioServerParameters(command=sys.executable, args=[CAMINHO])`: manda o cliente iniciar o servidor com **o mesmo Python** que roda o script (`sys.executable`), de modo que o ambiente virtual e o `mcp` instalado são os mesmos.
+> - `await cliente.list_tools()`: pergunta ao servidor que ferramentas ele oferece (o `tools/list` do protocolo).
+> - `resultado.content[0].text`: o primeiro bloco de conteúdo da resposta, que é texto.
+
+5. Inspecione o servidor com o inspetor do 7.9 (você acabou de escrever; mesmo assim, olhe o que o modelo vai ler):
+
+```powershell
+python ..\7.9\inspetor_mcp.py python servidor_bcb.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python ..\7.9\inspetor_mcp.py python servidor_bcb.py`: usa o inspetor do capítulo anterior (`..` sobe uma pasta) e passa como comando do servidor `python servidor_bcb.py`.
+
+**O que você deve ver:** `Servidor: bcb-series`, as instruções, 3 ferramentas (`listar_series_comuns()`, `buscar_serie(codigo, data_inicial, data_final)`, `ultimos_valores(codigo, quantidade)`) e 1 prompt (`analisar_serie`).
+
+6. Conecte ao Claude Code, usando o Python do ambiente virtual e o caminho completo do servidor (no escopo `user`, para valer em qualquer projeto):
+
+```powershell
+claude mcp add --scope user bcb -- $HOME\cursos\agentes\.venv\Scripts\python.exe $HOME\cursos\curso-ia\exercicios\m07\7.10\servidor_bcb.py
+claude mcp list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--scope user`: a configuração fica na sua conta (todos os projetos). Para compartilhar com um projeto, use `--scope project` e o servidor entra no `.mcp.json`.
+> - Os dois caminhos são **absolutos** e apontam para o Python do ambiente e para o servidor: o Claude Code inicia o servidor de qualquer pasta, sem precisar ativar o ambiente.
+> - Como no 7.9, o `--` separa as opções do Claude Code do comando do servidor.
+
+**O que você deve ver:** `Added stdio MCP server bcb ...` e `bcb: ... ✔ Connected`.
+
+Abra o `claude` em qualquer pasta e peça:
+
+```text
+Use o servidor bcb para dizer qual era a meta da Selic em 29/01/2025 e em 30/01/2025 e quanto subiu.
+```
+
+**O que você deve ver:** o Claude Code pede permissão para a ferramenta `buscar_serie` (aprove), mostra a chamada com `bcb` no rótulo e responde que a meta passou de 12,25% para 13,25% a.a. (alta de 1,00 ponto percentual). Digite `/` e veja o prompt `analisar_serie` na lista de comandos do servidor (os prompts de servidores MCP aparecem ali com o nome do servidor). Se a internet do seu computador bloquear o Banco Central, a resposta vem com `Erro: falha de conexão (...)`: o servidor funciona e o erro é legível.
+
+7. Ligue o **seu agente** ao mesmo servidor. O `agente_mcp.py` abre o servidor por stdio, lista as ferramentas, as entrega ao modelo (mais a calculadora local do 7.3) e encaminha cada `tool_use` ao servidor. Custo estimado: 3 chamadas de ~1.000 tokens de entrada e ~150 de saída, `(3.000 x 0,10 + 450 x 0,50) / 1.000.000 = US$ 0,0005`.
+
+```powershell
+python agente_mcp.py "Qual era a meta da Selic em 29/01/2025 e em 30/01/2025? Quanto subiu, em pontos percentuais?"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python agente_mcp.py "pergunta"`: roda o agente; as palavras entre aspas são a pergunta (`sys.argv`). Sem pergunta, usa `PERGUNTA_PADRAO`.
+
+**O que você deve ver** (os números variam):
+
+```text
+[passo 1] entrada=1040 saída=160 custo=US$ 0.000184 parada=tool_use
+  ferramenta buscar_serie({"codigo": 432, "data_inicial": "29/01/2025", "data_final": "30/01/2025"}) -> 'Meta da taxa Selic (SGS 432), unidade: % a.a.; 2 pontos.\n29/01/2025: 12.25\n30/01/2025: 13.25'
+[passo 2] entrada=1290 saída=110 custo=US$ 0.000184 parada=end_turn
+[total] custo estimado: US$ 0.000368
+A meta da Selic passou de 12,25% a.a. em 29/01/2025 para 13,25% a.a. em 30/01/2025: alta de 1,00 ponto percentual.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ferramentas_do_servidor(lista)`: converte cada ferramenta MCP (`name`, `description`, `input_schema`) para o formato da API da Anthropic. O MCP e a API usam quase o mesmo desenho: o host só renomeia campos.
+> - `executor(nome, entrada)`: se o nome não é do servidor (a calculadora), chama `agente.executar_ferramenta` do 7.3; senão, manda `cliente.call_tool(...)` ao servidor.
+> - `asyncio.run_coroutine_threadsafe(...).result(timeout=60)`: o loop do 7.3 é código **síncrono**, e o cliente MCP é **assíncrono**. O truque: o agente roda numa thread separada (`asyncio.to_thread`), e cada chamada ao servidor é enviada ao laço de eventos principal e **aguardada** (com limite de 60 segundos). É a ponte entre os dois mundos. O módulo 10 explica `async`.
+> - `agente.rodar_agente(..., ferramentas=..., executor=...)`: o mesmo loop do 7.3, agora com ferramentas que vieram do MCP. Nenhuma linha do loop mudou.
+> - `resultado.is_error`: se o servidor marcou erro, o texto ganha o prefixo `Erro:` (o loop usa esse prefixo para o `is_error` do `tool_result`).
+
+8. Teste o agente sem rede e sem API, com servidor na memória e um modelo falso:
+
+```powershell
+python teste_agente_mcp.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python teste_agente_mcp.py`: roda o agente contra o servidor na memória, com `baixar_json` trocado por um dado fixo e um modelo falso que confere se as ferramentas MCP chegaram ao modelo.
+
+**O que você deve ver:** o log de dois passos (com custo de US$ 0.000080 cada, valores do modelo falso) e a linha `agente com servidor MCP na memória: ok`.
+
+9. (Opcional) Remova o servidor do Claude Code quando não for mais usá-lo:
+
+```powershell
+claude mcp remove bcb --scope user
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude mcp remove bcb --scope user`: remove o servidor `bcb` do escopo `user` (o mesmo em que foi adicionado).
+
+**O que você deve ver:** uma confirmação de que o servidor `bcb` foi removido da configuração `user`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'mcp.server.fastmcp'` | Código de tutorial antigo (SDK 1.x) com o SDK 2.x | Use `from mcp.server.mcpserver import MCPServer` |
+| `Failed to parse JSONRPC message from server` | Um `print()` no servidor escreveu na saída padrão | Remova o `print` ou use `print(..., file=sys.stderr)` |
+| `claude mcp list` mostra `✘ Failed to connect` | Caminho do Python ou do servidor errado, ou `mcp` não instalado nesse Python | Rode o mesmo comando à mão no terminal; use o caminho do `python.exe` do `.venv` onde o `mcp` está instalado |
+| O Claude Code não vê o servidor novo | Sessão já aberta antes de adicionar, ou escopo `local` de outro projeto | Reinicie o `claude`; use `--scope user`; confira com `/mcp` |
+| `Erro: o Banco Central respondeu HTTP 400` | Período longo demais numa série diária, ou código inexistente | Reduza o período (máximo de 10 anos); confira o código no SGS |
+| `Erro: falha de conexão (...CERTIFICATE_VERIFY_FAILED...)` | Rede com inspeção de SSL (universidade, antivírus) | Teste em outra rede; peça o certificado raiz ao suporte de TI |
+| `TypeError: ... Field ...` ao iniciar o servidor | `pydantic` ausente ou muito antigo no ambiente | `pip install --upgrade mcp` (o `pydantic` vem junto) |
+| O modelo manda `quantidade` como texto | Schema sem descrição de tipo claro | Mantenha `int` e a `Field(description=...)`; o código já converte com `int()` |
+
+### Exercícios
+
+**Básico.** Rode `python teste_sem_rede.py` e `python cliente_teste.py`. Depois conecte o servidor ao Claude Code e peça "últimos 6 valores do IPCA mensal (série 433)". Anote qual ferramenta o Claude escolheu e quais argumentos mandou (clique na chamada para ver).
+
+**Intermediário.** Acrescente ao servidor a ferramenta `variacao_percentual(codigo, data_inicial, data_final)`, que busca a série, pega o primeiro e o último valor e devolve `(ultimo / primeiro - 1) * 100` em texto, com 2 casas. Valide: série vazia ou primeiro valor zero devolvem `Erro: ...`. Teste com `servidor_bcb.baixar_json` trocado por uma lista fixa (como no `teste_sem_rede.py`): para 12.25 e 13.25, a resposta deve ser `8.16`. Reconecte no Claude Code (`claude mcp remove` e `add`, ou reinicie) e use.
+
+**Desafio.** Acrescente um **recurso** `@mcp.resource("series://comuns")` que devolve a tabela das séries comuns e um **prompt** novo `comparar_series(codigo_a, codigo_b)`. Inspecione com o `inspetor_mcp.py` (deve mostrar 1 recurso e 2 prompts) e, no Claude Code, referencie o recurso com `@` numa pergunta. Depois escreva o `README.md` do servidor (o que faz, como instalar, como conectar, exemplos de pergunta, limites): é o começo do projeto 5 do portfólio.
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Conceito | O que lembrar |
+| --- | --- |
+| SDK | `mcp` 2.3.0; `from mcp.server.mcpserver import MCPServer` (o `FastMCP` do SDK 1.x foi renomeado) |
+| Ferramenta | `@mcp.tool()` numa função; tipos viram schema; docstring vira descrição |
+| Descrição de parâmetros | `Annotated[tipo, Field(description=...)]`; `Args:` na docstring não vira schema |
+| Prompt e recurso | `@mcp.prompt()` (modelo de pedido) e `@mcp.resource("uri")` (dado carregável) |
+| stdio | A saída padrão é o canal do protocolo: nada de `print()`; depure no stderr |
+| Erros | Texto claro com a correção, não exceção crua |
+| Testes | Em memória (`Client(servidor.mcp)`), por stdio (`StdioServerParameters`) e no host real |
+| Conectar | `claude mcp add --scope user NOME -- python.exe servidor.py` e, no agente, `Client` mais a ponte síncrona |
+
+### Para ir além
+
+- [Construir um servidor MCP (modelcontextprotocol.io)](https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server.md): o tutorial oficial, com servidor de clima, as três primitivas e a conexão a um host.
+- [SDK Python do MCP (GitHub)](https://github.com/modelcontextprotocol/python-sdk): repositório oficial: código-fonte, exemplos e documentação.
+- [MCP no Claude Code](https://code.claude.com/docs/en/mcp): `claude mcp add`, escopos, prompts como comandos e recursos com `@`.
+- [Documentação da API do SGS e catálogo de séries](https://www3.bcb.gov.br/sgspub/): onde descobrir códigos de séries para novas ferramentas.
+- [Writing tools for agents (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): o checklist do 7.6, aplicado às ferramentas do seu servidor.
