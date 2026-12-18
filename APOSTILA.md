@@ -37682,3 +37682,254 @@ Faça o quiz do capítulo 13.3 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PEFT: documentação](https://huggingface.co/docs/peft)
 - [Unsloth: notebooks gratuitos](https://unsloth.ai/docs/get-started/unsloth-notebooks)
 - [Modelo Qwen3-0.6B no Hugging Face](https://huggingface.co/Qwen/Qwen3-0.6B)
+
+
+## 13.4 Modelos abertos rodando localmente: Ollama, LM Studio e quantização
+
+### Por que isso importa
+
+Rodar um modelo no seu próprio computador custa zero por token, funciona sem internet e mantém os dados na sua máquina. É a saída quando o documento é confidencial (capítulo 9.6) ou quando você quer experimentar sem olhar a conta. Em troca, o modelo é menor que os de ponta, e a velocidade depende do seu hardware. Aqui você aprende a escolher um modelo que cabe no seu notebook, com a conta de memória.
+
+### Analogia
+
+> [!TIP]
+> Usar a API é pegar um táxi de luxo: chega rápido, o carro é ótimo, e você paga por corrida. Rodar local é ter um carro próprio, mais modesto: não há corrida a pagar, mas há garagem (memória) e o motor (seu processador) é o que você tem. Quantizar o modelo é trocar por uma versão compacta do carro: um pouco menos de conforto, muito menos espaço.
+
+### Conceito
+
+**Dois programas, a mesma ideia.** Ambos baixam um modelo aberto e o executam com um motor chamado `llama.cpp` (ou parecido), expondo uma conversa no terminal ou uma API local.
+
+| | Ollama | LM Studio |
+| --- | --- | --- |
+| Interface | terminal e ícone na bandeja | aplicativo com janelas (buscar, baixar, conversar) |
+| Modelos | biblioteca própria (`ollama pull`) | busca e baixa do Hugging Face |
+| API local | `http://localhost:11434` (e `/v1` compatível com OpenAI) | `http://localhost:1234/v1` (compatível com OpenAI) |
+| Bom para | scripts, integração com código | explorar modelos, comparar quantizações |
+
+**Ollama no Windows** (documentação oficial, lida em 18/12/2026): exige Windows 10 22H2 ou mais novo; para placas NVIDIA, driver 551.61 ou superior; o instalador **não exige administrador** e instala na sua pasta de usuário, ocupando pelo menos 4 GB só com os programas, e os modelos ocupam dezenas ou centenas de GB conforme você baixa. O comando `ollama` funciona no PowerShell. Logs e atualizações ficam em `%LOCALAPPDATA%\Ollama`, os programas em `%LOCALAPPDATA%\Programs\Ollama`, e os modelos em `%HOMEPATH%\.ollama`. Para mudar a pasta dos modelos (por exemplo, para outro disco), defina a variável de ambiente de usuário `OLLAMA_MODELS` e reabra o aplicativo.
+
+**LM Studio**: aplicativo para Windows (x64 e ARM64), Mac e Linux que roda modelos GGUF, com busca e download de modelos do Hugging Face dentro do próprio programa e um servidor local com endpoints compatíveis com a API da OpenAI (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, entre outros) na porta 1234 por padrão. Confira os termos de uso e requisitos na página oficial antes de instalar; não verifiquei preço e licença.
+
+**GGUF** é o formato de arquivo do `llama.cpp`: guarda os pesos já quantizados e metadados (como o modelo de conversa). O nome da quantização diz quantos bits cada peso usa, aproximadamente.
+
+| Quantização | Bits efetivos por peso (aprox.) | Uso |
+| --- | --- | --- |
+| F16 | 16 | sem perda; só para quem tem muita memória |
+| Q8_0 | 8,5 | quase sem perda |
+| Q5_K_M | 5,7 | muito boa |
+| **Q4_K_M** | 4,85 | **padrão de fato**: melhor equilíbrio entre tamanho e qualidade |
+| Q3_K_M | 3,9 | só se não couber de outro jeito; perde qualidade |
+
+**A conta de memória.** Pesos: $`\text{GB}=\dfrac{N\times b}{8}`$, com $`N`$ parâmetros (em bilhões) e $`b`$ bits por peso. Além dos pesos, há o **KV cache** (cache de chaves e valores da atenção, 12.9): para cada token do contexto, cada camada guarda uma chave e um valor.
+
+$$
+\text{KV}=2\times L\times n_{kv}\times d_h\times T\times B_{\text{byte}}
+$$
+
+| Símbolo | Significado |
+| --- | --- |
+| $`L`$ | número de camadas |
+| $`n_{kv}`$ | número de "cabeças" de chave e valor |
+| $`d_h`$ | dimensão de cada cabeça |
+| $`T`$ | tamanho do contexto em tokens |
+| $`B_{\text{byte}}`$ | bytes por número (2 em fp16) |
+
+**Velocidade.** Gerar cada token exige ler **todos** os pesos da memória uma vez. O limite de velocidade é, aproximadamente, $`\text{tokens/s}\approx\dfrac{\text{largura de banda da memória}}{\text{tamanho do modelo}}`$. Por isso modelos menores são mais rápidos, e memória de GPU (muito mais rápida que a RAM) acelera tanto.
+
+**Quais modelos escolher (consulta de 18/12/2026 à biblioteca do Ollama).** Esta lista envelhece rápido: use-a como método, não como verdade eterna.
+
+| Modelo (Ollama) | Tamanho do download | Contexto | Observações da página oficial |
+| --- | --- | --- | --- |
+| `qwen3.5:2b` | 2,7 a 3,1 GB | 256 mil | texto e imagem; página cita 201 idiomas e dialetos |
+| `qwen3.5:4b` | 3,3 a 4,0 GB | 256 mil | idem |
+| `qwen3.5:9b` (padrão do `qwen3.5`) | 6,6 a 7,6 GB | 256 mil | idem; com ferramentas e "pensamento" |
+| `gemma4:e2b` | 4,6 a 7,5 GB | 128 mil | texto e imagem, e áudio nos modelos E2B e E4B |
+| `gemma4:e4b` (padrão do `gemma4`) | 6,6 a 9,5 GB | 128 mil | idem |
+| `gemma4:12b` | 7,7 a 8,0 GB | 256 mil | texto e imagem |
+| `gemma4:26b` | 16 a 19 GB | 256 mil | texto e imagem |
+| `gpt-oss` (20B e 120B) | confira a página | confira | modelos de pesos abertos da OpenAI; confira o tamanho antes de baixar |
+
+A página do Gemma 4 não fala de idiomas, e a do Qwen3.5 fala em 201. Para **português**, não confie em tabela: teste. Faça as mesmas 5 perguntas em português a dois ou três modelos (um resumo de trecho de ata, uma conta de juros, uma pergunta de fato) e compare.
+
+**Qual cabe no seu notebook.** Regra: arquivo do modelo + KV cache + 30% de folga para o Windows e os outros programas deve caber na RAM (ou na memória da GPU, se for rodar nela).
+
+| Memória do computador | Escolha segura | Observação |
+| --- | --- | --- |
+| 8 GB | `qwen3.5:2b` ou `:4b` | modelos de 4B já ficam no limite |
+| 16 GB | `qwen3.5:9b` ou `gemma4:e4b` | o ponto ideal para a maioria dos notebooks |
+| 32 GB | `gemma4:26b` | contexto longo exige mais |
+
+Os tamanhos do Ollama são maiores que a conta ingênua porque incluem componentes extras (como o codificador de imagem) e metadados. Exemplo: 9 bilhões × 4,85 bits ÷ 8 = 5,5 GB, e a página lista 6,6 a 7,6 GB. Sempre use o número da página, não o da conta, para escolher.
+
+> [!WARNING]
+> Modelo local não é "grátis de verdade" em tudo: gasta bateria e esquenta o notebook, e para tarefas difíceis (raciocínio longo, código complexo) os modelos de ponta pagos continuam muito melhores. Use o local para privacidade, experimentos, tarefas simples em volume e aprendizado.
+
+### Exemplo numérico
+
+**Memória de um modelo de 8B em Q4_K_M com contexto de 8.192 tokens.** Suponha 36 camadas, 8 cabeças KV, $`d_h=128`$ (valores de uma arquitetura típica; a ficha de cada modelo traz os reais).
+
+- Pesos: $`8\times4{,}85/8=4{,}85`$ GB.
+- KV cache: $`2\times36\times8\times128\times8192\times2=1{,}21`$ GB. Com 32.768 tokens de contexto: 4,83 GB (o KV cresce linearmente com o contexto).
+- Total: cerca de 6,1 GB, mais cerca de 1 GB do programa. Em 16 GB de RAM: sim, com folga. Em 8 GB: não.
+
+**Velocidade.** Notebook com RAM de 50 GB/s de largura de banda efetiva (valor ilustrativo; varia muito) e modelo de 6,6 GB: no máximo $`50/6{,}6\approx7{,}6`$ tokens por segundo. Para gerar 1 milhão de tokens: $`10^6/7{,}6\approx131.600`$ segundos, ou cerca de **36 horas**. Na API do Haiku 5.5, 1 milhão de tokens de saída custa US$ 0,50 e leva minutos. Rodar local, então, não é para economizar: é para privacidade, funcionamento offline e aprendizado.
+
+### Mão na massa
+
+1. Instale o Ollama: baixe o instalador do Windows em `ollama.com/download` (site oficial; confira o endereço digitando-o você mesmo, não por link de terceiros), rode `OllamaSetup.exe` e deixe o ícone aparecer na bandeja. Em seguida, confira no PowerShell:
+
+```powershell
+ollama --version
+```
+
+**O que você deve ver** (o número da versão será outro):
+
+```text
+ollama version is 0.x.y
+```
+
+2. Baixe e converse com um modelo pequeno (o primeiro uso baixa alguns GB):
+
+```powershell
+ollama run qwen3.5:4b
+```
+
+**O que você deve ver:**
+
+```text
+pulling manifest
+pulling ...  100% ...
+verifying sha256 digest
+writing manifest
+success
+>>> Send a message (/? for help)
+```
+
+Digite uma pergunta e tecle Enter. Para sair, digite `/bye`.
+
+3. Veja o que está instalado e o que está carregado na memória:
+
+```powershell
+ollama list
+ollama ps
+```
+
+**O que você deve ver:**
+
+```text
+NAME          ID              SIZE      MODIFIED
+qwen3.5:4b    ...             3.x GB    ...
+```
+
+`ollama ps` mostra o modelo em uso, o tamanho na memória e se roda em CPU ou GPU. Para apagar um modelo e liberar disco: `ollama rm qwen3.5:4b`.
+
+4. Chame o modelo por código, sem biblioteca nenhuma (só a biblioteca padrão do Python):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.4
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python chat_local.py "Explique a taxa Selic em duas frases."
+```
+
+**O que você deve ver:** duas frases geradas pelo modelo (o texto varia a cada execução). Se o Ollama não estiver aberto:
+
+```text
+Não consegui falar com o Ollama em http://localhost:11434: [WinError 10061] ...
+Confira se o aplicativo está aberto (ícone na bandeja) e rode: ollama list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `urllib.request.Request(URL + "/api/chat", data=..., headers=...)`: monta uma requisição HTTP POST com um corpo JSON (capítulo 6.1), usando só a biblioteca padrão.
+> - `"stream": False`: pede a resposta inteira de uma vez, em vez de aos pedaços.
+> - `except OSError`: captura falhas de conexão (o Ollama fechado); o capítulo 10.7 explica exceções.
+> - `os.environ.get("MODELO", "qwen3.5:4b")`: lê uma variável de ambiente e usa o valor padrão se ela não existir.
+
+5. A mesma conversa pela biblioteca `openai`, que serve para Ollama e LM Studio (só muda a URL). Isso significa que qualquer código do curso que usa a API compatível com a OpenAI pode trocar o provedor por um modelo local:
+
+```powershell
+pip install openai
+python chat_compat_openai.py http://localhost:11434/v1 qwen3.5:4b "Explique o IPCA em duas frases."
+```
+
+**O que você deve ver:** duas frases sobre o IPCA. No LM Studio, depois de baixar um modelo e iniciar o servidor local pela aba de desenvolvedor (os nomes das abas podem variar com a versão), use `http://localhost:1234/v1` e o identificador do modelo mostrado no programa.
+
+> [!NOTE]
+> **Lendo o código**
+> - `OpenAI(base_url=url, api_key="local")`: em vez de falar com a OpenAI, o cliente fala com o endereço dado. A chave é qualquer texto: servidores locais não a verificam, mas a biblioteca exige o argumento.
+> - `cliente.chat.completions.create(model=..., messages=[...])`: o mesmo formato de mensagens que você conhece da Messages API (6.5), com nomes de campos da OpenAI.
+
+6. Faça as contas do seu computador:
+
+```powershell
+python memoria_gguf.py
+```
+
+**O que você deve ver:**
+
+```text
+Modelo 8B (exemplo)
+  F16     pesos =  16.0 GB
+  Q8_0    pesos =   8.5 GB
+  Q5_K_M  pesos =   5.7 GB
+  Q4_K_M  pesos =   4.8 GB
+  Q3_K_M  pesos =   3.9 GB
+
+Modelo 4B
+  Q8_0    pesos =   4.2 GB
+  Q4_K_M  pesos =   2.4 GB
+
+KV cache (36 camadas, 8 KV heads, d=128, 8192 tokens, fp16): 1.21 GB
+Mesmo modelo com 32768 tokens: 4.83 GB
+
+8B em Q4_K_M com 8192 de contexto: ~6.1 GB + ~1 GB de sobra do programa
+  cabe em 8 GB de memoria? nao (deixe 30% para o Windows)
+  cabe em 16 GB de memoria? sim
+  cabe em 32 GB de memoria? sim
+```
+
+7. **Hábito de segurança com modelos de terceiros.** Baixe de fontes oficiais ou de publicadores conhecidos (a biblioteca do Ollama, ou no LM Studio perfis de organizações como a própria criadora do modelo). Arquivos GGUF são só pesos e metadados, mas arquivos `.pkl` e `.bin` de modelos antigos podem executar código ao abrir. Prefira `.safetensors` e `.gguf`, e leia a "model card" (descrição, licença, uso permitido) antes de usar em trabalho.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ollama : O termo 'ollama' não é reconhecido...` | terminal aberto antes da instalação, ou instalação incompleta | fechar e abrir um PowerShell novo; reinstalar |
+| `[WinError 10061]` ao rodar `chat_local.py` | o servidor do Ollama não está rodando | abrir o Ollama pelo menu Iniciar (ícone na bandeja) |
+| Muito lento, `ollama ps` mostra 100% CPU | modelo grande demais para a placa de vídeo, ou sem GPU compatível | escolher modelo menor (`:4b` ou `:2b`), verificar o driver NVIDIA |
+| O computador trava ou fica sem memória | modelo + contexto maior que a RAM | modelo menor, quantização menor, contexto menor |
+| Respostas em inglês ou de baixa qualidade em português | modelo pequeno ou pouco treinado em português | pedir explicitamente "responda em português do Brasil", ou testar outro modelo |
+| Disco C: enchendo | modelos acumulam em `%HOMEPATH%\.ollama` | `ollama rm`, ou definir `OLLAMA_MODELS` para outro disco |
+
+### Exercícios
+
+1. **Básico.** Com `memoria_gguf.py`, calcule o tamanho dos pesos de um modelo de 14B em Q4_K_M e em Q8_0. Cabe em 16 GB de RAM com 30% de folga?
+2. **Intermediário.** Rode as mesmas 5 perguntas em português (inclua um trecho de ata do Copom para resumir e uma conta simples de juros compostos) em dois modelos locais diferentes. Anote qualidade, tempo e tokens por segundo (`ollama run MODELO --verbose` mostra estatísticas ao final). Qual você usaria e por quê?
+3. **Desafio.** Escreva um script que lê um arquivo de texto, pede ao modelo local um resumo de 3 frases usando `chat_local.py` como base, e imprime o tempo gasto. Estime o custo equivalente do mesmo trabalho no Haiku 5.5 (US$ 0,10 por milhão de entrada, US$ 0,50 por milhão de saída), contando tokens de forma aproximada (1 token ≈ 3 a 4 caracteres em português).
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Local | sem custo por token, privacidade, funciona offline; modelos menores que os de ponta |
+| Ollama | terminal e API em `localhost:11434`; modelos em `%HOMEPATH%\.ollama` |
+| LM Studio | aplicativo gráfico, busca no Hugging Face, API em `localhost:1234/v1` |
+| GGUF e quantização | Q4_K_M é o padrão: cerca de 4,85 bits por peso |
+| Memória | pesos = parâmetros × bits ÷ 8, mais KV cache, mais 30% de folga |
+| Velocidade | limitada pela largura de banda: tokens/s ≈ banda ÷ tamanho do modelo |
+| Escolha | teste em português; use o tamanho da página do modelo |
+
+### Para ir além
+
+- [Ollama no Windows (documentação oficial)](https://docs.ollama.com/windows)
+- [Biblioteca de modelos do Ollama](https://ollama.com/library)
+- [LM Studio: documentação](https://lmstudio.ai/docs/app)
+- [LM Studio: API compatível com a OpenAI](https://lmstudio.ai/docs/developer/openai-compat)
+- [llama.cpp, o motor por trás do formato GGUF](https://github.com/ggml-org/llama.cpp)
