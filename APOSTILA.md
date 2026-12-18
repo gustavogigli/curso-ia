@@ -34288,3 +34288,215 @@ Faça o quiz do capítulo 11.13 no site (aba Quiz) ou leia as perguntas em `quiz
 <!-- bloco: D -->
 
 Este módulo abre a caixa-preta. Você começa por um único neurônio, monta uma rede, deriva o backpropagation com a regra da cadeia que já conhece do cálculo, escreve o seu próprio mini-autograd em Python puro e passa para o PyTorch. Depois sobe a escada da linguagem: bigramas, embeddings aprendidos, self-attention com a fórmula softmax(QKᵀ/√d)V calculada à mão, o bloco transformer completo e a tokenização BPE. No capítulo 12.12 você treina, no seu notebook, um mini-GPT do zero na obra de Machado de Assis e o faz escrever texto; no 12.13 vê o que muda quando o mesmo desenho cresce 500 mil vezes (leis de escala, GPUs, custo). Ao final você entende por que um LLM faz o que faz e consegue ler os números de um modelo, como parâmetros, tokens e FLOPs. Leva de 35 a 45 horas, mais alguns minutos de treino. Tudo roda em CPU; a GPU grátis do Colab é opcional. O custo de API é zero. Pré-requisitos: Python e NumPy (módulo 10) e machine learning clássico (módulo 11).
+
+
+## 12.1 O neurônio e as funções de ativação
+
+### Por que isso importa
+
+Toda rede neural, do classificador de crédito mais simples ao GPT, é feita de uma peça repetida milhões de vezes: o neurônio artificial. Se você entende essa peça, o resto do módulo é empilhar, treinar e escalar. Você já conhece o neurônio sem saber: a regressão logística do capítulo 11.6 é um neurônio com ativação sigmoide.
+
+### Analogia
+
+> [!TIP]
+> Pense num comitê de crédito de uma pessoa só. Ele recebe informações (dívida sobre renda, meses de atraso), dá um peso a cada uma (atraso pesa mais que renda), soma tudo, desconta um viés pessoal (o "mau humor" de base) e então decide: aprova, reprova ou "talvez 62%". A soma ponderada é o neurônio. A forma da decisão (corte seco, curva suave) é a **função de ativação**.
+
+### Conceito
+
+**O neurônio em duas etapas.** Dado um vetor de entradas $`\mathbf{x}`$ com $`n`$ números:
+
+$$
+z = \mathbf{w}\cdot\mathbf{x} + b = \sum_{i=1}^{n} w_i x_i + b
+\qquad\qquad
+a = \varphi(z)
+$$
+
+| Símbolo | Nome | Em palavras |
+| --- | --- | --- |
+| $`x_i`$ | entrada | uma variável (por exemplo, a taxa de desemprego) |
+| $`w_i`$ | peso (weight) | quanto a entrada $`i`$ importa e em que sentido; é aprendido |
+| $`b`$ | viés (bias) | o intercepto; desloca o ponto de decisão; é aprendido |
+| $`z`$ | pré-ativação | a combinação linear, igual ao $`\hat{y}`$ de uma regressão |
+| $`\varphi`$ | ativação | função não linear aplicada a $`z`$ |
+| $`a`$ | ativação (saída) | o que o neurônio entrega à próxima camada |
+
+Sem $`\varphi`$ (ou com $`\varphi(z)=z`$), o neurônio é uma regressão linear. Os parâmetros $`\mathbf{w}`$ e $`b`$ são o que o treino ajusta.
+
+**Por que precisa de não linearidade.** Empilhe duas camadas lineares: $`\mathbf{W}_2(\mathbf{W}_1\mathbf{x}) = (\mathbf{W}_2\mathbf{W}_1)\mathbf{x}`$. O produto de duas matrizes é uma matriz só, então duas camadas lineares valem uma. Mil camadas lineares também. A ativação não linear entre elas é o que permite à rede desenhar curvas, e não apenas retas. Em econometria, é a diferença entre uma regressão linear nas variáveis e uma que aprende interações e não linearidades sozinha.
+
+**As quatro ativações que você vai encontrar.**
+
+| Nome | $`\varphi(z)`$ | $`\varphi'(z)`$ | Faixa | Onde aparece |
+| --- | --- | --- | --- | --- |
+| sigmoid | $`\dfrac{1}{1+e^{-z}}`$ | $`\sigma(z)\,(1-\sigma(z))`$ | (0, 1) | saída de probabilidade, portas de LSTM |
+| tanh | $`\dfrac{e^{z}-e^{-z}}{e^{z}+e^{-z}}`$ | $`1-\tanh^2(z)`$ | (-1, 1) | redes antigas, RNNs |
+| ReLU | $`\max(0,\,z)`$ | 1 se $`z>0`$, 0 se $`z<0`$ | [0, ∞) | padrão em redes de visão e MLPs |
+| GELU | $`z\,\Phi(z)`$ | $`\Phi(z)+z\,\phi(z)`$ | (-0,17, ∞) | transformers (GPT, BERT) |
+
+Em GELU, $`\Phi`$ é a função de distribuição acumulada da normal padrão e $`\phi`$ é a sua densidade. Você conhece as duas de estatística: GELU multiplica $`z`$ pela probabilidade de uma normal padrão ser menor que $`z`$. É uma ReLU suave: deixa passar o que é bem positivo, corta o muito negativo e tem uma curva (com um pequeno mergulho negativo) em volta de zero.
+
+**Derivada da sigmoid, passo a passo.** Com $`\sigma(z) = (1+e^{-z})^{-1}`$ e a regra da cadeia:
+
+1. $`\sigma'(z) = -(1+e^{-z})^{-2}\cdot(-e^{-z}) = \dfrac{e^{-z}}{(1+e^{-z})^2}`$.
+2. Separe em dois fatores: $`\dfrac{1}{1+e^{-z}}\cdot\dfrac{e^{-z}}{1+e^{-z}}`$.
+3. O segundo fator é $`1-\sigma(z)`$, pois $`\dfrac{e^{-z}}{1+e^{-z}} = 1 - \dfrac{1}{1+e^{-z}}`$.
+4. Logo $`\sigma'(z)=\sigma(z)(1-\sigma(z))`$. O máximo é 0,25, em $`z=0`$.
+
+A derivada da tanh sai igual: $`\tanh'(z)=1-\tanh^2(z)`$, com máximo 1 em $`z=0`$. E a derivada serve para quê? O treino (12.3 e 12.4) usa derivadas para saber como mexer nos pesos. Uma ativação cuja derivada some trava o aprendizado.
+
+**Gradiente que desaparece (vanishing gradient).** A derivada da sigmoid nunca passa de 0,25. Na retropropagação (12.4) as derivadas de cada camada se multiplicam. Com 10 camadas sigmoides, o fator é no máximo $`0{,}25^{10} \approx 9{,}5\times10^{-7}`$: o sinal que chega às primeiras camadas é quase zero e elas quase não aprendem. A ReLU tem derivada 1 para $`z>0`$, então o sinal passa inteiro. Por isso redes profundas abandonaram a sigmoid nas camadas internas. A ReLU tem o seu defeito: se $`z<0`$ sempre, a derivada é 0 e o neurônio "morre". GELU e variantes suavizam isso.
+
+### Exemplo numérico
+
+Um neurônio de risco de crédito com duas entradas: $`x_1 = 0{,}8`$ (dívida sobre renda) e $`x_2 = 2{,}0`$ (meses de atraso). Pesos $`w_1 = 1{,}5`$, $`w_2 = 0{,}9`$ e viés $`b=-2{,}5`$.
+
+1. $`z = 1{,}5\times0{,}8 + 0{,}9\times2{,}0 - 2{,}5 = 1{,}2 + 1{,}8 - 2{,}5 = 0{,}5`$.
+2. Com sigmoid: $`a = 1/(1+e^{-0{,}5}) = 1/(1+0{,}6065) = 0{,}6225`$. Leitura: 62,25% de probabilidade de inadimplência.
+3. Derivada nesse ponto: $`0{,}6225\times(1-0{,}6225) = 0{,}2350`$. Se $`z`$ subir 0,01, a saída sobe cerca de 0,0024.
+
+As quatro ativações em alguns pontos (valores calculados pelo programa abaixo):
+
+| $`z`$ | sigmoid | tanh | ReLU | GELU | $`\sigma'`$ | $`\text{GELU}'`$ |
+| --- | --- | --- | --- | --- | --- | --- |
+| -3 | 0,0474 | -0,9951 | 0 | -0,0040 | 0,0452 | -0,0119 |
+| -1 | 0,2689 | -0,7616 | 0 | -0,1587 | 0,1966 | -0,0833 |
+| 0 | 0,5000 | 0 | 0 | 0 | 0,2500 | 0,5000 |
+| 1 | 0,7311 | 0,7616 | 1 | 0,8413 | 0,1966 | 1,0833 |
+| 3 | 0,9526 | 0,9951 | 3 | 2,9960 | 0,0452 | 1,0119 |
+
+Confira GELU(1): $`1\times\Phi(1) = 0{,}8413`$, o valor da normal acumulada em 1 que você conhece das tabelas.
+
+### Mão na massa
+
+Este módulo usa Python, NumPy e, a partir do 12.5, PyTorch. Nada aqui chama API paga: **custo zero**. Tudo roda no seu notebook.
+
+1. Crie a pasta do módulo e o ambiente virtual (usando o `py` do capítulo 10.9):
+
+```powershell
+mkdir ~\cursos\deep-learning
+cd ~\cursos\deep-learning
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install numpy
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir ~\cursos\deep-learning`: cria a pasta de trabalho de todo o módulo 12; `~` é a sua pasta de usuário.
+> - `py -3.14 -m venv .venv`: cria o ambiente virtual com o Python 3.14 (capítulo 10.9).
+> - `pip install numpy`: instala o NumPy, que é tudo de que os capítulos 12.1 a 12.4 precisam.
+
+**O que você deve ver:** várias linhas de download e `Successfully installed numpy-2.5.5` (ou mais novo). O prompt passa a começar com `(.venv)`.
+
+2. Copie os dois programas do capítulo e rode o primeiro:
+
+```powershell
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.1\*.py .
+python neuronio.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item ...\*.py .`: copia todos os `.py` da pasta do capítulo para a pasta atual (o `.` final).
+
+**O que você deve ver:**
+
+```text
+z = 0.50
+sigmoid(z) = 0.6225  (probabilidade de inadimplencia)
+```
+
+O código é o seu exemplo numérico transcrito:
+
+```python
+x = np.array([0.8, 2.0])
+w = np.array([1.5, 0.9])
+b = -2.5
+
+z = np.dot(w, x) + b
+saida = 1 / (1 + np.exp(-z))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.dot(w, x) + b`: produto interno (soma de `w[i] * x[i]`) mais o viés. É o $`z`$ da fórmula.
+> - `1 / (1 + np.exp(-z))`: a sigmoid. `np.exp` calcula $`e`$ elevado ao argumento.
+
+3. Rode o programa das quatro ativações, que também confere cada derivada contra uma **diferença finita** (a derivada numérica $`(f(z+h)-f(z-h))/2h`$ com $`h=10^{-5}`$):
+
+```powershell
+python ativacoes.py
+```
+
+**O que você deve ver:**
+
+```text
+z           [-3. -1.  0.  1.  3.]
+sigmoid  f  [0.0474 0.2689 0.5    0.7311 0.9526]
+sigmoid  f' [0.0452 0.1966 0.25   0.1966 0.0452]
+tanh     f  [-0.9951 -0.7616  0.      0.7616  0.9951]
+tanh     f' [0.0099 0.42   1.     0.42   0.0099]
+relu     f  [0. 0. 0. 1. 3.]
+relu     f' [0. 0. 0. 1. 1.]
+gelu     f  [-0.004  -0.1587  0.      0.8413  2.996 ]
+gelu     f' [-0.0119 -0.0833  0.5     1.0833  1.0119]
+sigmoid  erro maximo da derivada: 6.69e-12
+tanh     erro maximo da derivada: 3.33e-11
+relu     erro maximo da derivada: 5.00e-01
+gelu     erro maximo da derivada: 1.41e-11
+```
+
+A ReLU mostra erro 0,5 porque em $`z=0`$ ela tem uma quina: a derivada não existe, o código adota 0 e a diferença finita dá 0,5. As bibliotecas escolhem um valor por convenção (o PyTorch usa 0) e isso não atrapalha o treino.
+
+```python
+def gelu(z):
+    phi = 0.5 * (1 + np.vectorize(math.erf)(z / math.sqrt(2)))
+    return z * phi
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `math.erf`: a função erro. A normal acumulada é $`\Phi(z) = \tfrac12\,(1+\text{erf}(z/\sqrt2))`$, identidade que a estatística ensina.
+> - `np.vectorize(math.erf)(...)`: aplica uma função de um número só a cada elemento do array.
+
+4. (Opcional) Instale o `matplotlib` e desenhe as curvas: `pip install matplotlib` e `plt.plot(z, sigmoid(z))` com `z = np.linspace(-5, 5, 200)`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `RuntimeWarning: overflow encountered in exp` | `np.exp(-z)` com $`z`$ muito negativo estoura | Use uma sigmoid estável (`scipy.special.expit`) ou, no PyTorch, `torch.sigmoid` |
+| `ModuleNotFoundError: No module named 'numpy'` | Ambiente não ativado | Rode `.\.venv\Scripts\Activate.ps1` e `pip install numpy` |
+| A rede não aprende com muitas camadas sigmoides | Gradiente que desaparece | Troque por ReLU ou GELU nas camadas internas |
+| Neurônios ReLU sempre com saída 0 | "Neurônio morto": $`z<0`$ para todos os exemplos | Reduza a taxa de aprendizado, melhore a inicialização ou use GELU |
+| Confundir $`z`$ com $`a`$ | $`z`$ é antes da ativação, $`a`$ depois | Escreva as duas linhas separadas no código |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão $`z`$ e a saída sigmoid de um neurônio com $`\mathbf{x}=(1{,}0;\,-1{,}0)`$, $`\mathbf{w}=(2{,}0;\,1{,}0)`$ e $`b=0{,}5`$. Confira no Python.
+2. **Intermediário.** Mostre numericamente que duas camadas lineares equivalem a uma: sorteie `W1` (3x4), `W2` (4x2) e `x` (3) e verifique que `(x @ W1) @ W2` é igual a `x @ (W1 @ W2)`. Depois coloque uma ReLU entre as duas camadas e mostre que a igualdade deixa de valer.
+3. **Desafio.** Simule o gradiente que desaparece: multiplique 10 vezes a derivada da sigmoid em $`z=0`$ (0,25) e depois as derivadas da ReLU em $`z=1`$. Em seguida, calcule a derivada da "swish" $`z\,\sigma(z)`$ à mão e confirme por diferença finita.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Neurônio | $`a=\varphi(\mathbf{w}\cdot\mathbf{x}+b)`$: soma ponderada mais não linearidade |
+| Parâmetros | pesos $`\mathbf{w}`$ e viés $`b`$, aprendidos no treino |
+| Não linearidade | sem ela, mil camadas valem uma |
+| Sigmoid | saída em (0, 1), derivada $`\sigma(1-\sigma)\le 0{,}25`$ |
+| ReLU | $`\max(0,z)`$, derivada 0 ou 1, padrão em redes profundas |
+| GELU | $`z\,\Phi(z)`$, ReLU suave dos transformers |
+| Vanishing gradient | produto de derivadas pequenas zera o sinal nas primeiras camadas |
+
+### Para ir além
+
+- [PyTorch: `nn.GELU`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.GELU.html)
+- [Gaussian Error Linear Units (GELUs), Hendrycks e Gimpel, 2016](https://arxiv.org/abs/1606.08415)
+- [Dive into Deep Learning, capítulo de perceptrons multicamadas (gratuito)](https://d2l.ai/chapter_multilayer-perceptrons/mlp.html)
