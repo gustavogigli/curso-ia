@@ -8997,3 +8997,171 @@ Faça o quiz do capítulo 3.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Guia de migração do Claude Opus 5.5](https://platform.claude.com/docs/models/opus-5-5/migration-guide): a faixa de 1x a 1,35x do tokenizador atual.
 - [Language Model Tokenizers Introduce Unfairness Between Languages (arXiv, em inglês)](https://arxiv.org/abs/2305.15425): o estudo da NeurIPS 2023 sobre diferenças de tokens entre idiomas.
 - [Cabrita: closing the gap for foreign languages (arXiv, em inglês)](https://arxiv.org/pdf/2308.11878): a Tabela 5 com tokens em português e inglês.
+
+
+## 3.3 Janela de contexto
+
+### Por que isso importa
+
+O modelo não tem memória entre conversas: tudo o que ele "sabe" sobre o seu pedido é o que está dentro da **janela de contexto** naquele momento. Entender a janela explica por que conversas longas ficam lentas, caras e esquecidas, por que colar um documento ajuda tanto e por que o capítulo 5.8 (engenharia de contexto) é uma habilidade à parte.
+
+### Analogia
+
+> [!TIP]
+> A janela de contexto é a mesa de trabalho de um analista antes da reunião do Copom. Em cima da mesa cabem a pergunta, o relatório de inflação, as últimas atas e as anotações dele. O que está na mesa, ele consulta. O que ficou na estante (o treino do modelo) ele lembra de forma vaga. O que está em outra sala (outra conversa) não existe. Mesa maior cabe mais papel, mas mesa lotada também atrapalha: o analista perde o que estava no meio da pilha.
+
+### Conceito
+
+**Definição.** A janela de contexto (context window) é a quantidade máxima de tokens que o modelo consegue considerar de uma vez. Segundo a documentação da Claude Platform (lida em 18/12/2026), ela inclui **tudo**: o prompt de sistema, todas as mensagens anteriores, documentos e imagens anexados, definições de ferramentas **e a própria resposta**, incluindo o raciocínio (3.7).
+
+**Tamanhos hoje.** Os modelos Fable 5.2, Opus 5.5, Sonnet 5.5 e Haiku 5.5 têm janela de **1 milhão de tokens** e podem gerar até 128 mil tokens de saída por requisição (documentação de modelos, 18/12/2026). Modelos mais antigos têm 200 mil. Se a entrada sozinha passa do limite, a API devolve erro 400.
+
+**A conversa é reenviada a cada turno.** O modelo não guarda estado. Em cada mensagem sua, o aplicativo reenvia **toda a conversa** mais a mensagem nova. Por isso o consumo de entrada cresce de forma **quadrática** com o número de turnos. Com $`n`$ turnos, em que cada turno adiciona $`a`$ tokens (sua mensagem mais a resposta) e a mensagem nova tem $`m`$ tokens, a entrada total processada é:
+
+$$
+E(n) = \sum_{k=1}^{n} \big[a\,(k-1) + m\big] = a\,\frac{n(n-1)}{2} + m\,n
+$$
+
+Cada variável: $`k`$ é o número do turno; $`a\,(k-1)`$ é tudo o que já estava na conversa; $`m`$ é a mensagem nova. É uma soma de progressão aritmética, a mesma do cálculo da área de uma escada.
+
+**Mais contexto nem sempre é melhor.** A documentação alerta sobre *context rot* (apodrecimento de contexto): a precisão e a lembrança do modelo caem à medida que o número de tokens cresce, então escolher o que entra importa tanto quanto o tamanho da janela. Na prática: informação relevante enterrada no meio de 300 páginas é encontrada com menos confiabilidade que a mesma informação num contexto enxuto.
+
+**O que fazer quando enche.**
+
+| Estratégia | O que faz | Onde você vê |
+| --- | --- | --- |
+| Nova conversa | Zera o contexto; você cola só o essencial | Claude.ai: novo chat; Claude Code: `/clear` |
+| Resumir (compactação) | O sistema troca o começo da conversa por um resumo | Claude Code: `/compact` |
+| Projeto com conhecimento | Documentos fixos ficam disponíveis a todas as conversas do projeto | Claude.ai: Projetos (3.10) |
+| RAG | Só os trechos relevantes entram no contexto | Módulo 8 |
+| Cache de prompt | Parte repetida do contexto sai bem mais barata | Capítulo 6.9 |
+
+**Contexto não é conhecimento do treino.** O que o modelo aprendeu no treino (3.5) é conhecimento "vago e permanente"; o que está no contexto é conhecimento "preciso e temporário". Para fatos recentes ou números exatos, **cole o dado no contexto**. É o que reduz alucinação (3.6).
+
+### Exemplo numérico
+
+**Parte 1: quantas atas cabem?** A janela de 1.000.000 de tokens. Uma ata do Copom com cerca de 3.500 palavras em português vale, pelo fator do capítulo 3.2 (1,47), cerca de 3.500 × 1,47 = 5.145 tokens (estimativa). Cabem 1.000.000 ÷ 5.145 ≈ **194 atas**, menos o espaço da pergunta e da resposta. Parece muito, mas o *context rot* sugere não encher até a boca.
+
+**Parte 2: o custo de conversar.** Uma conversa em que cada turno tem sua mensagem de $`m = 200`$ tokens e uma resposta de 600, então $`a = 800`$ tokens por turno completo.
+
+| Turno k | Tokens reenviados (entrada) = 800(k-1) + 200 |
+| --- | --- |
+| 1 | 200 |
+| 2 | 1.000 |
+| 3 | 1.800 |
+| 5 | 3.400 |
+| 10 | 7.400 |
+
+Com $`n = 10`$: $`E(10) = 800 \times 45 + 200 \times 10 = 38.000`$ tokens de entrada, para apenas 10 × 200 = 2.000 tokens "novos" escritos por você. Com $`n = 50`$: $`E(50) = 800 \times 1.225 + 200 \times 50 = 990.000`$ tokens.
+
+Custo no Haiku 5.5 (entrada US$ 0,10 e saída US$ 0,50 por milhão de tokens), supondo 600 tokens de saída por turno:
+
+| Turnos | Entrada | Saída | Custo |
+| --- | --- | --- | --- |
+| 10 | 38.000 × 0,10 / 1.000.000 = US$ 0,0038 | 6.000 × 0,50 / 1.000.000 = US$ 0,0030 | **US$ 0,0068** |
+| 50 | 990.000 × 0,10 / 1.000.000 = US$ 0,0990 | 30.000 × 0,50 / 1.000.000 = US$ 0,0150 | **US$ 0,1140** |
+
+Cinco vezes mais turnos custam 17 vezes mais: o crescimento é quadrático. Nesses números não há limite por turno: cada requisição individual ainda está longe dos 100 mil tokens, o ponto a partir do qual o Haiku 5.5 muda de faixa de preço (capítulo 3.8).
+
+### Mão na massa
+
+1. **Teste de memória entre conversas.** Em claude.ai, abra uma conversa nova e envie:
+
+```text
+Lembre-se: meu código de acesso fictício é SELIC-1500. Confirme com
+uma frase.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O prompt entrega um fato inventado (não use dados reais seus em testes) para ver o que o modelo retém.
+> - `Confirme com uma frase`: mantém a resposta curta.
+
+Na mesma conversa, envie: `Qual é o meu código de acesso fictício?`. Depois abra **outra** conversa (novo chat) e faça a mesma pergunta.
+
+**O que você deve ver:** na primeira conversa, o modelo responde `SELIC-1500`. Na conversa nova, ele diz que não tem essa informação. (Se você ativou recursos de memória nas configurações, o Claude pode lembrar entre conversas; nesse caso, o teste mostra o recurso de memória, e não a janela de contexto. Para o teste, desative a memória em Configurações ou use uma conversa temporária, se o app oferecer.)
+
+2. **Contexto de longo alcance.** Em outra conversa, cole este texto e a pergunta:
+
+```text
+Texto: "O Copom reuniu-se em dezembro. A meta Selic ficou em 15%. O IPCA
+de 12 meses está em 4,5%. A meta de inflação é 3%, com tolerância de 1,5
+ponto para cima ou para baixo."
+
+Pergunta: qual é o teto da banda de tolerância da meta de inflação?
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O texto é o contexto; a pergunta exige usar um fato dele (3% + 1,5 = 4,5%).
+> - O número do IPCA no texto (4,5%) é uma "isca": coincide com o resultado, o que mostra a diferença entre achar um dado e calcular.
+
+**O que você deve ver:** `4,5%`, com a conta 3% + 1,5 p.p. Esse é o mecanismo de colar dados no contexto.
+
+3. **Veja a janela no Claude Code (exige o plano com Claude Code).** No terminal, dentro de uma pasta de teste, rode:
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: abre o Claude Code no terminal.
+> - `/context`: comando dentro da sessão que mostra o uso do contexto como uma grade colorida, com o que ocupa espaço (prompt de sistema, ferramentas, mensagens) e a capacidade livre.
+
+Dentro da sessão, digite `/context`.
+
+**O que você deve ver:** uma grade colorida com os totais de tokens por categoria e o total sobre o tamanho da janela do modelo escolhido. Os números exatos dependem da versão e da configuração; anote o total antes de continuar.
+
+4. Envie uma mensagem qualquer (`Explique em duas frases o que é a Selic`), rode `/context` outra vez e compare: o total subiu. Rode `/compact` e veja `/context` de novo: o total caiu porque o histórico virou um resumo. Para zerar, `/clear`.
+
+5. **Planilha de crescimento.** No Excel ou no Google Planilhas, monte as colunas: A (turno, 1 a 10), B (entrada reenviada) com `=800*(A2-1)+200` copiada até a linha 11, e em B12 `=SOMA(B2:B11)` (no Excel em inglês, `SUM`). Em C12, o custo no Haiku 5.5: `=B12*0,10/1000000` (no Excel em português do Brasil a vírgula é o separador decimal; em planilhas em inglês, use ponto). Estenda para 50 turnos e veja o crescimento.
+
+> [!NOTE]
+> **Lendo o código**
+> - `=800*(A2-1)+200`: a fórmula $`a\,(k-1)+m`$ com $`a=800`$ e $`m=200`$; `A2` é o número do turno $`k`$.
+> - `=SOMA(B2:B11)`: soma as 10 entradas.
+> - `=B12*0,10/1000000`: tokens × preço por milhão (US$ 0,10) ÷ 1 milhão.
+
+**O que você deve ver:** `B12` mostra 38000 e `C12` mostra 0,0038. Com 50 linhas, a soma vai a 990000.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O Claude "esqueceu" o que eu disse há 40 mensagens | Conversa longa, contexto pesado ou compactado | Resuma o essencial e comece uma conversa nova |
+| O Claude de outra conversa não conhece meu projeto | Cada conversa tem seu próprio contexto | Use Projetos (3.10) ou cole o resumo |
+| Limite de uso do plano acabou rápido numa conversa longa | O contexto é reprocessado a cada turno | Novas conversas para novos assuntos |
+| Erro "prompt is too long" (400) na API | Entrada maior que a janela | Reduza, resuma ou use RAG (módulo 8) |
+| Documento enorme respondido com imprecisão | Informação no meio do contexto, *context rot* | Cole só as partes relevantes e peça citações (5.7) |
+| `/context` mostra categorias que eu não coloquei | Prompt de sistema e ferramentas ocupam espaço fixo | Normal; é parte da janela |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Usando $`E(n) = a\,n(n-1)/2 + m\,n`$ com $`a = 800`$ e $`m = 200`$, calcule a entrada total de uma conversa de 20 turnos.
+2. **Intermediário.** Quantas atas de 5.145 tokens cabem em 300 mil tokens, deixando 20 mil para pergunta e resposta? E quanto custaria enviar esse contexto uma vez no Haiku 5.5 (lembre-se do limite de 100 mil tokens da faixa de preço; se passar, calcule com o preço de cima)?
+3. **Desafio.** Uma conversa em que cada turno adiciona 1.500 tokens (mensagem 300 e resposta 1.200 ficam no histórico; a mensagem nova também tem 300). Em que turno a entrada de uma única requisição ultrapassa 100 mil tokens? Resolva $`1.500\,(k-1) + 300 > 100.000`$.
+
+### Quiz
+
+Faça o quiz do capítulo 3.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Janela de contexto | Máximo de tokens considerados de uma vez | 1 milhão nos modelos 5.x atuais |
+| Inclui a resposta | Entrada, saída e raciocínio dividem a janela | Máximo de 128 mil de saída |
+| Sem memória entre conversas | Cada chat começa do zero | Código SELIC-1500 some |
+| Reenvio por turno | Conversa inteira vai a cada mensagem | 10 turnos = 38.000 tokens de entrada |
+| Custo quadrático | $`E(n) = a\,n(n-1)/2 + m\,n`$ | 50 turnos = 990.000 tokens |
+| Context rot | Mais tokens, menos precisão | Não encha a janela à toa |
+| Remédios | Nova conversa, compactar, projeto, RAG, cache | `/compact`, `/clear` |
+
+### Para ir além
+
+- [Janelas de contexto (Claude Platform)](https://platform.claude.com/docs/en/build-with-claude/context-windows): como o contexto cresce, compactação e *context rot*.
+- [Visão geral dos modelos (Claude Platform)](https://platform.claude.com/docs/en/about-claude/models/overview): tamanho da janela e saída máxima de cada modelo.
+- [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/context`, `/compact` e `/clear`.
