@@ -36616,3 +36616,277 @@ Faça o quiz do capítulo 12.11 no site (aba Quiz) ou leia as perguntas em `quiz
 - [Neural Machine Translation of Rare Words with Subword Units (BPE), Sennrich et al., 2016](https://arxiv.org/abs/1508.07909)
 - [Let's build the GPT Tokenizer, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=zduSFxRajkE)
 - [tiktoken, o tokenizador da OpenAI (código aberto)](https://github.com/openai/tiktoken)
+
+
+## 12.12 Mini-GPT do zero, treinado na obra de Machado de Assis
+
+### Por que isso importa
+
+Este é o capítulo em que o módulo inteiro vira um programa: um GPT pequeno, escrito do zero, que você treina no seu notebook com os romances de Machado de Assis e que passa a escrever frases que lembram o Bruxo do Cosme Velho. Ele não é inteligente, mas faz **exatamente** o que o GPT-4 e o Claude fazem: prever o próximo símbolo. O que muda de um modelo de 0,8 milhão de parâmetros para um de centenas de bilhões é escala, tema do 12.13. O custo de API é zero: tudo roda na sua máquina (ou no Google Colab grátis).
+
+### Analogia
+
+> [!TIP]
+> Imagine um aprendiz de escritor que copia a obra de Machado de Assis letra por letra, mas com uma regra: ele vê as primeiras 128 letras de um trecho e tenta adivinhar a seguinte; depois confere com o original e corrige o seu "instinto". Depois de milhares de trechos, ele não entendeu o livro, mas aprendeu os hábitos da escrita: que depois de "q" vem "u", que um nome próprio começa com maiúscula, que diálogos começam com travessão (aqui, um hífen) e onde costumam cair as vírgulas. É o que o seu mini-GPT faz.
+
+### Conceito
+
+A receita é a de Andrej Karpathy nas aulas "Let's build GPT: from scratch, in code, spelled out" e no repositório **nanoGPT**, adaptada e reescrita para este curso. O código de `mini_gpt.py` é próprio e usa as peças dos capítulos anteriores. As sete decisões:
+
+**1. Dados.** Os 10 romances do 12.7: 3.058.570 caracteres, dos quais 89 símbolos aparecem pelo menos 50 vezes (o vocabulário; os raríssimos são descartados). Cada caractere vira um número. Os primeiros 90% do texto são o treino (2.752.375 caracteres) e os últimos 10% a validação (305.820): a divisão é por **posição**, para a validação ser um trecho que o modelo nunca viu (os últimos livros).
+
+**2. Lotes.** A cada passo sorteie $`B=32`$ posições aleatórias no texto e recorte janelas de $`T=128`$ caracteres. A entrada é a janela; o alvo é a **mesma janela deslocada em 1**. Cada janela dá $`T=128`$ exemplos de uma vez (um por posição, graças à máscara causal do 12.9):
+
+| Posição | Entrada vê | Alvo |
+| --- | --- | --- |
+| 1 | `C` | `a` |
+| 2 | `Ca` | `p` |
+| 3 | `Cap` | `i` |
+| ... | ... | ... |
+
+**3. Modelo.** O GPT do 12.10: embedding de token + de posição, $`N`$ blocos pré-norm, LayerNorm final, camada de saída para 89 logits.
+
+**4. Perda.** Entropia cruzada (12.3) média sobre todos os $`B\times T`$ pontos do lote.
+
+**5. Otimização.** AdamW (o Adam com **decaimento de pesos**, uma regularização que encolhe levemente os pesos a cada passo; valor 0,1) com $`\beta=(0{,}9;\,0{,}95)`$. Três truques de estabilidade, comuns a todos os LLMs:
+
+| Truque | O que faz | Por quê |
+| --- | --- | --- |
+| *Warmup* (aquecimento) | sobe o $`\eta`$ de 0 até o máximo nos primeiros 5% dos passos | passos grandes no início, com pesos aleatórios, desestabilizam o treino |
+| Decaimento por cosseno | reduz $`\eta`$ até 10% do máximo, em forma de meio cosseno | passos menores no fim refinam a solução |
+| *Gradient clipping* | limita a norma do gradiente a 1,0 | um lote atípico não desfaz o aprendizado |
+
+O $`\eta`$ depois do aquecimento, com $`p\in[0,1]`$ a fração do treino já cumprida:
+
+$$
+\eta(p) = \eta_{\max}\left(0{,}1 + 0{,}9\cdot\frac{1+\cos(\pi p)}{2}\right)
+$$
+
+Em $`p=0`$ vale $`\eta_{\max}`$ e em $`p=1`$ vale $`0{,}1\,\eta_{\max}`$.
+
+**6. Avaliação.** De tempos em tempos, calcule a perda média em lotes de treino e de validação, sem gradiente. Se a de validação parar de cair enquanto a de treino cai, é overfitting (12.6).
+
+**7. Geração.** Dado um texto inicial, repita: rode o modelo no último trecho de até 128 caracteres, pegue os logits da **última** posição, divida pela temperatura $`\tau`$, mantenha só os $`k`$ maiores (**top-k**), aplique softmax e sorteie:
+
+$$
+P(x_{t+1}=i) = \frac{\exp(z_i/\tau)}{\sum_j \exp(z_j/\tau)}\quad(\text{entre os } k \text{ maiores } z)
+$$
+
+$`\tau<1`$ deixa o modelo mais conservador (escolhe o mais provável); $`\tau>1`$ o deixa mais aleatório. É o mesmo controle de que o capítulo 3.4 falou, e que alguns modelos atuais escondem de você.
+
+**Três tamanhos.** Os valores abaixo vêm da execução do programa (`parametros`) e do cálculo $`6ND`$ (12.13):
+
+| Preset | Onde rodar | Blocos | Cabeças | $`d`$ | Contexto | Lote | Passos | Parâmetros | Texto visto |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cpu-rapido` | CPU, teste | 4 | 4 | 128 | 128 | 32 | 1.000 | 832.512 | 4,1 M caracteres (1,5 passada sobre o corpus) |
+| `cpu-notebook` | CPU, qualidade melhor | 4 | 4 | 192 | 128 | 32 | 2.000 | 1.838.592 | 8,2 M (3 passadas) |
+| `colab` | GPU grátis | 6 | 6 | 384 | 256 | 64 | 5.000 | 10.814.208 | 81,9 M (30 passadas) |
+
+O `colab` tem o desenho do modelo de caracteres do nanoGPT (6 blocos, 6 cabeças, 384 canais, contexto 256), que o projeto diz levar cerca de 3 minutos numa GPU A100 (placa de datacenter, bem mais rápida que a GPU grátis do Colab) com texto de Shakespeare.
+
+### Exemplo numérico
+
+**Referências de perda** (entropia cruzada média por caractere, em validação):
+
+| Modelo | Perda | Perplexidade $`e^{L}`$ |
+| --- | --- | --- |
+| Chute uniforme, $`\ln 89`$ | 4,489 | 89 |
+| Bigramas (12.7) | 2,343 | 10,4 |
+| MLP com embeddings, contexto 6 (12.8) | 1,926 | 6,9 |
+| **Mini-GPT `cpu-rapido`, 1.000 passos** | **1,637** | **5,1** |
+
+Em "bits por caractere" (perda dividida por $`\ln2`$): 1,637 nats são 2,36 bits. Um modelo hesita entre cerca de 5 caracteres a cada passo, contra os 89 de um chute.
+
+**Conta de computação.** $`C\approx6ND`$ (capítulo 12.13), com $`N=832.512`$ parâmetros e $`D=1.000\times32\times128=4.096.000`$ caracteres vistos: $`6\times832.512\times4.096.000 = 2{,}05\times10^{13}`$ FLOPs. Em 371,5 segundos, o programa fez cerca de 55 bilhões de operações por segundo (55 GFLOP/s) nesta máquina, que estava dividida com outras tarefas. O GPT-3 consumiu $`3{,}15\times10^{23}`$ FLOPs, 15 bilhões de vezes mais.
+
+### Mão na massa
+
+Pré-requisito: o ambiente do módulo com o PyTorch instalado (12.5). Nada de API, nada de chave: **custo zero**. Os arquivos do capítulo são `mini_gpt.py` e `machado_dados.py`.
+
+1. Prepare a pasta e rode o treino rápido:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.12\*.py .
+python mini_gpt.py --preset cpu-rapido
+```
+
+**O que você deve ver** (o treino leva de uns 3 a uns 15 minutos, conforme o seu notebook; o texto sorteado no fim muda de máquina para máquina):
+
+```text
+dispositivo: cpu | threads: 2
+vocabulario: 89 simbolos | treino: 2,752,375 | valid: 305,820
+parametros: 832,512 (0.83 M)
+passo     0 | perda treino 4.5305 | perda valid 4.5317 |    1.3 s
+passo   166 | perda treino 2.3514 | perda valid 2.3208 |   69.5 s
+passo   332 | perda treino 1.9992 | perda valid 2.0127 |  137.1 s
+passo   498 | perda treino 1.8123 | perda valid 1.8374 |  192.2 s
+passo   664 | perda treino 1.7174 | perda valid 1.7355 |  245.4 s
+passo   830 | perda treino 1.6570 | perda valid 1.6541 |  303.9 s
+passo   996 | perda treino 1.6009 | perda valid 1.6366 |  368.8 s
+passo  1000 | perda treino 1.5996 | perda valid 1.6371 |  371.5 s
+tempo total de treino: 371.5 s
+
+--- amostra gerada ---
+
+- Barbudeira, peque eu, entre o de a sonomento de isaquele não por eu. O era senhor a homem disses profações desceu da pôde a petrande estes com a sentimento, a um de tinhado, ele os cria-se a fortos. Rubião estanto esperava-se conferennada da gração da braça, e de à hora, portadade meu com outro, achou ternando dos de filhos doe e de diriguei-me chácaram-se partos vez a mãos atarde e de Ilegrimente o meio, parecente, não pode começa.
+- Por que nasses foi um rincar tantes, e não pouco era; que é era mais e outro de sem gravesse-se era o minha a mulidade.
+Estava a Cala da com e deixo possa em m
+```
+
+Na primeira execução o programa também baixa o corpus (a linha `Baixando o corpus (6 MB)...` aparece no começo). A medição acima foi feita em CPU de 4 núcleos compartilhada com outras tarefas, usando 2 threads: no seu notebook os tempos mudam, os números de perda devem ficar parecidos (diferenças na terceira casa vêm de arredondamentos).
+
+Leia o resultado: a perda inicial (4,53) é perto de $`\ln 89=4{,}49`$, o chute; a final é 1,60 no treino e 1,64 na validação, queda de 64%, ainda sem overfitting. O texto acertou a "cara" do português do século XIX, a pontuação, os diálogos com hífen e até o nome **Rubião** (personagem de *Quincas Borba*), mas inventa palavras ("sonomento", "gração") e a gramática não fecha. Com 0,8 milhão de parâmetros e 4 milhões de caracteres vistos, é o esperado.
+
+2. Gere mais texto do modelo salvo, com outro começo e temperatura menor:
+
+```powershell
+python mini_gpt.py --carregar dados\gpt.pt --gerar "Capitu" --tamanho 400 --temperatura 0.7
+```
+
+**O que você deve ver** (o final muda a cada execução):
+
+```text
+parametros: 832,512 (0.83 M)
+
+--- amostra gerada ---
+Capitu anda. Com inventura a com o que a vir à ande que então a pela justo, se ela se visto, e não do sem baste de Já. Tinha na vez não disse sabe estarada de exatura. Vá confim, mas entendendo da e exclara coisa grada, sem este a por medo, por a com a moça, na cidade à casamente? Não é que a por que voltava da para e cala; e se o de não bem filha era ele a manhã que se eles únita de o resperada e mesmo
+```
+
+3. Melhore o modelo, em ordem de custo:
+
+| Opção | Comando | Tempo (estimativa) |
+| --- | --- | --- |
+| Mais passos | `python mini_gpt.py --preset cpu-rapido --passos 3000` | cerca de 3 vezes o do passo 1 |
+| Modelo maior | `python mini_gpt.py --preset cpu-notebook` | 2.000 passos; cerca de 0,7 s por passo na máquina de teste, uns 25 minutos |
+| GPU grátis | veja o passo 5 | depende da GPU que o Colab der |
+
+A estimativa do `cpu-notebook` vem de 60 passos medidos (0,75 s por passo, com 2 threads, na mesma máquina carregada), multiplicados por 2.000. Se o seu notebook tiver outros programas pesados abertos e o treino parecer lento demais, limite os threads com `--threads 2`: threads demais disputando poucos núcleos pode deixar o treino **mais lento**, não mais rápido (na máquina de teste, 4 threads brigando com outros processos fizeram o mesmo treino levar o dobro do tempo ou mais).
+
+4. Entenda as partes novas do código. A montagem de um lote:
+
+```python
+def lote(dados, batch, bloco, device):
+    ix = torch.randint(len(dados) - bloco - 1, (batch,))
+    x = torch.stack([dados[i:i + bloco] for i in ix])
+    y = torch.stack([dados[i + 1:i + bloco + 1] for i in ix])
+    return x.to(device), y.to(device)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `torch.randint(n, (batch,))`: sorteia `batch` posições iniciais entre 0 e `n - 1`. O `- bloco - 1` garante que a janela cabe no texto.
+> - `dados[i:i + bloco]`: a janela de entrada; `dados[i + 1:i + bloco + 1]`: a mesma janela deslocada em 1, os alvos.
+> - `torch.stack([...])`: empilha as janelas numa matriz `(batch, bloco)`.
+
+O cronograma da taxa de aprendizado e o passo de treino:
+
+```python
+def lr_no_passo(passo, cfg):
+    aquecimento = max(1, cfg["passos"] // 20)
+    if passo < aquecimento:
+        return cfg["lr"] * (passo + 1) / aquecimento
+    progresso = (passo - aquecimento) / max(1, cfg["passos"] - aquecimento)
+    return cfg["lr"] * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progresso)))
+...
+_, perda = modelo(x, y)
+opt.zero_grad(set_to_none=True)
+perda.backward()
+torch.nn.utils.clip_grad_norm_(modelo.parameters(), 1.0)
+opt.step()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cfg["passos"] // 20`: 5% dos passos em aquecimento (`//` é divisão inteira). Nele, o `lr` cresce linearmente; depois, vale a fórmula do cosseno.
+> - `modelo(x, y)` devolve `(logits, perda)`; o `_` descarta os logits.
+> - `set_to_none=True`: zera os gradientes de forma mais eficiente (apaga em vez de preencher com 0).
+> - `clip_grad_norm_(..., 1.0)`: se a norma do gradiente passar de 1, reescala-o para 1.
+
+A geração:
+
+```python
+logits = logits[:, -1, :] / temperatura
+corte = torch.topk(logits, top_k).values[:, -1:]
+logits = logits.masked_fill(logits < corte, float("-inf"))
+prox = torch.multinomial(F.softmax(logits, dim=-1), 1)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `logits[:, -1, :]`: só a **última** posição de cada sequência, a previsão do próximo caractere.
+> - `torch.topk(logits, top_k).values[:, -1:]`: o $`k`$-ésimo maior valor; tudo abaixo dele vira $`-\infty`$ e recebe probabilidade 0.
+> - `torch.multinomial(probs, 1)`: sorteia 1 índice com as probabilidades dadas. É o único passo aleatório da geração.
+
+5. **Treinar o modelo `colab` numa GPU grátis.** Você não precisa de nada instalado: o Google Colab é um notebook (como o Jupyter do capítulo 10.1) que roda numa máquina do Google, com GPU gratuita dentro de limites de uso.
+
+**5.1** Abra [colab.research.google.com](https://colab.research.google.com), entre com a sua conta Google e crie um notebook novo.
+
+**5.2** Menu **Ambiente de execução > Alterar o tipo de ambiente de execução** (em inglês, *Runtime > Change runtime type*): escolha uma **GPU** (hoje costuma ser a T4) e salve. Os nomes dos menus mudam de vez em quando.
+
+**5.3** No painel de arquivos (ícone de pasta, à esquerda), arraste `mini_gpt.py` e `machado_dados.py` da sua pasta `deep-learning`.
+
+**5.4** Numa célula de código, confira a GPU e rode o treino (o PyTorch já vem instalado no Colab; o `!` manda o comando para o terminal da máquina):
+
+```python
+import torch
+print(torch.__version__, torch.cuda.is_available())
+!python mini_gpt.py --preset colab
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `torch.cuda.is_available()`: deve imprimir `True`. Se imprimir `False`, você ficou sem GPU: refaça o passo 2.
+> - `!python mini_gpt.py --preset colab`: a mesma linha do PowerShell, com `!` na frente. O programa escolhe a GPU sozinho (`device = "cuda"`).
+
+
+**5.5** Para guardar o modelo treinado, baixe o `dados/gpt.pt` pelo painel de arquivos (clique com o botão direito no arquivo > **Fazer o download**). Ele é pequeno (uns 43 MB: 10,8 milhões de parâmetros em `float32`, 4 bytes cada). Para gerar em casa, copie-o para `~\cursos\deep-learning\dados\` e use o passo 2 (o arquivo guarda a configuração do preset).
+
+O Colab desconecta máquinas ociosas e limita o uso diário da GPU grátis, então não deixe o treino parado em segundo plano. Não estimamos o tempo total aqui porque ele depende da GPU sorteada.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'torch'` | Ambiente virtual não ativado | `.\.venv\Scripts\Activate.ps1` e, se preciso, `pip install torch --index-url https://download.pytorch.org/whl/cpu` |
+| `urllib.error.URLError` no download | Sem internet ou proxy | Baixe o `machado.zip` do endereço do 12.7 pelo navegador e salve em `dados\machado.zip` |
+| Treino muito lento e o notebook esquentou | Threads demais, modo de economia de energia ou programas pesados abertos | Ligue o carregador, feche programas, use `--threads 2` e o preset `cpu-rapido` |
+| `MemoryError` ou `RuntimeError: [enforce fail ... not enough memory` | Lote ou contexto grande demais para a memória | Reduza `batch` ou `bloco` no preset |
+| A perda de validação sobe e a de treino desce | Overfitting (texto pequeno, modelo grande demais) | Pare antes, use dropout maior, ou treine menos passos |
+| A perda vira `nan` | Taxa de aprendizado alta ou erro nos dados | Reduza `lr`; confira que o aquecimento está ativo |
+| Texto gerado repete sempre a mesma frase | Temperatura muito baixa | Use `--temperatura 0.8` ou mais |
+| Texto gerado é só lixo aleatório | Temperatura alta demais, ou modelo pouco treinado | Baixe a temperatura e treine mais passos |
+| `RuntimeError: Error(s) in loading state_dict` ao usar `--carregar` | O arquivo foi treinado com outro preset | O `gpt.pt` guarda a própria configuração: não mude o preset ao carregar |
+| `torch.cuda.is_available()` é `False` no Colab | A GPU não foi ativada | Alterar o tipo de ambiente de execução e escolher GPU |
+
+### Exercícios
+
+1. **Básico.** Gere 400 caracteres com as temperaturas 0,3, 0,8 e 1,3 (mesmo começo). Descreva a diferença e relacione com a fórmula da geração.
+2. **Intermediário.** Treine por 1.000 passos o `cpu-rapido` **sem a máscara causal** (apague a linha do `masked_fill` na classe `Atencao`). Compare a perda de treino com a original e explique por que ela fica baixa demais e a geração fica péssima.
+3. **Desafio.** Escolha uma variação e reporte o efeito na perda de validação final: (a) treinar só nos contos (`machado/contos/` no zip) em vez dos romances; (b) trocar os caracteres por tokens BPE do 12.11 e comparar a perda **por byte**; (c) dobrar `n_layer`. Registre: tempo, parâmetros e perda.
+
+Soluções em `exercicios/m12/solucoes.md`. Para transformar o seu mini-GPT em portfólio, veja o guia `portfolio/09-mini-gpt.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Receita | dados, lotes deslocados em 1, GPT, entropia cruzada, AdamW, geração |
+| Lote | $`B\times T`$ exemplos de uma vez, graças à máscara causal |
+| Estabilidade | warmup, decaimento por cosseno, gradient clipping |
+| Geração | última posição, temperatura, top-k, sorteio |
+| Resultado em CPU | perda de 4,53 para 1,64 em 1.000 passos (371 s); perplexidade 5,1 |
+| O que o texto mostra | estilo e ortografia aprendidos, sentido não |
+| Colab | GPU grátis para o preset `colab` (10,8 M de parâmetros) |
+| Custo | zero de API; só tempo de máquina |
+
+### Para ir além
+
+- [Let's build GPT: from scratch, in code, spelled out, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=kCc8FmEb1nY)
+- [nanoGPT, de Andrej Karpathy (código aberto, licença MIT; o autor avisa que está desatualizado em favor do nanochat)](https://github.com/karpathy/nanoGPT)
+- [Google Colab](https://colab.research.google.com)
