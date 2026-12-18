@@ -25196,3 +25196,302 @@ Faça o quiz do capítulo 8.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Contextual Retrieval, da Anthropic (taxa de falha do top-20)](https://www.anthropic.com/news/contextual-retrieval)
 - [Embeddings e rerankers na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
 - [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+
+
+## 8.11 Projeto guiado: RAG sobre as atas do Copom
+
+### Por que isso importa
+
+Você aprendeu as peças separadas. Agora junta tudo num programa que responde perguntas sobre as 8 atas mais recentes do Copom, **cita o parágrafo de onde tirou cada afirmação** e tem números que provam se funciona. Este é o projeto 6 do seu portfólio (guia em `portfolio/06-rag-atas-copom.md`). Para um recrutador, "RAG com avaliação" vale muito mais do que "chatbot que lê PDF".
+
+### Analogia
+
+> [!TIP]
+> Você abre uma biblioteca especializada. Primeiro **cataloga** os livros (baixar e cortar as atas em fichas, com número do parágrafo). Depois monta o **fichário** (embeddings e banco vetorial). Contrata um **bibliotecário** (a busca híbrida) que traz as 5 fichas mais prováveis. Um **redator** (o Haiku 5.5) escreve a resposta só com o que está nas fichas. E, por fim, um **auditor** (a avaliação) confere, com 20 perguntas de prova, se o bibliotecário acha as fichas certas.
+
+### Conceito
+
+**A arquitetura.**
+
+| Etapa | Arquivo | O que faz | Capítulo |
+| --- | --- | --- | --- |
+| 1. Baixar | `baixar_atas.py` | Pega as atas da API pública do Banco Central e salva em `atas\ata_NNN.txt` | 6.1 |
+| 2. Cortar | `rag_lib.py` (`chunks_da_ata`) | Um chunk por parágrafo numerado; guarda ata, seção e parágrafo | 8.4 |
+| 3. Indexar | `indexar.py` | Gera embeddings e grava no Chroma; opção de contexto | 8.3, 8.5, 8.8 |
+| 4. Buscar | `rag_lib.py` | Vetores + BM25 fundidos por RRF | 8.6 |
+| 5. Responder | `perguntar.py` | Monta o prompt com 5 trechos e chama o Haiku 5.5 | 8.1 |
+| 6. Medir | `avaliar.py`, `perguntas.json` | recall@5 e MRR de três buscas | 8.10 |
+
+**A fonte dos dados.** O Banco Central publica as atas na API pública do portal de dados abertos (conjunto "Documentos do Copom", lido em 18/12/2026). A lista vem de `https://www.bcb.gov.br/api/servico/sitebcb/copom/atas?quantidade=N` e cada ata, de `.../copom/atas_detalhes?nro_reuniao=NNN`; ambas respondem JSON, sem chave. O script grava o texto da ata com o título e a data de publicação no cabeçalho, para o Contextual Retrieval (8.8) saber de qual reunião é cada trecho.
+
+> [!WARNING]
+> A página do portal confirma os **endereços** e os parâmetros `quantidade` e `nro_reuniao`, mas não lista os nomes dos campos da resposta. O `baixar_atas.py` supõe `conteudo`, `nroReuniao`, `titulo`, `dataPublicacao` e `textoAta` (HTML). Se a API tiver outros nomes, o script falha com `KeyError` e o erro mostra o nome que faltou: abra a URL no navegador, olhe o JSON e ajuste. Também por isso o curso traz `ata_exemplo.json`, uma resposta **fictícia** (reunião 283, números inventados) com o mesmo formato, para você testar tudo antes de baixar as atas de verdade. Nenhum número dela é dado oficial.
+
+**Três backends de embeddings, uma única decisão.** O argumento `falso`, `local` ou `voyage` escolhe o modelo (capítulo 8.3):
+
+| Backend | Custo | Para quê |
+| --- | --- | --- |
+| `falso` | zero | Testar o encanamento; não entende sinônimos |
+| `local` | zero | `multilingual-e5-small`; baixa ~470 MB na primeira vez; privacidade total |
+| `voyage` | ~US$ 0,0016 para as 8 atas | `voyage-4-lite`; precisa de `VOYAGE_API_KEY` |
+
+O nome da coleção no Chroma é `atas_<backend>` (e `atas_<backend>_ctx` com contexto), então você pode manter vários índices lado a lado e **comparar com o `avaliar.py`**.
+
+### Exemplo numérico
+
+**O orçamento do projeto inteiro, no Haiku 5.5.** Premissas: 8 atas de ~10.000 tokens (você mede ao baixar), ~33 chunks de ~300 tokens por ata (264 chunks), 30 perguntas de teste.
+
+| Item | Conta | Custo (US$) |
+| --- | --- | --- |
+| Embeddings `local` | roda no PC | 0 |
+| Embeddings `voyage-4-lite` (opcional) | 80.000 × 0,02 / 1.000.000 | 0,0016 |
+| Contextos das 8 atas, com cache (capítulo 8.8) | 8 × 0,0067 | 0,054 |
+| 30 respostas | 30 × (2.000 entrada × 0,10 + 300 saída × 0,50) / 1.000.000 = 30 × 0,00035 | 0,0105 |
+| 30 julgamentos de fidelidade (8.10, opcional) | 30 × 0,00022 | 0,0066 |
+| Reranking com LLM (8.7, opcional) nas 30 perguntas | 30 × 0,00096 | 0,029 |
+| **Total com tudo ligado** | | **≈ 0,10** |
+
+Dez centavos de dólar, bem abaixo do teto de US$ 1 do projeto. Sem as partes opcionais, o gasto fica em torno de **US$ 0,07**; só com o backend local e sem contexto, em **US$ 0,01** (as respostas). O contexto é o item mais caro, e por isso o `indexar.py` guarda cada contexto em `contextos.json`: rodar de novo não cobra de novo.
+
+**Quantos chunks de cada tipo?** Com 264 chunks de 384 dimensões (e5-small), o índice ocupa 264 × 384 × 4 = 405.504 bytes, cerca de 0,4 MB. O Chroma busca em milissegundos, e não é preciso nenhum índice aproximado nessa escala (capítulo 8.5).
+
+### Mão na massa
+
+Primeiro com a ata de exemplo e o embedding falso (de graça, em 2 minutos), depois com as atas reais.
+
+1. Crie a pasta do projeto e copie **todos** os arquivos de que ele depende (estão em quatro capítulos):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+mkdir projeto-copom
+cd projeto-copom
+$ex = "~\cursos\curso-ia\exercicios\m08"
+Copy-Item "$ex\8.11\*" .
+Copy-Item "$ex\8.3\embedding_falso.py", "$ex\8.6\busca_hibrida.py", "$ex\8.8\contexto.py" .
+pip install chromadb httpx numpy anthropic
+ls *.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir projeto-copom` e `cd projeto-copom`: cria e entra na pasta do projeto, dentro da pasta `rag`.
+> - `$ex = "..."`: guarda o caminho numa **variável** do PowerShell (começa com `$`) para não repetir.
+> - `Copy-Item "$ex\8.11\*" .`: o `*` copia todos os arquivos da pasta do capítulo 8.11.
+> - A segunda cópia traz o embedding falso (8.3), a busca BM25 e a fusão (8.6) e o contexto (8.8), usados por `rag_lib.py` e `indexar.py`.
+> - `pip install ...`: Chroma (banco), `httpx` (HTTP para baixar as atas), NumPy e o SDK da Anthropic.
+> - `ls *.py`: lista os arquivos Python para você conferir.
+
+**O que você deve ver:** `pip` terminando com `Successfully installed` e a lista com estes arquivos Python (o `ata_exemplo.json` e o `perguntas.json` também foram copiados, mas não aparecem, por serem `.json`): `avaliar.py`, `baixar_atas.py`, `busca_hibrida.py`, `contexto.py`, `embedding_falso.py`, `indexar.py`, `listar_chunks.py`, `perguntar.py`, `rag_lib.py`.
+
+2. Rode o encanamento completo com a ata de exemplo:
+
+```powershell
+python baixar_atas.py --arquivo ata_exemplo.json
+python indexar.py falso
+python avaliar.py falso
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--arquivo ata_exemplo.json`: em vez de chamar a internet, lê a resposta salva e a converte em `atas\ata_283.txt`.
+> - `indexar.py falso`: lê as atas da pasta `atas`, corta em chunks, gera embeddings falsos e grava em `chroma_db`.
+> - `avaliar.py falso`: roda as 5 perguntas de `perguntas.json` por três buscas e imprime as métricas.
+
+**O que você deve ver:**
+
+```text
+283ª Reunião - 8-9 dezembro, 2026: 2250 caracteres (~562 tokens) em atas/ata_283.txt
+ata_283.txt: 14 chunks
+
+14 chunks na coleção atas_falso (~510 tokens de texto)
+busca       recall@5 MRR
+vetores        1.000   0.800
+bm25           1.000   0.900
+híbrida        1.000   0.800
+```
+
+(O caminho mostrado pelo script usa `\` no Windows.) Com 14 chunks e k = 5, qualquer busca acha tudo; a ata de exemplo serve só para provar que o encanamento funciona. O teste de verdade vem com as 8 atas.
+
+3. Veja uma pergunta respondida (sem chamar a API):
+
+```powershell
+python perguntar.py falso "O que o Comitê decidiu sobre a Selic?"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `perguntar.py falso "..."`: o primeiro argumento é o backend; o segundo, a pergunta (entre aspas).
+> - Sem `--api`, o programa só imprime o prompt que enviaria, com os 5 trechos entre `<trecho fonte="ata N, parágrafo P">`, e uma estimativa de custo.
+
+**O que você deve ver:** cinco linhas `<trecho fonte="ata 283, parágrafo ...">`, a linha `Pergunta: ...` e algo como `~310 tokens de entrada; custo estimado com 300 de saída: US$ 0.000181`. O trecho do parágrafo 11 (a decisão) deve estar entre eles.
+
+4. Baixe as atas reais. Não custa nada; a API do Banco Central não pede chave:
+
+```powershell
+python baixar_atas.py 8
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `8`: a quantidade de atas mais recentes. O script pede a lista, e depois cada ata pelo número da reunião.
+> - Cada ata vira um arquivo `atas\ata_NNN.txt` em UTF-8, com título e data no cabeçalho e uma linha em branco entre parágrafos.
+> - O módulo `httpx` faz as chamadas HTTP (capítulo 6.1); o texto vem em HTML e uma classe pequena o converte em texto puro.
+
+**O que você deve ver** (as reuniões e os números mudam; algo neste formato, oito vezes):
+
+```text
+283ª Reunião - ...: 41000 caracteres (~10250 tokens) em atas\ata_283.txt
+...
+```
+
+Se aparecer `KeyError: 'conteudo'` (ou outro nome), a resposta tem campos diferentes dos que o script supõe: veja o aviso do Conceito. Anote o número de tokens: o seu orçamento depende dele.
+
+5. Indexe as atas reais, primeiro de graça e depois com o modelo aberto:
+
+```powershell
+python indexar.py falso
+pip install sentence-transformers
+python indexar.py local
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O primeiro `indexar.py falso` cria a coleção `atas_falso`, útil como **linha de base** para comparar.
+> - `pip install sentence-transformers`: instala o PyTorch junto (alguns GB, alguns minutos).
+> - `indexar.py local`: baixa o `multilingual-e5-small` na primeira vez e grava a coleção `atas_local`. No código, `embed` coloca `"passage: "` na frente dos trechos e `"query: "` na frente das perguntas, como o modelo exige (8.3).
+> - Os dados ficam na pasta `chroma_db` (persistentes). Rodar o `indexar.py` de novo atualiza os chunks (é um `upsert`).
+
+**O que você deve ver:** para cada ata, `ata_NNN.txt: NN chunks` (uns 30 a 50), e no fim `NNN chunks na coleção atas_local (~NNNNN tokens de texto)`.
+
+6. Monte o **seu gabarito**. O `perguntas.json` que veio é da ata de exemplo; apague-o e escreva 20 perguntas sobre as atas reais. Para achar os ids dos chunks certos, liste-os:
+
+```powershell
+python listar_chunks.py local 283
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `listar_chunks.py local 283`: mostra, de cada chunk da ata 283 na coleção `atas_local`, o id e os 90 primeiros caracteres. Sem o `283`, lista todas as atas.
+> - O id tem a forma `ata283-p11` (ata 283, parágrafo 11).
+
+**O que você deve ver:** linhas como `ata283-p11   '11. Diante do cenário e do balanço de riscos, o Comitê decidiu, por unan...'`, e no fim o total de chunks.
+
+Escreva cada pergunta com as **suas** palavras (nunca copie o texto da ata, ou a busca por palavras fica fácil demais) e o id relevante. Formato (o mesmo do arquivo atual):
+
+```json
+[
+  {"pergunta": "O que o Comitê decidiu sobre a taxa Selic?", "relevantes": ["ata283-p11"]},
+  {"pergunta": "A inflação de serviços está pressionada?", "relevantes": ["ata283-p5"]}
+]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - É uma lista (`[...]`) de objetos (`{...}`), cada um com a `pergunta` e a lista `relevantes` de ids.
+> - Perguntas sobre fatos exatos (a decisão sobre a Selic), conceitos (balanço de riscos) e comparações entre atas dão um teste variado. Use ids de atas diferentes.
+
+7. Meça as três buscas com cada índice e compare:
+
+```powershell
+python avaliar.py falso
+python avaliar.py local
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `avaliar.py <backend>`: abre a coleção `atas_<backend>`, roda as perguntas de `perguntas.json` pelas três buscas (vetores, BM25, híbrida) e imprime recall@5 e MRR de cada uma.
+> - Roda sem API: só mede ids, por isso custa zero e leva segundos.
+
+**O que você deve ver:** duas tabelas como a do passo 2. Com 8 atas, o recall@5 deixa de ser 1,0 em tudo, e é aí que aparece a diferença. O que você deve esperar: o `local` melhor que o `falso` nas perguntas com sinônimos; a busca híbrida igual ou melhor que a melhor das duas. **Se não for assim com os seus dados, confie nos seus números**, não nesta frase: o gabarito é seu (capítulo 8.10).
+
+8. Rode o Contextual Retrieval e veja se ajuda. **Custo estimado:** 8 atas × US$ 0,0067 = **US$ 0,054** (conta do capítulo 8.8; a economia vem do cache do documento). Os contextos ficam em `contextos.json`.
+
+```powershell
+python indexar.py local --contexto
+python avaliar.py local_ctx
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--contexto`: antes de indexar, chama o Haiku 5.5 uma vez por chunk (com o documento inteiro em cache) e cola a frase de contexto na frente do chunk.
+> - A coleção nova se chama `atas_local_ctx`; o `avaliar.py local_ctx` a mede. O `rag_lib.embed` ignora o sufixo `_ctx` e usa o modelo `local`.
+> - `contextos.json` guarda o que já foi pago por id de chunk. Se o processo cair no meio, rodar de novo só cobra o que faltou.
+
+**O que você deve ver:** a lista de atas e, no fim, `NNN chunks na coleção atas_local_ctx (...)` e `custo dos contextos nesta execução: US$ 0.05xx`, depois a tabela do `avaliar.py`. Compare com a do passo 7: o recall@5 da busca híbrida subiu? Se o custo passar de US$ 0,15, pare e confira o tamanho das atas e se o cache funcionou (8.8).
+
+9. Faça perguntas de verdade, agora com o Haiku 5.5. **Custo estimado por pergunta:** 5 trechos de ~300 tokens, mais sistema e pergunta, uns 1.900 tokens de entrada, e uns 300 de saída: (1.900 × 0,10 + 300 × 0,50) / 1.000.000 = **US$ 0,00034**. Dez perguntas custam menos de meio centavo.
+
+```powershell
+python perguntar.py local_ctx "O Comitê vê mais risco de alta ou de baixa para a inflação?" --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `busca_hibrida(...)[:K]`: roda vetores e BM25, funde com RRF e fica com os 5 primeiros (`K = 5`).
+> - O `SISTEMA` manda responder só com os trechos, citar `[ata N, parágrafo P]` e dizer que não encontrou quando for o caso.
+> - `r.usage.input_tokens` e `output_tokens` alimentam a linha `custo real`.
+> - O SDK `anthropic` 2.x não aceita mais `temperature`; por isso a chamada tem só modelo, `max_tokens`, `system` e `messages`.
+
+**O que você deve ver** (o texto varia):
+
+```text
+<trecho fonte="ata ..., parágrafo ...">...</trecho>
+(cinco trechos)
+
+Pergunta: O Comitê vê mais risco de alta ou de baixa para a inflação?
+
+~1900 tokens de entrada; custo estimado com 300 de saída: US$ 0.000340
+
+O balanço de riscos para a inflação é assimétrico para cima [ata 283, parágrafo 8] ...
+
+custo real: US$ 0.000312
+```
+
+Confira **a citação**: abra `atas\ata_283.txt` e veja se o parágrafo 8 diz o que o modelo afirma. Faça também uma pergunta que as atas não respondem ("Qual a previsão do PIB dos Estados Unidos?"): o modelo deve dizer que não encontrou.
+
+10. Publique no GitHub seguindo o guia `portfolio/06-rag-atas-copom.md`, com um README que mostre a tabela do `avaliar.py` do **seu** gabarito.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `KeyError: 'conteudo'` (ou `textoAta`, `nroReuniao`) | A API usa nomes de campo diferentes dos supostos | Abra a URL no navegador, veja o JSON e ajuste os nomes no `baixar_atas.py` |
+| `httpx.ConnectError` ou `403` ao baixar | Sem internet, rede restrita ou bloqueio do site | Tente de novo; use `--arquivo` com um JSON salvo no navegador |
+| `0 chunks` ou poucos chunks | A ata não tem parágrafos numerados ou separados por linha em branco | Abra o `.txt`; ajuste `chunks_da_ata` (8.4) ao formato real |
+| `chromadb.errors...` sobre dimensão (`384` e `256`) | Coleção criada com outro backend | Cada backend tem a sua coleção; apague a pasta `chroma_db` se misturou |
+| Recall baixo com `local` | Gabarito com ids errados, ou chunks grandes demais para o limite de 512 tokens | Confira os ids com `listar_chunks.py` e o tamanho dos chunks; leia os resultados à mão |
+| `anthropic.AuthenticationError` | `ANTHROPIC_API_KEY` ausente ou terminal aberto antes de criá-la | Capítulo 6.3; reabra o terminal e o VS Code |
+| `Collection ... does not exist` no `avaliar.py` | Você não rodou o `indexar.py` com esse backend | Rode `python indexar.py local` (ou o que usar) primeiro |
+| O modelo cita um parágrafo que não diz isso | Citação errada, ou trecho cortado no chunk | Meça fidelidade (8.10); reforce o sistema; confira o chunk com `listar_chunks.py` |
+
+### Exercícios
+
+1. **Básico.** Rode o fluxo da ata de exemplo (passos 1 a 3) e responda: quantos chunks saíram e quantos tokens tem o texto indexado? Quanto custaria, pela conta do capítulo 8.8, gerar contextos para essa ata?
+2. **Intermediário.** Com as 8 atas reais, compare `avaliar.py` entre `falso`, `local` e `local_ctx` sobre as suas 20 perguntas. Monte uma tabela com recall@5 e MRR de cada busca em cada índice e escreva 5 linhas dizendo o que ajudou mais e o que você mediu de custo.
+3. **Desafio.** Adicione o reranking do capítulo 8.7 ao `perguntar.py`: busque 20 candidatos (`n=20`), reordene com o LLM e fique com os 5 melhores. Meça recall@5 e MRR antes e depois, e o custo por pergunta. Vale a pena? Defenda com números.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Projeto | RAG sobre as 8 atas mais recentes do Copom, com citação de parágrafo e avaliação |
+| Dados | API pública do BC (`atas` e `atas_detalhes`), sem chave; confira os nomes dos campos |
+| Teste sem custo | `ata_exemplo.json` (fictícia) e backend `falso` |
+| Índices | Um por backend: `atas_falso`, `atas_local`, `atas_local_ctx`... comparáveis no `avaliar.py` |
+| Gabarito | 20 perguntas suas, com ids de `listar_chunks.py` |
+| Custo total | ~US$ 0,10 com tudo; US$ 0,01 só com o backend local, sem contexto |
+| Regra | Ligue cada melhoria (contexto, reranking) só se a métrica subir |
+
+### Para ir além
+
+- [Documentos do Copom no portal de dados abertos do Banco Central](https://dadosabertos.bcb.gov.br/dataset/atas-comunicados-copom)
+- [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
+- [Chroma: primeiros passos](https://docs.trychroma.com/docs/overview/getting-started)
+- [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
