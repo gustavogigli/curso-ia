@@ -14301,3 +14301,243 @@ Faça o quiz do capítulo 5.10 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: B -->
 
 Até aqui você usou a IA por telas. Neste módulo seus próprios programas passam a conversar com o modelo: você cria a conta no Console, configura créditos e limite de gastos, guarda a chave com segurança e escreve seus primeiros programas em Python para a API do Claude. Ao final, você faz chamadas com histórico, streaming, saída em JSON validada, leitura de PDFs e imagens, cache de prompt e processamento em lote com 50% de desconto, calcula o custo de cada chamada antes de gastar e trata erros e limites com novas tentativas. Também conhece as alternativas (OpenAI, Gemini com camada grátis, OpenRouter e Ollama) e entrega dois projetos de portfólio: um chatbot de terminal e um resumidor de releases de resultados de empresas da B3. Conte com 25 a 35 horas, e menos de US$ 1 de API para os exercícios do módulo.
+
+
+## 6.1 O que é uma API: HTTP e JSON
+
+### Por que isso importa
+
+Até aqui você conversou com a IA por telas: o site do Claude, o Claude Code. A partir deste módulo, seus próprios programas vão conversar com o modelo, sem ninguém digitando. Isso só funciona porque existe um idioma comum entre programas: HTTP para transportar e JSON para organizar o conteúdo. Entender esse idioma agora faz todo o resto do módulo (e dos módulos 7, 8 e 9) parecer previsível em vez de mágico.
+
+### Analogia
+
+> [!TIP]
+> Pense num restaurante. Você (o cliente) não entra na cozinha. Existe um **garçom** com um **cardápio**: você faz o pedido no formato que o cardápio aceita, o garçom leva à cozinha e volta com o prato ou com uma resposta como "acabou o salmão". A **API** (Application Programming Interface, interface de programação de aplicações) é esse garçom: o cardápio é a documentação, o pedido é a **requisição** (request), o prato é a **resposta** (response) e a cozinha é o modelo rodando nos servidores da Anthropic. Você nunca vê a cozinha. Só precisa pedir direito, e ter a comanda paga: a **chave de API** diz ao garçom quem você é e em qual conta cobrar.
+
+### Conceito
+
+**HTTP** (HyperText Transfer Protocol) é o idioma do garçom: as regras de como pedir e como responder. Toda interação tem duas peças.
+
+| Peça | O que contém | Exemplo |
+| --- | --- | --- |
+| Requisição | Método, endereço (URL), cabeçalhos (headers), corpo (body) | `POST https://api.anthropic.com/v1/messages` |
+| Resposta | Código de status, cabeçalhos, corpo | `200`, e um texto em JSON |
+
+Os **métodos** mais comuns: `GET` (buscar algo, sem corpo) e `POST` (enviar algo para ser processado, com corpo). Os **cabeçalhos** são metadados: quem é você, em que formato está o corpo. O **corpo** é o conteúdo.
+
+O **código de status** é um número de 3 dígitos que resume o resultado. A primeira casa já diz quase tudo:
+
+| Faixa | Significado | Exemplos |
+| --- | --- | --- |
+| 2xx | Deu certo | `200` OK |
+| 4xx | Erro seu (pedido errado) | `400` pedido malformado, `401` chave inválida, `404` não existe, `429` você pediu demais |
+| 5xx | Erro do servidor | `500` falha interna, `529` sobrecarregado |
+
+**JSON** (JavaScript Object Notation) é o formato do conteúdo. São só dois tipos de caixa:
+
+- **Objeto**: pares `"nome": valor` entre chaves `{ }`.
+- **Lista**: valores separados por vírgula entre colchetes `[ ]`.
+
+Os valores são texto (entre aspas), número, `true`/`false`, `null`, ou outro objeto ou lista. Um objeto dentro de uma lista dentro de um objeto é normal. É exatamente assim que a resposta de uma API do Banco Central chega:
+
+```json
+[{"data": "01/10/2026", "valor": "0.14"}, {"data": "01/11/2026", "valor": "0.36"}]
+```
+
+Uma lista com dois objetos, cada um com os campos `data` e `valor`. Note que `"0.14"` está entre aspas: para o JSON é texto, e seu programa precisa converter para número.
+
+**A requisição da API de mensagens do Claude.** É um `POST` para `https://api.anthropic.com/v1/messages`, com três cabeçalhos e um corpo JSON. Em texto puro:
+
+```text
+POST /v1/messages
+x-api-key: sk-ant-...sua chave...
+anthropic-version: 2026-10-21
+content-type: application/json
+
+{
+  "model": "claude-haiku-5-5",
+  "max_tokens": 1024,
+  "messages": [
+    {"role": "user", "content": "O que é o Copom?"}
+  ]
+}
+```
+
+| Parte | Para que serve |
+| --- | --- |
+| `x-api-key` | Sua chave: identifica a conta que será cobrada |
+| `anthropic-version` | Versão do contrato da API; o SDK preenche sozinho (em 18/12/2026, a mais recente é `2026-10-21`) |
+| `model` | Qual modelo responde (`claude-haiku-5-5` é o mais barato) |
+| `max_tokens` | Teto de tokens que o modelo pode gerar na resposta |
+| `messages` | A conversa: lista de mensagens, cada uma com `role` (`user` ou `assistant`) e `content` |
+
+E a resposta, também JSON (simplificada):
+
+```json
+{
+  "id": "msg_01XFDUDYJgAACzvnptvVoYEL",
+  "type": "message",
+  "role": "assistant",
+  "content": [{"type": "text", "text": "O Copom é o Comitê de Política Monetária..."}],
+  "model": "claude-haiku-5-5",
+  "stop_reason": "end_turn",
+  "usage": {"input_tokens": 14, "output_tokens": 180}
+}
+```
+
+Quatro campos importam já: `content` (uma **lista** de blocos; o texto está num bloco do tipo `text`), `stop_reason` (por que o modelo parou), `usage` (quantos tokens você gastou, ou seja, quanto pagou) e `id` (o número da nota, útil para suporte).
+
+**A API não tem memória.** Cada requisição é independente: o servidor não guarda a conversa anterior. Se você quer que o modelo "lembre", precisa reenviar tudo na lista `messages` a cada vez. Isso vira conta no capítulo 6.5.
+
+**SDK.** Escrever HTTP à mão é possível (você vai fazer uma vez no 6.4), mas ninguém vive assim. Um **SDK** (Software Development Kit, kit de desenvolvimento) é uma biblioteca que monta a requisição, envia, tenta de novo quando falha e devolve objetos prontos. O SDK da Anthropic em Python se chama `anthropic` (versão 2.22.0 em 18/12/2026) e é mantido pela própria Anthropic.
+
+### Exemplo numérico
+
+Dados do Banco Central chegam por uma API pública, sem chave. Suponha que a série do IPCA mensal (SGS 433) devolveu `0.82`, `0.14` e `0.36` (em %) para três meses seguidos. O acumulado dos três meses não é a soma: inflação compõe. Com $`i_1 = 0{,}82\%`$, $`i_2 = 0{,}14\%`$ e $`i_3 = 0{,}36\%`$:
+
+$$
+I = (1 + i_1)(1 + i_2)(1 + i_3) - 1
+$$
+
+$$
+I = 1{,}0082 \times 1{,}0014 \times 1{,}0036 - 1 \approx 0{,}0233 = 2{,}33\%
+$$
+
+A soma simples daria 1,32%, que está errada. Repare: o valor chegou como texto (`"0.82"`) e foi preciso convertê-lo antes da conta. Esse tipo de cuidado com o formato do JSON é 80% do trabalho com APIs.
+
+### Mão na massa
+
+Antes de gastar um centavo, treine com uma API pública e gratuita: a do Banco Central (Sistema Gerenciador de Séries Temporais, SGS). Ela devolve JSON sem pedir chave.
+
+1. Abra o PowerShell e peça os 3 últimos valores do IPCA mensal (série 433):
+
+```powershell
+Invoke-RestMethod "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados/ultimos/3?formato=json"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Invoke-RestMethod`: cmdlet que faz uma requisição HTTP e já converte o JSON em objetos do PowerShell. Sem `-Method`, usa `GET`.
+> - `https://api.bcb.gov.br/dados/serie/`: o endereço base da API de séries do Banco Central.
+> - `bcdata.sgs.433`: qual série pedimos (433 é o IPCA mensal; 432 é a meta da Selic).
+> - `dados/ultimos/3`: devolva só os 3 últimos valores.
+> - `?formato=json`: depois do `?` vêm os parâmetros da URL; aqui, o formato da resposta.
+> - As aspas protegem o `?` e o `&` de serem interpretados pelo PowerShell.
+
+**O que você deve ver:**
+
+```text
+data       valor
+----       -----
+01/09/2026 0.82
+01/10/2026 0.14
+01/11/2026 0.36
+```
+
+Os números e as datas serão os mais recentes na hora em que você rodar. O formato (duas colunas, `data` e `valor`) é o que importa.
+
+2. Veja o JSON cru, antes da conversão, com `Invoke-WebRequest` (que devolve a resposta HTTP inteira, com status e cabeçalhos):
+
+```powershell
+$r = Invoke-WebRequest "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados/ultimos/3?formato=json" -UseBasicParsing
+$r.StatusCode
+$r.Headers["Content-Type"]
+$r.Content
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$r = ...`: guarda a resposta inteira numa variável chamada `r`.
+> - `-UseBasicParsing`: pede ao PowerShell 5.1 que não tente interpretar a página como HTML (no PowerShell 7 é aceito e ignorado).
+> - `$r.StatusCode`: o código de status HTTP.
+> - `$r.Headers["Content-Type"]`: o cabeçalho que diz o formato do corpo.
+> - `$r.Content`: o corpo, como texto.
+
+**O que você deve ver:**
+
+```text
+200
+application/json
+[{"data":"01/09/2026","valor":"0.82"},{"data":"01/10/2026","valor":"0.14"},{"data":"01/11/2026","valor":"0.36"}]
+```
+
+3. Converta o texto em objetos e faça a conta do acumulado:
+
+```powershell
+$dados = $r.Content | ConvertFrom-Json
+$acumulado = 1
+foreach ($item in $dados) {
+    $acumulado = $acumulado * (1 + [double]$item.valor / 100)
+}
+"IPCA acumulado em 3 meses: {0:N2}%" -f (($acumulado - 1) * 100)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ConvertFrom-Json`: transforma o texto JSON em objetos que o PowerShell entende.
+> - `$acumulado = 1`: ponto de partida do produto.
+> - `foreach ($item in $dados) { ... }`: repete o bloco uma vez para cada elemento da lista.
+> - `[double]$item.valor`: converte o texto `"0.82"` em número. Sem isso, o PowerShell tenta concatenar texto.
+> - `/ 100`: transforma `0.82` (%) em `0,0082`.
+> - `-f`: formata o número com 2 casas decimais (`{0:N2}`). No Windows em português, sai com vírgula.
+
+**O que você deve ver:**
+
+```text
+IPCA acumulado em 3 meses: 2,33%
+```
+
+(Com os três valores do exemplo acima. Os seus podem ser outros.)
+
+4. Provoque um erro de propósito: peça uma série que não existe.
+
+```powershell
+Invoke-RestMethod "https://api.bcb.gov.br/dados/serie/bcdata.sgs.99999999/dados/ultimos/3?formato=json"
+```
+
+**O que você deve ver:** uma mensagem de erro em vermelho que menciona o status HTTP (algo como `404` ou `400`). Ler o código de status é o primeiro passo de qualquer depuração de API.
+
+5. Reconheça a requisição do Claude. Você ainda não tem chave (o 6.2 resolve), então só leia o texto do bloco "Conceito" acima e responda: qual é o método? Onde fica a chave? Onde fica a pergunta do usuário? (Método `POST`; chave no cabeçalho `x-api-key`; pergunta em `messages[0].content`.)
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Invoke-RestMethod : O servidor remoto retornou um erro: (404) Não Encontrado` | URL ou número da série errados | Confira o endereço letra por letra; copie do capítulo |
+| O PowerShell executa só até o `?` ou reclama de `&` | URL sem aspas | Coloque a URL inteira entre aspas |
+| `Invoke-WebRequest` mostra `Internet Explorer engine is not available` | PowerShell 5.1 sem `-UseBasicParsing` | Acrescente `-UseBasicParsing` |
+| A conta dá `NaN` ou soma textos (`0.820.14`) | Esqueceu de converter `"0.82"` em número | Use `[double]$item.valor` |
+| Acentos viram `Ã©` | Terminal ou arquivo em codificação diferente de UTF-8 | Os dados do BCB desta série são ASCII; se acontecer com outras APIs, decodifique como UTF-8 (capítulo 6.4) |
+| Erro de timeout ou "sem conexão" | Rede da faculdade ou VPN bloqueando | Teste em outra rede; abra a URL no navegador |
+
+### Exercícios
+
+1. **Básico.** Rode o passo 1 com a série 432 (meta da Selic definida pelo Copom) e `ultimos/5`. Quantos valores vieram? Qual o último? Troque o formato para `formato=csv` e descreva a diferença de aparência.
+2. **Intermediário.** Peça 12 valores do IPCA (série 433) e calcule o acumulado em 12 meses com o laço do passo 3. Compare com o número que o IBGE divulga como "IPCA acumulado em 12 meses". Se a diferença for maior que 0,05 ponto percentual, explique por quê (dica: arredondamento e o mês de referência).
+3. **Desafio.** Sem rodar nada, escreva num bloco de texto a requisição HTTP completa (método, URL, 3 cabeçalhos, corpo JSON) para perguntar ao `claude-haiku-5-5`: "Resuma a decisão do Copom em uma frase". Depois liste três campos da resposta que você leria e para que cada um serve.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| API | Garçom entre seu programa e o modelo: você pede num formato combinado |
+| HTTP | Idioma do pedido: método, URL, cabeçalhos, corpo, e status na volta |
+| Status 2xx, 4xx, 5xx | Deu certo, erro seu, erro do servidor |
+| JSON | Objetos `{}` e listas `[]` com texto, números e booleanos |
+| Messages API | `POST /v1/messages` com `model`, `max_tokens` e `messages` |
+| Sem memória | Cada chamada é independente; você reenvia a conversa |
+| SDK | Biblioteca que monta, envia e interpreta a requisição por você |
+
+### Para ir além
+
+- [Visão geral da API da Anthropic (documentação oficial)](https://platform.claude.com/docs/en/api/overview)
+- [Referência da Messages API](https://platform.claude.com/docs/en/api/messages)
+- [Versionamento da API e o cabeçalho `anthropic-version`](https://platform.claude.com/docs/en/api/versioning)
+- [Códigos de status HTTP, MDN (gratuito)](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Status)
+- [Dados abertos do Banco Central: Sistema Gerenciador de Séries Temporais](https://dadosabertos.bcb.gov.br/)
