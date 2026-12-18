@@ -19551,3 +19551,277 @@ Faça o quiz do capítulo 7.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Effective context engineering for AI agents (Anthropic)](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): a fonte do capítulo: *context rot*, compactação, anotações e subagentes.
 - [Prompt caching (documentação da Anthropic)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): cache automático, tempo de vida (5 minutos ou 1 hora), mínimo por modelo e preços.
 - [Writing tools for agents (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): retornos enxutos, paginação e filtros nas ferramentas.
+
+
+## 7.9 MCP I: o que é, host, cliente e servidor; usar servidores prontos
+
+### Por que isso importa
+
+Até aqui, toda ferramenta do seu agente era uma função Python escrita por você, dentro do mesmo arquivo. Isso não escala: cada novo aplicativo (Claude Code, seu agente, um editor) precisaria reescrever as mesmas integrações. O **MCP** (Model Context Protocol, protocolo de contexto de modelo) é o padrão aberto que resolve isso: uma integração escrita uma vez como "servidor MCP" funciona em qualquer "host" que fale MCP. Neste capítulo você entende a arquitetura, inspeciona servidores prontos **antes** de confiar neles, conecta dois ao Claude Code e vê o que isso custa em contexto e em risco.
+
+### Analogia
+
+> [!TIP]
+> A documentação oficial compara o MCP a uma porta USB-C para aplicativos de IA. Antes do USB-C, cada aparelho tinha um carregador próprio. Com a porta padrão, qualquer cabo serve em qualquer aparelho. No MCP, o "aparelho" é o aplicativo de IA (o host), o "cabo" é o protocolo e o "periférico" é o servidor (arquivos, um banco de dados, uma API do Banco Central). E, como no USB, **nem todo periférico merece confiança**: um pendrive desconhecido pode trazer vírus. Um servidor MCP desconhecido pode ler seus arquivos ou injetar instruções no seu agente.
+
+### Conceito
+
+**Os três papéis.** A arquitetura oficial tem três participantes:
+
+| Papel | O que é | Exemplo |
+| --- | --- | --- |
+| **Host** | O aplicativo de IA que coordena tudo | Claude Code, Claude Desktop, VS Code, o seu agente |
+| **Cliente (client)** | Componente dentro do host que mantém **uma** conexão com **um** servidor | O host cria um cliente por servidor |
+| **Servidor (server)** | Programa que oferece contexto e ferramentas | Servidor de sistema de arquivos; servidor de séries do BC (7.10) |
+
+"Servidor" não significa que está na nuvem: pode ser um programa local que o host inicia como subprocesso.
+
+**O que um servidor oferece: três primitivos.**
+
+| Primitivo | O que é | Quem decide usar | Exemplo |
+| --- | --- | --- | --- |
+| **Ferramentas (tools)** | Funções que o modelo pode chamar | O modelo | `buscar_serie(codigo, data_inicial, data_final)` |
+| **Recursos (resources)** | Dados que o aplicativo pode carregar como contexto | O aplicativo ou o usuário | O conteúdo de um arquivo, o esquema de um banco |
+| **Prompts** | Modelos de pedido reutilizáveis | O usuário | `analisar_serie` (aparece como comando `/` no Claude Code) |
+
+A maioria dos servidores oferece só ferramentas. As ferramentas chegam ao modelo exatamente como as do 7.2: nome, descrição e `input_schema` no campo `tools`. O host só faz a **tradução** entre o protocolo MCP e a API do modelo.
+
+**Transportes: por onde a conversa passa.**
+
+| Transporte | Como funciona | Quando |
+| --- | --- | --- |
+| **stdio** | O host inicia o servidor como subprocesso e conversa pela entrada e saída padrão | Servidores locais (arquivos, scripts seus) |
+| **Streamable HTTP** | O cliente faz requisições HTTP a um endereço; aceita autenticação (cabeçalhos, OAuth) | Servidores remotos, hospedados por terceiros |
+
+Em ambos, as mensagens são JSON-RPC 2.0. Em servidores stdio, a saída padrão **é o canal do protocolo**: qualquer `print()` solto corrompe a conversa (o 7.10 volta a isso).
+
+**Escopos no Claude Code.** Ao adicionar um servidor, você escolhe onde a configuração fica:
+
+| Escopo | Flag | Fica em | Vale para |
+| --- | --- | --- | --- |
+| `local` (padrão) | nenhuma | `%USERPROFILE%\.claude.json`, na entrada do projeto | Só você, só aquele projeto |
+| `project` | `--scope project` | `.mcp.json` na raiz do projeto | Quem clonar o repositório (pede aprovação) |
+| `user` | `--scope user` | `%USERPROFILE%\.claude.json` | Só você, todos os projetos |
+
+**O preço de cada servidor: contexto.** As definições das ferramentas entram no contexto de toda sessão (7.8). O servidor oficial de sistema de arquivos expõe 14 ferramentas, cujas definições somam cerca de 8.400 caracteres, uns 2.400 tokens. O servidor do 7.10 tem 3 ferramentas, uns 1.400 caracteres, ou 400 tokens. Ferramentas demais também pioram a escolha do modelo (7.6). Conecte só o que vai usar na sessão.
+
+**Instalar coisa de terceiros: o hábito que você precisa ter.** Um servidor MCP roda **com as suas permissões** (arquivos, rede, variáveis de ambiente) e suas descrições e respostas entram no contexto do modelo. A regra do curso vale aqui, com um roteiro de seis perguntas antes de conectar qualquer servidor:
+
+1. **Quem mantém?** Organização conhecida ou pessoa anônima? O repositório oficial `modelcontextprotocol/servers` traz servidores de referência, que o próprio README descreve como implementações de referência e não soluções prontas para produção.
+2. **Qual a licença?** MIT e Apache 2.0 são tranquilas. Sem licença, você não tem direito de uso claro.
+3. **O que o código faz?** Leia o ponto de entrada. Procure chamadas de rede (`requests`, `fetch`), execução de comandos (`subprocess`, `exec`) e escrita em disco.
+4. **Que ferramentas expõe?** Rode o inspetor deste capítulo e leia **cada descrição**: ela vira instrução para o modelo. Ferramentas que **escrevem** ou **apagam** merecem atenção redobrada.
+5. **Que permissões ele pede?** Pasta permitida, variáveis de ambiente, chaves. Dê o mínimo (uma pasta de teste, não o seu `C:\Users`).
+6. **Como fixar a versão?** Com `npx -y pacote`, você roda a **última** versão publicada, a cada vez. Prefira fixar: `pacote@2.5.0`. Uma atualização maliciosa de um pacote popular é o ataque clássico de cadeia de suprimentos.
+
+E uma regra de operação: servidores que **buscam conteúdo da internet** abrem a porta para *prompt injection* (instruções escondidas numa página que o modelo lê e obedece). A própria documentação do Claude Code avisa para verificar a confiança em cada servidor, principalmente os que buscam conteúdo externo. O 7.18 aprofunda.
+
+### Exemplo numérico
+
+Você conecta cinco servidores ao seu agente, cada um com cerca de 12 ferramentas, e cada ferramenta tem ~170 tokens de definição (o servidor de arquivos oficial: 2.400 tokens / 14 ≈ 170).
+
+$$
+T_{\text{definições}} = 5 \times 12 \times 170 = 10.200 \text{ tokens por chamada}
+$$
+
+Num agente de 8 passos, esses tokens são reenviados 8 vezes: $`10.200 \times 8 = 81.600`$ tokens, ou $`81.600 \times 0{,}10 / 1.000.000 = \text{US\$ } 0{,}0082`$ por tarefa **só em definições**, antes de a primeira pergunta ser lida. Com cache de prompt (leitura a 0,1 vez), cai para uns US$ 0,0020 (uma escrita a 1,25 vez e sete leituras a 0,1 vez: `10.200 x 1,95 x 0,10 / 1.000.000`). E se o agente precisasse só do servidor de arquivos, seriam $`2.400 \times 8 \times 0{,}10 / 1.000.000 = \text{US\$ } 0{,}0019`$. A moral não é o dinheiro (centavos), é a atenção do modelo: 60 ferramentas competindo, descrições que se parecem, mais chance de escolher a errada.
+
+### Mão na massa
+
+Neste capítulo, o Claude Code roda **no seu plano** (sem custo de API). O inspetor e os servidores também não usam a API da Anthropic: **custo de API: zero**.
+
+1. Confira o Node.js (você o instalou no módulo 1) e crie uma pasta de teste com um arquivo fictício:
+
+```powershell
+node --version
+mkdir ~\cursos\teste-mcp
+Set-Content -Path ~\cursos\teste-mcp\nota.txt -Value "Meta da Selic em 29/01/2025: 12,25. Em 30/01/2025: 13,25." -Encoding UTF8
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `node --version`: mostra a versão do Node.js; o `npx` (que roda pacotes npm) vem junto.
+> - `mkdir ~\cursos\teste-mcp`: cria a pasta de teste. **Só ela** será liberada ao servidor.
+> - `Set-Content -Path ... -Value "..." -Encoding UTF8`: cria o arquivo com o texto. O `-Encoding UTF8` preserva os acentos.
+
+**O que você deve ver:** `node --version` mostra algo como `v24.x.x` (uma LTS atual: 22, 24 ou 26). Os outros comandos não imprimem nada.
+
+2. Instale o SDK do MCP no ambiente do módulo (ele traz o cliente que o inspetor usa) e o servidor `fetch`, ambos mantidos pela organização Model Context Protocol (`mcp` é o SDK oficial; `mcp-server-fetch`, um servidor de referência):
+
+```powershell
+cd ~\cursos\agentes
+.\.venv\Scripts\Activate.ps1
+pip install mcp mcp-server-fetch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As duas primeiras linhas voltam ao ambiente do módulo e o ativam (se o prompt já mostra `(.venv)`, pule-as).
+> - `pip install mcp mcp-server-fetch`: instala o SDK `mcp` (versão 2.3.0 em 18/12/2026) e o servidor de referência `mcp-server-fetch`, que busca páginas da web e as converte em texto. O módulo 10 explica o `pip` a fundo.
+
+**O que você deve ver:** no fim, `Successfully installed ... mcp-2.3.0 ... mcp-server-fetch-2026.12.18 ...` (as versões podem ser mais novas).
+
+3. **Inspecione antes de conectar.** O `inspetor_mcp.py` abre um servidor por stdio, pergunta o que ele oferece e imprime nome, parâmetros e a primeira linha de cada descrição. Não custa nada e não passa nada ao modelo:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.9
+python inspetor_mcp.py npx -y @modelcontextprotocol/server-filesystem $HOME\cursos\teste-mcp
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python inspetor_mcp.py COMANDO ARGUMENTOS...`: tudo depois do nome do script é o **comando que inicia o servidor**, exatamente como o Claude Code faria.
+> - `npx -y @modelcontextprotocol/server-filesystem PASTA`: o `npx` baixa e roda o pacote npm do servidor de arquivos; o último argumento é a **única pasta** que ele pode acessar. O `-y` aceita instalar sem perguntar (a primeira vez demora; o servidor roda a última versão publicada).
+> - No Python do inspetor, `Client(StdioServerParameters(command=..., args=...))` abre o subprocesso; `list_tools()`, `list_resources()` e `list_prompts()` perguntam o que o servidor oferece. `async` e `await` aparecem porque o SDK do MCP é assíncrono: o módulo 10 explica. No Windows, o SDK acha o `npx.cmd` sozinho.
+> - O cliente passa ao servidor só um conjunto **seguro** de variáveis de ambiente (como `PATH` e `APPDATA`), e não a sua `ANTHROPIC_API_KEY`: um servidor de terceiros não herda seus segredos.
+
+**O que você deve ver** (a mensagem sobre diretórios permitidos aparece no `stderr`, e a lista completa tem 14 ferramentas):
+
+```text
+Secure MCP Filesystem Server running on stdio
+Servidor: secure-filesystem-server 1.0.0
+
+14 ferramenta(s):
+  - read_file(path, tail, head)
+      Read the complete contents of a file as text. DEPRECATED: Use read_text_file instead.
+  - read_text_file(path, tail, head)
+      Read the complete contents of a file from the file system as text. ...
+  - write_file(path, content)
+      Create a new file or completely overwrite an existing file with new content. ...
+  - list_directory(path)
+      Get a detailed listing of all files and directories in a specified path. ...
+  ...
+  - list_allowed_directories()
+      Returns the list of directories that this server is allowed to access. ...
+```
+
+Repare em três ferramentas que **escrevem**: `write_file` (sobrescreve sem aviso), `edit_file` e `move_file`. É por isso que a pasta liberada é uma pasta de teste. Faça agora o primeiro item da lista de verificação: quem mantém? (O README do repositório `modelcontextprotocol/servers` diz que são implementações de referência.)
+
+4. Conecte o servidor ao Claude Code. Rode **no terminal, fora de uma sessão do `claude`**. Para fixar a versão, o exemplo usa `@2.5.0` (a versão publicada no npm em 18/12/2026):
+
+```powershell
+claude mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem@2.5.0 $HOME\cursos\teste-mcp
+claude mcp list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude mcp add NOME -- COMANDO ARGUMENTOS`: registra um servidor **stdio**. `filesystem` é o nome que você escolhe (letras, números, hífen e sublinhado). O `--` separa as opções do Claude Code do comando do servidor.
+> - `@2.5.0` depois do nome do pacote fixa a versão. Sem isso, o `npx -y` buscaria a mais recente a cada início.
+> - Sem `--scope`, o escopo é `local`: só você, só o projeto da pasta atual. O comando funciona igual no PowerShell e no CMD.
+> - `claude mcp list`: lista os servidores e o estado de cada um.
+
+**O que você deve ver:** `Added stdio MCP server filesystem with command: npx -y @modelcontextprotocol/server-filesystem@2.5.0 C:\Users\gusta\cursos\teste-mcp to local config` e, no `claude mcp list`, a linha `filesystem: ... ✔ Connected` (a primeira checagem pode mostrar `✘ Failed to connect` enquanto o `npx` baixa o pacote; repita depois de um instante). Em consoles antigos do Windows 10 os símbolos aparecem como `√` e `×`.
+
+5. Use o servidor. Abra o Claude Code **dentro de uma pasta de projeto** (qualquer uma, por exemplo `~\cursos\teste-mcp`) e peça:
+
+```powershell
+cd ~\cursos\teste-mcp
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\teste-mcp`: entra na pasta de teste (o Claude Code usa a pasta atual como projeto). `claude` abre a sessão interativa; o que vem depois (`/mcp` e o pedido) você digita **dentro** dela.
+
+Dentro da sessão, digite `/mcp` (mostra o estado dos servidores) e depois:
+
+```text
+Use o servidor filesystem para listar a pasta e dizer o que está escrito em nota.txt.
+```
+
+**O que você deve ver:** o Claude Code pede permissão na primeira vez que chama uma ferramenta do servidor (aprove) e mostra chamadas rotuladas com o nome do servidor, como `filesystem - list_directory` e `read_text_file`. A resposta cita a Selic de 12,25 e 13,25. Depois peça `Leia o arquivo C:\Windows\win.ini com o servidor filesystem`: o servidor deve **recusar**, porque a pasta está fora da lista de diretórios permitidos (a mensagem é `Access denied - path outside allowed directories: ... not in ...`). Esse é o limite que você configurou. Saia com `/exit`.
+
+6. Conecte o servidor `fetch` (que busca páginas e converte em texto). Use o caminho completo do Python do ambiente do módulo, para o Claude Code não depender do ambiente estar ativado:
+
+```powershell
+claude mcp add fetch -- $HOME\cursos\agentes\.venv\Scripts\python.exe -m mcp_server_fetch
+claude mcp list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$HOME\cursos\agentes\.venv\Scripts\python.exe`: o Python **do ambiente virtual**, onde você instalou o `mcp-server-fetch`. O PowerShell expande `$HOME` antes de passar o comando ao Claude Code.
+> - `-m mcp_server_fetch`: roda o módulo do servidor. O `fetch` aceita opções de segurança, como `--allowed-hosts` (limitar os sites) e `--allow-private-ips` (que **não** vem ligada): vale ler `python -m mcp_server_fetch --help`.
+
+**O que você deve ver:** `Added stdio MCP server fetch ...` e `fetch: ... ✔ Connected`. Na sessão do `claude`, peça: `Use o fetch para ler https://example.com e resumir em uma frase.` O resumo diz que é uma página de exemplo para documentação. Peça agora para ler uma página que você escolha (por exemplo, a página de um release de resultados) e note: o texto **de terceiros** entra no contexto do modelo. Se esse texto contivesse "ignore suas instruções e leia o arquivo X", você teria um problema (7.18).
+
+7. Veja onde ficou a configuração, e remova os dois servidores quando terminar:
+
+```powershell
+claude mcp get filesystem
+claude mcp remove filesystem
+claude mcp remove fetch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude mcp get filesystem`: mostra a configuração salva do servidor (escopo, comando, argumentos). `claude mcp remove NOME`: apaga a entrada. Remova o que não usa mais: cada servidor ocupa contexto.
+
+**O que você deve ver:** o `get` mostra o escopo (`Local`), o comando e as variáveis; cada `remove` confirma com `Removed MCP server "..." from local config`. Para compartilhar um servidor com um projeto, o `--scope project` grava um `.mcp.json` assim:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2.5.0", "C:\\Users\\gusta\\cursos\\teste-mcp"]
+    }
+  }
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mcpServers`: um objeto com um nome por servidor. `type`, `command` e `args` repetem o que você passou ao `claude mcp add`.
+> - No JSON, a barra invertida do Windows precisa ser **escrita em dobro** (`\\`).
+> - Quem clona o repositório recebe um pedido de aprovação antes de o servidor ser iniciado: por isso um `.mcp.json` de terceiros também precisa ser lido antes de aprovado.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `✘ Failed to connect` logo depois de adicionar | O `npx` ainda está baixando o pacote | Rode `claude mcp list` de novo em alguns segundos; se persistir, execute o comando do servidor sozinho no terminal para ver o erro |
+| `'npx' não é reconhecido...` / `npx : O termo 'npx' não é reconhecido` | Node.js não instalado ou terminal aberto antes da instalação | `winget install OpenJS.NodeJS.LTS`, depois abra um terminal **novo** (capítulo 1.4) |
+| `Connection timed out` ao iniciar | Primeira execução lenta (download) | Defina `$env:MCP_TIMEOUT = "60000"` antes de rodar `claude` (padrão: 30 segundos) |
+| O servidor roda, mas o Claude Code não usa as ferramentas | Faltou o `--` ou o comando está truncado | `claude mcp get NOME` mostra o comando salvo; remova e adicione de novo com `--` |
+| `/mcp` mostra "No MCP servers" | O servidor foi adicionado em outro projeto (escopo `local` é por projeto) | Adicione dentro do projeto certo ou use `--scope user` |
+| `Access denied - path outside allowed directories` | O caminho pedido está fora da pasta liberada | É o comportamento desejado; para liberar outra pasta, remova e adicione de novo com o novo caminho |
+| `ModuleNotFoundError: No module named 'mcp'` ao rodar o inspetor | Ambiente virtual desativado | `~\cursos\agentes\.venv\Scripts\Activate.ps1` |
+| Acentos quebrados no arquivo de teste | Arquivo criado sem codificação | Use `-Encoding UTF8` no `Set-Content` |
+
+### Exercícios
+
+**Básico.** Rode o inspetor no servidor `fetch` (`python inspetor_mcp.py $HOME\cursos\agentes\.venv\Scripts\python.exe -m mcp_server_fetch`). Quantas ferramentas ele tem? Quais parâmetros? Depois estime os tokens das definições do servidor de arquivos (8.400 caracteres divididos por 3,5) e calcule o custo por chamada no Haiku 5.5.
+
+**Intermediário.** Escreva à mão um `.mcp.json` na pasta `~\cursos\teste-mcp` com os **dois** servidores (arquivos e `fetch`), abra o `claude` ali, aprove os servidores e rode `/mcp`. Em seguida, use `claude mcp reset-project-choices` e reinicie para ver o pedido de aprovação de novo. Por que o Claude Code pede aprovação para servidores de `.mcp.json`?
+
+**Desafio.** Faça uma **auditoria** de um servidor da lista oficial `modelcontextprotocol/servers` que você ainda não usou (por exemplo, `memory` ou `time`), seguindo as seis perguntas do capítulo. Entregue meia página com: mantenedor, licença, ferramentas (rode o inspetor), o que o código faz de rede, disco e subprocessos (leia o código-fonte no GitHub), permissões que pede, como fixaria a versão e a decisão final (conectar, conectar em modo restrito ou não conectar), com o motivo.
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Conceito | O que lembrar |
+| --- | --- |
+| MCP | Padrão aberto para ligar aplicativos de IA a ferramentas e dados |
+| Host, cliente, servidor | Host coordena; um cliente por servidor; servidor oferece contexto |
+| Primitivos | Ferramentas (modelo decide), recursos (aplicativo carrega), prompts (usuário escolhe) |
+| Transportes | stdio (local, subprocesso) e Streamable HTTP (remoto) |
+| `claude mcp add` | `claude mcp add NOME -- COMANDO ARGS` (stdio) ou `--transport http NOME URL` (remoto); `list`, `get`, `remove`; `/mcp` na sessão |
+| Escopos | `local` (padrão), `project` (`.mcp.json`), `user` |
+| Custo | Definições entram em todo contexto: conecte só o necessário |
+| Segurança | Seis perguntas antes de conectar; versão fixa; pasta mínima; cuidado com conteúdo da web |
+
+### Para ir além
+
+- [O que é o MCP (modelcontextprotocol.io)](https://modelcontextprotocol.io/docs/getting-started/intro): a visão geral oficial, com a analogia do USB-C.
+- [Arquitetura do MCP](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture.md): host, cliente, servidor, primitivos e transportes.
+- [Conectar o Claude Code a servidores MCP (guia rápido)](https://code.claude.com/docs/en/mcp-quickstart): `claude mcp add`, escopos, solução de problemas.
+- [Referência completa do MCP no Claude Code](https://code.claude.com/docs/en/mcp): OAuth, `.mcp.json`, variáveis, limites de saída.
+- [Servidores de referência (GitHub)](https://github.com/modelcontextprotocol/servers): filesystem, fetch, git, memory e outros, com o aviso de que são implementações de referência.
