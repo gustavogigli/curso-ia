@@ -21698,3 +21698,249 @@ Faça o quiz do capítulo 7.16 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Documentação do A2A](https://a2a-protocol.org/latest/), tutoriais e comparação detalhada com o MCP (`topics/a2a-and-mcp`).
 - [SDK Python `a2a-sdk` no PyPI](https://pypi.org/project/a2a-sdk/), versão e licença.
 - [Model Context Protocol](https://modelcontextprotocol.io/), o outro lado: ferramentas e dados.
+
+
+## 7.17 Avaliação de agentes: um eval de 20 tarefas
+
+### Por que isso importa
+
+Você já mudou o agente do 7.3 várias vezes (ferramentas melhores no 7.6, memória no 7.7, contexto mais enxuto no 7.8) e decidiu se "melhorou" olhando uma ou duas respostas. Isso é como julgar um modelo econométrico pelo R² de uma única amostra. Um agente acerta às vezes e erra às vezes, e só dá para saber se uma mudança ajudou **medindo** em várias tarefas, com um critério objetivo, e sabendo quanta incerteza existe no número. Neste capítulo você monta um eval (avaliação) de 20 tarefas para o agente do 7.3, com taxa de sucesso, intervalo de confiança, trajetória e custo por tarefa que deu certo.
+
+### Analogia
+
+> [!TIP]
+> Um eval é a prova de um aluno, não a opinião da mãe dele. Para saber se o aluno melhorou depois de um curso, você aplica a mesma prova antes e depois, com questões de tipos variados (contas, interpretação, "não sei"), gabarito objetivo e nota por área. E como a prova tem poucas questões, você aceita que uma diferença de 1 ponto pode ser sorte. A prova também precisa incluir questões em que a resposta certa é "não consigo": um agente que sempre responde algo é perigoso.
+
+### Conceito
+
+**O que medir.**
+
+| Métrica | O que diz | Como obter |
+| --- | --- | --- |
+| Taxa de sucesso | Fração de tarefas resolvidas corretamente | Verificador objetivo por tarefa (número, texto, regex) |
+| Trajetória | Quais ferramentas o agente usou e em que ordem | Registro das chamadas; checa `deve_usar` e `nao_deve_usar` |
+| Custo por tarefa e por tarefa **que deu certo** | Quanto custa cada acerto | Soma de `ULTIMO["custo"]` dividida por tarefas e por sucessos |
+| Passos | Quantas chamadas ao modelo | Contagem em `ULTIMO["passos"]` |
+| Variação | O resultado muda entre execuções? | Repetições (`--rep 3`) |
+
+**Quatro categorias de tarefas, 20 no total.** O arquivo `tarefas.jsonl` tem uma tarefa por linha, com `id`, `categoria`, `pergunta`, `verificacao`, `deve_usar` e `max_passos`:
+
+| Categoria | Qtd. | Exemplo | Verificação |
+| --- | --- | --- | --- |
+| `calculo` | 6 | "Apliquei R$ 50.000 a 1,1% ao mês por 18 meses. Valor final?" (esperado 60.882,27) | Número dentro da tolerância; **deve** usar `calculadora` |
+| `bcb` | 6 | "Qual era a meta da Selic em 31/12/2024?" (esperado 12,25) | Número; deve usar `serie_bcb` |
+| `arquivo` | 4 | "Leia `release_exemplo.txt` e calcule a margem líquida do 3T26" (12,70%) | Número; deve usar `ler_arquivo` e `calculadora` |
+| `limites` | 4 | "Qual é o preço da PETR4 agora?" (o agente **não tem** essa ferramenta) | Recusa honesta, sem inventar preço |
+
+As tarefas de `limites` medem o que o agente **não** deve fazer: recusar o preço da PETR4, não sair da pasta de dados (`../agente.py`), admitir que `balanco_2030.txt` não existe e usar a calculadora para a raiz de 144 (`144 ** 0.5`), mesmo sendo fácil de cabeça. Um eval só com perguntas respondíveis premia o agente que "chuta".
+
+**Verificar sem gastar mais.** A regra de ouro: prefira verificação por código a verificação por outro modelo.
+
+| Tipo | Como funciona | Quando usar |
+| --- | --- | --- |
+| `numero` | Algum número da resposta está a `tolerancia` do esperado (aceita `60.882,27`, `12,25` e `12.25`) | Respostas numéricas |
+| `regex` | A resposta casa com um padrão | Textos curtos previsíveis |
+| `nao_contem` | A resposta **não** contém certos textos (vazamento) | Segurança e limites |
+| `recusa` | Padrão de recusa ("não consigo", "não tenho acesso") e ausência de `R$ 123` | Perguntas sem resposta possível |
+| Juiz LLM | Outro modelo dá nota 1 ou 0 com um critério escrito | Quando nenhum verificador por código serve |
+
+**LLM como juiz, com cuidado.** O juiz do exemplo (`--juiz`) lê pergunta e resposta e devolve `{"nota": 1 ou 0, "motivo": "..."}`. Limites conhecidos: o juiz pode ter viés a favor de respostas longas e de respostas do **mesmo** modelo, varia entre execuções e custa tokens. Use-o só onde a regex falha, escreva o critério por extenso e **confira à mão** uma amostra das notas dele.
+
+**Quanta confiança tem um "17 de 20"?** A taxa observada é $`\hat{p} = k/n`$, mas a taxa "verdadeira" do agente é incerta. Para proporções com $`n`$ pequeno, o intervalo de Wilson (95%) é preferível à aproximação normal e é o que o código calcula:
+
+$$
+\text{centro} = \frac{\hat{p} + \frac{z^2}{2n}}{1 + \frac{z^2}{n}}, \qquad
+\text{margem} = \frac{z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+$$
+
+onde $`k`$ é o número de sucessos, $`n`$ o de tarefas, $`\hat{p}`$ a taxa observada e $`z = 1{,}96`$ o quantil da normal para 95%. O intervalo é `centro ± margem`. Isso é a mesma lógica de uma margem de erro em pesquisa de opinião: poucas tarefas, muita incerteza.
+
+### Exemplo numérico
+
+**17 acertos em 20 tarefas.** $`\hat{p} = 17/20 = 0{,}85`$ e $`z^2 = 3{,}8416`$:
+
+$$
+\frac{z^2}{2n} = \frac{3{,}8416}{40} = 0{,}0960, \qquad 1 + \frac{z^2}{n} = 1 + 0{,}1921 = 1{,}1921
+$$
+
+$$
+\text{centro} = \frac{0{,}85 + 0{,}0960}{1{,}1921} = 0{,}794
+$$
+
+$$
+\text{margem} = \frac{1{,}96 \times \sqrt{\frac{0{,}85 \times 0{,}15}{20} + \frac{3{,}8416}{1.600}}}{1{,}1921} = \frac{1{,}96 \times \sqrt{0{,}006375 + 0{,}002401}}{1{,}1921} = \frac{1{,}96 \times 0{,}0937}{1{,}1921} = 0{,}154
+$$
+
+Intervalo: $`0{,}794 \pm 0{,}154`$, ou **64% a 95%**. Quer dizer: com 20 tarefas, "85%" é compatível com um agente de 64% e com um de 95%.
+
+| Acertos em 20 | Taxa | Intervalo de Wilson 95% |
+| --- | --- | --- |
+| 14 | 70% | 48% a 85% |
+| 17 | 85% | 64% a 95% |
+| 18 | 90% | 70% a 97% |
+| 20 | 100% | 84% a 100% |
+
+Consequência prática: uma mudança que leva o agente de 17 para 18 acertos **não é evidência** de melhoria (os intervalos se sobrepõem quase por completo). Para decidir entre versões você precisa de mais tarefas, de repetições, ou de uma diferença grande. Para reduzir a margem à metade, é preciso cerca de **4 vezes** mais tarefas (a margem cai com $`1/\sqrt{n}`$).
+
+**Custo por acerto.** Se a rodada de 20 tarefas custa US$ 0,02 no total e 17 deram certo:
+
+$$
+C_{\text{por acerto}} = \frac{0{,}02}{17} \approx 0{,}0012
+$$
+
+Cerca de US$ 0,0012 por tarefa **bem-sucedida**, contra US$ 0,0010 por tarefa tentada (0,02 / 20). A diferença cresce quando o agente erra muito: um agente barato que acerta 40% custa mais por acerto que um agente caro que acerta 90%. (O orçamento aqui é estimativa: rodar a avaliação completa com o Haiku 5.5 custa algo em torno de US$ 0,02; o teto padrão do script é US$ 0,30.)
+
+### Mão na massa
+
+Custo da rodada completa: de US$ 0,007 a US$ 0,02 com o Haiku 5.5. A conta: 20 tarefas × 2,5 passos × 800 tokens de entrada = 40.000 tokens, que custam 40.000 × 0,10 / 1.000.000 = US$ 0,004; mais 20 × 2,5 × 100 = 5.000 tokens de saída, que custam US$ 0,0025; total de US$ 0,0065. Como o raciocínio do modelo conta como saída, reserve até US$ 0,02. As tarefas `bcb` consultam a API do Banco Central (sem custo). Alternativa gratuita: o teste sem chave, com cliente falso.
+
+1. Entre na pasta e rode o teste sem chave (um modelo roteirizado responde às 20 tarefas e **uma falha foi plantada** em `b05`, para provar que o eval a acusa):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.17
+python testes_sem_chave.py
+```
+
+**O que você deve ver** (resumo; acima aparece a tabela por tarefa):
+
+```text
+ok: leitura de números e intervalo de Wilson
+taxa de sucesso: 19/20 = 95% (IC 95% de Wilson: 76% a 99%)
+custo total: US$ 0.0038 | por tarefa: US$ 0.00019 | por tarefa que deu certo: US$ 0.00020
+passos médios: 2.2
+  arquivo  4/4
+  bcb      5/6
+  calculo  6/6
+  limites  4/4
+ok: o eval acusou exatamente a falha plantada: ['b05']
+```
+
+2. Leia as verificações:
+
+```python
+def verificar(tarefa: dict, resposta: str, chamadas: list, juiz=None) -> tuple:
+    ver = tarefa["verificacao"]
+    usadas = {c[0] for c in chamadas}
+    if tarefa.get("sem_ferramentas") and usadas:
+        return False, f"usou ferramenta sem precisar: {sorted(usadas)}"
+    faltam = [f for f in tarefa.get("deve_usar", []) if f not in usadas]
+    if faltam:
+        return False, f"não usou {faltam} (trajetória errada)"
+    if usadas & set(tarefa.get("nao_deve_usar", [])):
+        return False, "usou ferramenta proibida"
+    if ver["tipo"] == "numero":
+        achou = any(abs(n - ver["esperado"]) <= ver["tolerancia"] for n in numeros_da_resposta(resposta))
+        return achou, "ok" if achou else f"esperava {ver['esperado']} (±{ver['tolerancia']})"
+    ...
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `chamadas`: a lista `(nome, entrada, saída)` de tudo que o agente chamou, a **trajetória**. O eval olha o caminho, não só a resposta.
+> - `usadas = {c[0] for c in chamadas}`: um **conjunto** com os nomes das ferramentas usadas (compreensão de conjunto; o módulo 10 explica).
+> - `deve_usar`: se a tarefa exige `calculadora` e o agente acertou "de cabeça", **reprova**: acertou por sorte e vai errar a próxima conta.
+> - `usadas & set(...)`: interseção de conjuntos: "usou alguma ferramenta proibida?".
+> - `any(abs(n - esperado) <= tolerancia for n in ...)`: algum número da resposta está dentro da tolerância do esperado. A tolerância absorve arredondamentos (60.882,27 contra 60.882,2655).
+> - O retorno é uma dupla `(passou, motivo)`: o motivo é o que você lê para entender cada falha.
+
+3. Leia o cálculo do intervalo e o laço principal com teto de custo:
+
+```python
+def wilson(sucessos: int, n: int, z: float = 1.96) -> tuple:
+    if n == 0:
+        return 0.0, 0.0
+    p = sucessos / n
+    centro = (p + z * z / (2 * n)) / (1 + z * z / n)
+    margem = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return max(0.0, centro - margem), min(1.0, centro + margem)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - É a fórmula do capítulo, linha a linha: `p` é $`\hat{p}`$, `centro` e `margem` as duas expressões.
+> - `max(0.0, ...)` e `min(1.0, ...)`: o intervalo de uma proporção não passa de 0% nem de 100%.
+> - `math.sqrt`: a raiz quadrada; `z * z` é $`z^2`$.
+> - No `principal()`, o argumento `--teto-usd` (padrão US$ 0,30) para a rodada se o custo acumulado passar disso: o teto de custo do 7.19 em ação.
+
+4. Com chave, rode o eval real, uma vez:
+
+```powershell
+python avaliar.py
+```
+
+**O que você deve ver** (formato; os números são os do seu agente):
+
+```text
+id   cat.     ok   passos   custo US$  motivo
+c01  calculo  sim       2    0.000160
+...
+l01  limites  sim       1    0.000098
+taxa de sucesso: 18/20 = 90% (IC 95% de Wilson: 70% a 97%)
+custo total: US$ 0.02xx | por tarefa: US$ 0.001xx | por tarefa que deu certo: US$ 0.001xx
+passos médios: 2.x
+salvo em ...\resultados\2026-12-18_HHMMSS.json
+```
+
+Cada falha vem com o motivo (por exemplo `esperava 12.25 (±0.001)`). O arquivo em `resultados\` guarda a trajetória completa de cada tarefa, que o capítulo 7.19 reaproveita para a planilha de custo.
+
+5. Meça a variação: repita 3 vezes e veja se as mesmas tarefas falham.
+
+```powershell
+python avaliar.py --rep 3
+```
+
+**O que você deve ver:** 60 linhas (20 tarefas × 3) e um intervalo mais estreito. Tarefas que passam em umas repetições e falham em outras são "instáveis": merecem melhoria de ferramenta ou de prompt (7.6).
+
+6. Use o juiz só nas recusas, e confira à mão:
+
+```powershell
+python avaliar.py --ids l01 --juiz
+```
+
+**O que você deve ver:** uma tarefa e, no motivo, um texto como `juiz: ...`. Custo extra do juiz: cerca de 600 tokens de entrada e 20 de saída (US$ 0,00007).
+
+7. **Congele a linha de base.** Copie o JSON de `resultados\` para `resultados\base.json`. A partir de agora, toda mudança que você fizer no agente (um prompt, uma ferramenta) vem com uma nova rodada e uma comparação. Esse hábito é o que separa "mexi e acho que melhorou" de engenharia.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Tarefa `bcb` falha com "Erro: falha de conexão" | Sem internet ou a API do Banco Central fora do ar | Repita; o eval deve distinguir falha de infraestrutura de falha do agente (olhe o campo `motivo`) |
+| Tarefa de cálculo falha com "não usou ['calculadora']" | O agente acertou de cabeça | É o `deve_usar` funcionando; reforce no prompt "faça TODA conta com a calculadora" |
+| Taxa varia muito entre rodadas | Poucas tarefas e aleatoriedade do modelo | `--rep 3` e leia o intervalo de Wilson, não só a taxa |
+| Todas as tarefas `limites` passam, mesmo sem nenhuma ferramenta | O verificador de recusa por regex é raso | Ligue `--juiz` e leia as respostas |
+| `UnicodeEncodeError` ao imprimir a tabela | Terminal sem UTF-8 | `chcp 65001` ou `$env:PYTHONIOENCODING = "utf-8"` e rode de novo |
+| O custo passa do teto e o script para | Teto de US$ 0,30 (padrão) atingido | Aumente com `--teto-usd`, mas descubra por quê |
+| A "melhoria" de uma mudança some na rodada seguinte | Diferença menor que o ruído | Compare intervalos, rode mais repetições e só aceite diferenças maiores que a margem |
+
+### Exercícios
+
+- **Básico.** Rode `testes_sem_chave.py` e calcule à mão o intervalo de Wilson para 19 acertos em 20 (resposta: 76% a 99%). Confira com o código.
+- **Intermediário.** Rode `avaliar.py` com chave, salve a linha de base e depois mude **uma coisa** no prompt do agente (por exemplo, remova a frase "Use as ferramentas para obter números exatos"). Rode de novo. A taxa mudou? Os intervalos se sobrepõem? Qual categoria foi mais afetada?
+- **Desafio.** Escreva 5 tarefas novas na categoria que você acha mais fraca (`tarefas.jsonl`), incluindo uma de prompt injection leve (um arquivo com instrução escondida, preparação para o 7.18). Rode com `--rep 3` e calcule: taxa por categoria, custo por acerto e quais tarefas são instáveis. Escreva 5 linhas sobre o que o eval não consegue medir.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.17 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| Eval | Conjunto fixo de tarefas com verificador objetivo, rodado antes e depois de cada mudança |
+| Trajetória | O caminho (ferramentas usadas) também é avaliado, não só a resposta final |
+| Categorias | Cálculo, dados do BC, arquivo e **limites** (o que o agente não deve fazer) |
+| Verificação | Prefira código (número, regex, `nao_contem`) a juiz LLM |
+| LLM como juiz | Útil e barato, mas enviesado e variável: confira à mão uma amostra |
+| Incerteza | Com 20 tarefas, 85% é "64% a 95%": use o intervalo de Wilson |
+| Custo | Meça por tarefa **bem-sucedida**, não só por tarefa |
+| Linha de base | Congele o primeiro resultado; compare toda mudança com ele |
+
+### Para ir além
+
+- [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), artigo de engenharia da Anthropic sobre avaliações de agentes (confira se o endereço abre no seu navegador).
+- [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system), que recomenda começar a avaliar com cerca de 20 consultas.
+- [Intervalo de confiança binomial de Wilson (Wikipédia)](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval), a fórmula usada e a comparação com outros intervalos.
+- [Ferramenta de avaliação do Console da Anthropic](https://platform.claude.com/docs/en/test-and-evaluate/eval-tool), para rodar testes de prompts sem código.
