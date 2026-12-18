@@ -6575,3 +6575,332 @@ Faça o quiz do capítulo 2.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Documentação do git merge (git-scm.com)](https://git-scm.com/docs/git-merge): fast-forward, `--no-ff` e `--ff-only`.
 - [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): níveis de branch e merge com desenho em tempo real.
 
+
+## 2.7 Conflitos de merge
+
+### Por que isso importa
+
+Mais cedo ou mais tarde, duas pessoas (ou você em duas branches) vão mudar a mesma linha. O Git não adivinha qual versão está certa: ele para e pergunta. Quem entende os marcadores de conflito resolve em dois minutos; quem não entende apaga a pasta e perde trabalho. Aqui você provoca um conflito de propósito, num lugar seguro.
+
+### Analogia
+
+Você e o seu orientador editam cópias do mesmo relatório. Você reescreve a conclusão; ele também, de outro jeito. Uma secretária junta as duas cópias. Mudanças em parágrafos diferentes ela junta sozinha, sem perguntar. Mas na conclusão ela encontra duas frases diferentes no mesmo lugar. Ela não escolhe por você: cola as duas, uma embaixo da outra, marca com caneta vermelha "versão de quem recebeu" e "versão que chegou", e devolve o papel para você decidir.
+
+O Git é essa secretária. As marcas de caneta vermelha são os **marcadores de conflito**.
+
+### Conceito
+
+**Quando há conflito.** No merge, o Git compara três versões de cada arquivo: o ancestral comum e as duas pontas. Há conflito quando:
+
+| Situação | Nome na saída do Git |
+| --- | --- |
+| As duas branches mudaram as **mesmas linhas** (ou linhas vizinhas) de jeitos diferentes | `CONFLICT (content)` |
+| As duas branches criaram um arquivo com o mesmo nome e conteúdos diferentes | `CONFLICT (add/add)` |
+| Uma branch apagou um arquivo e a outra o modificou | `CONFLICT (modify/delete)` |
+
+Mudanças em linhas diferentes do mesmo arquivo **não** dão conflito: o Git junta sozinho.
+
+**Os marcadores.** O Git escreve no arquivo as duas versões, delimitadas assim:
+
+```text
+<<<<<<< HEAD
+Conclusao: a inflacao ficou 1,83 ponto acima do centro da meta, de 3%.
+=======
+Conclusao: o IPCA estourou o teto da meta, que era de 4,5%.
+>>>>>>> revisao-orientador
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<<<<<<< HEAD`: começo do conflito. Abaixo vem a versão da branch em que você **está** (a que recebe o merge). O VS Code chama de **Current** (atual).
+> - `=======`: separa as duas versões.
+> - Acima de `>>>>>>> revisao-orientador`: a versão da branch que está **chegando**. O VS Code chama de **Incoming** (que chega).
+> - Os sinais têm sempre 7 caracteres.
+
+**Resolver é editar.** Você deixa o trecho do jeito que deve ficar (uma versão, a outra, as duas ou uma terceira frase) e **apaga as três linhas de marcadores**. Depois avisa o Git com `git add` e conclui com `git commit`.
+
+**O estado "no meio do merge".** Enquanto houver conflito, o repositório fica num estado especial: `git status` diz `You have unmerged paths`. Os arquivos sem conflito já estão no staging; os com conflito aparecem como `both modified`. Você tem duas saídas:
+
+| Saída | Comando | Resultado |
+| --- | --- | --- |
+| Terminar | editar, `git add <arquivo>`, `git commit` | Cria o commit de merge |
+| Desistir | `git merge --abort` | Volta tudo para antes do `git merge` |
+
+O `--abort` é o botão de pânico. Ele funciona bem quando você começou o merge com a pasta limpa; por isso, a documentação do Git recomenda fazer commit das suas mudanças antes de qualquer merge.
+
+**Ferramentas do VS Code.** Ao abrir um arquivo com conflito, o VS Code pinta as duas versões de cores diferentes e mostra, acima de cada conflito, quatro ações clicáveis (CodeLens):
+
+| Ação | O que faz |
+| --- | --- |
+| **Accept Current Change** | Fica com a versão de `HEAD` (a sua branch) |
+| **Accept Incoming Change** | Fica com a versão que está chegando |
+| **Accept Both Changes** | Mantém as duas, uma embaixo da outra |
+| **Compare Changes** | Abre as duas lado a lado para comparar |
+
+Para conflitos maiores, há o **merge editor** (editor de mesclagem de 3 vias), aberto pelo botão **Resolve in Merge Editor** no canto inferior direito do arquivo, ou clicando com o botão direito no arquivo, na seção **Merge Changes** do painel Source Control, e escolhendo **Open in Merge Editor**. Ele tem três painéis:
+
+| Painel | Posição | Conteúdo |
+| --- | --- | --- |
+| Incoming | Esquerda | A versão que chega |
+| Current | Direita | A versão da sua branch |
+| Result | Embaixo | O arquivo final, que será salvo |
+
+Em cada painel de cima há caixas para aceitar aquele lado. O botão **Complete Merge** salva o resultado e faz o `git add` do arquivo, mas não cria o commit: isso continua sendo com `git commit`.
+
+### Exemplo numérico
+
+**O tamanho do arquivo durante o conflito.** O relatório tem 6 linhas, e só a linha 4 (a conclusão) conflita. Durante o conflito, essa linha vira um bloco com 3 marcadores e 2 versões:
+
+$$
+\text{linhas no conflito} = 6 - 1 + (3 + 2) = 10
+$$
+
+Depois de resolver, volta a ter 6 linhas. Se você contar mais de 6, sobrou algum marcador ou uma versão a mais.
+
+**Uma resolução melhor que as duas versões.** As duas conclusões estão certas, mas cada uma usa uma referência da meta de inflação de 2024: centro de 3,0% e teto de 4,5% (intervalo de tolerância de 1,5 ponto). Com IPCA de 4,83%:
+
+- Distância do centro: $`4{,}83 - 3{,}00 = 1{,}83`$ ponto.
+- Distância do teto: $`4{,}83 - 4{,}50 = 0{,}33`$ ponto.
+
+A resolução que você vai escrever junta as duas informações numa frase só. Muitas vezes a melhor resolução de conflito não é escolher um lado, e sim escrever uma terceira versão.
+
+### Mão na massa
+
+1. Monte o cenário com o script do curso. Ele cria só a pasta `$HOME\treino-git\conflito` e não mexe em mais nada:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+powershell -ExecutionPolicy Bypass -File .\exercicios\m02\criar-conflito.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `powershell`: abre uma nova sessão do Windows PowerShell só para rodar o script.
+> - `-ExecutionPolicy Bypass`: libera a execução de scripts **apenas nesta sessão**, sem mudar a configuração do computador.
+> - `-File .\exercicios\m02\criar-conflito.ps1`: o script, que você pode ler antes no VS Code.
+
+**O que você deve ver:**
+
+```text
+
+Cenario pronto em:
+  C:\Users\gusta\treino-git\conflito
+
+Proximos passos (capitulo 2.7):
+  Set-Location C:\Users\gusta\treino-git\conflito
+  git log --oneline --graph --all
+  git merge revisao-orientador
+```
+
+O texto do script não tem acentos de propósito: o Windows PowerShell 5.1 estraga letras acentuadas em scripts salvos sem uma marca especial (BOM). Se você rodar de novo, ele pergunta antes de recriar a pasta.
+
+2. Entre na pasta e veja as duas branches que divergiram:
+
+```powershell
+Set-Location $HOME\treino-git\conflito
+git log --oneline --graph --all
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--all`: mostra todas as branches, não só a atual.
+
+**O que você deve ver** (hashes diferentes):
+
+```text
+* 36f766a docs: compara a conclusao com o centro da meta
+| * a441726 docs: reescreve conclusao com o teto da meta
+|/
+* 9ad43d2 docs: cria relatorio de 2024
+```
+
+3. Tente o merge:
+
+```powershell
+git merge revisao-orientador
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `merge revisao-orientador`: tenta trazer a branch do orientador para a `main`.
+
+**O que você deve ver:**
+
+```text
+Auto-merging relatorio-inflacao.md
+CONFLICT (content): Merge conflict in relatorio-inflacao.md
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+Repare: o CSV também mudou na outra branch (ganhou janeiro de 2025), mas em linhas que a `main` não tocou. Ele foi juntado sem conflito.
+
+4. Veja o estado:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: no meio de um merge, mostra o que já foi juntado e o que está em conflito.
+
+**O que você deve ver:**
+
+```text
+On branch main
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Changes to be committed:
+	modified:   dados-ipca.csv
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   relatorio-inflacao.md
+```
+
+5. Treine o botão de pânico primeiro:
+
+```powershell
+git merge --abort
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `merge --abort`: desfaz o merge em andamento e devolve a pasta ao estado anterior.
+
+**O que você deve ver:**
+
+```text
+On branch main
+nothing to commit, working tree clean
+```
+
+Tudo voltou ao normal. Saber que esta porta existe tira o medo de conflitos.
+
+6. Agora para valer: rode o merge de novo e abra a pasta no VS Code:
+
+```powershell
+git merge revisao-orientador
+code .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code .`: abre a pasta atual inteira no VS Code.
+
+**O que você deve ver:** a mesma mensagem de conflito do passo 3, e o VS Code aberto. Clique em `relatorio-inflacao.md` no Explorer (painel da esquerda). O arquivo mostra o bloco do conflito com fundo verde (Current) e azul (Incoming), e acima dele a linha `Accept Current Change | Accept Incoming Change | Accept Both Changes | Compare Changes`. O arquivo tem 10 linhas, como no exemplo numérico.
+
+7. Clique em **Accept Both Changes**. Os marcadores somem e ficam as duas conclusões, uma embaixo da outra. Agora edite à mão: apague as duas linhas de conclusão e escreva uma só no lugar:
+
+```text
+Conclusao: o IPCA de 4,83% ficou 1,83 ponto acima do centro da meta (3%) e 0,33 ponto acima do teto (4,5%).
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Uma frase que junta as duas versões. O arquivo do script não tem acentos; mantenha o padrão nesta linha.
+
+Salve com Ctrl+S. O arquivo volta a ter 6 linhas.
+
+> [!TIP]
+> **Alternativa: o merge editor.** Em vez do passo 7, clique em **Resolve in Merge Editor** (canto inferior direito). Marque a caixa do lado Incoming, depois a do lado Current, ajuste o texto no painel Result e clique em **Complete Merge**. Esse botão já faz o `git add`; pule para o passo 9.
+
+8. Confira que não sobrou marcador e marque o conflito como resolvido:
+
+```powershell
+Select-String -Path relatorio-inflacao.md -Pattern '^(<<<<<<<|=======|>>>>>>>)'
+git add relatorio-inflacao.md
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Select-String -Pattern '^(<<<<<<<|=======|>>>>>>>)'`: procura linhas que comecem com algum dos três marcadores. O `|` quer dizer "ou".
+> - `git add`: no meio de um merge, `add` quer dizer "este arquivo está resolvido".
+
+**O que você deve ver:** nenhuma linha do `Select-String` e, depois:
+
+```text
+On branch main
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)
+
+Changes to be committed:
+	modified:   dados-ipca.csv
+	modified:   relatorio-inflacao.md
+```
+
+9. Conclua o merge:
+
+```powershell
+git commit --no-edit
+git log --oneline --graph
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `commit --no-edit`: cria o commit de merge com a mensagem padrão (`Merge branch 'revisao-orientador'`), sem abrir o editor.
+
+**O que você deve ver:**
+
+```text
+[main 51ac8ae] Merge branch 'revisao-orientador'
+*   51ac8ae Merge branch 'revisao-orientador'
+|\
+| * a441726 docs: reescreve conclusao com o teto da meta
+* | 36f766a docs: compara a conclusao com o centro da meta
+|/
+* 9ad43d2 docs: cria relatorio de 2024
+```
+
+Conflito resolvido. Para treinar de novo, rode o script outra vez e responda `S`.
+
+> [!TIP]
+> Para ver também a versão do ancestral comum dentro do conflito, configure `git config --global merge.conflictStyle zdiff3`. O Git passa a mostrar um quarto marcador, `|||||||`, com o texto original antes das duas mudanças. Ajuda a entender o que cada lado fez.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `error: Committing is not possible because you have unmerged files.` | Você rodou `git commit` sem `git add` nos arquivos resolvidos | `git add <arquivo>` em cada um e depois `git commit` |
+| O commit foi feito, mas o arquivo ainda tem `<<<<<<<` | Você fez `git add` sem apagar os marcadores | Edite, apague os marcadores e faça um commit novo com a correção |
+| `error: Merging is not possible because you have unmerged files.` | Você tentou outro merge sem terminar o anterior | Termine (`add` + `commit`) ou desista (`git merge --abort`) |
+| `fatal: There is no merge to abort (MERGE_HEAD missing).` | Não há merge em andamento | Nada a fazer; a pasta já está normal |
+| `error: Your local changes to the following files would be overwritten by merge` | Mudanças não commitadas em arquivos que o merge precisa mexer | Faça commit (ou desfaça as mudanças) e rode o merge de novo |
+| `File ... cannot be loaded because running scripts is disabled on this system` | Política de execução bloqueando scripts | Use exatamente o comando do passo 1, com `-ExecutionPolicy Bypass` |
+| As ações `Accept Current Change` não aparecem no VS Code | O arquivo foi aberto fora da pasta do repositório | Feche e abra com `code .` dentro da pasta do repositório |
+
+### Exercícios
+
+1. **Básico.** Rode o script de novo (responda `S`), faça o merge e resolva escolhendo **Accept Incoming Change**. Mostre o conteúdo final com `Get-Content relatorio-inflacao.md` e o `git log --oneline --graph`.
+2. **Intermediário.** No projeto `relatorio-ipca`, crie você mesmo um conflito: duas branches que mudam o título `# Relatório de inflação` de jeitos diferentes. Resolva com o merge editor do VS Code. Descreva em duas frases o que cada painel mostrava.
+3. **Desafio.** Ainda em `relatorio-ipca`, crie uma branch que **apaga** `notas-grafico.md` e outra que **modifica** esse arquivo. Faça o merge das duas na `main`. Que tipo de conflito aparece? Resolva mantendo o arquivo (dica: `git add notas-grafico.md`) e explique como faria para apagá-lo (dica: `git rm notas-grafico.md`).
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | Significado |
+| --- | --- |
+| `<<<<<<< HEAD` | Começo; abaixo, a versão da branch atual (Current) |
+| `=======` | Separador |
+| `>>>>>>> <branch>` | Fim; acima, a versão que chega (Incoming) |
+| Resolver | Editar o trecho, apagar os marcadores, `git add`, `git commit` |
+| `git merge --abort` | Desiste e volta ao estado anterior ao merge |
+| Accept Current / Incoming / Both | Atalhos do VS Code para escolher um lado ou os dois |
+| Merge editor | Três painéis (Incoming, Current, Result) e o botão Complete Merge |
+| `merge.conflictStyle zdiff3` | Mostra também a versão do ancestral comum |
+
+### Para ir além
+
+- [Merge conflicts (VS Code Docs)](https://code.visualstudio.com/docs/sourcecontrol/merge-conflicts): ações inline e merge editor, com imagens.
+- [git merge, seção "How conflicts are presented" (git-scm.com)](https://git-scm.com/docs/git-merge): os marcadores e o estilo `diff3`.
+- [Pro Git em português, capítulo 3 (Ramificação no Git)](https://git-scm.com/book/pt-br/v2): a seção de conflitos básicos de merge.
+
