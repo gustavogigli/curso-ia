@@ -37444,3 +37444,241 @@ Faça o quiz do capítulo 13.2 no site (aba Quiz) ou leia as perguntas em `quizz
 - [QLoRA: Efficient Finetuning of Quantized LLMs, Dettmers et al., 2023](https://arxiv.org/abs/2305.14314)
 - [Documentação do PEFT, da Hugging Face](https://huggingface.co/docs/peft)
 - [Repositório do bitsandbytes](https://github.com/bitsandbytes-foundation/bitsandbytes)
+
+
+## 13.3 Fine-tuning na prática no Colab grátis
+
+### Por que isso importa
+
+Depois da teoria do 13.2, você vai ajustar um modelo de verdade: um modelo aberto pequeno, com LoRA, numa GPU grátis do Google Colab, para classificar trechos de comunicados do Copom e responder sempre em JSON. Custo: zero. O que você leva é o fluxo completo (dados, treino, avaliação antes e depois, salvar o adaptador), que é o mesmo de projetos grandes.
+
+### Analogia
+
+> [!TIP]
+> O Colab é uma sala de computadores que o Google empresta por algumas horas. Você chega, usa a máquina potente (com placa de vídeo) e, quando sai, ela é esvaziada: tudo que não foi salvo some. Fine-tuning no Colab é como treinar na academia do bairro: o equipamento não é seu, então você leva a toalha (seus arquivos) e vai embora com o resultado (o adaptador LoRA, que é pequeno).
+
+### Conceito
+
+**O que o plano grátis do Colab oferece hoje.** A página oficial de perguntas frequentes do Colab (lida em 18/12/2026) diz que os tipos de GPU e TPU variam com o tempo e que os notebooks rodam por **no máximo 12 horas**, dependendo da disponibilidade e do seu uso. Diz também que o ambiente é encerrado se ficar **ocioso**, que os limites de uso **não são publicados** e mudam, e que o plano pago (Colab Pro) amplia disco e recursos. A página não nomeia a GPU do plano grátis. A documentação do Unsloth (lida na mesma data) fala em uma "camada grátis de 15 GB de VRAM", o que corresponde à GPU **T4** que o plano grátis costuma dar. Trate como "provavelmente T4, 15 GB, sem garantia".
+
+Consequências práticas:
+
+- **Sessão efêmera**: arquivos criados no Colab somem quando a sessão acaba. Salve o adaptador no seu Google Drive ou baixe.
+- **T4 não tem bf16**: use `fp16` (meia precisão) com o modelo-base carregado em `float32`, que é o caminho seguro.
+- **Sem garantia de GPU**: se o Colab disser que não há GPU livre, tente mais tarde.
+
+**As bibliotecas** (versões no PyPI em 18/12/2026):
+
+| Pacote | Versão | Quem mantém | Papel |
+| --- | --- | --- | --- |
+| `transformers` | 5.27.1 | Hugging Face | carrega o modelo e o tokenizador |
+| `peft` | 0.22.0 | Hugging Face | aplica LoRA, QLoRA e outros adaptadores |
+| `trl` | 1.20.0 | Hugging Face | `SFTTrainer`: laço de treino de ajuste supervisionado |
+| `datasets` | 5.2.0 | Hugging Face | leitura de dados |
+| `bitsandbytes` | 0.51.0 | bitsandbytes-foundation | quantização em 4 e 8 bits (para QLoRA em GPU NVIDIA) |
+| `unsloth` | 2026.12.11 | Unsloth | alternativa que acelera e economiza memória; tem notebooks prontos para Colab |
+
+Todas são projetos consagrados e de código aberto. Mesmo assim, siga o hábito do curso: instale de uma fonte oficial (o PyPI, com o nome exato do pacote) e leia a página do projeto antes.
+
+**Qual modelo.** Usamos `Qwen/Qwen3-0.6B` (cerca de 0,6 bilhão de parâmetros, 28 camadas, licença Apache-2.0, segundo a página do modelo; é o mesmo usado nos exemplos da documentação do TRL). É pequeno o bastante para treinar em segundos ou poucos minutos na T4. A documentação do Unsloth lista notebooks gratuitos para modelos como Qwen3.5 (0,8B, 2B e 4B), Gemma 3 270M e 4B, Gemma 4 E2B e E4B, e Llama 3.2 (1B e 3B): qualquer um serve para trocar depois. Confira o nome exato do modelo na página dele no Hugging Face antes de trocar.
+
+**A tarefa.** Entrada: um trecho de comunicado do Copom. Saída exigida: `{"postura": "restritivo"}`, `"neutro"` ou `"expansionista"`. É uma tarefa de **forma** (JSON exato e rótulo), boa candidata a fine-tuning pelo critério do 13.1. Os dados são sintéticos: escrevemos nove frases em estilo de comunicado (três por classe), variamos o início delas e separamos o teste por **frase**, não por linha embaralhada, para evitar vazamento (o erro comum do 13.1).
+
+**Formato dos dados (prompt-completion conversacional).** Cada exemplo tem `prompt` (mensagens do sistema e do usuário) e `completion` (a resposta do assistente). Nesse formato, o TRL calcula a perda **só sobre a completion**, ou seja, o modelo aprende a responder, não a repetir o enunciado.
+
+**A configuração LoRA usada:**
+
+| Parâmetro | Valor | Por quê |
+| --- | --- | --- |
+| `r` | 16 | posto: bom ponto de partida |
+| `lora_alpha` | 32 | escala $`\alpha/r=2`$ |
+| `target_modules` | `"all-linear"` | adaptadores em todas as camadas lineares |
+| `learning_rate` | 2e-4 | LoRA tolera taxa maior que o ajuste completo |
+| lote efetivo | 4 × 2 = 8 | `per_device_train_batch_size` × `gradient_accumulation_steps` |
+
+### Exemplo numérico
+
+Dados: 60 exemplos de treino (6 frases × 10 variações) e 9 de teste. Lote efetivo 8 (4 exemplos × 2 acumulações): cada época tem $`\lceil 60/8\rceil=8`$ passos de otimizador (o teste local confirma: 8 passos em 1 época). Com 3 épocas, são 24 passos. É muito pouco, e por isso o treino leva segundos: a tarefa é estreita e o modelo já sabe português.
+
+Parâmetros treináveis do Qwen3-0.6B com LoRA em todas as camadas lineares e $`r=16`$: da ordem de 10 milhões, menos de 2% do total (o programa imprime o valor exato; o cálculo é $`r(d+k)`$ somado sobre cada matriz linear, como no 13.2).
+
+Custo em dinheiro: **US$ 0** no Colab grátis. Se você alugar uma GPU numa nuvem a, digamos, US$ 0,40 por hora (valor ilustrativo; confira o preço do provedor), um treino de 10 minutos custa US$ 0,40 × 10/60 ≈ US$ 0,07.
+
+### Mão na massa
+
+**Parte A: entender LoRA com um modelo minúsculo, no seu notebook (CPU).**
+
+1. Rode o LoRA feito à mão. Ele pré-treina uma redezinha, congela, troca uma camada por `LoRALinear` e ajusta uma tarefa nova só com `A` e `B`:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.3
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch numpy
+python lora_na_mao.py
+```
+
+**O que você deve ver:**
+
+```text
+pre-treino: perda na tarefa 1 = 0.0000
+antes do ajuste: perda na tarefa 2 = 0.2402
+treinaveis: 512 de 5825 (8.8%)
+depois do ajuste LoRA: perda na tarefa 2 = 0.0012
+W original ficou intacta: OK
+merge identico ao LoRA: True
+```
+
+Os números de perda podem diferir um pouco no seu computador (aleatoriedade e versão do PyTorch), mas o padrão se mantém: perda alta antes, perto de zero depois, só 8,8% dos parâmetros treinados e o merge idêntico.
+
+> [!NOTE]
+> **Lendo o código**
+> - `p.requires_grad = False`: tira o parâmetro do cálculo de gradiente. É assim que `W` fica "congelada".
+> - `nn.Parameter(torch.zeros(...))`: um tensor que o otimizador atualiza. `B` começa em zeros, então o início é idêntico ao modelo original.
+> - `self.escala * (x @ self.A.T) @ self.B.T`: calcula $`\tfrac{\alpha}{r}\,\mathbf{B}\mathbf{A}\mathbf{x}`$ na forma de lote (`x` tem uma linha por exemplo, por isso as transpostas).
+> - `fundir()`: calcula `W + escala * B @ A` uma vez e devolve uma `nn.Linear` comum (o merge do 13.2).
+> - `torch.equal(...)` e `assert`: o `assert` interrompe o programa com erro se a condição for falsa; aqui prova que `W` não mudou.
+
+**Parte B: testar o caminho PEFT + TRL sem baixar pesos.**
+
+2. O script abaixo cria um modelo Llama de brinquedo com pesos aleatórios e um tokenizador treinado na hora, e roda **exatamente** a função `treinar` que você usará no Colab. Ele não aprende nada útil: serve para provar que o código está certo antes de gastar tempo de GPU.
+
+```powershell
+pip install peft trl datasets tokenizers transformers
+python dados_copom.py
+python teste_local_peft.py
+```
+
+**O que você deve ver** (resumo; as barras de progresso e a saída gerada, que é lixo aleatório, mudam):
+
+```text
+copom_treino.jsonl 60 exemplos
+copom_teste.jsonl 9 exemplos
+trainable params: 34,816 || all params: 168,256 || trainable%: 20.6923
+arquivos salvos: ['README.md', 'adapter_config.json', 'adapter_model.safetensors', 'chat_template.jinja', 'tokenizer.json', 'tokenizer_config.json', 'training_args.bin']
+merge_and_unload preserva as saidas: True
+OK: o caminho PEFT + TRL roda
+```
+
+**Parte C: o ajuste de verdade, no Colab.**
+
+3. Abra `https://colab.research.google.com`, entre com sua conta Google e crie um notebook novo. Ative a GPU: menu **Ambiente de execução**, **Alterar tipo de ambiente de execução**, escolha **GPU** (a T4, se disponível) e salve. (Os nomes dos menus podem variar com o idioma e com atualizações do Colab.)
+
+4. Na barra lateral esquerda, abra a pasta e envie (arrastando) os arquivos `dados_copom.py` e `finetune_colab.py`. Numa célula, instale as bibliotecas e gere os dados:
+
+```python
+!pip install -q peft trl datasets
+!python dados_copom.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `!`: no Colab, uma linha que começa com `!` roda como comando do sistema, não como Python.
+> - `-q`: "quiet", instala com menos mensagens.
+
+5. **Antes do ajuste**: meça o modelo puro. Numa célula:
+
+```python
+!python finetune_colab.py antes
+```
+
+**O que você deve ver** (o número varia e não foi medido pelo autor; anote o seu, ele é o ponto de partida):
+
+```text
+acerto exato no teste: ?/9
+```
+
+O modelo puro costuma errar o formato (escreve texto em volta do JSON ou usa outras chaves), então espere um valor baixo.
+
+6. **Ajuste e avaliação**:
+
+```python
+!python finetune_colab.py
+```
+
+**O que você deve ver:**
+
+```text
+trainable params: ... || all params: ... || trainable%: ...
+{'loss': ..., 'grad_norm': ..., 'learning_rate': ..., 'epoch': ...}
+...
+acerto exato no teste: ?/9
+```
+
+A perda deve descer ao longo dos passos, e o acerto no teste deve subir bem acima do valor de antes (a expectativa é chegar perto de 9/9 numa tarefa tão estreita; se não chegar, veja os Erros comuns). Ao final, a pasta `qwen3-0.6b-copom-lora` contém o adaptador.
+
+> [!NOTE]
+> **Lendo o código**
+> - `LoraConfig(r=16, lora_alpha=32, target_modules="all-linear", task_type="CAUSAL_LM")`: define o adaptador (13.2). `CAUSAL_LM` diz que é um modelo que prevê a próxima palavra.
+> - `SFTConfig(...)`: configuração do treino. `fp16=True` liga meia precisão; `bf16=False` desliga o bf16 que o TRL ligaria sozinho; `save_strategy="no"` evita gravar checkpoints no meio.
+> - `SFTTrainer(model=..., peft_config=lora)`: o `peft_config` faz o TRL embrulhar o modelo com LoRA sozinho.
+> - `tokenizador.apply_chat_template(msgs, add_generation_prompt=True)`: monta o texto no formato de conversa que o modelo conhece; `enable_thinking=False` desliga o "modo de raciocínio" do Qwen3 para a resposta ser curta.
+> - `do_sample=False`: geração determinística (sempre a palavra mais provável), boa para avaliar.
+
+7. **Salvar e reutilizar.** Copie o adaptador para o Drive (célula abaixo, depois de autorizar o acesso) ou baixe a pasta. Para usar depois, carregue o modelo-base e coloque o adaptador por cima; `merge_and_unload()` funde:
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+!cp -r qwen3-0.6b-copom-lora /content/drive/MyDrive/
+
+from peft import PeftModel
+base = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-0.6B", dtype=torch.float32)
+modelo = PeftModel.from_pretrained(base, "qwen3-0.6b-copom-lora")
+modelo = modelo.merge_and_unload()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `drive.mount(...)`: conecta o seu Google Drive à sessão (o Colab pede autorização numa janela).
+> - `PeftModel.from_pretrained(base, pasta)`: coloca o adaptador salvo sobre o modelo-base.
+> - `merge_and_unload()`: faz $`\mathbf{W}+\tfrac{\alpha}{r}\mathbf{B}\mathbf{A}`$ e devolve o modelo comum, sem adaptador.
+
+**Alternativa com Unsloth.** O Unsloth mantém notebooks gratuitos para Colab (repositório `github.com/unslothai/notebooks`). Vale pela velocidade e economia de memória. A API é parecida, e você já entende o que cada linha faz. Leia o código do notebook antes de rodar, como em qualquer coisa de terceiros.
+
+**E QLoRA?** Para modelos maiores (7B a 8B) na T4, carregue o modelo-base em 4 bits com `BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True)` e passe como `quantization_config`. O restante do script continua igual. Requer `bitsandbytes` e uma GPU NVIDIA.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Your setup doesn't support bf16/gpu` | o TRL tentou bf16 numa máquina sem suporte | `bf16=False` e, em CPU, `use_cpu=True` (já no script) |
+| `CUDA out of memory` | lote ou contexto grande para a GPU | `per_device_train_batch_size=1`, `max_length=128`, ou QLoRA |
+| O notebook não encontra GPU (`torch.cuda.is_available()` dá `False`) | tipo de ambiente de execução em CPU | menu Ambiente de execução, alterar para GPU; se não houver GPU livre, tente mais tarde |
+| `FileNotFoundError: copom_treino.jsonl` | arquivos não foram enviados ou `dados_copom.py` não rodou | enviar os arquivos para a pasta do notebook e rodar `!python dados_copom.py` |
+| Acerto não sobe | poucas épocas ou taxa de aprendizado baixa; modelo-base não exibe o JSON | aumentar `epocas` para 5, conferir a perda, olhar as saídas reais com `responde` |
+| Acerto 100% no treino e baixo no teste | decorou as frases | mais frases diferentes, menos épocas, teste separado por frase |
+| Perda `nan` | fp16 instável | reduzir `learning_rate` para 1e-4 |
+| Perdi tudo ao fechar o notebook | sessão efêmera | copiar o adaptador para o Drive antes de sair |
+
+### Exercícios
+
+1. **Básico.** Em `lora_na_mao.py`, mude `r=4` para `r=1` e para `r=16`. Anote quantos parâmetros treináveis há e a perda final. Qual posto é suficiente para essa tarefa?
+2. **Intermediário.** No Colab, rode o ajuste com `r=4` e com `r=32` (e `lora_alpha=2*r`). Compare acerto no teste e tempo. Em quantos testes cada versão acerta?
+3. **Desafio.** Aumente o conjunto de dados: escreva 30 frases novas (10 por classe, no seu estilo), refaça a divisão por frase e avalie. Depois teste o modelo ajustado em duas frases que não parecem comunicados (por exemplo, uma receita) e descreva o que acontece: ele ainda responde JSON? Isso é esquecimento ou generalização do formato?
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Colab grátis | GPU variável (provavelmente T4, ~15 GB), sessão de até 12 h, ociosidade encerra, limites não publicados |
+| T4 | sem bf16: `fp16=True` com modelo em `float32` |
+| Fluxo | dados, medir antes, treinar, medir depois, salvar o adaptador |
+| Dados | formato prompt-completion; teste separado por frase |
+| LoRA | `r=16`, `alpha=32`, `all-linear`, taxa 2e-4 |
+| Adaptador | pequeno, salvo à parte; `merge_and_unload()` funde |
+| Teste local | modelo minúsculo prova a lógica sem baixar pesos |
+
+### Para ir além
+
+- [Colab: perguntas frequentes](https://research.google.com/colaboratory/faq.html)
+- [TRL: SFTTrainer](https://huggingface.co/docs/trl/sft_trainer)
+- [PEFT: documentação](https://huggingface.co/docs/peft)
+- [Unsloth: notebooks gratuitos](https://unsloth.ai/docs/get-started/unsloth-notebooks)
+- [Modelo Qwen3-0.6B no Hugging Face](https://huggingface.co/Qwen/Qwen3-0.6B)
