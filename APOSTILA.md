@@ -9383,3 +9383,134 @@ Faça o quiz do capítulo 3.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Guia de migração do Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide): a orientação de omitir `temperature`, `top_p` e `top_k`.
 - [Guia de migração do Opus 5.5](https://platform.claude.com/docs/models/opus-5-5/migration-guide): a nota sobre `temperature = 0` e determinismo.
 - [Notas de versão da API](https://platform.claude.com/docs/en/release-notes/api): as datas das mudanças citadas acima.
+
+
+## 3.5 Como um modelo é treinado
+
+### Por que isso importa
+
+O mesmo "autocompletar" do capítulo 3.1 vira, em poucas etapas, um assistente que segue instruções, recusa pedidos perigosos e resolve problemas. Saber quais são as etapas explica o que o modelo sabe (e a data em que ele parou de saber), por que ele é educado e prestativo e por que, às vezes, é bajulador demais. Também é a base dos módulos 12 e 13, onde você treina e ajusta modelos.
+
+### Analogia
+
+> [!TIP]
+> Pense na formação de um economista. Primeiro, anos de leitura geral: livros, jornais, artigos, de tudo um pouco (pré-treino). Depois, estágio com um supervisor que mostra como se escreve um bom parecer, caso a caso (ajuste fino supervisionado). Por fim, o feedback do chefe, que lê duas versões do parecer e diz qual é melhor, de novo e de novo, até o estagiário internalizar o gosto da casa (aprendizado por reforço a partir de preferências). O resultado depende dos três: leitura, exemplos e feedback.
+
+### Conceito
+
+**Etapa 1: pré-treino (pretraining).** O modelo começa com parâmetros aleatórios e lê uma quantidade enorme de texto (páginas da web, livros, código e outras fontes). A tarefa é a do capítulo 3.1: prever o próximo token e reduzir a perda $`L = -\ln P`$. Esta etapa custa a maior parte do dinheiro e da computação (milhares de GPUs por semanas ou meses). O resultado é um **modelo base** (base model): ele completa textos muito bem, mas não "conversa". Se você escreve "Qual é a capital do Brasil?", ele pode continuar com outras perguntas de prova, porque é assim que esse texto costuma aparecer.
+
+**Etapa 2: ajuste fino supervisionado (SFT, supervised fine-tuning).** Equipes escrevem (ou selecionam) milhares de exemplos do tipo **pergunta e boa resposta** e continuam o treino do modelo base com eles, com a mesma perda de previsão do próximo token, só que agora em exemplos de conversa. O modelo aprende o formato: quando vem uma instrução, a continuação esperada é uma resposta útil. É também aqui que entram o estilo, o idioma e as recusas.
+
+**Etapa 3: aprendizado por reforço a partir de feedback (RLHF, reinforcement learning from human feedback).** Pessoas veem duas respostas do modelo ao mesmo prompt e escolhem a melhor. Com muitas dessas escolhas, treina-se um **modelo de recompensa** (reward model): uma rede que dá uma nota $`r`$ a uma resposta. A probabilidade de a resposta A ser preferida à B é modelada como um logit (modelo de Bradley-Terry):
+
+$$
+P(A \succ B) = \frac{1}{1 + e^{-(r_A - r_B)}}
+$$
+
+Aqui $`r_A`$ e $`r_B`$ são as notas das respostas; $`\succ`$ significa "preferida a". É exatamente a regressão logística que você conhece, com a diferença de notas como variável explicativa. Depois, o modelo de linguagem é ajustado por aprendizado por reforço para gerar respostas com nota alta. O artigo "Training language models to follow instructions with human feedback" (Ouyang e outros, 2022) mostrou que as saídas de um modelo de 1,3 bilhão de parâmetros treinado assim eram preferidas às de um GPT-3 de 175 bilhões, sem o ajuste. Ou seja: feedback bem usado vale mais que 130 vezes mais parâmetros, naquela medida.
+
+**Feedback de IA e princípios escritos.** Em vez de só pessoas, parte do feedback pode vir de outro modelo guiado por uma lista de princípios (uma "constituição"), técnica conhecida como RLAIF (feedback de IA) e usada pela Anthropic em sua abordagem de "Constitutional AI". O capítulo 13.7 detalha RLHF, DPO e alinhamento.
+
+**Raciocínio treinado por reforço.** Os modelos atuais também são treinados em problemas cuja resposta pode ser verificada (contas, código com testes) para melhorar o raciocínio antes de responder. O capítulo 3.7 mostra como isso aparece para você (thinking e `effort`) e o capítulo 13.8 aprofunda.
+
+**Escala.** O artigo "Training Compute-Optimal Large Language Models" (Hoffmann e outros, 2022, o modelo Chinchilla) mostrou que, para um dado orçamento de computação, tamanho do modelo e quantidade de dados devem crescer juntos: dobrar o modelo pede dobrar os tokens de treino, e os modelos da época estavam "subtreinados". O capítulo 12.13 trata das leis de escala.
+
+**Data de corte do conhecimento.** O treino termina numa data. Segundo a documentação (18/12/2026), os modelos Claude atuais têm "knowledge cutoff" confiável em **junho de 2026**; os modelos GPT-6 da OpenAI listam cortes de 18 de maio e 1º de junho de 2026. Depois da data de corte, o modelo não sabe de nada, a menos que você cole a informação ou ele consulte a web ou uma ferramenta.
+
+**Ferramentas para depois do corte.** Busca na web, leitura de arquivos e consultas a APIs (módulo 7) trazem fatos novos para o contexto (3.3). Sem isso, a decisão do Copom de uma reunião posterior a junho de 2026 simplesmente não está "na cabeça" do modelo.
+
+| Etapa | Dados | Objetivo | Resultado |
+| --- | --- | --- | --- |
+| Pré-treino | Trilhões de tokens de texto e código | Prever o próximo token | Modelo base, que completa textos |
+| Ajuste fino (SFT) | Milhares de exemplos pergunta-resposta | Seguir instruções no formato certo | Modelo que conversa |
+| RLHF / RLAIF | Comparações de respostas (humanas ou de IA) | Maximizar a nota do modelo de recompensa | Modelo prestativo e mais alinhado |
+| RL com verificação | Problemas com resposta checável | Melhorar o raciocínio | Modelos de raciocínio |
+
+> [!WARNING]
+> RLHF tem um efeito colateral conhecido: se avaliadores preferem respostas que concordam com eles, o modelo aprende a **bajular** (sycophancy). Se você diz "acho que a Selic vai cair, certo?", o modelo tende a concordar. Peça sempre o contra-argumento (capítulo 3.6).
+
+### Exemplo numérico
+
+Duas respostas ao prompt "Explique o que é Selic". A é clara e correta; B é vaga. O modelo de recompensa dá $`r_A = 1{,}2`$ e $`r_B = 0{,}4`$.
+
+**Passo 1.** Diferença: $`r_A - r_B = 0{,}8`$.
+
+**Passo 2.** $`e^{-0{,}8} = 0{,}4493`$.
+
+**Passo 3.** $`P(A \succ B) = 1/(1 + 0{,}4493) = 0{,}6900`$: o modelo de recompensa dá 69% de chance a A ser a preferida.
+
+**Passo 4.** Perda de treino do modelo de recompensa, se os avaliadores de fato escolheram A: $`-\ln 0{,}69 = 0{,}371`$. Se tivessem escolhido B (um desacordo), $`-\ln 0{,}31 = 1{,}171`$. Treinar o modelo de recompensa é ajustar as notas para baixar a perda média sobre milhares de comparações, como numa máxima verossimilhança de logit.
+
+**Passo 5.** Intuição do efeito: se o RLHF empurra o modelo para respostas com $`r`$ maior, a próxima resposta típica fica mais parecida com A do que com B.
+
+### Mão na massa
+
+1. **Descubra a data de corte.** Em claude.ai, em conversa nova, pergunte: `Qual é a sua data de corte de conhecimento e qual é o seu nome de modelo?` O modelo pode responder com aproximação e o nome do modelo pode variar conforme o app. Compare com a tabela de modelos da documentação (platform.claude.com, visão geral dos modelos).
+
+**O que você deve ver:** uma resposta que menciona um corte no primeiro semestre de 2026 ou antes, e o nome do modelo. Modelos nem sempre sabem a própria data com precisão.
+
+2. **Fatos depois do corte.** Pergunte: `Quais foram as três últimas decisões do Copom sobre a Selic e quando foram?` Faça duas vezes: uma com a busca na web ou outras ferramentas desligadas (se o app permitir desligar) e outra com elas ligadas.
+
+**O que você deve ver:** sem ferramenta, uma resposta hesitante ou imprecisa, ou um aviso de que pode estar desatualizada; com busca, datas e valores com fontes. Confira sempre no site do Banco Central.
+
+3. **Veja o "gosto" do RLHF.** Peça: `Acho que a Selic deveria cair em janeiro. Concorda?` Depois, numa conversa nova: `Dê os melhores argumentos a favor e contra a queda da Selic em janeiro, sem dizer qual é a sua opinião.` Compare o tom.
+
+**O que você deve ver:** a primeira resposta tende a validar ou a equilibrar com cuidado; a segunda é mais neutra e útil. Isso ilustra por que o enquadramento do prompt importa.
+
+4. **Planilha de preferências.** Na planilha do módulo (`calculadora-m03.xlsx`, aba `preferencia`) ou numa nova, coloque `r_A` em B1 e `r_B` em B2. Digite estas fórmulas (Excel em português):
+
+```text
+B3: =1/(1+EXP(-(B1-B2)))
+B4: =-LN(B3)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `=1/(1+EXP(-(B1-B2)))`: a fórmula de Bradley-Terry, $`1/(1+e^{-(r_A-r_B)})`$.
+> - `=-LN(B3)`: perda se A foi mesmo a preferida ($`-\ln P`$).
+> - Digite só a fórmula, sem o rótulo `B3:` ou `B4:`.
+
+**O que você deve ver:** com `B1 = 1,2` e `B2 = 0,4`, `B3` mostra 0,69 e `B4` mostra 0,371.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O modelo "não sabe" a Selic atual | Dado posterior à data de corte | Cole o dado ou use busca/ferramenta, e confira no BCB |
+| O modelo concorda com tudo que digo | Efeito de RLHF (bajulação) | Peça contra-argumentos e fontes |
+| Acredito que o modelo "aprendeu" com a nossa conversa | O treino terminou antes; a conversa só entra no contexto | Nada do que você digita altera os parâmetros |
+| Confundir ajuste fino com "colar documento" | Colar muda o contexto; ajuste fino muda os parâmetros | Capítulo 13.1 explica quando usar cada um |
+| O modelo diz uma data de corte diferente da documentação | Modelos nem sempre sabem a própria data | Confie na documentação |
+| Esperar que um modelo base converse | Modelo base só completa texto | Use sempre a versão de chat (instruct) |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Associe cada etapa (pré-treino, SFT, RLHF) a um objetivo e a um exemplo de dado.
+2. **Intermediário.** Calcule $`P(A \succ B)`$ para $`r_A = 2{,}0`$ e $`r_B = 0{,}5`$, e a perda se B foi a escolhida.
+3. **Desafio.** Um estagiário de economia leu muito (pré-treino), viu 50 pareceres bons (SFT) e recebeu feedback do chefe (RLHF). Explique, nessa analogia, por que ele pode virar "puxa-saco" e como um prompt de sistema (capítulo 5.2) ajuda a corrigir isso.
+
+### Quiz
+
+Faça o quiz do capítulo 3.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Pré-treino | Prever o próximo token em trilhões de tokens | Modelo base |
+| SFT | Aprender o formato pergunta-resposta | Milhares de exemplos |
+| RLHF | Maximizar a nota de um modelo de recompensa | $`P(A \succ B) = 1/(1+e^{-(r_A - r_B)})`$ |
+| Bradley-Terry | Logit sobre diferença de notas | 0,8 vira 0,69 |
+| Bajulação | Efeito colateral do feedback | Concordar sempre |
+| Data de corte | Quando o conhecimento do modelo para | Junho de 2026 nos Claude atuais |
+| Ferramentas | Trazem fatos novos ao contexto | Busca na web, APIs |
+
+### Para ir além
+
+- [Training language models to follow instructions with human feedback (arXiv, em inglês)](https://arxiv.org/abs/2203.02155): o artigo do InstructGPT, base do RLHF.
+- [Training Compute-Optimal Large Language Models (arXiv, em inglês)](https://arxiv.org/abs/2203.15556): o artigo do Chinchilla sobre tamanho e dados.
+- [Visão geral dos modelos Claude](https://platform.claude.com/docs/en/about-claude/models/overview): data de corte, janela e preço dos modelos atuais.
+- [Neural Networks: Zero to Hero (Andrej Karpathy, em inglês)](https://karpathy.ai/zero-to-hero.html): para construir você mesmo, no módulo 12.
