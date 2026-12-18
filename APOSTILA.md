@@ -8375,3 +8375,239 @@ Faça o quiz do capítulo 2.12 no site (aba Quiz) ou leia as perguntas em `quizz
 - [GitHub Actions billing (GitHub Docs)](https://docs.github.com/en/billing/concepts/product-billing/github-actions): cota, preços e o que é grátis.
 - [actions/checkout](https://github.com/actions/checkout), [actions/setup-python](https://github.com/actions/setup-python), [actions/upload-pages-artifact](https://github.com/actions/upload-pages-artifact) e [actions/deploy-pages](https://github.com/actions/deploy-pages): página oficial de cada action, com as opções e as versões.
 
+
+## 2.13 GitHub Pages: o curso no ar e o começo do portfólio
+
+### Por que isso importa
+
+Até aqui o site do curso só abria no seu computador. Com o GitHub Pages, ele ganha um endereço público, `https://<usuario>.github.io/curso-ia/`, que abre no celular, no computador da faculdade e no navegador de um recrutador. É o seu primeiro projeto publicado, e ele se atualiza sozinho a cada `git push`.
+
+### Analogia
+
+O repositório é o **estoque** de uma loja: tudo está guardado, organizado, mas o cliente não entra lá. O GitHub Pages é a **vitrine** que dá para a rua. O workflow do capítulo 2.12 é o funcionário que, toda vez que chega mercadoria nova (um push na `main`), monta a vitrine de novo com o que há de mais recente.
+
+Ativar o Pages é assinar o contrato da vitrine e dizer ao shopping: "quem monta a minha vitrine é o meu funcionário (GitHub Actions)".
+
+### Conceito
+
+**GitHub Pages** hospeda sites estáticos (HTML, CSS, JavaScript e imagens, sem servidor rodando código) direto de um repositório. No plano grátis, funciona com repositórios públicos.
+
+**Tipos de site:**
+
+| Tipo | Repositório | Endereço |
+| --- | --- | --- |
+| Site de projeto | Qualquer nome, por exemplo `curso-ia` | `https://<usuario>.github.io/curso-ia/` |
+| Site de usuário | Exatamente `<usuario>.github.io` | `https://<usuario>.github.io` |
+
+Você pode ter um site de usuário e quantos sites de projeto quiser. O de usuário costuma ser o portfólio; os de projeto ficam "embaixo" dele no endereço.
+
+**Duas fontes de publicação** (Settings → Pages → Build and deployment → Source):
+
+| Fonte | Como funciona | Quando usar |
+| --- | --- | --- |
+| **Deploy from a branch** | O Pages publica os arquivos de uma branch e pasta escolhidas | Sites simples, sem etapa de geração |
+| **GitHub Actions** | Um workflow gera e publica o site | Quando há um passo de geração, como o `python build.py` do curso |
+
+O curso usa **GitHub Actions**, porque o `site/index.html` é gerado pelo `build.py` a partir da apostila.
+
+**Limites** (documentação do GitHub Pages):
+
+| Limite | Valor |
+| --- | --- |
+| Tamanho do site publicado | Até 1 GB |
+| Tamanho recomendado do repositório de origem | Até 1 GB |
+| Tempo máximo de uma publicação | 10 minutos |
+| Banda (tráfego) | Limite flexível de 100 GB por mês |
+| Gerações por hora | Limite flexível de 10, que não se aplica a workflows próprios do Actions |
+
+Depois de um push, a mudança pode levar até 10 minutos para aparecer no site.
+
+> [!WARNING]
+> Um site do Pages é **público na internet**, mesmo em planos que permitem Pages em repositório privado. Tudo que está na pasta publicada (`site/`) pode ser lido por qualquer pessoa. Nunca coloque ali chaves, notas pessoais ou dados que não podem ser divulgados.
+
+**README de perfil.** Se você criar um repositório público com **exatamente o mesmo nome do seu usuário** (por exemplo, `seu-usuario/seu-usuario`) e com um `README.md` na raiz, o GitHub mostra esse README no topo do seu perfil, `https://github.com/<usuario>`. É a sua apresentação: quem é você, o que estuda, links para os projetos.
+
+**Do curso ao portfólio.** O plano é este:
+
+1. Agora: o curso publicado em `https://<usuario>.github.io/curso-ia/` (projeto 1).
+2. Agora, em resumo: um site de usuário em `https://<usuario>.github.io` e um README de perfil.
+3. Ao longo do curso: novos projetos, cada um com repositório, README e, quando fizer sentido, site.
+
+O guia completo do portfólio, com modelo de página, seções e checklist, está na pasta `portfolio/` do curso. Aqui você faz só a primeira versão.
+
+### Exemplo numérico
+
+**Quantas visitas cabem na banda.** Suponha que o site do curso tenha 3 MB entre HTML, fontes e bibliotecas embutidas, e que cada visitante baixe tudo uma vez (sem aproveitar o cache do navegador):
+
+$$
+\text{visitas por mês} = \frac{\text{banda mensal}}{\text{tamanho do site}} = \frac{100.000\ \text{MB}}{3\ \text{MB}} \approx 33.333
+$$
+
+(usando 100 GB = 100.000 MB). Mais de mil visitas por dia, todos os dias, antes de chegar ao limite flexível. Para um portfólio, é folga de sobra.
+
+**Do push ao site.** O workflow tem dois jobs. Se o `build` leva 40 segundos e o `deploy` 30 segundos, o site novo fica no ar em cerca de $`40 + 30 = 70`$ segundos depois do push, mais o tempo de fila do runner. O teto documentado é de 10 minutos.
+
+**O endereço, caractere a caractere.** Para o usuário `seu-usuario`:
+
+```text
+https://seu-usuario.github.io/curso-ia/
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `seu-usuario.github.io`: o domínio do seu site de usuário, sempre em minúsculas.
+> - `/curso-ia/`: o nome do repositório vira a pasta do site de projeto.
+
+### Mão na massa
+
+**Parte A. Ativar o Pages no curso**
+
+1. No navegador, abra o seu `curso-ia`, clique em **Settings** (aba no topo, à direita) e, na barra lateral, na seção "Code, planning, and automation", clique em **Pages**.
+2. Em **Build and deployment**, no campo **Source**, escolha **GitHub Actions**.
+
+**O que você deve ver:** a página do Pages com Source em GitHub Actions. Não aparece botão de salvar; a escolha vale na hora. O GitHub pode sugerir modelos de workflow: ignore, o curso já tem o seu (`pages.yml`).
+
+3. Rode o workflow de publicação de novo. Abra a aba **Actions**, clique na execução mais recente do workflow de publicação (a que falhou no `deploy`), clique em **Re-run jobs** e em **Re-run all jobs**. Se o seu `pages.yml` tiver `workflow_dispatch`, você também pode clicar no nome do workflow à esquerda e em **Run workflow**.
+
+**O que você deve ver:** a execução com os jobs `build` e `deploy` rodando. Em um ou dois minutos, os dois ficam com ✓ verde. No job `deploy` aparece o endereço do site, `https://seu-usuario.github.io/curso-ia/`.
+
+4. Clique no endereço.
+
+**O que você deve ver:** o site do curso, igual ao que você abria com duplo clique em `site\index.html`, agora com endereço `https://`. Teste a busca e o quiz. Se aparecer um erro 404, espere alguns minutos e recarregue com Ctrl+F5.
+
+> [!NOTE]
+> Se o site guarda o seu progresso no navegador, o progresso do arquivo local (`file:///C:/...`) e o do endereço online ficam separados: para o navegador, são dois sites diferentes. Escolha um dos dois para estudar daqui em diante.
+
+5. Mostre o endereço na página do repositório. Na página inicial do `curso-ia`, clique na engrenagem ao lado de **About** (coluna da direita), marque **Use your GitHub Pages website** e salve.
+
+**O que você deve ver:** o link do site logo abaixo da descrição do repositório.
+
+6. Teste a atualização automática. Abra as suas notas com `code notas\m02.md`, acrescente no fim a linha `- Publiquei o curso no GitHub Pages.`, salve e rode:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+git commit -am "docs(notas): registra publicação no Pages"
+git push
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `commit -am`: o arquivo `notas/m02.md` já é rastreado, então `-a` basta.
+> - `git push`: como a `main` já está ligada à `origin/main` (capítulo 2.5), não precisa de argumentos.
+
+**O que você deve ver:** o push terminando com `main -> main` e, na aba Actions, uma execução nova começando sozinha, disparada pelo push.
+
+**Parte B. Site de usuário (o começo do portfólio)**
+
+7. Crie um repositório novo (**+** → **New repository**) com o nome **exatamente** `<usuario>.github.io` (por exemplo, `seu-usuario.github.io`), **Public**, com **Add README** ligado. Clique em **Create repository**.
+8. Na página do repositório, clique em **Add file → Create new file**. Nome: `index.html`. Conteúdo:
+
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Gustavo Silva</title>
+</head>
+<body>
+  <h1>Gustavo Silva</h1>
+  <p>Estudante de Economia no Insper. Aprendendo IA e dados.</p>
+  <h2>Projetos</h2>
+  <ul>
+    <li><a href="https://seu-usuario.github.io/curso-ia/">Curso de IA</a>: apostila, exercícios e site, publicado com GitHub Actions.</li>
+  </ul>
+</body>
+</html>
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<!DOCTYPE html>` e `<html lang="pt-BR">`: avisam o navegador que é uma página HTML em português.
+> - `<meta charset="utf-8">`: garante que os acentos apareçam certos.
+> - `<title>`: o texto da aba do navegador.
+> - `<h1>`, `<h2>`, `<p>`: título, subtítulo e parágrafo.
+> - `<ul>` e `<li>`: lista; `<a href="...">`: link. Troque `seu-usuario` e o nome pelos seus.
+
+Clique em **Commit changes...** e confirme.
+
+9. Ative o Pages: **Settings → Pages → Build and deployment → Source: Deploy from a branch**. Em **Branch**, escolha `main` e a pasta `/ (root)`, e clique em **Save**.
+
+**O que você deve ver:** depois de um ou dois minutos (até 10), a página de Settings → Pages mostra "Your site is live at `https://seu-usuario.github.io/`". Abra: aparece a sua página com o link para o curso. É simples de propósito; o guia em `portfolio/` transforma isso num portfólio de verdade.
+
+**Parte C. README de perfil**
+
+10. Crie mais um repositório, com o nome **exatamente igual ao seu usuário** (`seu-usuario`), **Public**, **Add README** ligado. O GitHub avisa que esse é um repositório especial cujo README aparece no perfil.
+11. Edite o `README.md` pelo site (ícone de lápis) com algo assim:
+
+```text
+# Olá, eu sou o Gustavo
+
+Estudante de Economia no Insper (3º semestre), em São Paulo.
+Estou aprendendo IA aplicada a economia e finanças.
+
+## Projetos
+
+- [Curso de IA](https://seu-usuario.github.io/curso-ia/): apostila e site publicados com GitHub Actions e GitHub Pages.
+
+## Contato
+
+- Portfólio: https://seu-usuario.github.io
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - É Markdown, como no capítulo 2.4: `#` e `##` para títulos, `-` para lista, `[texto](link)` para link.
+
+Clique em **Commit changes...** e confirme.
+
+**O que você deve ver:** ao abrir `https://github.com/seu-usuario`, o README aparece no topo do perfil, acima dos repositórios.
+
+> [!TIP]
+> **Atalho com o GitHub CLI (opcional).** `gh repo create seu-usuario.github.io --public` cria o repositório do site de usuário pelo terminal. A ativação do Pages e o README de perfil são mais simples pelo site, como acima.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Job `deploy` falha com mensagem de que o Pages não está habilitado ou não foi encontrado | Source não está em GitHub Actions | Settings → Pages → Source: GitHub Actions; depois **Re-run all jobs** |
+| `404 There isn't a GitHub Pages site here.` | O deploy ainda não terminou, ou o endereço está errado | Confira o ✓ do `deploy` e o endereço mostrado nele; espere até 10 minutos |
+| O site abre sem estilo ou sem as fórmulas | Algum arquivo de `site/` não entrou no pacote (por exemplo, um arquivo oculto) | Confira no log do `build` o passo de upload; rode `python build.py` localmente e veja se o site funciona |
+| Branch `main` não aparece em **Deploy from a branch** no site de usuário | Repositório criado sem nenhum commit | Crie o README ou o `index.html` primeiro |
+| `Environment protection rules` ou "Branch is not allowed to deploy to github-pages" | Tentou publicar a partir de outra branch | O ambiente `github-pages` aceita a branch padrão; publique pela `main` |
+| O README não aparece no perfil | Nome do repositório diferente do usuário, repositório privado ou README fora da raiz | Confira os três requisitos |
+| O site de usuário mostra o README em vez do `index.html` | O `index.html` não foi criado na raiz, ou o nome está diferente | Confira o nome exato `index.html`, em minúsculas, na raiz |
+
+### Exercícios
+
+1. **Básico.** Escreva os endereços do seu site de projeto (curso), do seu site de usuário e do seu perfil no GitHub. Abra os três e confira.
+2. **Intermediário.** Faça uma mudança visível no README do curso (por exemplo, uma linha "Versão online: <endereço do seu site>") via branch e PR, como no capítulo 2.9. Depois do merge, acompanhe na aba Actions a execução disparada e cronometre quanto tempo levou do merge ao site atualizado.
+3. **Desafio.** Melhore o README de perfil com: uma tabela de 3 colunas (Projeto, O que faz, Link), uma seção "O que estou estudando" e um link para o seu LinkedIn. Depois, compare com os requisitos do guia em `portfolio/` e liste o que falta.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | Ponto-chave |
+| --- | --- |
+| GitHub Pages | Hospedagem grátis de sites estáticos a partir de um repositório público |
+| Site de projeto | `https://<usuario>.github.io/<repositorio>/` |
+| Site de usuário | Repositório `<usuario>.github.io` → `https://<usuario>.github.io` |
+| Source: GitHub Actions | Um workflow gera e publica; é o caso do curso |
+| Source: Deploy from a branch | Publica os arquivos de uma branch; bom para sites simples |
+| Ativar no curso | Settings → Pages → Source: GitHub Actions, depois Re-run all jobs |
+| Limites | Site até 1 GB, banda flexível de 100 GB/mês, deploy até 10 minutos |
+| README de perfil | Repositório público com o nome do usuário e `README.md` na raiz |
+| Portfólio | Começa aqui; o guia completo está em `portfolio/` |
+
+### Para ir além
+
+- [About GitHub Pages (GitHub Docs)](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages): tipos de site e disponibilidade por plano.
+- [Configuring a publishing source (GitHub Docs)](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): o caminho Settings → Pages → Source.
+- [GitHub Pages limits (GitHub Docs)](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits): tamanho, banda e tempo de publicação.
+- [Quickstart for GitHub Pages (GitHub Docs)](https://docs.github.com/en/pages/quickstart): o site de usuário passo a passo.
+- [Managing your profile README (GitHub Docs)](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/managing-your-profile-readme): requisitos do README de perfil.
+
