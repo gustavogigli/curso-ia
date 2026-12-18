@@ -37255,3 +37255,192 @@ Faça o quiz do capítulo 13.1 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Preços da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Hugging Face PEFT (fine-tuning eficiente)](https://huggingface.co/docs/peft)
 - [Artigo "Building effective agents", da Anthropic](https://www.anthropic.com/engineering/building-effective-agents)
+
+
+## 13.2 LoRA e QLoRA, com a ideia de matriz de posto baixo
+
+### Por que isso importa
+
+Ajustar todos os pesos de um modelo de 7 bilhões de parâmetros exige mais de 100 GB de memória de GPU. LoRA e QLoRA derrubam isso para uma placa de 16 GB, e é por isso que o ajuste fino deixou de ser coisa de laboratório grande. A ideia usa álgebra linear que você já conhece: posto de matriz e produto de matrizes.
+
+### Analogia
+
+> [!TIP]
+> Pense num modelo de precificação de títulos com 16 milhões de coeficientes numa planilha gigante. Para adaptá-lo a um novo mercado, você não reescreve a planilha: coloca por cima uma **planilha de correção**, que é o produto de duas tabelas finas (uma coluna alta e uma linha larga). A planilha original fica intacta, travada. A correção tem poucas centenas de milhares de células, e o resultado é a soma das duas. Guardar a correção custa quase nada, e dá para trocar de correção sem tocar na original.
+
+### Conceito
+
+**O ajuste fino completo.** Uma camada linear faz $`\mathbf{h}=\mathbf{W}\mathbf{x}`$, com $`\mathbf{W}`$ de tamanho $`d\times k`$ ($`d`$ saídas, $`k`$ entradas). No ajuste completo, o treino encontra uma atualização $`\Delta\mathbf{W}`$ de mesmo tamanho, e a matriz final é $`\mathbf{W}+\Delta\mathbf{W}`$. Cada entrada de $`\Delta\mathbf{W}`$ precisa de gradiente e de estado do otimizador.
+
+**A hipótese do LoRA** (Hu et al., 2021, *LoRA: Low-Rank Adaptation of Large Language Models*): a atualização que o ajuste fino aprende tem **posto baixo**, ou seja, vive num espaço de poucas dimensões. Então não aprendemos $`\Delta\mathbf{W}`$ inteira. Aprendemos dois fatores finos:
+
+$$
+\mathbf{h}=\mathbf{W}\mathbf{x}+\frac{\alpha}{r}\,\mathbf{B}\mathbf{A}\mathbf{x},\qquad \mathbf{B}\in\mathbb{R}^{d\times r},\ \ \mathbf{A}\in\mathbb{R}^{r\times k},\ \ r\ll\min(d,k)
+$$
+
+Variáveis:
+
+| Símbolo | Significado |
+| --- | --- |
+| $`\mathbf{W}`$ | pesos originais, congelados (não recebem gradiente) |
+| $`\mathbf{A},\mathbf{B}`$ | os únicos pesos treinados |
+| $`r`$ | o **posto** (rank): a largura "fina" dos fatores, tipicamente 8 a 64 |
+| $`\alpha`$ | fator de escala; a atualização é multiplicada por $`\alpha/r`$ |
+
+**Inicialização.** $`\mathbf{A}`$ começa com números aleatórios pequenos e $`\mathbf{B}`$ com **zeros**. Logo $`\mathbf{B}\mathbf{A}=\mathbf{0}`$ no início: o modelo começa exatamente igual ao original, e o treino parte daí.
+
+**Posto.** O posto de uma matriz é o número de colunas linearmente independentes. Um produto $`\mathbf{B}\mathbf{A}`$ com $`r`$ colunas em $`\mathbf{B}`$ tem posto no máximo $`r`$. Pelo teorema de Eckart-Young, a melhor aproximação de posto $`r`$ de uma matriz (no sentido de menor erro quadrático) vem da SVD: guardar só os $`r`$ maiores valores singulares. Se a atualização é "quase de posto baixo", poucos valores singulares carregam quase tudo, e LoRA captura isso.
+
+**Contagem de parâmetros.** O ajuste completo treina $`d\cdot k`$ valores. O LoRA treina
+
+$$
+r\,(d+k)
+$$
+
+valores: $`d\cdot r`$ em $`\mathbf{B}`$ e $`r\cdot k`$ em $`\mathbf{A}`$.
+
+**Fundir (merge).** Depois do treino, calcule $`\mathbf{W}'=\mathbf{W}+\tfrac{\alpha}{r}\mathbf{B}\mathbf{A}`$ uma vez. O modelo fundido tem o tamanho original e **não tem latência extra** na inferência. Ou então guarde só $`\mathbf{A}`$ e $`\mathbf{B}`$ (alguns megabytes) e carregue como "adaptador" sobre o modelo-base.
+
+**O que o paper reporta.** Para o GPT-3 de 175 bilhões de parâmetros, o LoRA reduz o número de parâmetros treináveis por um fator de cerca de 10.000 e a memória de GPU por cerca de 3 vezes, em relação ao ajuste completo com Adam, sem perder qualidade nas tarefas testadas (valores do resumo do artigo; leia o arquivo original para os detalhes).
+
+**Onde aplicar.** No artigo original, nas matrizes de atenção. Hoje é comum aplicar em todas as camadas lineares (atenção e MLP), porque costuma render melhor. Em bibliotecas, isso aparece como `target_modules="all-linear"`.
+
+**QLoRA** (Dettmers et al., 2023, *QLoRA: Efficient Finetuning of Quantized LLMs*) junta LoRA com um modelo-base **quantizado em 4 bits**. O gradiente passa pelo modelo congelado de 4 bits e chega aos adaptadores LoRA, que ficam em 16 bits. Três ideias do artigo:
+
+1. **NF4 (4-bit NormalFloat)**: um tipo de dado de 4 bits com 16 níveis posicionados para pesos que seguem uma distribuição normal, de modo que cada nível represente a mesma fatia de probabilidade.
+2. **Dupla quantização**: as próprias constantes de escala de cada bloco também são quantizadas, reduzindo o custo de cerca de 0,5 bit por parâmetro para cerca de 0,127.
+3. **Otimizadores paginados (paged optimizers)**: os estados do otimizador migram para a memória do computador quando a GPU enche num pico.
+
+Resultado reportado: ajustar um modelo de 65 bilhões de parâmetros numa única GPU de 48 GB, mantendo a qualidade do ajuste completo em 16 bits.
+
+**Quantização em 4 bits, passo a passo (versão absmax).** Dado um bloco de pesos $`\mathbf{w}`$, com $`b`$ bits:
+
+$$
+s=\frac{\max|\mathbf{w}|}{2^{\,b-1}-1},\qquad q_i=\text{round}\!\left(\frac{w_i}{s}\right),\qquad \hat w_i=q_i\cdot s
+$$
+
+Com $`b=4`$, os inteiros $`q`$ vão de $`-8`$ a $`7`$. Guarda-se $`q`$ (4 bits cada) e $`s`$ (um número por bloco). Na hora de calcular, o $`\hat w`$ é reconstruído. O NF4 troca a grade uniforme por uma grade baseada em quantis da normal, o que erra menos para pesos reais.
+
+**Conta de memória.** Bits por parâmetro × número de parâmetros ÷ 8 = bytes.
+
+### Exemplo numérico
+
+**Parâmetros.** Matriz $`4096\times4096`$ (tamanho típico de atenção num modelo de 7B), $`r=16`$:
+
+- completo: $`4096\times4096=16.777.216`$ valores;
+- LoRA: $`16\times(4096+4096)=131.072`$ valores, ou **0,78%**.
+
+**Modelo inteiro** (hipotético, 32 camadas, $`d=4096`$, MLP com 11.008 de largura):
+
+- LoRA $`r=16`$ só em $`\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V,\mathbf{W}_O`$: $`32\times4\times131.072=16.777.216`$ treináveis, **0,24%** de 7 bilhões.
+- LoRA em todas as lineares (as 4 de atenção mais 3 do MLP, cada uma $`4096\times11008`$, com $`r(d+k)=16\times15.104=241.664`$ por matriz): $`32\times(4\times131.072+3\times241.664)=39.976.960`$, cerca de 40 milhões, **0,57%**.
+
+**Quantização de 4 pesos.** Bloco $`\mathbf{w}=(0{,}12;\ -0{,}05;\ 0{,}31;\ -0{,}28)`$.
+
+1. $`\max|\mathbf{w}|=0{,}31`$; $`s=0{,}31/7=0{,}04429`$.
+2. $`q=\text{round}(w/s)`$: $`2{,}71\to3`$; $`-1{,}13\to-1`$; $`7{,}00\to7`$; $`-6{,}32\to-6`$.
+3. Reconstrução $`\hat w=q\,s`$: $`0{,}1329;\ -0{,}0443;\ 0{,}3100;\ -0{,}2657`$.
+4. Erros: $`0{,}0129;\ 0{,}0057;\ 0;\ 0{,}0143`$. São pequenos perto dos pesos, e é por isso que 4 bits funcionam bem em modelos grandes.
+
+**Memória de um modelo de 7 bilhões de parâmetros.**
+
+| Formato | Bits por peso | Memória dos pesos |
+| --- | --- | --- |
+| fp32 | 32 | 28 GB |
+| fp16 ou bf16 | 16 | 14 GB |
+| int8 | 8 | 7 GB |
+| 4 bits | 4 | 3,5 GB |
+
+**Ajuste completo com Adam em precisão mista**: regra prática de cerca de 16 bytes por parâmetro (pesos, cópia mestre em fp32, gradientes e dois estados do Adam): $`7\times10^9\times16=112`$ GB. Não cabe numa GPU de consumidor.
+
+**QLoRA, LoRA em q, k, v, o com r=16**: base em 4 bits 3,5 GB + escalas com dupla quantização (7 bilhões × 0,127 bit ÷ 8) 0,11 GB + adaptador em bf16 0,03 GB + gradientes 0,03 GB + dois estados do Adam em fp32 sobre 16,8 milhões de parâmetros 0,13 GB = **cerca de 3,8 GB**, sem contar as ativações (que dependem do tamanho do lote e do contexto e somam alguns GB). Daí a regra: QLoRA de 7B cabe em placas de 12 a 16 GB, e a GPU grátis do Colab (cerca de 15 GB, capítulo 13.3) serve.
+
+### Mão na massa
+
+1. Rode o programa que refaz todas as contas:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.2
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install numpy
+python lora_matematica.py
+```
+
+**O que você deve ver:**
+
+```text
+W 4096x4096: 16,777,216 parametros
+LoRA r=16: 131,072 parametros (0.78% do original)
+
+7B com LoRA r=16 em q,k,v,o: 16,777,216 treinaveis (0.240% de 7 bilhoes)
+LoRA r=16 em todas as lineares: 39,976,960 treinaveis (0.571% de 7 bilhoes)
+fp32      :  28.0 GB
+fp16/bf16 :  14.0 GB
+int8      :   7.0 GB
+4 bits    :   3.5 GB
+
+posto de B@A (esperado 4): 4
+posto 1: erro relativo 0.822
+posto 2: erro relativo 0.624
+posto 4: erro relativo 0.027
+posto 8: erro relativo 0.024
+
+erro medio absoluto 4 bits: 0.001865 (pesos tem desvio 0.02)
+
+QLoRA 7B: base 3.50 + escalas 0.11 (sem dupla quantizacao: 0.44) + adaptador 0.03 + gradientes 0.03 + Adam 0.13 = 3.81 GB (sem ativacoes)
+Ajuste completo 7B (regra de ~16 bytes por parametro com Adam): 112 GB
+```
+
+As linhas com "erro relativo" e "erro medio" vêm de números aleatórios com semente fixa; no seu computador podem diferir na terceira casa, mas o padrão se mantém: o erro cai de forma abrupta no posto 4 (o posto verdadeiro da matriz sem ruído).
+
+> [!NOTE]
+> **Lendo o código**
+> - `d * r + r * d`: as duas matrizes finas, $`\mathbf{B}`$ ($`d\times r`$) e $`\mathbf{A}`$ ($`r\times d`$).
+> - `np.linalg.matrix_rank(B @ A)`: o posto numérico do produto; `@` é o produto de matrizes.
+> - `np.linalg.svd(M)`: decomposição em valores singulares. `U[:, :k] * S[:k] @ Vt[:k]` reconstrói a melhor matriz de posto `k` (Eckart-Young).
+> - `np.clip(np.round(w / escala), -qmax - 1, qmax)`: arredonda para o inteiro mais próximo e limita a faixa entre -8 e 7.
+> - `.reshape(-1, 64)`: divide os 4.096 pesos em 64 blocos de 64; cada bloco ganha a sua própria escala.
+
+2. Olhe a tabela de erro do posto: com posto 4 o erro cai de 0,62 para 0,027, e acima disso pouco muda. É a hipótese do LoRA em miniatura: se a "informação" da atualização cabe em poucas direções, um posto pequeno basta.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `CUDA out of memory` ao ajustar | lote ou contexto grande demais; ativações dominam a memória | reduzir `per_device_train_batch_size`, aumentar acumulação de gradiente, reduzir o contexto, usar QLoRA |
+| Perda não desce | taxa de aprendizado baixa demais, ou `B` não inicializado em zeros | para LoRA, 1e-4 a 2e-4 costuma funcionar; confira a inicialização |
+| Resultado ruim com posto 2 | posto pequeno demais para a tarefa | subir `r` para 16 ou 32 e comparar nos evals |
+| Adaptador "não faz efeito" | carregado sobre o modelo-base errado, ou escala `alpha/r` próxima de zero | usar exatamente o mesmo modelo-base do treino e conferir `alpha` |
+| Perda com `nan` em fp16 | estouro numérico em meia precisão | reduzir a taxa de aprendizado, usar bf16 onde existir, ou manter pesos em fp32 |
+
+### Exercícios
+
+1. **Básico.** Calcule os parâmetros treináveis do LoRA para uma matriz $`768\times768`$ (tamanho do GPT-2 pequeno) com $`r=8`$. Que fração é do total?
+2. **Intermediário.** Quantize à mão o bloco $`(0{,}8;\ -0{,}1;\ 0{,}05;\ -0{,}6)`$ em 4 bits absmax e calcule o erro de cada peso. Depois repita com 8 bits ($`2^7-1=127`$) e compare.
+3. **Desafio.** Mostre que um produto $`\mathbf{B}\mathbf{A}`$ com $`\mathbf{B}`$ de $`d\times r`$ e $`\mathbf{A}`$ de $`r\times k`$ tem posto no máximo $`r`$. Depois, no programa, gere uma matriz $`64\times64`$ de posto 8 mais ruído e descubra quantos valores singulares carregam 99% da "energia" (soma dos quadrados).
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| LoRA | $`\mathbf{W}+\tfrac{\alpha}{r}\mathbf{B}\mathbf{A}`$, com $`\mathbf{W}`$ congelada |
+| Parâmetros | $`r(d+k)`$ em vez de $`d\cdot k`$ |
+| Inicialização | $`\mathbf{B}=0`$: o modelo começa igual ao original |
+| Merge | soma $`\mathbf{B}\mathbf{A}`$ em $`\mathbf{W}`$; sem custo extra na inferência |
+| Quantização | $`s=\max|\mathbf{w}|/(2^{b-1}-1)`$, $`q=\text{round}(w/s)`$ |
+| QLoRA | base em 4 bits (NF4, dupla quantização) + adaptadores LoRA em 16 bits |
+| Memória | 7B: 112 GB completo, 14 GB em bf16, cerca de 4 GB de pesos e estados em QLoRA, mais ativações |
+
+### Para ir além
+
+- [LoRA: Low-Rank Adaptation of Large Language Models, Hu et al., 2021](https://arxiv.org/abs/2106.09685)
+- [QLoRA: Efficient Finetuning of Quantized LLMs, Dettmers et al., 2023](https://arxiv.org/abs/2305.14314)
+- [Documentação do PEFT, da Hugging Face](https://huggingface.co/docs/peft)
+- [Repositório do bitsandbytes](https://github.com/bitsandbytes-foundation/bitsandbytes)
