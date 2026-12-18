@@ -28511,3 +28511,224 @@ Faça o quiz do capítulo 10.6 no site (aba Quiz) ou leia as perguntas em `quizz
 ### Para ir além
 
 - [Tutorial oficial: definindo funções](https://docs.python.org/3/tutorial/controlflow.html#defining-functions) e [mais sobre argumentos](https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions).
+
+
+## 10.7 Erros e exceções
+
+### Por que isso importa
+
+Programas que falam com o mundo falham: a rede cai, o Banco Central devolve HTTP 500, o arquivo não existe, o texto "abc" não é número. O que separa um script frágil de um robusto é o que ele faz **quando** isso acontece. Você já viu o padrão: o servidor MCP do 7.10 captura `urllib.error.HTTPError` e devolve uma mensagem em vez de quebrar, e o 6.12 usa novas tentativas com espera. Este capítulo ensina a mecânica por trás.
+
+### Analogia
+
+> [!TIP]
+> Uma exceção é um **alarme de incêndio**. Quando algo dá errado, a função que percebeu o problema não tenta consertar: ela dispara o alarme (`raise`). O alarme sobe pelos andares (as funções que chamaram, uma dentro da outra) até alguém **atender** (`except`). Se ninguém atende, o prédio inteiro para e o Python mostra o relatório do incidente: o traceback.
+
+### Conceito
+
+**Ler o traceback.** Quando uma exceção não é tratada, o Python imprime a pilha de chamadas. A regra: **a última linha diz o quê; as de cima dizem onde.** Leia de baixo para cima: tipo do erro e mensagem, depois a linha do seu código que causou.
+
+**Exceções comuns.**
+
+| Exceção | Quando acontece | Exemplo |
+| --- | --- | --- |
+| `ValueError` | Valor do tipo certo, conteúdo errado | `float("abc")` |
+| `TypeError` | Operação com o tipo errado | `"a" + 1` |
+| `KeyError` | Chave ausente num dicionário | `d["valor"]` |
+| `IndexError` | Posição inexistente | `lista[99]` |
+| `ZeroDivisionError` | Divisão por zero | `10 / 0` |
+| `FileNotFoundError` | Arquivo não existe | `open("x.txt")` |
+| `ConnectionError`, `TimeoutError` | Rede | chamada de API |
+| `json.JSONDecodeError` | JSON inválido (é um `ValueError`) | `json.loads("{valor: 1}")` |
+
+**`try` / `except` / `else` / `finally`.**
+
+| Bloco | Roda quando |
+| --- | --- |
+| `try` | Sempre; é o código que pode falhar |
+| `except Tipo as erro` | O `try` levantou aquele tipo de exceção |
+| `else` | O `try` terminou sem exceção |
+| `finally` | Sempre, com ou sem erro (limpeza: fechar arquivo) |
+
+**Capture só o que você sabe tratar.** `except ValueError:` é bom. `except:` solto ou `except Exception:` engole até os seus bugs, e o programa segue com dados errados. Capture o tipo mais específico, e deixe o resto subir.
+
+**Levantar com `raise`.** `raise ValueError("mensagem")` dispara o alarme. `raise ... from None` esconde a exceção original quando a nova é mais clara. Um `raise` sozinho dentro de um `except` repete a exceção atual (útil depois de registrar um log).
+
+**Exceções próprias.** Uma classe que herda de `Exception` dá nome ao problema do seu domínio: `class SerieVazia(Exception)`. O código de fora captura `except SerieVazia`, sem depender do texto da mensagem.
+
+**Novas tentativas com espera crescente** (exponential backoff). Se a falha é temporária (rede, limite de taxa), tente de novo esperando mais a cada vez: 1 s, 2 s, 4 s... O mesmo padrão do capítulo 6.12. Só repita erros **temporários**: repetir um `ValueError` é inútil, o resultado é sempre o mesmo.
+
+**`assert`.** `assert x > 0, "x deve ser positivo"` verifica uma suposição do programador; se falsa, levanta `AssertionError`. Serve para testes (você o usou nos exercícios), não para validar entrada de usuário.
+
+### Exemplo numérico
+
+Uma chamada falha duas vezes e funciona na terceira. Com espera inicial de 1 s dobrando a cada falha ($`t_k = 1 \times 2^{k-1}`$), o tempo total esperando é $`1 + 2 = 3`$ s. Com 5 tentativas e todas falhando, esperaria $`1 + 2 + 4 + 8 = 15`$ s antes de desistir. Na API paga, cada tentativa que **chega** ao modelo cobra tokens; por isso o capítulo 6.12 limita o número de tentativas. No script de exemplo a espera é de milésimos de segundo, para você não ficar esperando.
+
+### Mão na massa
+
+1. Rode o script e leia a saída:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.7
+python erros.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.7` e `python erros.py`: o script termina com um erro de propósito, para você ler um traceback de verdade (passo 5).
+
+2. A conversão robusta de número e a exceção própria:
+
+```python
+class SerieVazia(Exception):
+    """A série veio sem nenhum ponto."""
+
+
+def converter_valor(texto):
+    """Converte '13,75' ou '13.75' em float; levanta ValueError se não der."""
+    try:
+        return float(texto.strip().replace(",", "."))
+    except AttributeError:
+        raise ValueError(f"esperava texto, recebi {type(texto).__name__}") from None
+    except ValueError:
+        raise ValueError(f"valor inválido: {texto!r}") from None
+
+
+def ultimo_valor(pontos):
+    if not pontos:
+        raise SerieVazia("sem pontos")
+    return converter_valor(pontos[-1]["valor"])
+
+
+for entrada in ["13,75", "abc", None]:
+    try:
+        resultado = converter_valor(entrada)
+    except ValueError as erro:
+        print("erro tratado:", erro)
+    else:
+        print("ok:", resultado)
+    finally:
+        print("  (finally roda sempre)")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class SerieVazia(Exception):`: cria um tipo de erro novo (as classes são o assunto do capítulo 10.10). O texto entre aspas é a docstring.
+> - `float(texto.strip().replace(",", "."))`: limpa o texto e converte. Se `texto` for `None`, `.strip()` levanta `AttributeError`; se for `"abc"`, o `float` levanta `ValueError`.
+> - `except AttributeError:` e `except ValueError:`: um `except` para cada tipo, com respostas diferentes. `raise ValueError(...) from None` levanta uma exceção com mensagem clara e esconde a original.
+> - `if not pontos:`: lista vazia é falsa (capítulo 10.5).
+> - `except ValueError as erro:`: `erro` guarda a exceção; `print(erro)` mostra a mensagem.
+> - `else:` roda só quando o `try` deu certo; `finally:` roda sempre.
+
+3. Outros erros do dia a dia: chave ausente, JSON quebrado e as novas tentativas:
+
+```python
+resposta = {"data": "01/06/2025"}
+try:
+    resposta["valor"]
+except KeyError as erro:
+    print("KeyError, chave ausente:", erro)
+print(resposta.get("valor", "sem valor"))
+
+try:
+    json.loads("{valor: 1}")
+except json.JSONDecodeError as erro:
+    print("JSON inválido:", erro.msg, "na posição", erro.pos)
+
+chamadas = {"n": 0}
+
+
+def servico_instavel():
+    chamadas["n"] += 1
+    if chamadas["n"] < 3:
+        raise ConnectionError("falha de rede")
+    return "dados"
+
+
+for tentativa in range(1, 5):
+    try:
+        print("resultado:", servico_instavel())
+        break
+    except ConnectionError as erro:
+        espera = 0.01 * 2 ** tentativa
+        print(f"tentativa {tentativa} falhou ({erro}); esperando {espera:.2f}s")
+        time.sleep(espera)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `json` e `time` são importados no topo do arquivo (`import json`, `import time`).
+> - `resposta["valor"]` sem a chave levanta `KeyError`; `erro` mostra o nome da chave. A alternativa sem alarme é `.get("valor", "sem valor")`.
+> - `json.JSONDecodeError`: o JSON de `{valor: 1}` é inválido (as chaves precisam de aspas). `erro.msg` e `erro.pos` dizem o que e onde.
+> - `chamadas = {"n": 0}`: um dicionário serve de contador que a função altera (uma variável simples exigiria `nonlocal`/`global`).
+> - `for tentativa in range(1, 5): try: ... break`: tenta até 4 vezes. O `break` sai quando dá certo.
+> - `0.01 * 2 ** tentativa`: a espera dobra a cada falha; `time.sleep(espera)` pausa o programa.
+
+4. A saída completa do script antes do erro final:
+
+**O que você deve ver:**
+
+```text
+ok: 13.75
+  (finally roda sempre)
+erro tratado: valor inválido: 'abc'
+  (finally roda sempre)
+erro tratado: esperava texto, recebi NoneType
+  (finally roda sempre)
+SerieVazia: sem pontos
+KeyError, chave ausente: 'valor'
+sem valor
+JSON inválido: Expecting property name enclosed in double quotes na posição 1
+tentativa 1 falhou (falha de rede); esperando 0.02s
+tentativa 2 falhou (falha de rede); esperando 0.04s
+resultado: dados
+2.5
+Traceback (most recent call last):
+  File "C:\Users\gusta\cursos\curso-ia\exercicios\m10\10.7\erros.py", line 82, in <module>
+    dividir(10, 0)
+    ~~~~~~~^^^^^^^
+  File "C:\Users\gusta\cursos\curso-ia\exercicios\m10\10.7\erros.py", line 79, in dividir
+    return a / b
+           ~~^~~
+ZeroDivisionError: division by zero
+```
+
+5. Leia o traceback final: a última linha diz **o quê** (`ZeroDivisionError: division by zero`); as linhas `File ...` dizem **onde**, da chamada mais externa (linha 82, no programa principal) para a mais interna (linha 79, dentro de `dividir`); o `^^^` aponta o trecho exato. Para corrigir, você trataria o caso `b == 0` antes, ou capturaria `ZeroDivisionError` onde souber o que fazer.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O programa continua com dados errados após um erro "tratado" | `except Exception:` ou `except:` engoliu um bug | Capture o tipo específico; registre o erro ou deixe subir |
+| `FileNotFoundError: [Errno 2] No such file or directory: 'dados.json'` | Caminho relativo errado: o Python procura na pasta de onde você rodou, não na do script | Monte o caminho com `Path(__file__).parent` (capítulo 10.8) |
+| `KeyError: 'valor'` | Resposta de API sem o campo | `.get()` ou `try`/`except KeyError` |
+| `json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)` | O corpo não é JSON (página de erro, vazio) | Imprima `resposta.text` antes de decodificar; confira o status HTTP |
+| O laço de tentativas "nunca termina" | Sem limite de tentativas | Use `for tentativa in range(...)` e deixe o último erro subir |
+| `TypeError: exceptions must derive from BaseException` | `raise "mensagem"` com texto | `raise ValueError("mensagem")` |
+
+### Exercícios
+
+1. **Básico.** `converter_float_br("13,75")` devolve 13.75; para `"abc"` levanta `ValueError` com a mensagem `valor inválido: 'abc'`.
+2. **Intermediário.** `ler_serie_segura(pontos)`: devolve `(validos, erros)`, onde cada ponto bom vira `(data, float)` e cada ponto ruim (sem chave ou valor não numérico) vira uma mensagem. Nunca levanta exceção.
+3. **Desafio.** `com_retentativas(funcao, tentativas=3, espera=0.0)`: repete só `ConnectionError`, com espera dobrando a cada falha, e deixa o último erro subir. Outros erros não devem ser repetidos.
+
+Arquivos em `exercicios/m10/10.7/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Traceback | Última linha: o quê. Linhas de cima: onde |
+| `try / except / else / finally` | Tenta; trata; roda se deu certo; roda sempre |
+| Capturar | Só o tipo específico que você sabe tratar |
+| `raise` | Dispara uma exceção; `from None` limpa a mensagem |
+| Exceção própria | `class MeuErro(Exception)` dá nome ao problema |
+| Novas tentativas | Só para erros temporários, com limite e espera crescente |
+
+### Para ir além
+
+- [Tutorial oficial: erros e exceções](https://docs.python.org/3/tutorial/errors.html), incluindo exceções próprias e `finally`.
