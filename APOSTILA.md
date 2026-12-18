@@ -17591,3 +17591,10 @@ Faça o quiz do capítulo 6.13 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Ollama no Windows](https://docs.ollama.com/windows)
 - [API compatível com OpenAI no Ollama](https://docs.ollama.com/api/openai-compatibility)
 - [Biblioteca de modelos do Ollama](https://ollama.com/library)
+
+
+# Módulo 7. Agentes de IA
+
+<!-- bloco: C -->
+
+Até aqui, cada chamada à API era uma pergunta e uma resposta. Neste módulo o modelo ganha mãos: ele decide qual ferramenta usar, lê o resultado, decide de novo e só para quando acha que terminou. Isso é um agente. O módulo começa com um agente escrito à mão, sem framework, para você enxergar cada peça (o loop, as ferramentas, a memória, o contexto) e só depois apresenta o MCP, as skills, os subagentes, o Agent SDK e os frameworks, sabendo o que cada um esconde. Passa também por multiagentes, agentes de navegador, avaliação, segurança e custo, e fecha com o projeto de portfólio "agente de pesquisa de empresas". Todo capítulo termina com algo que roda no seu Windows, quase sempre com o Haiku 5.5 e o custo estimado ao lado. É o módulo mais longo do curso: reserve de 4 a 6 semanas, com cerca de 3 horas por capítulo, e faça os exercícios, porque é neles que o agente deixa de ser caixa-preta.
