@@ -13661,3 +13661,142 @@ Faça o quiz do capítulo 5.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [1] Anthropic, Prompting best practices (seção "Chain complex prompts"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - [2] Anthropic, Building effective agents (padrão prompt chaining): https://www.anthropic.com/engineering/building-effective-agents
 - Tutorial interativo da Anthropic, apêndice "Chaining Prompts": https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+## 5.7 Documentos longos: onde colocar, como citar
+
+### Por que isso importa
+
+Atas, releases, relatórios de inflação e balanços têm dezenas ou centenas de páginas. Onde você coloca o documento no prompt, como o rotula e como pede a citação muda a qualidade da resposta e a sua capacidade de conferir se o modelo inventou algo.
+
+### Analogia
+
+> [!TIP]
+> Quando você estuda para a prova com o livro-texto aberto, ajuda ler a pergunta e depois procurar o trecho, grifar a frase e só então responder. Se alguém te perguntasse "o que o capítulo diz sobre inflação?" sem deixar você grifar nada, você inventaria. Pedir ao modelo que primeiro cite o trecho é o grifo.
+
+### Conceito
+
+**Três regras do guia oficial para contexto longo (mais de 20 mil tokens):** [1]
+
+1. **Documento no topo, pergunta no fim.** Coloque o material longo antes das instruções e da pergunta. A documentação diz que isso melhora o desempenho em todos os modelos e cita ganho de até 30% na qualidade em testes, principalmente com várias fontes.
+2. **Estruture os documentos com tags.** Cada documento dentro de `<document>` (aqui, `<documento>`), com `<fonte>` e o conteúdo, e vários dentro de `<documentos>`, cada um com índice.
+3. **Peça o trecho primeiro.** Para documentos longos, peça que o modelo extraia as citações relevantes antes de responder. Isso o faz focar no que importa e ignorar o resto.
+
+**Modelo de prompt.**
+
+| Posição | Conteúdo |
+| --- | --- |
+| 1 | `<documentos>` com um `<documento>` por fonte |
+| 2 | `<instrucoes>` |
+| 3 | Pergunta |
+
+**Onde o modelo falha em documentos longos.** O artigo da Anthropic sobre engenharia de contexto descreve o **context rot** (deterioração do contexto): quanto mais tokens na janela, menor a precisão do modelo ao recuperar informação dela, e a queda é gradual. [2] A causa, em visão simples, é o orçamento de atenção: o transformer relaciona cada token com todos os outros, e o número de pares cresce com o quadrado do tamanho $`n^2`$. Não é um muro; é uma curva. Daí duas decisões práticas: nem sempre envie o documento inteiro, e sempre peça citação.
+
+**Citar para poder conferir.** Peça duas coisas ao modelo: o trecho literal (entre aspas) e a localização (parágrafo, página, tabela). Depois, confira por busca de texto no PDF: Ctrl+F no trecho. Se o trecho não existe, a resposta está contaminada. Isso é verificação barata e vale em qualquer análise econômica.
+
+**API de citações.** A API da Anthropic tem recurso nativo de citações (Citations), que devolve trechos ligados ao documento original. O módulo 6 e o 8 voltam ao assunto; aqui você faz à mão.
+
+**Documentos que não são texto.** PDFs de releases têm tabelas e gráficos. No chat, o Claude lê texto e imagens do PDF. Na API, o 6.8 mostra como mandar PDF. Em tabelas, peça que o modelo indique a tabela e a linha, e confira os números contra a fonte.
+
+**Quando o documento não cabe.** Se o material é maior que a janela (3.3), há três saídas: resumir em etapas (5.6), recuperar só os trechos relevantes (RAG, módulo 8) ou deixar um agente abrir o arquivo sob demanda (5.8). Uma ata do Copom cabe com folga; as atas de 10 anos juntas, não.
+
+### Exemplo numérico
+
+Quanto custa mandar três documentos ao Claude Haiku 5.5, cuja faixa de entrada é US$ 0,10 por milhão de tokens até 100 mil tokens por prompt?
+
+| Documento | Páginas | Tokens estimados (aprox. 700 por página) |
+| --- | --- | --- |
+| Ata do Copom | 6 | 4.200 |
+| Focus | 2 | 1.400 |
+| Release de resultados (exemplo) | 30 | 21.000 |
+| Total | 38 | 26.600 |
+
+$$
+\text{custo de entrada} = \frac{26\,600 \times 0{,}10}{10^6} = \text{US\$ } 0{,}00266
+$$
+
+Variáveis: 26.600 é o total de tokens de entrada; 0,10 é o preço por milhão de tokens; 10^6 converte para milhão. Menos de 3 milésimos de dólar. O problema não é o preço: é a atenção. O prompt tem 26.600 tokens; a instrução relevante tem 100. Quanto menor a proporção sinal/ruído, mais o modelo se distrai. As 700 tokens por página são estimativa para português com tabelas; no 3.2 você aprendeu a contar tokens de verdade. Para saber o custo exato, o módulo 6.11 usa a contagem de tokens da API.
+
+### Mão na massa
+
+1. No Claude.ai, abra conversa nova. Anexe a ata 283 (https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf) e o Focus de 11/12/2026 (https://www.bcb.gov.br/content/focus/focus/R20261211.pdf).
+2. Envie o prompt com citação primeiro:
+
+```text
+Os anexos são: (1) a ata 283 do Copom e (2) o Relatório Focus de 11/12/2026.
+
+Pergunta: a expectativa do mercado para a Selic e a sinalização do Copom estão alinhadas?
+
+Procedimento:
+1. Em <citacoes>, copie literalmente (entre aspas) de 2 a 4 trechos relevantes de cada anexo, com a localização (parágrafo da ata; linha e coluna da tabela do Focus).
+2. Em <resposta>, responda em até 100 palavras usando apenas os trechos citados.
+3. Se os anexos não permitirem concluir, diga "não dá para concluir" e explique o que falta.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Os anexos são (1)... (2)...": identifica cada documento, porque os anexos do chat não têm rótulo.
+> - "Pergunta" depois dos anexos: a pergunta no fim, como o guia recomenda.
+> - `<citacoes>` primeiro, `<resposta>` depois: o modelo cita antes de concluir.
+> - "usando apenas os trechos citados": limita a resposta ao que foi citado.
+> - "não dá para concluir": saída honesta.
+
+3. Abra o PDF da ata, use Ctrl+F e procure cada trecho citado. Marque como "achei" ou "não achei".
+4. Calcule a taxa de citações verificáveis:
+
+$$
+\text{taxa} = \frac{\text{citações encontradas}}{\text{citações totais}}
+$$
+
+Se o modelo citou 6 e você achou 5, a taxa é 5/6, cerca de 83%. Qualquer citação não encontrada exige correção do prompt ou do modelo.
+5. Repita sem o procedimento (só a pergunta) e compare a facilidade de conferir.
+
+**O que você deve ver:**
+
+```text
+<citacoes> com 4 a 8 trechos entre aspas e com localização;
+<resposta> com até 100 palavras que menciona os trechos.
+Quase todos os trechos devem ser encontrados com Ctrl+F; o que não for, marque.
+```
+
+Em PDFs, o texto copiado pode quebrar linhas ou trocar hífens, então uma citação "não encontrada" às vezes é só formatação. Teste com um pedaço menor da frase antes de concluir que houve invenção.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Resposta ignora o meio do documento | Documento longo e pergunta antes do material | Coloque o documento no topo e a pergunta no fim |
+| Citação que não existe no PDF | Modelo parafraseou ou alucinou | Peça citação literal e confira com Ctrl+F |
+| Mistura de dados entre documentos | Anexos sem identificação | Rotule cada fonte (`<fonte>`) e peça a fonte em cada afirmação |
+| Número errado de uma tabela | Leitura de tabela em PDF é frágil | Peça tabela/linha e confira; para dados estruturados, prefira CSV ou API |
+| Resposta genérica | Pergunta vaga sobre um documento grande | Cite o que procura: tema, seção, indicador |
+| "Excedeu o limite" no chat | Anexos grandes demais | Divida em partes, resuma em etapas ou use RAG (módulo 8) |
+
+### Exercícios
+
+1. **Básico.** Faça a pergunta "o que a ata diz sobre o balanço de riscos?" com e sem pedido de citação. Confira as respostas.
+2. **Intermediário.** Calcule a taxa de citações verificáveis para 3 perguntas diferentes sobre a ata 283.
+3. **Desafio.** Use as duas atas (282 e 283) com `<documentos>`, `<documento indice>` e `<fonte>`. Peça, em até 5 linhas, o que mudou na avaliação do cenário externo. Verifique cada citação.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Posição | Documento no topo, pergunta no fim |
+| Tags | `<documentos>`, `<documento>`, `<fonte>` |
+| Citar primeiro | Trecho literal e localização, depois a resposta |
+| Context rot | Mais tokens, menos precisão na recuperação |
+| Verificar | Ctrl+F no PDF; calcular a taxa de citações achadas |
+| Custo | 26.600 tokens no Haiku 5.5: US$ 0,00266 |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices (seção "Long context prompting"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- [2] Anthropic, Effective context engineering for AI agents (context rot e orçamento de atenção): https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Banco Central, atas do Copom (PDF da ata 283): https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf
