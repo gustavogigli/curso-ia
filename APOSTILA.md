@@ -4407,3 +4407,263 @@ Faça o quiz do capítulo 1.8 no site (aba Quiz) ou leia as perguntas em `quizze
 
 Neste módulo você aprende a guardar o histórico do seu trabalho com o Git e a publicá-lo no GitHub. Ao final, você vai conseguir: registrar versões de um projeto com commits bem escritos, trabalhar em branches (versões paralelas) e juntá-las, resolver um conflito sem pânico, desfazer erros com segurança, abrir issues e pull requests, entender um workflow do GitHub Actions e colocar o próprio curso no ar em `https://<usuario>.github.io/curso-ia/`, que vira o primeiro projeto do seu portfólio. Tudo é feito no PowerShell, primeiro numa pasta de treino (`$HOME\treino-git`), onde errar não custa nada, e depois no repositório do curso. São 13 capítulos; reserve de 12 a 16 horas no total, em sessões de 1 a 2 horas, com os exercícios incluídos.
 
+
+## 2.1 Controle de versão: o que o Git resolve
+
+### Por que isso importa
+
+Todo projeto sério de dados, de código ou de texto passa por dezenas de versões. Sem um sistema de controle de versão você perde trabalho, não sabe o que mudou nem quando. O Git é a ferramenta que o mercado inteiro usa para isso, e o GitHub é onde esse histórico vira portfólio.
+
+### Analogia
+
+Pense num fotógrafo que acompanha a sua monografia. Toda vez que você termina uma etapa que faz sentido ("terminei a revisão de literatura", "rodei a regressão com dados até 2024"), você chama o fotógrafo. Ele tira uma **foto de todas as páginas ao mesmo tempo**, escreve uma legenda que você dita, anota a data e o seu nome, e guarda a foto num álbum. Meses depois, você abre o álbum, lê as legendas e consegue voltar a qualquer foto.
+
+Isso é diferente de um Ctrl+Z infinito:
+
+| Ctrl+Z | Foto do Git (commit) |
+| --- | --- |
+| Desfaz tecla por tecla, sem nome | Guarda um momento que você escolheu, com legenda |
+| Vale para um arquivo aberto | Vale para a pasta inteira, todos os arquivos juntos |
+| Some quando você fecha o programa | Fica guardada para sempre no álbum |
+| Não diz quem mudou nem por quê | Registra autor, data e o motivo |
+
+O ponto central é que **você decide** quando tirar a foto e o que ela significa. O Git não grava sozinho a cada segundo. Isso dá trabalho no começo e poder depois.
+
+### Conceito
+
+**O problema que o Git resolve.** Sem controle de versão, a solução caseira é copiar arquivos com nomes cada vez mais desesperados:
+
+```text
+relatorio.docx
+relatorio_final.docx
+relatorio_final_v2.docx
+relatorio_final_v3_revisado_prof.docx
+relatorio_final_v3_AGORA_VAI.docx
+relatorio_final_v3_AGORA_VAI (1).docx
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Cada linha é um arquivo inteiro, copiado de novo a cada mudança.
+> - `(1)`: cópia criada sem querer pelo Windows ou pelo download; ninguém sabe se é mais nova ou mais velha que a anterior.
+
+Os problemas dessa lista:
+
+1. Você não sabe **o que mudou** entre `v2` e `v3` sem abrir os dois e comparar na mão.
+2. Não sabe **por que** mudou. O nome do arquivo não guarda o motivo.
+3. Se dois colegas editam ao mesmo tempo, alguém sobrescreve o trabalho do outro.
+4. "Final" deixa de significar alguma coisa.
+
+**Controle de versão** (version control) é um sistema que registra mudanças em arquivos ao longo do tempo, para você recuperar versões anteriores, comparar versões e saber quem mudou o quê. O Git é um sistema de controle de versão **distribuído**: cada cópia do projeto carrega o histórico inteiro, não só a versão atual.
+
+**Git versus GitHub.** São coisas diferentes, e confundir as duas é o erro mais comum de quem começa.
+
+| | Git | GitHub |
+| --- | --- | --- |
+| O que é | Um programa | Um site (serviço na nuvem) |
+| Onde roda | No seu computador | Nos servidores da empresa GitHub (da Microsoft) |
+| Precisa de internet | Não | Sim |
+| O que faz | Tira as fotos (commits), guarda o álbum, compara versões | Hospeda cópias do álbum, mostra no navegador, permite colaborar |
+| Extras | Nenhum | Issues, pull requests, Actions (automação), Pages (sites) |
+| Analogia | A câmera e o álbum | O álbum compartilhado na nuvem, com comentários |
+
+Você usa o Git sem o GitHub (tudo local, como faremos nos capítulos 2.3 e 2.4). O contrário não existe: o GitHub é construído em cima do Git. Há concorrentes do GitHub, como GitLab e Bitbucket, que também hospedam repositórios Git.
+
+**Repositório** (repository, ou "repo") é a pasta do projeto mais o histórico. O histórico mora numa pasta oculta chamada `.git`, dentro da pasta do projeto. Apague a `.git` e o histórico some; os arquivos atuais continuam.
+
+**As três áreas.** Este é o modelo mental que explica quase todos os comandos do módulo. Seus arquivos passam por três lugares:
+
+| Área | Nome em inglês | Analogia | Onde fica |
+| --- | --- | --- | --- |
+| Pasta de trabalho | working directory (ou working tree) | A mesa onde você escreve | Os arquivos que você vê no Explorador |
+| Área de preparação | staging area (ou index) | O palco onde você arruma o que vai sair na próxima foto | Um arquivo dentro de `.git` |
+| Repositório | repository | O álbum de fotos já tiradas | O resto da pasta `.git` |
+
+O fluxo é sempre este:
+
+```text
+pasta de trabalho  --git add-->  staging  --git commit-->  repositório
+   (você edita)                 (você escolhe)            (foto guardada)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git add`: copia a versão atual de um arquivo da mesa para o palco.
+> - `git commit`: tira a foto de tudo que está no palco e guarda no álbum.
+> - As setas só andam para a direita com esses dois comandos; voltar é assunto do capítulo 2.10.
+
+Por que existe o palco, em vez de fotografar a mesa inteira? Porque nem tudo que está na mesa está pronto. Suponha que você corrigiu um erro de digitação no relatório e, ao mesmo tempo, começou uma seção nova pela metade. Com o staging você fotografa só a correção, com a legenda "corrige erro de digitação", e deixa a seção incompleta para outra foto. Cada foto conta uma história só.
+
+**Commit** é a foto: um registro do estado de todos os arquivos que estavam no staging, com autor, data, mensagem e um identificador único chamado **hash** (uma sequência de 40 caracteres que você vai conhecer no capítulo 2.3). Cada commit aponta para o anterior, formando uma corrente. Essa corrente é o **histórico**.
+
+**Snapshot** (retrato completo), não diferença. O Git guarda cada commit como um retrato da pasta inteira. Para não desperdiçar espaço, um arquivo que não mudou não é copiado de novo: o novo retrato só aponta para o conteúdo antigo.
+
+### Exemplo numérico
+
+Compare o custo de guardar versões copiando arquivos com o custo no Git.
+
+Seu projeto do Copom tem 3 arquivos de texto: `relatorio.md` (60 KB), `dados-selic.csv` (30 KB) e `notas.md` (10 KB). Total: 100 KB. Ao longo do semestre você salva 20 versões. Em cada versão, só um arquivo muda, em média de 40 KB.
+
+**Método das cópias** (copiar a pasta inteira a cada versão):
+
+$$
+\text{espaço} = n_{\text{versões}} \times \text{tamanho da pasta} = 20 \times 100\ \text{KB} = 2.000\ \text{KB}
+$$
+
+onde $`n_{\text{versões}}`$ é o número de versões salvas.
+
+**Método do Git** (guarda a primeira versão inteira e, depois, só os arquivos que mudaram):
+
+$$
+\text{espaço} = \text{versão inicial} + (n_{\text{versões}} - 1) \times \text{arquivo alterado} = 100 + 19 \times 40 = 860\ \text{KB}
+$$
+
+E isso antes da compressão. O Git comprime o conteúdo, e texto costuma comprimir para menos da metade. Com uma compressão de 60% (sobra 40%), o histórico ocupa cerca de $`0{,}4 \times 860 = 344`$ KB, contra 2.000 KB das cópias. Menos de um quinto do espaço, e com legenda, data e autor em cada versão.
+
+Agora o custo de coordenação. Um trabalho em grupo de 4 pessoas em que cada uma manda 5 versões por e-mail gera $`4 \times 5 = 20`$ anexos soltos. Para descobrir o que mudou entre quaisquer duas versões, alguém precisa comparar pares de arquivos na mão: existem $`\binom{20}{2} = 190`$ pares possíveis. No Git, `git diff` compara quaisquer duas versões em menos de um segundo.
+
+### Mão na massa
+
+Você ainda não vai criar nada. O objetivo é ver que o curso já é um repositório Git e reconhecer as peças.
+
+1. Abra o PowerShell (menu Iniciar, digite `PowerShell`, Enter) e confira se o Git está instalado:
+
+```powershell
+git --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git`: o programa Git, instalado no módulo 0.
+> - `--version`: pede só o número da versão, sem fazer mais nada.
+
+**O que você deve ver:**
+
+```text
+git version 2.56.1.windows.1
+```
+
+O número pode ser maior. Qualquer versão a partir de 2.40 serve para este módulo. Se aparecer um erro dizendo que `git` não é reconhecido, volte ao módulo 0 e reinstale com `winget install Git.Git`; depois feche e reabra o PowerShell.
+
+2. Entre na pasta do curso:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Location`: muda de pasta (o apelido `cd` faz o mesmo).
+> - `$HOME`: variável do PowerShell com a sua pasta de usuário, por exemplo `C:\Users\gusta`.
+
+**O que você deve ver:** nenhuma mensagem. O começo da linha de comando muda para `PS C:\Users\<usuário>\cursos\curso-ia>`.
+
+3. Veja a pasta oculta `.git`:
+
+```powershell
+Get-ChildItem -Force
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-ChildItem`: lista o conteúdo da pasta (o apelido `ls` faz o mesmo).
+> - `-Force`: mostra também itens ocultos, como a pasta `.git`.
+
+**O que você deve ver:** uma lista que inclui, entre outras, estas linhas (as datas serão outras):
+
+```text
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d--h--        18/12/2026     10:12                .git
+d-----        18/12/2026     10:12                .github
+d-----        18/12/2026     10:12                exercicios
+```
+
+No PowerShell 7 a coluna `Mode` tem uma letra a menos (`d--h-`). O `h` quer dizer hidden (oculto). Essa é a pasta do álbum. Não mexa nela à mão: todo acesso ao histórico é feito por comandos `git`.
+
+4. Pergunte ao Git em que estado está a pasta:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: mostra em qual branch você está e se há arquivos modificados ou fora do histórico. Não muda nada; pode rodar à vontade.
+
+**O que você deve ver:**
+
+```text
+On branch main
+nothing to commit, working tree clean
+```
+
+"Working tree clean" quer dizer que a mesa está igual à última foto do álbum. Se aparecerem arquivos listados, tudo bem: você mexeu em algo no módulo 1. Não apague nada; o capítulo 2.10 ensina a lidar com isso.
+
+> [!TIP]
+> O Git for Windows pode mostrar as mensagens em português, conforme o idioma do Windows. Nesse caso você verá algo como `No ramo main` e `nada a submeter, árvore de trabalho limpa`. O significado é o mesmo; nesta apostila as saídas aparecem em inglês, que é o padrão mais comum.
+
+5. Veja as últimas 5 fotos do álbum do curso:
+
+```powershell
+git log --oneline -5
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git log`: mostra o histórico de commits, do mais novo para o mais antigo.
+> - `--oneline`: um commit por linha, com o hash curto e a mensagem.
+> - `-5`: só os 5 mais recentes.
+
+**O que você deve ver:** 5 linhas no formato `hash tipo(escopo): descrição`. Os códigos e os textos serão outros, mas o jeito é este:
+
+```text
+3f9a2c1 docs(m02): capítulo 2.1 controle de versão
+8b1e47d docs(m01): capítulo 1.2 navegar entre pastas
+```
+
+Cada linha é uma foto que o autor do curso tirou. Repare no padrão das mensagens: tipo, escopo entre parênteses, dois-pontos e uma descrição curta. Você vai aprender esse padrão no capítulo 2.8.
+
+6. Desenhe as três áreas no papel ou num arquivo de notas, com os nomes em português e em inglês, e as setas `git add` e `git commit`. Parece bobo, mas esse desenho resolve metade das dúvidas dos próximos capítulos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `git : O termo 'git' não é reconhecido como nome de cmdlet...` | Git não instalado, ou o PowerShell foi aberto antes da instalação | Feche e reabra o PowerShell. Se continuar, rode `winget install Git.Git` e reabra |
+| `fatal: not a git repository (or any of the parent directories): .git` | Você está numa pasta que não é um repositório | Confira a pasta com `Get-Location` e entre em `$HOME\cursos\curso-ia` |
+| `git log` enche a tela e não volta para o prompt | O Git abriu um paginador (programa que mostra o texto por páginas) | Aperte `q` para sair; use `-5` ou `--oneline` para saídas curtas |
+| A pasta `.git` não aparece no Explorador | Ela é oculta | No Explorador: Exibir, Mostrar, Itens ocultos. Ou use `Get-ChildItem -Force` |
+| "Apaguei a pasta `.git` sem querer" | O histórico local foi junto | Os arquivos atuais continuam. Se você já tiver enviado ao GitHub (capítulo 2.5), dá para recuperar clonando de novo |
+
+### Exercícios
+
+1. **Básico.** Explique, em três frases suas, a diferença entre Git e GitHub. Use a palavra "internet" em pelo menos uma delas.
+2. **Intermediário.** Rode `git log --oneline` no repositório do curso e conte quantos commits existem. Dica: `(git log --oneline).Count`. Anote o número; você vai compará-lo no capítulo 2.5.
+3. **Desafio.** Um colega guarda versões do TCC copiando a pasta inteira (250 MB, por causa de PDFs de artigos) toda sexta-feira, durante 16 semanas. Só a pasta `texto/` (2 MB) muda de verdade. Calcule o espaço gasto pelas cópias e o espaço aproximado no Git, sem considerar compressão. Diga qual hipótese você usou.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Conceito | Em uma frase |
+| --- | --- |
+| Controle de versão | Sistema que registra mudanças ao longo do tempo, com quem, quando e por quê |
+| Git | Programa local que tira e guarda as fotos (commits) |
+| GitHub | Site que hospeda repositórios Git e adiciona colaboração |
+| Repositório | Pasta do projeto mais o histórico, que mora em `.git` |
+| Pasta de trabalho | Onde você edita os arquivos |
+| Staging | Onde você escolhe o que entra na próxima foto (`git add`) |
+| Commit | A foto: estado dos arquivos, autor, data, mensagem e hash |
+| `git status` | Mostra o estado atual; não muda nada |
+| `git log --oneline` | Mostra o histórico, um commit por linha |
+
+### Para ir além
+
+- [Pro Git em português, capítulo 1 (Primeiros Passos)](https://git-scm.com/book/pt-br/v2): o livro oficial do Git, gratuito e traduzido.
+- [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): jogo interativo no navegador que desenha o histórico enquanto você digita comandos.
+
