@@ -5819,3 +5819,378 @@ Faça o quiz do capítulo 2.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Basic writing and formatting syntax (GitHub Docs)](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax): guia oficial de Markdown no GitHub.
 - [Organizing information with tables (GitHub Docs)](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-tables): sintaxe de tabelas.
 
+
+## 2.5 Repositório remoto: push, clone, pull e fetch
+
+### Por que isso importa
+
+Até aqui o histórico só existe no seu computador. Se o disco queimar, tudo se perde. Neste capítulo você cria o repositório `curso-ia` no GitHub, envia todo o histórico do curso com o primeiro `git push` e aprende a trazer mudanças de volta. É o passo que transforma o curso no primeiro projeto do seu portfólio.
+
+### Analogia
+
+Pense no álbum de fotos do capítulo 2.1 e numa cópia dele guardada num cofre do banco, do outro lado da cidade.
+
+- **Remoto** (remote) é o endereço do cofre. Você dá um apelido curto a ele, por convenção `origin`.
+- **`git push`** é levar as fotos novas da sua casa para o cofre.
+- **`git fetch`** é ir ao cofre e **trazer cópias** das fotos que outra pessoa guardou lá, deixando-as numa pasta separada, sem misturar com o seu álbum.
+- **`git pull`** é o `fetch` mais colar essas fotos no seu álbum (um merge).
+- **`git clone`** é fazer uma cópia completa do álbum de outra pessoa, a partir do cofre dela.
+
+### Conceito
+
+**Remoto e `origin`.** Um remoto é um apelido para o endereço de outro repositório; o principal se chama `origin` por convenção. No GitHub, o endereço HTTPS tem o formato:
+
+```text
+https://github.com/<usuario>/<repositorio>.git
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<usuario>`: o seu nome de usuário no GitHub.
+> - `<repositorio>`: o nome do repositório, aqui `curso-ia`.
+> - `.git` no final: indica o endereço do repositório para o Git.
+
+**`origin/main`.** É a lembrança local de onde estava a `main` do GitHub na última conversa. O `git status` compara a sua `main` com ela e diz se você está à frente (ahead), atrás (behind) ou igual.
+
+**Os comandos do remoto:**
+
+| Comando | O que faz | Muda os seus arquivos? |
+| --- | --- | --- |
+| `git remote add origin <url>` | Cadastra o endereço com o apelido `origin` | Não |
+| `git remote -v` | Lista os remotos e seus endereços | Não |
+| `git push -u origin main` | Envia a `main` e liga a `main` local à `origin/main` | Não |
+| `git fetch` | Baixa novidades do remoto para `origin/main` | Não |
+| `git pull` | `fetch` + merge de `origin/main` na sua branch | Sim |
+| `git clone <url>` | Cria uma pasta nova com cópia completa do repositório remoto | Cria a pasta |
+
+O `-u` (de `--set-upstream`) só é preciso no primeiro push de cada branch: depois dele, `git push` e `git pull` sozinhos sabem para onde ir.
+
+**`fetch` versus `pull`.** Para só olhar o que chegou, use `git fetch` e depois `git status`. O `git pull` mexe nos seus arquivos e, se houver mudanças conflitantes, para e pede que você resolva (capítulo 2.7).
+
+**Autenticação no primeiro push.** O GitHub não aceita a senha da conta no terminal. Quem resolve é o Git Credential Manager (capítulo 2.2): no primeiro push, ele leva você ao navegador para entrar no GitHub e guarda o acesso no Windows.
+
+**Por que criar o repositório vazio.** Se você ligar "Add README" ao criar o repositório, o GitHub faz lá um commit inicial próprio. Passam a existir duas histórias sem nenhum commit em comum, a sua e a do site: **histórias não relacionadas** (unrelated histories). O push é recusado e o `git pull` comum também se recusa a juntá-las. Por isso a documentação do GitHub manda não inicializar com README, licença ou `.gitignore` quando o projeto já existe.
+
+### Exemplo numérico
+
+**Ahead e behind.** Você e o GitHub partem do mesmo commit `C10`. Você faz 2 commits locais (`C11`, `C12`). Enquanto isso, pelo site, você cria 1 commit (`W1`). Depois de um `git fetch`, o `git status` diz:
+
+```text
+Your branch and 'origin/main' have diverged,
+and have 2 and 1 different commits each, respectively.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `diverged`: as duas linhas do histórico se separaram depois de `C10`.
+> - `2 and 1`: 2 commits só seus (ahead 2) e 1 só do remoto (behind 1).
+
+O `git pull` junta as duas com um commit de merge. Total de commits depois: $`10 + 2 + 1 + 1 = 14`$ (os 10 originais, os seus 2, o do site e o de merge).
+
+Se você não tivesse commitado nada localmente (ahead 0, behind 1), o pull seria um **fast-forward** (avanço rápido): a sua `main` só anda até `W1`, sem commit extra. Total: 11.
+
+### Mão na massa
+
+**Parte A. Preparar o repositório do curso**
+
+1. Entre na pasta do curso e confira o estado:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+git status
+git branch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: precisa dizer `working tree clean` antes do push.
+> - `git branch`: lista as branches locais; o asterisco marca a atual.
+
+**O que você deve ver:**
+
+```text
+On branch main
+nothing to commit, working tree clean
+* main
+```
+
+Se a branch aparecer como `master`, renomeie com `git branch -M main`. Se o `git status` listar arquivos modificados, guarde-os com `git add .` e `git commit -m "chore: anotações do aluno"`.
+
+2. Veja se já existe algum remoto:
+
+```powershell
+git remote -v
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `remote -v`: lista remotos com os endereços de busca (fetch) e envio (push).
+
+**O que você deve ver:** nada (nenhum remoto). Se aparecer uma linha `origin` apontando para outro endereço (por exemplo, o repositório de onde o curso foi copiado), renomeie esse remoto para liberar o nome `origin`:
+
+```powershell
+git remote rename origin autor
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `remote rename origin autor`: muda o apelido de `origin` para `autor`, sem apagar o endereço.
+
+**Parte B. Criar o repositório no GitHub**
+
+3. No navegador, entre em `https://github.com`. No canto superior direito, clique no **+** e em **New repository**.
+4. Preencha assim:
+
+| Campo | Valor |
+| --- | --- |
+| Owner | O seu usuário |
+| Repository name | `curso-ia` |
+| Description | `Meu curso de IA: apostila, exercícios e site` |
+| Visibility | **Public** |
+| Add README | **Off** (desligado) |
+| .gitignore | **No .gitignore** |
+| License | **No license** |
+
+5. Clique em **Create repository**.
+
+**O que você deve ver:** uma página com o título "Quick setup" e o endereço do repositório, `https://github.com/<usuario>/curso-ia.git`, e instruções como "…or push an existing repository from the command line". Se em vez disso aparecer uma lista de arquivos com um README, você criou com README: vá para a Parte F antes de continuar.
+
+> [!WARNING]
+> O repositório é **público**: qualquer pessoa vê os arquivos e o histórico. Nunca coloque nele senhas, chaves de API ou dados pessoais.
+
+**Parte C. Conectar e enviar**
+
+6. Cadastre o remoto (troque `<usuario>` pelo seu):
+
+```powershell
+git remote add origin https://github.com/<usuario>/curso-ia.git
+git remote -v
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `remote add origin <url>`: cria o apelido `origin` para esse endereço.
+> - `remote -v`: confere o cadastro.
+
+**O que você deve ver:**
+
+```text
+origin	https://github.com/seu-usuario/curso-ia.git (fetch)
+origin	https://github.com/seu-usuario/curso-ia.git (push)
+```
+
+7. Faça o primeiro push:
+
+```powershell
+git push -u origin main
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `push`: envia commits.
+> - `-u`: liga a `main` local à `origin/main`, para os próximos `git push` e `git pull` funcionarem sem argumentos.
+> - `origin main`: para o remoto `origin`, a branch `main`.
+
+**O que você deve ver:** uma janela do Git Credential Manager pedindo login no GitHub. Escolha entrar pelo navegador, faça login (com o 2FA, se ativou), autorize e volte ao PowerShell. A saída termina assim (números diferentes):
+
+```text
+Enumerating objects: 251, done.
+Counting objects: 100% (251/251), done.
+Delta compression using up to 8 threads
+Compressing objects: 100% (180/180), done.
+Writing objects: 100% (251/251), 1.52 MiB | 2.10 MiB/s, done.
+Total 251 (delta 64), reused 0 (delta 0), pack-reused 0
+remote: Resolving deltas: 100% (64/64), done.
+To https://github.com/seu-usuario/curso-ia.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+```
+
+`* [new branch]` confirma a branch criada no GitHub; a última linha, a ligação do `-u`.
+
+8. Atualize a página do repositório no navegador.
+
+**O que você deve ver:** a lista de arquivos do curso, o README formatado embaixo e, acima da lista, um link com o número de commits (algo como "57 Commits"). Ele deve bater com o número que você anotou no exercício 2 do capítulo 2.1.
+
+> [!WARNING]
+> Depois do push pode aparecer um **X vermelho** ao lado do último commit: é o workflow do site (`pages.yml`) rodando antes de o GitHub Pages estar ativado. É esperado e não estraga nada; o capítulo 2.13 resolve.
+
+**Parte D. Trazer mudanças do GitHub: fetch e pull**
+
+9. Antes de puxar mudanças, defina como o `git pull` deve juntar histórias que divergiram (uma vez só):
+
+```powershell
+git config --global pull.rebase false
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pull.rebase false`: quando houver divergência, o `pull` faz um merge (o comportamento clássico). Sem essa configuração, o Git para e pede que você escolha.
+
+**O que você deve ver:** nenhuma mensagem.
+
+10. Crie uma mudança no GitHub, pelo site. Na página do repositório, clique em **Add file → Create new file**. No nome, digite `notas/m02.md` (a barra cria a pasta). No conteúdo, escreva `# Anotações do módulo 2`. Clique em **Commit changes...**, mantenha a opção de commit direto na `main` e confirme em **Commit changes**.
+
+**O que você deve ver:** a página do arquivo novo, e o número de commits do repositório aumentou em 1.
+
+11. No PowerShell, busque sem mexer nos seus arquivos e compare:
+
+```powershell
+git fetch
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `fetch`: baixa o commit novo para `origin/main`; a sua `main` e os seus arquivos não mudam.
+> - `status`: compara `main` com `origin/main`.
+
+**O que você deve ver:**
+
+```text
+From https://github.com/seu-usuario/curso-ia
+   3f9a2c1..b72d0e4  main       -> origin/main
+On branch main
+Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+nothing to commit, working tree clean
+```
+
+`behind ... by 1 commit` é o commit criado no site. A pasta `notas` ainda **não** existe no seu computador; confira com `Test-Path notas` (responde `False`).
+
+12. Agora traga de verdade:
+
+```powershell
+git pull
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pull`: aplica na sua `main` o que o `fetch` baixou. Como você não tinha commits novos, é um fast-forward.
+
+**O que você deve ver:**
+
+```text
+Updating 3f9a2c1..b72d0e4
+Fast-forward
+ notas/m02.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 notas/m02.md
+```
+
+Agora `Test-Path notas` responde `True`.
+
+**Parte E. Clonar um repositório público**
+
+13. Na pasta de treino, clone o repositório de demonstração do GitHub e explore a cópia:
+
+```powershell
+Set-Location $HOME\treino-git
+git clone https://github.com/octocat/Hello-World.git
+Set-Location Hello-World
+git log --oneline
+git branch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `clone <url>`: cria a pasta `Hello-World` com os arquivos, o histórico inteiro e o remoto `origin` já cadastrado.
+> - `log --oneline` e `branch`: o histórico e a branch principal vieram junto.
+
+**O que você deve ver:** `Cloning into 'Hello-World'...` seguido de linhas de progresso (`Receiving objects: 100% ...`), depois 3 commits no log e a branch `* master`. Repare: esse repositório é antigo e usa o nome histórico, então nem todo projeto usa `main`. Você só pode ler esse repositório, não enviar.
+
+**Parte F. Se você criou o repositório com README (plano B)**
+
+Se no passo 5 você deixou o README ligado, o push do passo 7 falha assim:
+
+```text
+To https://github.com/seu-usuario/curso-ia.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/seu-usuario/curso-ia.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `rejected ... (fetch first)`: o GitHub tem um commit (o do README) que você não tem.
+> - O `hint` sugere `git pull`, mas, como as histórias não têm commit em comum, o pull comum responde `fatal: refusing to merge unrelated histories`.
+
+Escolha um dos dois caminhos:
+
+- **Caminho 1, o mais simples: recriar vazio.** No repositório do GitHub: **Settings**, no fim da página **Delete this repository**, confirme. Recrie pelo passo 3, com README desligado, e rode `git push -u origin main`.
+- **Caminho 2: juntar as duas histórias.** Rode:
+
+```powershell
+git pull origin main --allow-unrelated-histories --no-rebase
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--allow-unrelated-histories`: autoriza juntar histórias sem ancestral comum. A documentação do Git diz que isso é raro, por isso não existe configuração para deixar ligado.
+> - `--no-rebase`: junta com merge.
+
+**O que você deve ver:**
+
+```text
+Auto-merging README.md
+CONFLICT (add/add): Merge conflict in README.md
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+
+Os dois lados criaram um `README.md`, daí o conflito. Abra o arquivo no VS Code, clique em **Accept Current Change** (fica a versão do curso), salve e rode `git add README.md`, `git commit -m "chore: junta histórico local com o do GitHub"` e `git push -u origin main`. O capítulo 2.7 explica conflitos em detalhe.
+
+> [!TIP]
+> **Atalho com o GitHub CLI (opcional).** Com o GitHub CLI instalado (`winget install GitHub.cli`), as Partes B e C viram dois comandos: `gh auth login` (uma vez, pelo navegador) e, na pasta do curso, `gh repo create curso-ia --public --source=. --remote=origin --push`. O caminho principal do curso continua sendo o site, porque você precisa conhecer as telas.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `error: remote origin already exists.` | Já existe um remoto `origin` | `git remote -v` para ver; `git remote rename origin autor` ou, se o endereço estiver errado, `git remote set-url origin <url-certa>` |
+| `remote: Repository not found.` e `fatal: repository '...' not found` | Endereço digitado errado (usuário ou nome) | Copie de novo a URL na página do repositório e use `git remote set-url origin <url>` |
+| `error: src refspec main does not match any` | A sua branch não se chama `main`, ou não há nenhum commit | `git branch` para ver o nome; `git branch -M main` para renomear |
+| `! [rejected] main -> main (fetch first)` | O remoto tem commits que você não tem | `git pull` e depois `git push`. Se for o README do site, veja a Parte F |
+| `fatal: refusing to merge unrelated histories` | Repositório remoto criado com README, licença ou `.gitignore` | Parte F: recriar vazio ou `--allow-unrelated-histories` |
+| `fatal: Need to specify how to reconcile divergent branches.` | `pull` com histórias divergentes e sem `pull.rebase` configurado | `git config --global pull.rebase false` e rode o `pull` de novo |
+| `remote: Permission to ... denied` / erro 403 | Você está logado com outra conta no Gerenciador de Credenciais | Abra o Gerenciador de Credenciais do Windows, Credenciais do Windows, remova a entrada `git:https://github.com` e faça o push de novo |
+
+### Exercícios
+
+1. **Básico.** Rode `git remote -v` e `git status` no repositório do curso e explique cada linha da saída.
+2. **Intermediário.** No GitHub, edite o arquivo `notas/m02.md` pelo site (ícone de lápis) e acrescente uma linha. No seu computador, **antes** de puxar, rode `git fetch` e depois `git log --oneline main..origin/main`. O que esse comando mostra? Só depois rode `git pull`.
+3. **Desafio.** Provoque uma divergência: um commit local em `notas/m02.md` (linha nova no fim) e, antes do push, um commit pelo site no começo do mesmo arquivo. Após `git fetch`, quantos commits ahead e behind? Rode `git pull`, conte os commits novos com `git log --oneline --graph -5` e termine com `git push`.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Comando ou ideia | O que faz |
+| --- | --- |
+| `git remote add origin <url>` | Cadastra o remoto |
+| `git remote -v` | Lista remotos |
+| `git push -u origin main` | Primeiro envio da `main`, com ligação |
+| `git fetch` | Baixa para `origin/main` sem mexer nos arquivos |
+| `git pull` | `fetch` + merge |
+| `git clone <url>` | Cópia completa de um repositório |
+| ahead / behind | Commits só seus / commits só do remoto |
+| Repositório vazio | Sem README, `.gitignore` ou licença, para não criar histórias não relacionadas |
+| Git Credential Manager | Login pelo navegador no primeiro push |
+
+### Para ir além
+
+- [Adding locally hosted code to GitHub (GitHub Docs)](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github): o passo a passo oficial do que você fez neste capítulo.
+- [Creating a new repository (GitHub Docs)](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository): todas as opções da tela de criação.
+- [Caching your GitHub credentials in Git (GitHub Docs)](https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git): como funciona o login pelo navegador.
+- [git merge, opção --allow-unrelated-histories (git-scm.com)](https://git-scm.com/docs/git-merge): referência oficial.
+- [gh repo create (GitHub CLI)](https://cli.github.com/manual/gh_repo_create): o atalho pelo terminal.
+- [Pro Git em português](https://git-scm.com/book/pt-br/v2): no capítulo 2 (Fundamentos do Git), a seção sobre repositórios remotos cobre fetch, pull e push.
+
