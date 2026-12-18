@@ -13800,3 +13800,160 @@ Faça o quiz do capítulo 5.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [1] Anthropic, Prompting best practices (seção "Long context prompting"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - [2] Anthropic, Effective context engineering for AI agents (context rot e orçamento de atenção): https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - Banco Central, atas do Copom (PDF da ata 283): https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf
+
+
+## 5.8 Engenharia de contexto: o que entra na janela, em que ordem, o que se resume
+
+### Por que isso importa
+
+O prompt é só uma parte do que o modelo vê. Em conversas longas, em projetos e em agentes, o que decide a qualidade é tudo o que está na janela de contexto: instruções, histórico, documentos, resultados de ferramentas. Engenharia de contexto é a disciplina de escolher esse conteúdo. É a habilidade que mais cresce em importância nos módulos 7 e 8.
+
+### Analogia
+
+> [!TIP]
+> Pense na sua mesa de estudo antes de uma prova. Ela tem espaço limitado. Se você empilha todos os livros, cadernos e listas do semestre, não acha nada. O bom estudante deixa na mesa o que vai usar agora, guarda o resto na estante (e sabe onde está), faz um resumo de uma página do que já estudou e anota num caderno o que não pode esquecer. Isso é engenharia de contexto.
+
+### Conceito
+
+**Engenharia de contexto** é a curadoria do conjunto de tokens que o modelo vê durante a inferência: prompt de sistema, ferramentas, histórico de mensagens e dados externos. O artigo da Anthropic apresenta a ideia como o passo seguinte ao prompt engineering: antes se escrevia bem uma instrução; agora se gerencia um estado que muda a cada turno. [1]
+
+**Contexto é um recurso finito.** Duas ideias do artigo: [1]
+
+- **Context rot** (deterioração do contexto): quanto mais tokens na janela, pior a recuperação precisa da informação, de forma gradual e em todos os modelos.
+- **Orçamento de atenção:** cada token novo consome parte da atenção do modelo. O objetivo é o menor conjunto possível de tokens de alto sinal que leve ao resultado.
+
+**Os componentes da janela.**
+
+| Componente | Exemplo | Quem controla |
+| --- | --- | --- |
+| Prompt de sistema | Papel e regras (5.2) | Você |
+| Ferramentas | Busca, leitura de arquivos, cálculo | Você |
+| Exemplos | Few-shot (5.3) | Você |
+| Histórico | Mensagens anteriores | Cresce sozinho |
+| Dados recuperados | Trechos, resultados de ferramentas | Busca ou agente |
+
+**Cinco técnicas.**
+
+1. **Altitude certa.** Prompt nem frágil (regras demais), nem vago (nada de contexto). Comece mínimo, teste, acrescente para corrigir falhas observadas. [1]
+2. **Ordem.** Material longo no topo, pergunta no fim (5.7); instruções permanentes no início; o que importa mais perto do pedido.
+3. **Recuperação sob demanda (just-in-time).** Em vez de carregar tudo, mantenha referências leves (caminhos de arquivo, links, consultas) e carregue o conteúdo quando necessário. O Claude Code faz assim: lê arquivos e roda `grep` ou `head` quando precisa. O custo é um pouco mais de tempo; muitos sistemas misturam, carregando de início só um arquivo como o CLAUDE.md (4.3). [1]
+4. **Compactação.** Quando a conversa se aproxima do limite, resuma e comece uma janela nova com o resumo. O que guardar: decisões, problemas em aberto, números-chave. O que descartar: saídas de ferramentas já usadas, tentativas fracassadas. O artigo recomenda primeiro maximizar a revocação (não perder nada importante) e só depois melhorar a precisão (cortar o supérfluo). Apagar resultados antigos de ferramentas é a forma mais leve. [1]
+5. **Anotações fora da janela.** O modelo grava notas num arquivo (por exemplo `NOTAS.md`) e as relê depois. É memória persistente e sobrevive a reinícios do contexto. [1]
+
+**Subagentes.** Uma delegação isolada: o agente principal manda uma tarefa a um subagente, que usa uma janela limpa, explora com dezenas de milhares de tokens e devolve um resumo curto, em geral de 1.000 a 2.000 tokens. [1] Você já viu isso no 4.6; o módulo 7.11 aprofunda.
+
+**No chat do Claude.ai.** Projetos, anexos e memória (3.10) são ferramentas de contexto. Regras práticas:
+
+| Situação | Ação |
+| --- | --- |
+| Conversa longa, respostas piores | Peça um resumo, abra conversa nova e cole o resumo |
+| Mesmo documento, várias perguntas | Coloque em um Projeto, para reaproveitar |
+| Instruções repetidas | Mova para as instruções do projeto |
+| Tema novo | Conversa nova; não herde ruído |
+| Muitos anexos | Anexe só o que a pergunta exige |
+
+**No Claude Code.** O `CLAUDE.md` guarda o contexto permanente do projeto (4.3). Dois comandos controlam a janela: `/compact` (resume a conversa) e `/clear` (começa do zero); use arquivos de notas para decisões que precisam sobreviver.
+
+**O preço do contexto.** Em API, você paga todos os tokens de entrada em toda chamada, e o histórico completo é reenviado a cada turno. O cache (6.9) reduz esse custo. A conta cresce de forma quadrática no total de uma conversa, como você vai ver.
+
+### Exemplo numérico
+
+Uma conversa de 10 turnos. Cada turno adiciona 1.000 tokens (sua pergunta mais a resposta). Na API, o histórico inteiro é reenviado a cada turno. Entrada no turno k: $`1000 \times k`$ tokens (ignorando o sistema).
+
+$$
+E_{\text{total}} = 1000 \times (1 + 2 + \dots + 10) = 1000 \times \frac{10 \times 11}{2} = 55\,000 \text{ tokens}
+$$
+
+Variáveis: $`k`$ é o número do turno (1 a 10); 1000 é o tamanho de cada turno; a soma de 1 a n vale n(n+1)/2 (fórmula de Gauss), com n = 10. No Claude Haiku 5.5, a entrada custa 55.000 x 0,10 / 10^6 = US$ 0,0055. Sem a compactação, num turno 30 a conta seria 1000 x 30 x 31 / 2 = 465.000 tokens, ou US$ 0,0465: custo cresce com o quadrado do número de turnos. Agora compacte no turno 10: resumo de 800 tokens + 20 turnos novos. A soma depois da compactação é 800 x 20 + 1000 x (20 x 21 / 2) = 16.000 + 210.000 = 226.000 tokens. Total no turno 30 é 55.000 + 226.000 = 281.000 tokens, ou US$ 0,0281, contra US$ 0,0465: economia de 40%. O ganho maior é de qualidade: menos ruído na janela.
+
+### Mão na massa
+
+1. **Conversa longa no chat.** Abra uma conversa nova com a ata 283 e o Focus (5.7). Faça 5 perguntas em sequência sobre temas diferentes (decisão, projeções, riscos, expectativa de Selic, câmbio).
+2. **Compactar.** Envie:
+
+```text
+Faça um resumo de contexto desta conversa para eu continuar em uma conversa nova. Inclua: o objetivo, as decisões e números já confirmados (com a fonte: ata ou Focus e o parágrafo ou tabela), as dúvidas em aberto e o que ainda precisa ser conferido. Máximo 250 palavras. Não inclua o que for supérfluo.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Resumo de contexto... para eu continuar em uma conversa nova": define o uso do resumo.
+> - "decisões e números já confirmados (com a fonte)": revocação do que importa, com a fonte para conferir.
+> - "dúvidas em aberto": o que a próxima janela precisa saber.
+> - "Máximo 250 palavras": orçamento.
+
+3. Abra conversa nova, anexe só a ata 283, cole o resumo e pergunte algo que depende do resumo. Compare com a conversa longa original.
+4. **No Claude Code.** Abra o terminal (PowerShell), crie a pasta e o arquivo de notas:
+
+```powershell
+cd $HOME\cursos\curso-ia
+mkdir exercicios\m05\contexto-teste
+cd exercicios\m05\contexto-teste
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd $HOME\cursos\curso-ia`: vai para a pasta do curso (1.3). `$HOME` é `C:\Users\gusta`.
+> - `mkdir exercicios\m05\contexto-teste`: cria a pasta de prática, dentro da pasta do curso.
+> - `cd exercicios\m05\contexto-teste`: entra nela.
+> - `claude`: abre o Claude Code na pasta atual.
+
+**O que você deve ver:**
+
+```text
+    Directory: C:\Users\gusta\cursos\curso-ia\exercicios\m05
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     10:00                contexto-teste
+```
+
+e em seguida a tela de boas-vindas do Claude Code (se aparecer a pergunta sobre usar uma chave `ANTHROPIC_API_KEY`, responda não).
+
+5. Dentro do Claude Code, peça: `Crie um arquivo NOTAS.md com o objetivo (comparar o Copom de novembro e dezembro de 2026), três decisões já tomadas e duas dúvidas abertas. A cada resposta que eu confirmar, atualize o arquivo. Depois, resuma o que está em NOTAS.md.` Em seguida digite `/clear` (limpa a conversa; `/compact` resume em vez de limpar) e peça `Leia NOTAS.md e continue.`
+6. Observe: a nova conversa recomeça do arquivo, não da memória. É a técnica de anotações fora da janela.
+
+Os nomes dos comandos podem mudar entre versões. Confira com `/help` e na documentação (code.claude.com/docs/en/memory).
+
+No módulo 7.8 você aplica estas técnicas a um agente que roda um loop de dezenas de passos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Respostas pioram ao longo da conversa | Janela cheia de ruído e tentativas descartadas | Compacte e abra conversa nova |
+| O resumo perdeu um número importante | Compactação sem lista do que preservar | Peça explicitamente números e fontes |
+| Modelo "esquece" a regra do começo | Regra enterrada no histórico | Mova para as instruções do projeto ou para o `CLAUDE.md` |
+| Custo da API crescendo mais que linear | Histórico completo reenviado a cada turno | Compacte, limpe resultados de ferramentas, use cache (6.9) |
+| Anexos demais, resposta vaga | Pouco sinal por token | Anexe só o necessário |
+| Notas do arquivo desatualizadas | Ninguém atualiza | Peça ao agente para atualizar `NOTAS.md` a cada decisão |
+
+### Exercícios
+
+1. **Básico.** Rode uma conversa de 10 perguntas e peça o resumo de contexto. Marque o que o resumo perdeu.
+2. **Intermediário.** Recalcule o exemplo numérico para 20 turnos de 1.500 tokens, com e sem compactação no turno 8 (resumo de 1.000 tokens).
+3. **Desafio.** Desenhe um "orçamento de contexto" para uma análise de 3 empresas da B3: liste o que entra na janela (sistema, exemplos, release, tabelas), o que fica em arquivos e o que um subagente leria. Estime os tokens de cada parte.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Engenharia de contexto | Curadoria de tudo o que o modelo vê |
+| Context rot | Mais tokens, menos precisão |
+| Just-in-time | Carregar sob demanda, com referências leves |
+| Compactação | Resumir preservando decisões e números |
+| Notas e subagentes | Memória fora da janela; janela limpa para tarefa isolada |
+| Custo | Histórico reenviado: soma 1+2+...+n, crescimento quadrático |
+
+### Para ir além
+
+- [1] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Anthropic, Prompting best practices (seção sobre múltiplas janelas de contexto): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- Documentação do Claude Code (memória e comandos): https://code.claude.com/docs
