@@ -6194,3 +6194,384 @@ Faça o quiz do capítulo 2.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [gh repo create (GitHub CLI)](https://cli.github.com/manual/gh_repo_create): o atalho pelo terminal.
 - [Pro Git em português](https://git-scm.com/book/pt-br/v2): no capítulo 2 (Fundamentos do Git), a seção sobre repositórios remotos cobre fetch, pull e push.
 
+
+## 2.6 Branches e merge
+
+### Por que isso importa
+
+Branch (ramo) é o jeito de experimentar sem estragar a versão que funciona. Toda equipe profissional trabalha assim: cada tarefa numa branch, e só o que deu certo entra na `main`. É também a base dos pull requests do capítulo 2.9.
+
+### Analogia
+
+Você está escrevendo o relatório de inflação, e o orientador sugere: "que tal uma seção com o acumulado do trimestre?". Você não sabe se vai ficar bom. Então faz uma **versão paralela** do relatório: continua tendo a versão oficial intacta e, ao lado, uma cópia onde testa a seção nova. Se ficar bom, você **incorpora** a seção na versão oficial. Se ficar ruim, joga a cópia fora e ninguém nunca soube.
+
+No Git, a versão paralela é uma **branch**, e incorporar é fazer **merge** (mesclar). A diferença para copiar a pasta: a branch não duplica nada, e o Git sabe exatamente o que mudou em cada lado.
+
+### Conceito
+
+**O que é uma branch, por dentro.** Uma branch é só uma **etiqueta móvel** que aponta para um commit. A `main` é uma etiqueta que aponta para o seu último commit. Quando você faz um commit novo, a etiqueta da branch atual anda para ele. Criar uma branch é criar mais uma etiqueta; nada é copiado.
+
+**HEAD** é a etiqueta que diz "você está aqui". Normalmente ela aponta para uma branch (por exemplo, `main`), e essa branch aponta para um commit.
+
+```text
+          main
+           |
+C1 <- C2 <- C3        HEAD -> main
+           |
+     analise-trimestral
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `C1 <- C2 <- C3`: três commits; cada um aponta para o anterior.
+> - `main` e `analise-trimestral`: duas etiquetas no mesmo commit `C3`, logo depois de criar a branch.
+> - `HEAD -> main`: você está na `main`.
+
+**Comandos:**
+
+| Comando | O que faz |
+| --- | --- |
+| `git branch` | Lista as branches; `*` marca a atual |
+| `git switch -c <nome>` | Cria a branch e muda para ela (`-c` de create) |
+| `git switch <nome>` | Muda para uma branch que já existe |
+| `git merge <nome>` | Traz os commits de `<nome>` para a branch atual |
+| `git branch -d <nome>` | Apaga uma branch que já foi mesclada |
+| `git branch -D <nome>` | Apaga mesmo sem merge (perde o trabalho dela, cuidado) |
+| `git log --oneline --graph` | Desenha as branches no histórico |
+
+Você pode ver `git checkout` em tutoriais antigos. Ele faz muitas coisas diferentes; o `git switch` foi criado só para trocar de branch e é mais seguro para começar.
+
+**Ao trocar de branch, os arquivos mudam.** O `git switch` reescreve a pasta de trabalho para ficar igual ao último commit da branch de destino. Se você tiver mudanças não commitadas que conflitam com isso, o Git recusa a troca para não perder nada. Regra prática: faça commit antes de trocar.
+
+**Dois tipos de merge:**
+
+| Tipo | Quando acontece | O que o Git faz | Histórico |
+| --- | --- | --- | --- |
+| Fast-forward (avanço rápido) | A `main` não ganhou commits desde que a branch nasceu | Só move a etiqueta `main` para frente | Linha reta, sem commit extra |
+| Merge commit (commit de mesclagem) | As duas branches ganharam commits | Cria um commit novo com **dois pais** | Um "losango" no gráfico |
+
+Fast-forward:
+
+```text
+antes:  C3 (main) <- C4 (analise)
+depois: C3 <- C4 (main, analise)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Antes: `main` em `C3`, `analise` um commit à frente.
+> - Depois: a etiqueta `main` só andou até `C4`. Nenhum commit novo foi criado.
+
+Merge commit:
+
+```text
+        C5 (grafico)
+       /           \
+C4 ---              M (main)
+       \           /
+        C6 --------
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `C5`: commit feito na branch `grafico`.
+> - `C6`: commit feito na `main` ao mesmo tempo.
+> - `M`: o commit de merge, com dois pais (`C5` e `C6`).
+
+No merge commit, o Git compara três versões: o ancestral comum (`C4`) e as duas pontas (`C5` e `C6`). Se as mudanças não mexem nas mesmas linhas, ele junta tudo sozinho. Se mexem, há conflito (capítulo 2.7).
+
+**Nomes de branch.** Use minúsculas, palavras separadas por hífen e um nome que diga a tarefa: `analise-trimestral`, `corrige-tabela-ipca`, `feat/grafico-selic`. Evite espaços e acentos.
+
+### Exemplo numérico
+
+**Quanto custa uma branch.** Por dentro, a branch é um arquivo de texto com o hash do commit para onde ela aponta: 40 caracteres mais uma quebra de linha, ou seja, **41 bytes**. Criar uma branch num projeto de 100 MB custa 41 bytes. Copiar a pasta para "fazer uma versão paralela" custa 100 MB:
+
+$$
+\frac{100 \times 10^{6}\ \text{bytes}}{41\ \text{bytes}} \approx 2{,}4 \text{ milhões de vezes mais}
+$$
+
+**O conteúdo da branch de treino.** A seção nova do relatório traz o IPCA acumulado de janeiro a março de 2024. Inflação acumulada não é soma; é produto dos fatores mensais. Sejam $`\pi_1 = 0{,}42\%`$, $`\pi_2 = 0{,}83\%`$ e $`\pi_3 = 0{,}16\%`$ as variações mensais. O acumulado $`\Pi`$ é:
+
+$$
+\Pi = (1 + \pi_1)(1 + \pi_2)(1 + \pi_3) - 1
+$$
+
+$$
+\Pi = 1{,}0042 \times 1{,}0083 \times 1{,}0016 - 1 = 1{,}01415 - 1 = 1{,}42\%
+$$
+
+A soma simples daria $`0{,}42 + 0{,}83 + 0{,}16 = 1{,}41\%`$. Em três meses a diferença é pequena (0,01 ponto), mas em 12 meses de inflação alta ela cresce.
+
+### Mão na massa
+
+1. Entre no projeto de treino e veja as branches:
+
+```powershell
+Set-Location $HOME\treino-git\relatorio-ipca
+git branch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git branch`: lista as branches locais.
+
+**O que você deve ver:**
+
+```text
+* main
+```
+
+2. Crie a versão paralela e entre nela:
+
+```powershell
+git switch -c analise-trimestral
+git branch
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch -c analise-trimestral`: cria a branch a partir do commit atual e muda para ela.
+
+**O que você deve ver:**
+
+```text
+Switched to a new branch 'analise-trimestral'
+* analise-trimestral
+  main
+```
+
+3. Abra o relatório com `code relatorio-inflacao.md` e acrescente no fim (com uma linha em branco antes e Enter no final):
+
+```text
+## Acumulado do trimestre
+
+De janeiro a março de 2024 o IPCA acumulou 1,42%.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `##`: subtítulo em Markdown.
+> - `1,42%`: o acumulado calculado no exemplo numérico.
+
+Salve e faça o commit na branch:
+
+```powershell
+git commit -am "docs: adiciona acumulado do trimestre"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-a`: faz o `git add` automático de todos os arquivos **já rastreados** que mudaram. Não pega arquivos novos.
+> - `-m`: a mensagem. `-am` junta as duas opções.
+
+**O que você deve ver:**
+
+```text
+[analise-trimestral 94b1f35] docs: adiciona acumulado do trimestre
+ 1 file changed, 4 insertions(+)
+```
+
+O número pode ser 3 ou 4 inserções, conforme as linhas em branco.
+
+4. Volte para a `main` e veja que a seção sumiu da pasta:
+
+```powershell
+git switch main
+Select-String -Path relatorio-inflacao.md -Pattern 'Acumulado'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch main`: volta para a `main`; o Git reescreve o arquivo como ele está nessa branch.
+> - `Select-String -Pattern 'Acumulado'`: procura a palavra no arquivo, como um Ctrl+F.
+
+**O que você deve ver:**
+
+```text
+Switched to branch 'main'
+```
+
+E nenhuma linha do `Select-String`: na `main`, a seção não existe. Se o arquivo estiver aberto no VS Code, a aba se atualiza sozinha. Nada foi perdido; a seção está guardada na outra branch.
+
+5. Incorpore a branch na `main`:
+
+```powershell
+git merge analise-trimestral
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `merge analise-trimestral`: traz os commits dessa branch para a branch atual (`main`).
+
+**O que você deve ver:**
+
+```text
+Updating 2b8f0d4..94b1f35
+Fast-forward
+ relatorio-inflacao.md | 4 ++++
+ 1 file changed, 4 insertions(+)
+```
+
+`Fast-forward`: a `main` não tinha commits novos, então a etiqueta só andou para frente.
+
+6. Apague a branch, que já cumpriu o papel, e veja o histórico:
+
+```powershell
+git branch -d analise-trimestral
+git log --oneline --graph
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `branch -d`: apaga a etiqueta. Os commits continuam no histórico da `main`.
+> - `--graph`: desenha as linhas do histórico à esquerda.
+
+**O que você deve ver** (os hashes e a quantidade de commits podem ser outros):
+
+```text
+Deleted branch analise-trimestral (was 94b1f35).
+* 94b1f35 docs: adiciona acumulado do trimestre
+* 2b8f0d4 docs: adiciona README do relatório
+* 7a1c2e9 chore: ignora segredos, cache do Python e dados brutos
+* e4bb978 docs: cita a fonte e inclui abril
+```
+
+Uma linha reta de asteriscos: histórico linear.
+
+7. Agora o caso com merge commit. Crie outra branch e um arquivo novo nela:
+
+```powershell
+git switch -c grafico
+Set-Content -Path notas-grafico.md -Value '# Notas do grafico', '', 'Eixo x: meses. Eixo y: IPCA mensal (%).'
+git add notas-grafico.md
+git commit -m "docs: cria notas do gráfico"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch -c grafico`: nova branch a partir da `main` atual.
+> - `Set-Content`: cria o arquivo de notas (sem acentos no conteúdo, para evitar problemas de codificação no Windows PowerShell 5.1).
+> - `add` e `commit`: grava o arquivo novo na branch `grafico`.
+
+**O que você deve ver:**
+
+```text
+Switched to a new branch 'grafico'
+[grafico 4f293e1] docs: cria notas do gráfico
+ 1 file changed, 3 insertions(+)
+ create mode 100644 notas-grafico.md
+```
+
+8. Volte à `main` e faça um commit nela também, para as duas branches divergirem:
+
+```powershell
+git switch main
+Add-Content -Path dados-ipca.csv -Value '2024-05,0.46'
+git commit -am "feat: inclui IPCA de maio"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content`: acrescenta maio (0,46%) ao CSV.
+> - `commit -am`: o CSV já é rastreado, então `-a` basta.
+
+**O que você deve ver:**
+
+```text
+Switched to branch 'main'
+[main 9cce303] feat: inclui IPCA de maio
+ 1 file changed, 1 insertion(+)
+```
+
+9. Faça o merge:
+
+```powershell
+git merge grafico
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `merge grafico`: as duas branches andaram, então o Git cria um commit de merge e abre o editor para a mensagem.
+
+**O que você deve ver:** o VS Code abre uma aba `MERGE_MSG` com a mensagem `Merge branch 'grafico'`. Ela já está boa: feche a aba (Ctrl+W). De volta ao PowerShell:
+
+```text
+Merge made by the 'ort' strategy.
+ notas-grafico.md | 3 +++
+ 1 file changed, 3 insertions(+)
+ create mode 100644 notas-grafico.md
+```
+
+`ort` é o nome do algoritmo de merge padrão do Git. Para pular o editor numa próxima vez, use `git merge --no-edit grafico`.
+
+10. Veja o losango no gráfico e apague a branch:
+
+```powershell
+git log --oneline --graph -5
+git branch -d grafico
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `log --oneline --graph -5`: os 5 últimos commits, com o desenho das branches.
+> - `branch -d grafico`: apaga a etiqueta, já incorporada.
+
+**O que você deve ver:**
+
+```text
+*   f1407e4 Merge branch 'grafico'
+|\
+| * 4f293e1 docs: cria notas do gráfico
+* | 9cce303 feat: inclui IPCA de maio
+|/
+* 94b1f35 docs: adiciona acumulado do trimestre
+Deleted branch grafico (was 4f293e1).
+```
+
+As duas linhas se separam e voltam a se encontrar no commit de merge.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `error: Your local changes to the following files would be overwritten by checkout` | Mudanças não commitadas que a troca de branch apagaria | Faça commit antes de trocar, ou desfaça a mudança (capítulo 2.10) |
+| `fatal: a branch named 'grafico' already exists` | O nome já está em uso | `git branch` para ver; escolha outro nome ou use `git switch grafico` |
+| `error: the branch 'grafico' is not fully merged` | Você tentou `-d` numa branch com commits que não estão na atual | Faça o merge antes. Se quiser jogar fora de propósito, `git branch -D grafico` |
+| `error: cannot delete branch 'main' used by worktree` | Você tentou apagar a branch em que está | Troque de branch primeiro |
+| `Already up to date.` | A branch já estava toda incorporada | Nada a fazer |
+| Commit feito na branch errada | Esqueceu de trocar antes de commitar | Capítulo 2.10 mostra como mover; enquanto isso, não faça push |
+| `git commit -am` não incluiu o arquivo novo | `-a` só vale para arquivos já rastreados | `git add <arquivo>` antes |
+
+### Exercícios
+
+1. **Básico.** Crie uma branch `inclui-junho`, adicione `2024-06,0.21` ao CSV, faça commit, volte à `main` e faça o merge. Que tipo de merge aconteceu? Apague a branch.
+2. **Intermediário.** Crie duas branches a partir da `main`: `secao-alimentos` (cria `alimentos.md`) e `secao-servicos` (cria `servicos.md`). Faça um commit em cada. Faça merge das duas na `main`, uma depois da outra. Qual foi fast-forward e qual gerou merge commit? Mostre com `git log --oneline --graph`.
+3. **Desafio.** Crie uma branch `experimento`, faça 2 commits nela e, sem fazer merge, tente apagá-la com `-d`. Leia a mensagem. Depois, apague com `-D` e use `git reflog` (capítulo 2.10) para encontrar o hash do último commit dela. Recrie a branch apontando para ele com `git branch experimento <hash>`. O que isso ensina sobre "apagar" no Git?
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Conceito ou comando | Em uma frase |
+| --- | --- |
+| Branch | Etiqueta móvel que aponta para um commit; custa 41 bytes |
+| HEAD | Onde você está agora |
+| `git switch -c <nome>` | Cria e entra na branch |
+| `git switch <nome>` | Troca de branch e reescreve a pasta |
+| `git merge <nome>` | Traz os commits de outra branch para a atual |
+| Fast-forward | A etiqueta só anda; sem commit extra |
+| Merge commit | Commit com dois pais, quando as duas branches andaram |
+| `git branch -d` / `-D` | Apaga a etiqueta (com segurança / à força) |
+| `git log --oneline --graph` | Desenho do histórico |
+| `git commit -am` | Add automático dos rastreados + commit |
+
+### Para ir além
+
+- [Pro Git em português, capítulo 3 (Ramificação no Git)](https://git-scm.com/book/pt-br/v2): branches e merge com diagramas.
+- [Documentação do git merge (git-scm.com)](https://git-scm.com/docs/git-merge): fast-forward, `--no-ff` e `--ff-only`.
+- [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): níveis de branch e merge com desenho em tempo real.
+
