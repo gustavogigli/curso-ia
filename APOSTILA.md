@@ -25718,3 +25718,254 @@ Faça o quiz do capítulo 9.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Anthropic: definir critérios de sucesso e criar avaliações](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests): critérios SMART, princípios de desenho e métodos de correção (leia a página inteira; o início é o que usamos aqui).
 - [Wikipedia: intervalo de confiança para proporção binomial](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval): Wald, Wilson e outros, com as fórmulas.
 - [Wikipedia: teste de McNemar](https://en.wikipedia.org/wiki/McNemar%27s_test): a versão com e sem correção de continuidade.
+
+
+## 9.2 Montando um conjunto de testes e métricas: acerto exato e LLM como juiz
+
+### Por que isso importa
+
+O capítulo 9.1 deu a estatística; falta o material: onde estão as perguntas, quem corrige as respostas e quanto confiar nessa correção. Quando a resposta é uma palavra ou um número, o código corrige de graça. Quando a resposta é um resumo ou uma análise, só um humano ou outro modelo corrige, e o corretor automático tem vieses próprios que você precisa medir antes de acreditar nele.
+
+### Analogia
+
+> [!TIP]
+> Corrigir prova de múltipla escolha é passar o gabarito por cima: rápido, barato e sem opinião. Corrigir uma redação exige um professor. Usar um LLM como juiz é contratar um **monitor** para corrigir as redações no lugar do professor. O monitor trabalha rápido e de graça, mas pode gostar de redação comprida, favorecer a primeira da pilha ou elogiar o estilo dele mesmo. Antes de confiar nas notas, você pede ao professor que corrija 40 redações também e compara as duas colunas. É isso que se chama **calibrar o juiz**.
+
+### Conceito
+
+**Quatro tipos de avaliador.**
+
+| Tipo | Como funciona | Quando usar | Custo |
+| --- | --- | --- | --- |
+| Acerto exato | Compara texto normalizado com o esperado | Rótulos, números, respostas curtas | Zero |
+| Código | Regex, JSON válido, valor dentro de tolerância, o campo `selic_nova` bate com a série do Banco Central | Saídas estruturadas (capítulo 6.7) | Zero |
+| LLM como juiz | Outro modelo aplica uma rubrica | Resumos, tom, fidelidade, respostas abertas | Centavos |
+| Humano | Você ou um especialista | Padrão-ouro para calibrar os outros | Seu tempo |
+
+Use sempre o avaliador mais barato que for confiável. A documentação da Anthropic segue essa ordem: automatizar o que der, e usar um LLM para o que é de julgamento.
+
+**Montar o conjunto de casos.**
+
+1. **Fontes.** Casos reais (anonimizados, capítulo 9.6), casos que você escreve de propósito para os pontos difíceis e casos sintéticos gerados por um modelo e revisados por você. Sintético sem revisão repete os vícios do modelo que o gerou.
+2. **Casos de borda.** Negação ("não descarta elevar" não é uma elevação), números parecidos, texto vazio, ambiguidade de verdade. No arquivo do capítulo, 10 dos 30 itens são armadilhas desse tipo.
+3. **Tamanho.** Use as fórmulas do 9.1. Para margem de 3 pontos em torno de 85%, são 545 casos. Para começar, 30 a 50 casos bastam para achar bugs; só não tire conclusões finas deles.
+4. **Formato.** Um arquivo JSON Lines (`.jsonl`, um objeto JSON por linha) versionado no Git: `{"id": 1, "texto": "...", "esperado": "corte"}`. O histórico do Git mostra quando e por que um caso mudou.
+5. **Um rótulo discutível é um bug do dataset**, não do modelo. Quando o modelo discorda do gabarito, leia o caso antes de culpar o modelo.
+
+**Métricas para classificação.** Taxa de acerto é suficiente quando as classes são equilibradas. Com classes raras (por exemplo, 3% de comunicados com mudança de tom), um classificador que sempre diz "sem mudança" acerta 97% e não serve para nada. Aí use **precisão** (dos que ele marcou, quantos eram verdadeiros), **revocação** (dos verdadeiros, quantos ele achou) e **F1** (média harmônica das duas):
+
+$$
+F_1 = \frac{2 \cdot \text{precisão} \cdot \text{revocação}}{\text{precisão} + \text{revocação}}
+$$
+
+**LLM como juiz: três formatos.**
+
+| Formato | Pergunta ao juiz | Observação |
+| --- | --- | --- |
+| Pontual com rubrica | "Dê nota 1 a 5 / aprovado ou reprovado segundo estes critérios" | Mais simples; use critérios específicos, não "está bom?" |
+| Com referência | "A resposta bate com esta resposta ideal?" | Mais estável que sem referência |
+| Pareado | "Qual destes dois resumos é mais fiel?" | Bom para comparar versões; sofre de viés de posição |
+
+A documentação da Anthropic recomenda avaliar com um modelo **diferente** do que gerou a resposta, e pedir uma saída limitada (um número, "sim" ou "não", ou JSON com schema).
+
+**Vieses conhecidos do juiz.**
+
+| Viés | O que acontece | Como medir | Como reduzir |
+| --- | --- | --- | --- |
+| Posição | Favorece a primeira (ou a segunda) resposta | Julgue cada par duas vezes, trocando a ordem; conte as inconsistências | Rode nas duas ordens e só conte quando concordam; empate se discordam |
+| Verbosidade | Prefere o texto mais longo, mesmo sem mais conteúdo | Correlação entre tamanho e nota; pares com conteúdo igual e tamanhos diferentes | Rubrica que penaliza informação inventada e diz "não prefira o mais longo" |
+| Autopreferência | Favorece textos do próprio modelo (ou da mesma família) | Compare as notas que ele dá a textos próprios e de outros modelos, com a mesma qualidade humana | Use juiz de outra família ou de outro tamanho; calibre por humano |
+| Leniência | Aprova demais | Especificidade baixa na calibração (abaixo) | Exemplos de reprovação na rubrica; corrigir pelas taxas de erro |
+
+**Calibrar com rótulos humanos.** Pegue 40 a 100 itens, corrija-os você mesmo (sem ver a nota do juiz) e compare. A tabela 2 por 2 de aprovado/reprovado dá:
+
+- **Sensibilidade**: entre os que o humano aprovou, a fração que o juiz aprovou. **Especificidade**: entre os que o humano reprovou, a fração que o juiz reprovou.
+- **Kappa de Cohen**, a concordância descontando o acaso:
+
+$$
+\kappa = \frac{p_o - p_e}{1 - p_e}
+$$
+
+$`p_o`$ é a concordância observada. $`p_e`$ é a concordância esperada se juiz e humano fossem independentes, calculada pelas taxas de aprovação de cada um: $`p_e = p_H\,p_J + (1-p_H)(1-p_J)`$. Como referência prática, abaixo de 0,4 o juiz é fraco, de 0,6 a 0,8 é bom.
+
+- **Correção de Rogan-Gladen.** Se o juiz tem sensibilidade $`S_e`$ e especificidade $`S_p`$, a taxa de aprovação que ele mede ($`p_J`$) relaciona-se com a taxa real ($`p`$) por $`p_J = p\,S_e + (1-p)(1-S_p)`$. Invertendo:
+
+$$
+\hat{p} = \frac{p_J + S_p - 1}{S_e + S_p - 1}
+$$
+
+É a mesma ideia de corrigir um instrumento de medida enviesado, que você conhece de erro de medida em econometria. A correção só vale se $`S_e + S_p > 1`$ e amplifica o ruído quando o juiz é fraco.
+
+### Exemplo numérico
+
+**Calibração de um juiz.** Você corrigiu 40 resumos. O humano aprovou 24. O juiz aprovou 29. Em 22 casos ambos aprovaram; em 9 ambos reprovaram; em 2 o humano aprovou e o juiz reprovou; em 7 o humano reprovou e o juiz aprovou.
+
+1. Concordância: $`p_o = (22 + 9)/40 = 0{,}775`$.
+2. Taxas de aprovação: humano $`p_H = 24/40 = 0{,}60`$; juiz $`p_J = 29/40 = 0{,}725`$.
+3. Concordância ao acaso: $`p_e = 0{,}60 \times 0{,}725 + 0{,}40 \times 0{,}275 = 0{,}435 + 0{,}110 = 0{,}545`$.
+4. Kappa: $`(0{,}775 - 0{,}545)/(1 - 0{,}545) = 0{,}505`$. Moderado.
+5. Sensibilidade $`22/24 = 0{,}917`$; especificidade $`9/16 = 0{,}562`$. O juiz é **leniente**: deixa passar 44% do que o humano reprovou.
+6. Em 200 itens novos, o juiz aprova 70%. Taxa real estimada: $`(0{,}70 + 0{,}5625 - 1)/(0{,}9167 + 0{,}5625 - 1) = 0{,}2625/0{,}4792 = 0{,}548`$, ou seja, 54,8%, e não 70%. Relatar "70% de aprovação" seria exagerar em 15 pontos.
+
+**Custo do eval.** Classificar os 30 trechos do Copom no Haiku 5.5, com uns 130 tokens de entrada e 150 de saída (incluindo o raciocínio com `effort` baixo): $`30 \times (130 \times 0{,}10 + 150 \times 0{,}50)/1.000.000 = 30 \times 88/1.000.000 \approx`$ US$ 0,0026. No Sonnet 5.5: $`30 \times (130 \times 2 + 150 \times 10)/1.000.000 = 30 \times 1.760/1.000.000 \approx`$ US$ 0,053. Julgar 5 pares de resumos nas duas ordens (10 chamadas, uns 700 tokens de entrada e 250 de saída cada) no Haiku: $`10 \times (700 \times 0{,}10 + 250 \times 0{,}50)/1.000.000 = 10 \times 195/1.000.000 \approx`$ US$ 0,002.
+
+### Mão na massa
+
+Os três primeiros passos rodam **sem chave**. Os passos 5 e 6 gastam centavos, com as contas acima.
+
+1. Entre na pasta do projeto do capítulo anterior, com o ambiente ativado (`.\.venv\Scripts\Activate.ps1`), e copie os arquivos:
+
+```powershell
+cd ~\cursos\evals
+Copy-Item ~\cursos\curso-ia\exercicios\m09\9.2\* .
+pip install anthropic
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item ... .`: copia os arquivos do capítulo para a pasta atual.
+> - `pip install anthropic`: instala o SDK oficial, mantido pela Anthropic (versão 2.22.0 em 18/12/2026). Os modos `--offline` não precisam dele, mas o script `juiz_posicao.py` importa `pydantic`, que vem junto.
+
+**O que você deve ver:** `Successfully installed anthropic-2.22.0` (e outros pacotes).
+
+2. Olhe o conjunto de casos e rode o classificador de palavras-chave (a linha de base, sem IA):
+
+```powershell
+Get-Content perguntas_copom.jsonl -TotalCount 3
+python rodar_eval.py --offline
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Content ... -TotalCount 3`: mostra as 3 primeiras linhas do arquivo.
+> - `--offline`: o script troca o modelo por uma função de palavras-chave (`baseline_palavras_chave`), que procura "elev" e "reduz" no texto. Serve de piso: o modelo precisa ganhar disso para valer o custo.
+
+**O que você deve ver:** 3 objetos JSON e, em seguida:
+
+```text
+baseline: 23/30 = 76.7%   IC95 (Wilson) [59.1%; 88.2%]   custo US$ 0.0000
+  erro no item 7: esperado=manutencao previsto='alta'
+  erro no item 8: esperado=manutencao previsto='corte'
+  erro no item 21: esperado=manutencao previsto='alta'
+  erro no item 24: esperado=alta previsto='manutencao'
+  erro no item 27: esperado=manutencao previsto='alta'
+  erro no item 28: esperado=corte previsto='alta'
+  erro no item 30: esperado=manutencao previsto='corte'
+gravado em resultados_baseline.jsonl
+```
+
+Repare no intervalo: com 30 casos, a linha de base fica entre 59% e 88%. Uma largura de quase 30 pontos.
+
+3. Calibre um juiz com os rótulos de exemplo:
+
+```powershell
+python calibrar_juiz.py rotulos_exemplo.csv
+```
+
+**O que você deve ver:**
+
+```text
+Itens: 40
+                juiz=pass  juiz=fail
+humano=pass            22          2
+humano=fail             7          9
+Concordância observada p_o = 0.775  (EP 0.066; IC95 aprox. [0.646; 0.904])
+Concordância ao acaso  p_e = 0.545
+Kappa de Cohen = 0.505
+Sensibilidade (juiz acerta quando humano diz pass) = 0.917
+Especificidade (juiz acerta quando humano diz fail) = 0.562
+Se o juiz aprova 70% dos itens novos, a taxa real estimada é 54.8%
+Se o juiz aprova 90% dos itens novos, a taxa real estimada é 96.5%
+```
+
+4. Veja o viés de posição com um juiz **simulado** (que favorece sempre o primeiro resumo, de propósito):
+
+```powershell
+python juiz_posicao.py --offline
+```
+
+**O que você deve ver:**
+
+```text
+par 1: ordem normal -> 0, ordem trocada -> 1, humano prefere 0, INCONSISTENTE
+par 2: ordem normal -> 0, ordem trocada -> 1, humano prefere None, INCONSISTENTE
+par 3: ordem normal -> 0, ordem trocada -> 1, humano prefere 1, INCONSISTENTE
+par 4: ordem normal -> 0, ordem trocada -> 1, humano prefere 1, INCONSISTENTE
+par 5: ordem normal -> 0, ordem trocada -> 1, humano prefere None, INCONSISTENTE
+
+Consistência entre as duas ordens: 0/5
+Escolheu a posição 1 em 10/10 julgamentos (sem viés, esperaríamos cerca de metade)
+custo US$ 0.00000
+```
+
+Os números 0 e 1 são "resumo 1" e "resumo 2"; `None` é empate. Um juiz sem viés daria o mesmo vencedor nas duas ordens.
+
+5. **Com chave.** Rode o eval com o Haiku 5.5 (custo estimado: **US$ 0,003**), depois com o Sonnet 5.5 (**US$ 0,05**) e compare:
+
+```powershell
+python rodar_eval.py --modelo haiku
+python rodar_eval.py --modelo sonnet
+python comparar_resultados.py resultados_haiku.jsonl resultados_sonnet.jsonl
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--modelo haiku` / `sonnet`: escolhe o modelo. O script monta o prompt, chama `client.messages.create(...)` com `output_config={"effort": "low"}` (menos raciocínio, menos custo) e junta os blocos de texto da resposta.
+> - `normalizar(...)`: tira acento, pontuação e maiúsculas, para que "Manutenção." conte como `manutencao`. Sem isso, o eval puniria formatação, não conteúdo.
+> - Cada resultado é gravado em `resultados_<modelo>.jsonl`, uma linha por pergunta com `acerto` 0 ou 1.
+> - `comparar_resultados.py` cruza os dois arquivos pelo `id` e faz o McNemar do capítulo 9.1.
+
+**O que você deve ver:** uma linha de resumo por modelo (os números variam; modelos atuais costumam acertar quase todos os 30 casos, e a linha de base de 76,7% fica claramente abaixo) e a comparação com as discordâncias e o valor-p. Com 30 perguntas, quase certamente o p ficará acima de 0,05: o eval é pequeno demais para separar modelos bons.
+
+6. **Com chave.** Rode o juiz real nas duas ordens (custo estimado: **US$ 0,002** no Haiku):
+
+```powershell
+python juiz_posicao.py --modelo haiku
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `client.messages.parse(..., output_format=Veredito)`: pede ao modelo um JSON no formato da classe `Veredito` (campos `motivo` e `escolha`) e devolve o objeto pronto em `.parsed_output` (capítulo 6.7). O campo `motivo` vem antes de `escolha` de propósito: o juiz explica e só depois decide.
+> - `for ordem in ((0, 1), (1, 0))`: roda cada par duas vezes, a segunda com os resumos trocados.
+> - As tags `<ata>`, `<primeiro_resumo>` e `<segundo_resumo>` separam o material, como no capítulo 5.4.
+
+**O que você deve ver:** uma linha por par e a contagem de consistência. Os pares 1, 3 e 4 têm um vencedor claro (fidelidade); o par 2 e o 5 são empates de conteúdo, onde o juiz tende a preferir o texto longo ou o primeiro.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Acerto de 0% no modelo "que está certo" | O modelo respondeu "Manutenção." e o gabarito é `manutencao` | Normalize (minúsculas, sem acento, sem pontuação) antes de comparar |
+| Acerto exato punindo respostas corretas longas | O prompt não limitou o formato | Peça "UMA palavra" ou use saída estruturada (6.7) |
+| O juiz dá nota alta a tudo | Rubrica vaga ("está bom?") e juiz leniente | Critérios específicos, exemplos de reprovação, calibre com humanos |
+| Juiz e gerador são o mesmo modelo | Autopreferência | Use outro modelo como juiz (por exemplo, gere com Haiku e julgue com Sonnet) |
+| `ValidationError` ao usar `parse` no juiz | A resposta foi cortada ou recusada | Confira `stop_reason`; aumente `max_tokens` |
+| `anthropic.AuthenticationError` | `ANTHROPIC_API_KEY` não configurada no terminal | Capítulos 6.2 e 6.3; abra um terminal novo depois de criar a variável |
+
+### Exercícios
+
+1. **Básico.** Rode `rodar_eval.py --offline` e, para cada um dos 7 erros do classificador de palavras-chave, escreva em uma frase **por que** ele errou (por exemplo, "o texto menciona 'elevar' mas a decisão foi manter"). Que tipo de caso de borda ele nunca pega?
+2. **Intermediário.** Acrescente 10 casos novos a `perguntas_copom.jsonl`, escritos por você, incluindo pelo menos 3 negações e 2 casos com número de reunião anterior. Rode o eval com o Haiku (custo: cerca de US$ 0,001) e reporte acerto e intervalo de Wilson.
+3. **Desafio.** Corrija você mesmo os 5 pares de `pares_resumos.jsonl` (escolha o mais fiel, ou empate) **antes** de ver o campo `preferido_humano`. Rode o juiz real e calcule a concordância com você nas duas ordens. Depois escreva uma rubrica melhor (três critérios explícitos) e meça de novo. A consistência entre ordens melhorou?
+
+### Quiz
+
+Faça o quiz do capítulo 9.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+
+### Resumo
+
+| Ideia | Regra |
+| --- | --- |
+| Avaliador | O mais barato que for confiável: exato, código, LLM, humano |
+| Conjunto de casos | JSONL versionado, com casos de borda e rótulos revisados |
+| Linha de base | Um classificador simples, para saber se o modelo vale o custo |
+| Viés de posição | Julgue nas duas ordens e conte só os casos consistentes |
+| Viés de verbosidade e autopreferência | Rubrica contra texto longo; juiz de outra família |
+| Calibração | 40 a 100 itens humanos; kappa, sensibilidade, especificidade |
+| Correção | Rogan-Gladen: $`\hat{p} = (p_J + S_p - 1)/(S_e + S_p - 1)`$ |
+
+### Para ir além
+
+- [Anthropic: definir critérios de sucesso e criar avaliações](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests): métodos de correção (exato, similaridade, ROUGE, LLM com escala e binário).
+- [Anthropic: reduzir jailbreaks e injeções](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks): exemplo de classificador com saída estruturada, o mesmo padrão do juiz.
+- [Wikipedia: kappa de Cohen](https://en.wikipedia.org/wiki/Cohen%27s_kappa): fórmula e interpretação.
