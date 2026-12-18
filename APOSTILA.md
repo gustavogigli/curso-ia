@@ -10457,3 +10457,176 @@ Faça o quiz do capítulo 3.10 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: B -->
 
 Neste módulo você passa de "conversar com a IA" a "trabalhar com um agente que mexe nos seus arquivos", sem perder o controle. Ao final, você consegue pedir uma mudança ao Claude Code, ler o diff, aceitar ou recusar, desfazer com checkpoints e Git, escrever o seu `CLAUDE.md`, escolher o modo de permissão e as regras que protegem os seus segredos, criar uma skill e um subagente, proteger comandos com um hook em PowerShell, conectar um servidor MCP e usar o Claude no Chrome com cuidado. Também aprende a comparar as ferramentas concorrentes com preços e fontes, e, principalmente, a revisar código que você não escreveu. Tempo estimado: de 10 a 14 horas, em 4 a 6 sessões. O campo de prática é uma pasta pequena em `C:\Users\gusta\cursos\treino-claude` e o próprio repositório do curso. Ainda não há Python nem chave de API: o foco é o fluxo, e o Claude Code roda pelo seu plano.
+
+
+## 4.1 O que é um agente de código e como o Claude Code trabalha por dentro
+
+### Por que isso importa
+
+Até aqui você usou a IA como um chat: você pergunta, ela responde, você copia e cola. Um agente de código (coding agent) faz o trabalho dentro da sua pasta: lê arquivos, edita, roda comandos e confere o resultado. Entender o ciclo por dentro explica por que ele às vezes acerta de primeira, por que às vezes gasta muito do seu plano e por que o 4.2 em diante insiste em ler o que ele fez.
+
+### Analogia
+
+> [!TIP]
+> Um chat é um consultor ao telefone. Ele escuta o seu problema, dá conselhos, mas não enxerga a sua mesa. Um agente de código é um estagiário sentado ao seu lado, com acesso ao seu computador: abre a pasta, procura o arquivo, tenta a correção, roda o teste, vê que falhou e tenta outra vez. Você continua sendo o gerente: pode interromper, mudar a ordem e, no fim, decide o que entra no trabalho entregue.
+
+### Conceito
+
+**O ciclo do agente (agentic loop).** Quando você dá uma tarefa, o Claude Code repete três fases até terminar, e elas se misturam:
+
+| Fase | O que acontece | Exemplo com "conserte o teste que falha" |
+| --- | --- | --- |
+| 1. Reunir contexto | Lê arquivos, procura texto, olha o estado do Git | Roda o teste, lê o erro, abre o arquivo certo |
+| 2. Agir | Edita arquivos, roda comandos | Altera a função |
+| 3. Verificar | Confere o resultado e decide o próximo passo | Roda o teste de novo |
+
+Você faz parte do ciclo: pode apertar `Esc` para parar na hora, ou digitar uma correção e apertar `Enter` enquanto ele trabalha. A mensagem entra na fila e ele a lê assim que terminar as chamadas em andamento.
+
+**Dois componentes.** O Claude Code é o que a documentação chama de agentic harness (arcabouço que envolve o modelo): de um lado, o modelo (Claude) que raciocina; do outro, as ferramentas que agem e o gerenciamento do que o modelo enxerga. O modelo sozinho só devolve texto. As ferramentas é que fazem dele um agente.
+
+**Ferramentas (tools).** As embutidas caem em cinco categorias:
+
+| Categoria | O que ele faz |
+| --- | --- |
+| Arquivos | Ler, editar, criar, renomear |
+| Busca | Achar arquivos por padrão, procurar texto com regex |
+| Execução | Rodar comandos de shell, servidores, testes, Git |
+| Web | Pesquisar e buscar páginas |
+| Inteligência de código | Ver erros de tipo, ir à definição (exige plugins) |
+
+Há ainda ferramentas para chamar subagentes e para fazer perguntas a você. As extensões que você conhecerá neste módulo (skills, MCP, hooks, subagentes) se encaixam em cima desse ciclo.
+
+**A janela de contexto.** Lembra do módulo 3? A janela de contexto (context window) é a memória de trabalho. Nela entram: a conversa, o conteúdo dos arquivos lidos, a saída de comandos, o `CLAUDE.md`, as skills carregadas e as instruções do sistema. Quando ela se aproxima do limite, o Claude Code faz uma compactação automática: resume a conversa. O resumo guarda seus pedidos e trechos importantes, mas instruções do começo podem se perder. Por isso regras permanentes vão no `CLAUDE.md` (4.3). O comando `/context` mostra o que está ocupando espaço; `/compact` resume na hora; `/clear` começa uma conversa nova, vazia.
+
+**Sessões.** Cada conversa é uma sessão presa à pasta onde você rodou `claude`. O histórico é gravado em texto puro (formato JSONL) em `%USERPROFILE%\.claude\projects\`. Isso permite `claude --continue` (continua a última), `claude --resume` (escolhe uma) e voltar atrás com `/rewind` (4.2). Uma sessão nova não lembra da anterior; o que atravessa sessões é o `CLAUDE.md` e a auto memory (anotações que o próprio Claude faz, 4.3).
+
+> [!WARNING]
+> O histórico fica em texto puro. Se o Claude ler um arquivo com senha ou o comando imprimir uma chave, isso é gravado em `%USERPROFILE%\.claude\projects\`. É mais um motivo para chaves de API ficarem em variáveis de ambiente (1.5) e fora das pastas dos projetos.
+
+**O que ele enxerga.** Ao rodar `claude` numa pasta, ele acessa os arquivos dessa pasta e subpastas, o seu terminal (qualquer comando que você rodaria), o estado do Git (branch, mudanças, commits recentes) e o `CLAUDE.md`. O que ele pode fazer sem perguntar depende do modo de permissão (4.4).
+
+**Onde ele roda.** Neste curso: localmente, no seu Windows. Existem também ambientes na nuvem e o Remote Control, mas todo o módulo 4 usa o modo local.
+
+### Exemplo numérico
+
+Cada passo do ciclo reenvia a conversa inteira ao modelo. Imagine, com números ilustrativos, uma base de 12.000 tokens (instruções do sistema, ferramentas, `CLAUDE.md`) e seis passos em que cada resultado de ferramenta soma 3.000 tokens:
+
+| Passo | Tokens enviados na chamada |
+| --- | --- |
+| 1 | 12.000 |
+| 2 | 15.000 |
+| 3 | 18.000 |
+| 4 | 21.000 |
+| 5 | 24.000 |
+| 6 | 27.000 |
+| Soma | 117.000 |
+
+O conteúdo novo foi de 18.000 tokens (6 × 3.000), mas o total processado foi 117.000, mais de seis vezes isso. Pela fórmula da soma de uma progressão aritmética:
+
+$$
+T = n \cdot B + c \cdot \frac{n(n-1)}{2}
+$$
+
+com $`n = 6`$ passos, $`B = 12.000`$ de base e $`c = 3.000`$ de crescimento por passo: $`T = 6 \cdot 12.000 + 3.000 \cdot 15 = 72.000 + 45.000 = 117.000`$. A conta mostra por que sessões longas pesam: o custo cresce mais rápido que o tamanho da conversa. Na API, 117.000 tokens de entrada no Sonnet 5.5 (US$ 2 por milhão) custariam $`117.000 / 1.000.000 \cdot 2 = 0{,}234`$, ou seja, US$ 0,234, sem cache. O cache de prompt (prompt caching) reprocessa a parte repetida a um preço bem menor, mas, no seu plano (sem API), o efeito aparece como consumo da cota. Regra prática: tarefas diferentes, sessões diferentes (`/clear`).
+
+### Mão na massa
+
+Você vai olhar o ciclo funcionando numa tarefa que só lê: nada será alterado.
+
+1. Abra o PowerShell e vá até a pasta do curso.
+
+```powershell
+cd C:\Users\gusta\cursos\curso-ia
+claude --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd C:\Users\gusta\cursos\curso-ia`: entra na pasta do curso (movida no 1.3).
+> - `claude --version`: imprime a versão instalada do Claude Code.
+
+**O que você deve ver:**
+
+```text
+2.1.351 (Claude Code)
+```
+
+O número pode ser maior que o do texto: o Claude Code muda toda semana. Se o terminal disser que `claude` não é reconhecido, volte ao 1.5 (PATH) e abra um terminal novo.
+
+2. Inicie uma sessão digitando `claude` e apertando `Enter`.
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: sem argumentos, abre a sessão interativa na pasta atual.
+
+**O que você deve ver:** a tela de boas-vindas com a versão, o modelo em uso e a pasta atual, e uma caixa de entrada para digitar. Se ele perguntar se você confia na pasta (trust), é a pasta do seu próprio curso: confirme. Se perguntar sobre uma `ANTHROPIC_API_KEY` encontrada, responda não (0.5).
+
+3. Peça uma tarefa de leitura. Digite: "Leia o README.md e a pasta quizzes e me diga em 5 linhas como o curso está organizado. Não altere nada." Observe as linhas que aparecem enquanto ele trabalha.
+
+**O que você deve ver:** linhas do tipo "Read README.md", "Search" ou "List" aparecendo antes da resposta. Cada linha é uma chamada de ferramenta: é a fase 1 do ciclo. Se aparecer um pedido de permissão, leia o que ele quer fazer antes de aceitar; para leitura dentro da pasta, normalmente ele não pergunta.
+
+4. Veja o que ocupa a janela de contexto.
+
+`/context`
+
+**O que você deve ver:** uma grade colorida com a divisão do espaço (instruções do sistema, ferramentas, `CLAUDE.md`, mensagens) e a porcentagem usada. Anote o percentual: no 4.3 você compara.
+
+5. Veja o custo e o uso da sessão.
+
+`/usage`
+
+**O que você deve ver:** o consumo da sessão e as barras de uso do seu plano. Em planos Pro, Max e Ultra, o campo de "custo estimado" é calculado a preço de tabela da API e não é a sua cobrança.
+
+6. Experimente interromper: peça "Liste todos os arquivos .md do repositório e resuma cada um", e aperte `Esc` assim que ele começar.
+
+**O que você deve ver:** a chamada de ferramenta é cancelada e ele espera a sua próxima instrução. Nada foi perdido: a conversa continua.
+
+7. Para recomeçar limpo, digite `/clear`. Para sair, `/exit` ou `Ctrl+C` duas vezes.
+
+**O que você deve ver:** a conversa vazia (após `/clear`) ou o prompt do PowerShell de volta (após sair).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `claude : O termo 'claude' não é reconhecido` | Terminal aberto antes da instalação, ou PATH sem a pasta do Claude Code | Feche e abra o terminal; veja o 1.5; rode `claude doctor` |
+| Pede login ao abrir | Primeira vez, ou sessão expirada | Rode `/login` e siga o navegador; o plano Pro ou superior é necessário |
+| Pergunta sobre `ANTHROPIC_API_KEY` | Existe a variável no Windows | Responda não para usar o plano (0.5) |
+| Respostas piorando em conversa longa | Contexto cheio ou compactado | `/context`; use `/clear` entre tarefas diferentes |
+| "You've hit your session limit" | Cota do plano da janela esgotada | Espere o horário informado, ou troque para um modelo menor com `/model` |
+| Ele "esqueceu" uma regra dita no começo | Compactação resumiu a conversa | Passe a regra para o `CLAUDE.md` (4.3) |
+
+### Exercícios
+
+- **Básico:** inicie o Claude Code na pasta do curso, peça um resumo do `CLAUDE.md` do repositório sem alterar nada e liste quais ferramentas (leitura, busca, execução) apareceram.
+- **Intermediário:** rode `/context` antes e depois de pedir que ele leia três capítulos da `APOSTILA.md`. Calcule quantos pontos percentuais da janela os três capítulos ocuparam e explique, usando a fórmula do exemplo, por que a quarta pergunta custa mais que a primeira.
+- **Desafio:** monte a tabela do exemplo numérico com a sua base e o seu crescimento reais (use `/context` para a base e estime o resultado de cada ferramenta) e compare com o total de `/usage`.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Agente de código | Modelo mais ferramentas, trabalhando na sua pasta |
+| Ciclo | Reunir contexto, agir, verificar, repetir |
+| Você no ciclo | `Esc` interrompe; digitar e `Enter` corrige no meio do caminho |
+| Ferramentas | Arquivos, busca, execução, web, inteligência de código |
+| Contexto | Tudo é reenviado a cada passo; custo cresce mais que a conversa |
+| `/context`, `/compact`, `/clear` | Ver, resumir, recomeçar |
+| Sessões | Gravadas em `%USERPROFILE%\.claude\projects\`; independentes entre si |
+| O que atravessa sessões | `CLAUDE.md` e auto memory |
+
+### Para ir além
+
+- [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): o ciclo do agente, ferramentas, sessões e contexto, com o texto que este capítulo resume.
+- [Gerenciar custos (documentação oficial)](https://code.claude.com/docs/en/costs): `/usage`, hábitos para gastar menos contexto e por que sessões longas pesam.
+- [Pasta .claude explicada (documentação oficial)](https://code.claude.com/docs/en/claude-directory): onde ficam sessões, configurações e dados no Windows (`%USERPROFILE%\.claude`).
