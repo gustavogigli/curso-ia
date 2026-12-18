@@ -32961,3 +32961,219 @@ Faça o quiz do capítulo 11.8 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - Documentação do scikit-learn, árvores de decisão: https://scikit-learn.org/stable/modules/tree.html
 - *An Introduction to Statistical Learning*, capítulo 8 (métodos baseados em árvores): https://www.statlearning.com/
+
+
+## 11.9 Random forest
+
+### Por que isso importa
+
+Uma árvore sozinha é instável: mude 5% dos dados e a árvore muda. A **random forest** (floresta aleatória) transforma esse defeito em virtude: treina centenas de árvores levemente diferentes e tira a média das previsões. É um dos modelos mais confiáveis para dados tabulares, funciona bem com pouca configuração e, de brinde, estima o próprio erro de teste sem separar dados. Também é a porta de entrada para a ideia de **ensemble** (combinar modelos), que o gradient boosting do 11.10 leva mais longe.
+
+### Analogia
+
+> [!TIP]
+> Pense em um **comitê de analistas do mercado** que projeta a Selic do fim do ano. Cada analista erra por conta própria, para cima ou para baixo, mas se os erros não forem todos na mesma direção, a **mediana do Focus** erra menos que a maioria dos participantes. O truque é a diversidade: dez analistas que leem o mesmo relatório erram juntos e a média não ajuda. Na floresta, a diversidade vem de duas fontes: cada árvore vê uma **amostra diferente** dos dados (bootstrap) e, em cada corte, só considera um **subconjunto sorteado de variáveis**.
+
+### Conceito
+
+**Bagging (bootstrap aggregating).** O bootstrap sorteia $`n`$ observações **com reposição** da base de $`n`$. Como cada sorteio tem probabilidade $`1/n`$ de escolher uma observação específica, a chance de ela **não** aparecer em nenhum dos $`n`$ sorteios é $`(1 - 1/n)^n \to e^{-1} \approx 0{,}368`$. Cada amostra bootstrap contém, portanto, cerca de 63,2% das observações distintas; as outras 36,8% ficam "fora da sacola" (out-of-bag, OOB). Treina-se uma árvore por amostra e a previsão final é a média das árvores (regressão) ou a média das probabilidades (classificação).
+
+**Por que a média ajuda: a variância.** Sejam $`B`$ árvores, cada uma com variância $`\sigma^2`$ e correlação $`\rho`$ entre quaisquer duas. A variância da média é:
+
+$$
+Var\left(\frac{1}{B}\sum_{b=1}^{B}T_b\right) = \frac{1}{B^2}\Big[B\sigma^2 + B(B-1)\rho\sigma^2\Big] = \rho\,\sigma^2 + \frac{1 - \rho}{B}\,\sigma^2
+$$
+
+Passo a passo: a variância de uma soma é a soma das $`B`$ variâncias mais as $`B(B-1)`$ covariâncias entre pares distintos, cada uma igual a $`\rho\sigma^2`$; divide-se por $`B^2`$ por causa da média. Daí saem duas lições:
+
+1. Aumentar $`B`$ derruba o segundo termo, mas **não** o primeiro. Há um piso de $`\rho\sigma^2`$.
+2. Para baixar o piso é preciso **reduzir a correlação $`\rho`$** entre as árvores. É por isso que a floresta, em cada nó, só olha para $`m`$ variáveis sorteadas entre as $`p`$ disponíveis (`max_features`; padrão $`\sqrt{p}`$ em classificação). Se uma variável é muito forte, sem esse sorteio ela seria o primeiro corte de todas as árvores, que ficariam parecidas.
+
+O viés de cada árvore profunda é baixo, e a média preserva esse viés: a floresta ataca só a **variância**.
+
+**Erro OOB (out-of-bag).** Cada observação ficou fora de cerca de 37% das árvores. Prever cada observação só com as árvores que não a viram dá uma estimativa de erro de teste "de graça", comparável a uma validação cruzada, sem separar dados (`oob_score=True`). Em séries temporais o OOB tem o mesmo problema do `KFold` embaralhado (11.5).
+
+**Hiperparâmetros principais.**
+
+| Parâmetro | Efeito |
+| --- | --- |
+| `n_estimators` | Número de árvores; mais é melhor, com retorno decrescente (não causa sobreajuste), custo cresce linearmente |
+| `max_features` | Variáveis por corte; menos = árvores mais diferentes (menor $`\rho`$) e mais viés individual |
+| `min_samples_leaf` | Tamanho mínimo da folha; valores maiores suavizam as previsões |
+| `max_depth` | Profundidade; costuma-se deixar livre e controlar por `min_samples_leaf` |
+| `class_weight` | `"balanced"` pesa mais a classe rara |
+| `n_jobs=-1` | Usa todos os núcleos do processador |
+
+**Importância das variáveis, e uma armadilha.** Há duas medidas:
+
+- **Impureza (MDI):** o quanto cada variável reduziu a impureza, somado sobre as árvores. Vem pronta (`feature_importances_`), mas **favorece variáveis com muitos valores distintos**, como uma variável contínua de puro ruído, que oferece muitas oportunidades de corte "por sorte". Calculada no treino, também premia variáveis que só servem para decorar.
+- **Permutação:** embaralhe os valores de uma variável no **conjunto de teste** e meça o quanto a métrica cai. Se o modelo despenca, a variável importa; se não muda, não. É mais confiável e funciona com qualquer modelo (`permutation_importance`).
+
+Nenhuma das duas é causal. Variáveis correlacionadas dividem a importância entre si.
+
+**O que a floresta não faz.** Como as árvores, não extrapola além do intervalo do treino. Perde interpretabilidade em relação a uma árvore (centenas de regras). E em dados esparsos e de alta dimensão (texto) costuma perder para modelos lineares.
+
+### Exemplo numérico
+
+**Variância da média.** Com $`\sigma^2 = 1`$ e $`\rho = 0{,}3`$:
+
+| $`B`$ | Variância da média | Cálculo |
+| --- | --- | --- |
+| 1 | 1,0000 | $`0{,}3 + 0{,}7/1`$ |
+| 10 | 0,3700 | $`0{,}3 + 0{,}7/10`$ |
+| 100 | 0,3070 | $`0{,}3 + 0{,}7/100`$ |
+| 1.000 | 0,3007 | $`0{,}3 + 0{,}7/1000`$ |
+
+De 10 para 1.000 árvores quase nada muda: o piso é $`\rho\sigma^2 = 0{,}3`$. Sortear variáveis para reduzir $`\rho`$ de 0,3 para 0,1 reduziria o piso a 0,1. No bootstrap de $`n = 1000`$, 62,2% das observações apareceram (teoria: $`1 - e^{-1} = 63{,}2\%`$).
+
+**Dados sintéticos de crédito** (6.000 clientes; variáveis: dívida/renda, atrasos, renda e uma variável de ruído puro; relação com interação e limiar; 30% para teste):
+
+| Modelo | AUC no teste |
+| --- | --- |
+| Árvore sem limite | 0,636 |
+| Regressão logística | 0,789 |
+| Random forest (300 árvores, `min_samples_leaf=20`) | 0,794 |
+
+A árvore sozinha (0,636) é muito pior que a floresta: a variância da árvore única é o problema. O logit vai bem porque grande parte do sinal aqui é linear; a floresta o supera por pouco ao capturar a interação. O **AUC OOB** da floresta, calculado só com o treino, é 0,804, próximo do teste.
+
+**Importâncias** (a variável de ruído não tem nenhum sinal):
+
+| Variável | Impureza | Permutação (queda de AUC no teste) |
+| --- | --- | --- |
+| dívida/renda | 0,473 | 0,128 ± 0,008 |
+| atrasos | 0,368 | 0,127 ± 0,012 |
+| renda | 0,093 | 0,041 ± 0,005 |
+| ruído | 0,067 | 0,008 ± 0,004 |
+
+Pela impureza, o ruído "explica" 6,7% do modelo. Pela permutação, embaralhar o ruído quase não derruba a AUC (0,008 ± 0,004, contra 0,13 das variáveis reais), que é a conclusão correta. A mesma comparação, com uma variável binária relevante e uma contínua de ruído, aparece no desafio.
+
+### Mão na massa
+
+1. Crie `floresta.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score
+
+# Quanto vale a média de B árvores correlacionadas? Var = rho*s2 + (1-rho)*s2/B
+s2, rho = 1.0, 0.3
+for B in [1, 10, 100, 1000]:
+    print(f"B={B:4d}: variância da média = {rho*s2 + (1-rho)*s2/B:.4f}")
+
+# Bootstrap: fração de observações que entram numa amostra
+rng = np.random.default_rng(0)
+n = 1000
+dentro = len(np.unique(rng.integers(0, n, n))) / n
+print("fração única no bootstrap:", dentro, "| teoria 1-1/e =", round(1 - np.exp(-1), 4))
+
+# Dados com interação e relação não linear
+n = 6000
+div = rng.beta(2, 5, n); atr = rng.poisson(0.5, n); renda = rng.lognormal(1.8, 0.4, n)
+ruido1 = rng.normal(size=n)                                # variável sem sinal algum
+z = -3.0 + 3.0 * div + 0.8 * atr - 0.1 * renda + 3.0 * ((div > 0.45) & (atr >= 1)) - 1.0 * (renda > 9)
+y = rng.binomial(1, 1 / (1 + np.exp(-z)))
+X = np.column_stack([div, atr, renda, ruido1]); nomes = ["divida_renda", "atrasos", "renda_mil", "ruido"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+arv = DecisionTreeClassifier(random_state=0).fit(X_tr, y_tr)
+logit = LogisticRegression(max_iter=1000).fit(X_tr, y_tr)
+rf = RandomForestClassifier(n_estimators=300, min_samples_leaf=20, oob_score=True,
+                            n_jobs=-1, random_state=0).fit(X_tr, y_tr)
+auc = lambda m: roc_auc_score(y_te, m.predict_proba(X_te)[:, 1])
+print(f"AUC teste: árvore={auc(arv):.3f} logit={auc(logit):.3f} floresta={auc(rf):.3f}")
+print("AUC OOB da floresta (sem usar o teste):", round(roc_auc_score(y_tr, rf.oob_decision_function_[:, 1]), 3))
+
+print("\nImportância por impureza (viés a favor de variáveis contínuas):")
+for nm, v in zip(nomes, rf.feature_importances_):
+    print(f"  {nm:13s} {v:.3f}")
+pi = permutation_importance(rf, X_te, y_te, scoring="roc_auc", n_repeats=10, random_state=0)
+print("Importância por permutação (queda da AUC no teste):")
+for nm, v, d in zip(nomes, pi.importances_mean, pi.importances_std):
+    print(f"  {nm:13s} {v:.3f} ± {d:.3f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `rng.integers(0, n, n)`: sorteia $`n`$ índices com reposição, o bootstrap; `np.unique(...)` mantém os distintos.
+> - `oob_score=True` e `rf.oob_decision_function_`: a floresta guarda, para cada observação de treino, a probabilidade calculada só pelas árvores que não a viram.
+> - `auc = lambda m: ...`: uma função de uma linha (`lambda`) que recebe um modelo e devolve a AUC no teste; o módulo 10 mostra funções com `def`.
+> - `permutation_importance(modelo, X, y, scoring="roc_auc", n_repeats=10)`: embaralha cada coluna 10 vezes e mede a queda da métrica; `.importances_mean` e `.importances_std` trazem média e desvio.
+> - `zip(nomes, valores)`: percorre duas listas em paralelo.
+
+2. Rode:
+
+```powershell
+python floresta.py
+```
+
+**O que você deve ver:**
+
+```text
+B=   1: variância da média = 1.0000
+B=  10: variância da média = 0.3700
+B= 100: variância da média = 0.3070
+B=1000: variância da média = 0.3007
+fração única no bootstrap: 0.622 | teoria 1-1/e = 0.6321
+AUC teste: árvore=0.636 logit=0.789 floresta=0.794
+AUC OOB da floresta (sem usar o teste): 0.804
+
+Importância por impureza (viés a favor de variáveis contínuas):
+  divida_renda  0.473
+  atrasos       0.368
+  renda_mil     0.093
+  ruido         0.067
+Importância por permutação (queda da AUC no teste):
+  divida_renda  0.128 ± 0.008
+  atrasos       0.127 ± 0.012
+  renda_mil     0.041 ± 0.005
+  ruido         0.008 ± 0.004
+```
+
+3. Troque `min_samples_leaf=20` por `1` e rode de novo: a floresta com folhas minúsculas ainda funciona (a média protege do sobreajuste), mas costuma ficar um pouco pior em dados ruidosos.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Floresta demora muito | Muitas árvores, muitas variáveis, folhas minúsculas | `n_jobs=-1`, reduza `n_estimators` ou aumente `min_samples_leaf` |
+| AUC de treino 1,0 e de teste bem menor | Folhas puras com `min_samples_leaf=1` | Aumente `min_samples_leaf`; confira o AUC OOB |
+| Importância por impureza alta para ID ou ruído | Viés a favor de variáveis com muitos valores | Use `permutation_importance` no teste |
+| `AttributeError: 'RandomForestClassifier' ... oob_decision_function_` | Faltou `oob_score=True` | Ligue-o e use `bootstrap=True` (padrão) |
+| `OOB score is not available` ou poucas árvores com OOB | `n_estimators` pequeno: algumas observações nunca ficam de fora | Use pelo menos algumas dezenas de árvores |
+| Previsões fora do intervalo esperado em séries com tendência | Árvores não extrapolam | Trabalhe com variações/diferenças ou use modelo linear para a tendência |
+| Resultado muda a cada execução | Falta `random_state` | Fixe a semente |
+
+### Exercícios
+
+1. **Básico.** Calcule a variância da média de $`B`$ árvores para $`\rho = 0{,}5`$ e $`B = 10, 100, 10^6`$, com $`\sigma^2 = 1`$. Qual é o piso? O que seria preciso mudar na floresta para baixá-lo?
+2. **Intermediário.** Varie `n_estimators` (10, 50, 300) e `max_features` (1, 2, 4) na base do capítulo e anote o AUC OOB e o de teste. O OOB acompanha o teste? Qual a combinação mais estável?
+3. **Desafio.** Crie uma variável binária relevante e uma variável contínua de ruído puro, treine uma floresta e compare a importância por impureza com a por permutação. Qual medida acusa o ruído como importante? Por quê?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.9/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| Bootstrap | Amostra com reposição; cerca de 63,2% de observações distintas | 36,8% ficam OOB |
+| Variância da média | $`\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2`$ | Piso de $`\rho\sigma^2`$ |
+| Reduzir $`\rho`$ | Sortear $`m`$ variáveis por corte (`max_features`) | Decorrelaciona as árvores |
+| Erro OOB | Previsão só com árvores que não viram a observação | Validação grátis (não para séries) |
+| Mais árvores | Não causa sobreajuste | Custo cresce linearmente |
+| Importância | Impureza (viesada) vs permutação (use esta) | Nenhuma é causal |
+
+### Para ir além
+
+- Documentação do scikit-learn, florestas aleatórias: https://scikit-learn.org/stable/modules/ensemble.html#random-forests-and-other-randomized-tree-ensembles
+- Documentação do scikit-learn, importância por permutação: https://scikit-learn.org/stable/modules/permutation_importance.html
+- Breiman (2001), "Random Forests", Machine Learning 45: busque pelo título no Google Acadêmico.
+- *An Introduction to Statistical Learning*, capítulo 8: https://www.statlearning.com/
