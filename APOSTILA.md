@@ -17406,3 +17406,188 @@ Faça o quiz do capítulo 6.12 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Limites de taxa](https://platform.claude.com/docs/en/api/rate-limits)
 - [Recusas em streaming e fallback](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals)
 - [SDK Python: repetições e tempo limite](https://platform.claude.com/docs/en/api/sdks/python)
+
+
+## 6.13 Outros provedores: OpenAI, Gemini, OpenRouter e modelos locais
+
+### Por que isso importa
+
+Você aprendeu a API da Anthropic, mas o mercado tem outros fornecedores, e três razões práticas para conhecê-los: **custo** (existe camada grátis), **comparação** (testar o mesmo prompt em modelos diferentes é como se avalia qualidade, módulo 9) e **privacidade ou independência** (um modelo que roda no seu computador não manda dado para ninguém). Este capítulo traz uma tabela com preços e limites pesquisados em 18/12/2026, com a fonte de cada linha, e um exemplo da camada grátis do Gemini para você praticar sem gastar nada.
+
+### Analogia
+
+> [!TIP]
+> Pense em onde comprar um café. A **Anthropic**, a **OpenAI** e o **Google** são três cafeterias com cardápios e preços próprios; o Google dá uma degustação grátis (com a condição de poder aprender com o seu gosto). O **OpenRouter** é um balcão de conveniência que vende o café de várias cafeterias, no preço delas, com um cartão só. Os **modelos locais** (Ollama) são a máquina de café que você instala em casa: sem mensalidade e ninguém vê o que você toma, mas o café é mais fraco e quem paga a energia é você.
+
+### Conceito
+
+**O que muda de um provedor para outro, e o que não muda.** Todos usam HTTP e JSON (6.1), cobram por token (3.8), têm chave de API e limites de taxa. Mudam: os nomes dos modelos, o SDK (cada um tem o seu), o formato exato de pedido e resposta, e as políticas de dados. O formato da OpenAI virou um padrão de fato: muitos serviços (OpenRouter, Ollama e outros) oferecem um endereço "compatível com OpenAI", e então o mesmo código da biblioteca `openai` funciona trocando só o `base_url`.
+
+**Tabela de provedores (pesquisada em 18/12/2026; preços por milhão de tokens, em US$).**
+
+| Provedor e modelo | Entrada | Saída | Camada grátis e limites | Fonte |
+| --- | --- | --- | --- | --- |
+| **Anthropic**: Claude Haiku 5.5 (`claude-haiku-5-5`) | 0,10 | 0,50 | Nenhuma: a API é paga (créditos pré-pagos, mínimo US$ 5) | [Preços](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Anthropic: Claude Sonnet 5.5 | 2 | 10 | Nenhuma | idem |
+| **OpenAI**: `gpt-6-luna` (o mais barato da tabela de preços) | 0,10 | 0,50 | A página de preços não menciona camada grátis | [Preços da OpenAI](https://developers.openai.com/api/docs/pricing) |
+| OpenAI: `gpt-6.1-terra` | 1 | 5 | idem | idem |
+| OpenAI: `gpt-6.2-sol` | 2 | 10 | idem | idem |
+| OpenAI: `gpt-6.3-astra` (principal, usado no quickstart) | 8 | 40 | idem | idem |
+| **Google Gemini**: `gemini-3.1-flash-lite` | 0,25 (texto, imagem, vídeo) | 1,50 | **Camada grátis**, sem cobrança de entrada nem saída; limites por minuto e por dia dependem do modelo e aparecem no Google AI Studio (a página de limites não os lista) | [Preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing), [Limites](https://ai.google.dev/gemini-api/docs/rate-limits) |
+| Google Gemini: `gemini-3.5-flash` | 1,50 | 9 | Camada grátis, mesmas regras | idem |
+| **OpenRouter** (intermediário) | Preço do modelo escolhido, sem acréscimo sobre o provedor; há taxa na compra de créditos | idem | Modelos com sufixo `:free`: 50 pedidos por dia sem créditos; 1.000 por dia com pelo menos 10 créditos comprados | [FAQ do OpenRouter](https://openrouter.ai/docs/faq) |
+| **Ollama** (local) | 0 | 0 | Grátis; você paga com o seu hardware: Windows 10 22H2 ou mais novo, pelo menos 4 GB de disco para o programa mais o espaço dos modelos | [Ollama no Windows](https://docs.ollama.com/windows) |
+
+Observações sobre a tabela:
+
+1. **OpenAI.** A página de preços (18/12/2026) lista a família `gpt-6` com os nomes luna, terra, sol e astra, e não lista modelos "mini" ou "nano". Pedidos em lote custam metade do preço padrão. Contexto acima de 272.000 tokens de entrada tem tarifa maior. A OpenAI não afirma na página de preços se há camada grátis: confira ao criar a conta.
+2. **Gemini.** O conteúdo enviado na camada grátis pode ser usado pelo Google para melhorar os produtos; na camada paga, não. **Nunca envie dados privados ou de clientes na camada grátis.** O Google também lista modelos mais novos (como `gemini-3.8-flash`) na página de modelos; no dia da pesquisa a página de preços que consultei não trazia a linha deles, então o exemplo do curso usa um modelo cuja gratuidade está confirmada.
+3. **OpenRouter.** Fica entre você e dezenas de provedores, com uma chave e um endereço (`https://openrouter.ai/api/v1`) compatíveis com o formato da OpenAI. O limite de modelos grátis depende de ter comprado créditos.
+4. **Ollama.** O servidor local fica em `http://localhost:11434` e oferece também um endereço compatível com a OpenAI (`http://localhost:11434/v1/`). Há também acesso ao serviço em nuvem do Ollama (`https://ollama.com/v1`, com chave `OLLAMA_API_KEY`), que não é "local". Modelos pequenos que cabem em notebooks, listados na biblioteca do Ollama: `gemma3` (270m, 1b, 4b), `llama3.2` (1b, 3b), `qwen2.5` (0.5b a 3b), `phi3` (3.8b). Qualidade de modelo pequeno é bem inferior à do Haiku para tarefas difíceis; para classificar manchetes ou reformatar texto, pode bastar.
+
+**Como escolher.**
+
+| Situação | Opção |
+| --- | --- |
+| Aprender, protótipo, texto público, sem gastar | Gemini (camada grátis) |
+| Qualidade e ferramentas, padrão do curso | Haiku 5.5 (Anthropic) |
+| Testar muitos modelos com o mesmo código | OpenRouter |
+| Dados sensíveis ou internet ruim | Ollama (local) |
+| Comparar o mesmo prompt entre fornecedores | Qualquer um, com um conjunto de testes (módulo 9) |
+
+**Boa prática de engenharia: isole o provedor.** Escreva uma função `perguntar(texto)` que é a **única** que conhece o SDK. O resto do programa chama `perguntar`. Trocar de provedor vira mexer numa função só (o mesmo princípio do dicionário de preços do 6.11).
+
+### Exemplo numérico
+
+Mesmo trabalho em seis modelos: 1.000 chamadas, 2.000 tokens de entrada e 500 de saída cada. Preços de lista da tabela (sem contar o raciocínio, que pode somar à saída em modelos que raciocinam; é uma comparação de tarifas, não uma previsão exata):
+
+$$
+C_{1} = \frac{2.000 \times p_{ent} + 500 \times p_{sai}}{1.000.000}
+$$
+
+| Modelo | Conta por chamada | Por chamada | 1.000 chamadas |
+| --- | --- | --- | --- |
+| Haiku 5.5 | $`(200 + 250)/10^6`$ | US$ 0,00045 | US$ 0,45 |
+| `gpt-6-luna` | $`(200 + 250)/10^6`$ | US$ 0,00045 | US$ 0,45 |
+| Gemini `3.1-flash-lite` (pago) | $`(500 + 750)/10^6`$ | US$ 0,00125 | US$ 1,25 |
+| `gpt-6.1-terra` | $`(2.000 + 2.500)/10^6`$ | US$ 0,0045 | US$ 4,50 |
+| Sonnet 5.5 | $`(4.000 + 5.000)/10^6`$ | US$ 0,009 | US$ 9,00 |
+| `gpt-6.3-astra` | $`(16.000 + 20.000)/10^6`$ | US$ 0,036 | US$ 36,00 |
+| Gemini, camada grátis | n.a. | US$ 0 | US$ 0 (com limites diários) |
+| Ollama local | n.a. | US$ 0 | US$ 0 (energia e tempo) |
+
+A lição: o preço por token de um modelo "pequeno" é de 10 a 100 vezes menor que o de um modelo "grande", e nenhum pequeno substitui o grande em todas as tarefas. Escolha medindo (módulo 9), não pelo tamanho do nome.
+
+### Mão na massa
+
+Custo estimado: **zero** (camada grátis do Gemini). Você precisa de uma conta Google e de uma chave do Google AI Studio.
+
+1. Abra `https://aistudio.google.com/api-keys`, entre com a conta Google e clique em **Create API key** (criar chave). Copie a chave.
+2. Guarde a chave numa variável de ambiente do usuário chamada `GEMINI_API_KEY`, **pela tela do Windows**, igual ao que você fez com a chave da Anthropic (6.2, passo 7). Feche e reabra o terminal e o VS Code.
+3. No projeto `~\cursos\api-claude` (ambiente ativado), instale o SDK oficial do Google (mantido pelo Google; versão 3.12.0 em 18/12/2026):
+
+```powershell
+pip install google-genai
+```
+
+**O que você deve ver:** várias linhas de instalação e, no fim, `Successfully installed google-genai-3.12.0` (ou mais novo), junto de outros pacotes.
+
+4. Crie `gemini_gratis.py` (também em `exercicios/m06/6.13/`):
+
+```python
+from google import genai
+
+client = genai.Client()  # lê GEMINI_API_KEY
+
+interacao = client.interactions.create(
+    model="gemini-3.1-flash-lite",
+    system_instruction="Você é um tutor de macroeconomia. Responda em português, em 3 frases.",
+    input="Por que o Copom sobe a Selic quando o IPCA está acima da meta?",
+)
+
+print(interacao.output_text)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from google import genai`: traz o SDK do Google (o pacote se instala como `google-genai`, mas se importa assim).
+> - `genai.Client()`: cria o cliente; sem argumentos, lê a variável `GEMINI_API_KEY`.
+> - `client.interactions.create(...)`: a chamada recomendada na documentação atual do Gemini (a "Interactions API"). O nome do argumento do pedido é `input`, não `messages`.
+> - `model="gemini-3.1-flash-lite"`: um modelo da família Flash-Lite, estável, com camada grátis.
+> - `system_instruction=...`: o equivalente ao `system` da Anthropic.
+> - `interacao.output_text`: o texto da resposta (a documentação diz que ele junta os últimos blocos de texto).
+> - Tutoriais mais antigos usam `client.models.generate_content(model=..., contents=...)` e `resposta.text`: a biblioteca ainda tem esse método, mas o curso segue a documentação atual.
+
+5. Rode:
+
+```powershell
+python gemini_gratis.py
+```
+
+**O que você deve ver:** três frases em português explicando que juros mais altos encarecem o crédito, esfriam a demanda e ajudam a trazer o IPCA para a meta. O texto muda a cada execução.
+
+6. Compare, lado a lado, a resposta do Gemini com a do Haiku para a **mesma pergunta**. Rode a pergunta nos dois (no Haiku, copie o `primeira_chamada.py` e troque o texto). Anote em duas linhas: qual foi mais correta, mais clara, mais curta? Esse é o embrião da avaliação do módulo 9.
+
+7. (Opcional) Um modelo local. Na página `docs.ollama.com/windows` há o instalador do Ollama para Windows (arquivo `OllamaSetup.exe`, instala na sua pasta de usuário, sem administrador). Depois de instalar, abra um terminal novo e rode:
+
+```powershell
+ollama run gemma3:1b
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ollama run gemma3:1b`: baixa o modelo `gemma3` de 1 bilhão de parâmetros (a primeira vez) e abre um chat no terminal. Digite `/bye` para sair.
+> - O download ocupa espaço em disco (centenas de megabytes a alguns gigabytes). Confira antes com `ollama list` depois de baixar.
+
+**O que você deve ver:** um prompt `>>>` para você conversar. Pergunte "O que é a Selic?". A resposta sai devagar ou depressa conforme o seu computador, e em geral com menos qualidade que a do Haiku.
+
+> [!WARNING]
+> Camada grátis não é de graça sem condição: no Gemini, o que você envia pode ser usado para melhorar produtos. Use só texto público e exemplos do curso.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'google'` | `google-genai` instalado fora do ambiente virtual | Ative o `.venv` e rode `pip install google-genai` |
+| `ValueError: No API key was provided` | `GEMINI_API_KEY` não existe neste terminal | Crie a variável pela tela do Windows e reabra terminal e VS Code |
+| `429 RESOURCE_EXHAUSTED` | Passou do limite por minuto ou por dia da camada grátis | Espere; reduza o ritmo; veja seus limites em `aistudio.google.com/rate-limit` |
+| `404 ... model not found` | Nome de modelo fora do ar, renomeado ou sem acesso | Consulte a página de modelos do Gemini e escolha um estável |
+| `AttributeError: ... has no attribute 'interactions'` | SDK antigo | `pip install -U google-genai` |
+| `ollama : O termo 'ollama' não é reconhecido` | Terminal aberto antes da instalação | Feche e reabra o terminal |
+| Ollama muito lento ou travando o PC | Modelo grande demais para a sua memória | Use um modelo menor (`gemma3:1b`, `llama3.2:1b`) |
+
+### Exercícios
+
+1. **Básico.** Rode o `gemini_gratis.py` com três perguntas de macroeconomia diferentes e anote se alguma resposta tem erro de conteúdo.
+2. **Intermediário.** Escreva uma função `perguntar_claude(texto)` e uma `perguntar_gemini(texto)`, cada uma devolvendo só uma `str`. Faça um programa que pergunta "O que é o IPCA?" aos dois e imprime lado a lado, com o custo estimado do Claude.
+3. **Desafio.** Escolha 5 manchetes (as do 6.10) e classifique o sentimento com Haiku 5.5, Gemini e (se instalou) `gemma3:1b` no Ollama. Monte uma tabela de concordância entre os três e discuta: em que casos o modelo pequeno erra? Quanto você pagou em cada um?
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Provedor | Em uma linha |
+| --- | --- |
+| Anthropic | Padrão do curso; Haiku 5.5 a US$ 0,10 e US$ 0,50; sem camada grátis |
+| OpenAI | `gpt-6-luna` no mesmo preço do Haiku; SDK `openai` com a Responses API |
+| Gemini | Camada grátis (com uso dos dados pelo Google); SDK `google-genai` |
+| OpenRouter | Um endereço compatível com OpenAI para muitos modelos; `:free` com limites diários |
+| Ollama | Local e grátis; qualidade e velocidade dependem do seu computador |
+| Regra | Isole o provedor numa função; escolha medindo, não pelo nome |
+
+### Para ir além
+
+- [Preços da OpenAI](https://developers.openai.com/api/docs/pricing)
+- [Início rápido da OpenAI](https://developers.openai.com/api/docs/quickstart)
+- [Preços do Gemini API](https://ai.google.dev/gemini-api/docs/pricing)
+- [Início rápido do Gemini API](https://ai.google.dev/gemini-api/docs/quickstart)
+- [Modelos do Gemini API](https://ai.google.dev/gemini-api/docs/models)
+- [Início rápido do OpenRouter](https://openrouter.ai/docs/quickstart)
+- [FAQ do OpenRouter](https://openrouter.ai/docs/faq)
+- [Ollama no Windows](https://docs.ollama.com/windows)
+- [API compatível com OpenAI no Ollama](https://docs.ollama.com/api/openai-compatibility)
+- [Biblioteca de modelos do Ollama](https://ollama.com/library)
