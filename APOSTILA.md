@@ -31110,3 +31110,10 @@ Faça o quiz do capítulo 10.15 no site (aba Quiz) ou leia as perguntas em `quiz
 ### Para ir além
 
 - [Documentação do `asyncio`](https://docs.python.org/3/library/asyncio.html) e a página de [corrotinas e tarefas](https://docs.python.org/3/library/asyncio-task.html), com `gather`, `TaskGroup`, `to_thread` e `timeout`.
+
+
+# Módulo 11. Machine learning clássico
+
+<!-- bloco: D -->
+
+Este módulo transforma o que você já sabe de econometria (MQO, logit, inferência, notação matricial) em machine learning: modelos que **preveem fora da amostra** em vez de explicar parâmetros. Ao final você vai treinar, validar e comparar regressões, árvores, florestas e gradient boosting com o scikit-learn 1.10, XGBoost 3.4 e LightGBM 4.7, derivar à mão a solução fechada e o gradiente, explicar Ridge, Lasso e o trade-off viés-variância com a decomposição matemática, validar séries econômicas com `TimeSeriesSplit`, escolher o limiar de decisão pelo custo dos erros, evitar vazamento de dados com pipelines e agrupar dados com k-means e PCA. O projeto final prevê inadimplência de cartão de crédito. Conta com cerca de 25 a 35 horas (13 capítulos de 2 a 3 horas cada), e **nenhum capítulo usa API paga: o custo do módulo é zero**. Tudo roda no seu computador, com bibliotecas gratuitas, em `C:\Users\gusta\cursos\ml`.
