@@ -12560,3 +12560,204 @@ Faça o quiz do capítulo 4.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Preços do Codex](https://learn.chatgpt.com/docs/pricing): planos do ChatGPT com Codex e limites.
 - [Gemini CLI (GitHub)](https://github.com/google-gemini/gemini-cli): o status do projeto e a migração para o Antigravity.
 - [Aider](https://aider.chat/) e [OpenCode](https://opencode.ai/docs/): as opções abertas, para quem prefere pagar só a API.
+
+
+## 4.11 Limites e riscos do "vibe coding": como revisar código que você não escreveu
+
+### Por que isso importa
+
+"Vibe coding" é o nome informal para programar pedindo coisas à IA e aceitando o resultado sem ler: se roda, está bom. Para um protótipo descartável, tudo bem. Para uma análise econométrica, um cálculo de rendimento ou qualquer coisa que alguém use para decidir, é perigoso: o código mais perigoso é o que roda sem erro e entrega o número errado. Você passou o módulo aprendendo a pedir, aceitar e desfazer; este capítulo ensina a desconfiar com método.
+
+### Analogia
+
+> [!TIP]
+> Um estagiário brilhante e rápido entrega uma planilha com fórmulas. Ela abre sem erro, os números parecem razoáveis e o gráfico é bonito. Você assina embaixo? Um bom gerente confere por amostragem: refaz uma linha na calculadora, olha uma fórmula, pergunta "de onde vem esse número?". Rever código é isso: conferir por amostragem, com método, e nunca assinar o que você não consegue explicar.
+
+### Conceito
+
+**Onde o código gerado costuma falhar.** Cinco famílias de problemas:
+
+| Problema | Como se manifesta | Exemplo |
+| --- | --- | --- |
+| Erro silencioso de lógica | Roda, imprime número, número está errado | Somar taxas em vez de compor |
+| Inventar o que não existe | Função, parâmetro ou pacote que não existe (alucinação, 3.6); um pacote inventado pode ser registrado por um atacante com código malicioso | `pip install` de um nome plausível, mas falso |
+| Segredos e dados | Chave escrita no código; dado sensível enviado para fora | `ANTHROPIC_API_KEY = "sk-..."` no `.py` |
+| Escopo e efeitos colaterais | Mexeu em arquivos que você não pediu; comando destrutivo | `Remove-Item -Recurse` num caminho calculado |
+| Testes que não testam | A IA escreve testes que passam sempre, ou que repetem o erro do código | Teste que compara o resultado com o próprio resultado |
+
+**Por que ler é inegociável.** O modelo é bom em parecer certo. Mas erro em dinheiro é assimétrico: um desvio de 1 ponto percentual de rendimento é pequeno na tela e grande na carteira (veja o exemplo).
+
+**O método de revisão em 8 passos (checklist):**
+
+| # | Pergunta | Como verificar |
+| --- | --- | --- |
+| 1 | Eu sei dizer o que cada função faz, em uma frase? | Se não, peça ao Claude para explicar linha a linha e releia |
+| 2 | O diff mexeu só no que pedi? | `git diff --stat`: arquivos e linhas; estranhe o que não pediu |
+| 3 | Os nomes que ele usa existem? | Procure funções e pacotes na documentação oficial; confira no PyPI antes de `pip install` |
+| 4 | Há segredo no código ou no histórico? | Procure `key`, `token`, `senha`; chaves só em variável de ambiente (1.5) |
+| 5 | A fórmula bate com a teoria? | Reconstrua na mão: juros compostos, Fisher, média |
+| 6 | Testei com um caso que eu calculo de cabeça? | Use números simples e valores de borda (lista vazia, janela maior que a lista) |
+| 7 | O teste falha quando o código está errado? | Quebre o código de propósito e veja o teste falhar |
+| 8 | Dá para desfazer? | Commit antes; um commit por mudança; `git restore` |
+
+Como segunda opinião, o Claude Code tem `/code-review` (revisa o diff atual ou um PR) e `/security-review` (riscos de segurança no branch). Eles ajudam e também erram: use como segundo par de olhos, nunca como o único. E lembre da mesma assimetria do 4.1: quem escreveu e quem revisa compartilham os mesmos vieses; por isso o teste com números que você calculou vale mais que "pedir para o Claude conferir".
+
+**Hábitos que reduzem o risco.** Pedidos pequenos (um commit por pedido); modo manual para ler cada diff (4.4); testes escritos antes ou junto, com valores que você calculou; `CLAUDE.md` com a regra "toda função de cálculo precisa de um teste com valor conferido à mão" (4.3); `deny` para `.env` e `git push` (4.4); e o hábito de pedir: "explique o que você não verificou".
+
+### Exemplo numérico
+
+O arquivo `rendimento.py` (em `exercicios/m04/`) foi "escrito por uma IA" e tem quatro funções. Ele roda, imprime números plausíveis e não tem erro de sintaxe. Mas três funções têm bugs reais, e uma está certa de propósito:
+
+| Função | Entrada | Veio | Certo | Erro |
+| --- | --- | --- | --- | --- |
+| `acumular_taxas` | IPCA mensal: 0,42; 0,83; 0,16; 0,38; 0,44; 0,26 (%) | 2,49% | 2,5146% | Soma em vez de compor |
+| `selic_diaria` | Selic de 14,90% a.a. (valor ilustrativo) | 0,0591% | 0,0551% | Divide por 252 em vez de $`(1+i)^{1/252}-1`$ |
+| `media_ultimos` | `[1, 2, 3]` com `n = 5` | 1,2 | 2,0 | Divide por `n` mesmo com menos de `n` valores |
+| `taxa_real` | nominal 14,9%; inflação 4,5% | 9,95% | 9,9522% | Certa (equação de Fisher) |
+
+Contas passo a passo, com cada variável nomeada:
+
+1. **Acúmulo.** $`A = \prod (1 + t_k/100) - 1`$, onde $`t_k`$ é a taxa de cada mês, em %. Fator: $`1{,}0042 \times 1{,}0083 \times 1{,}0016 \times 1{,}0038 \times 1{,}0044 \times 1{,}0026 = 1{,}025146`$, então $`A = 2{,}5146\%`$. A soma dá 2,49%. Sobre R$ 1.000.000 de base, são R$ 25.146 contra R$ 24.900: R$ 246 de diferença só em 6 meses, e o erro cresce com as taxas.
+2. **Taxa diária.** $`d = (1 + S)^{1/252} - 1`$, onde $`S = 0{,}149`$ é a Selic anual e 252 são os dias úteis do ano. $`d = 1{,}149^{1/252} - 1 \approx 0{,}000551`$ (0,0551%). A divisão linear dá 0,0591%. Compondo a taxa errada por 252 dias: $`(1 + 0{,}000591)^{252} - 1 \approx 16{,}06\%`$ em vez de 14,90%. Um erro de 1,16 ponto percentual: R$ 1.000 viram R$ 1.160,62 em vez de R$ 1.149,00.
+3. **Média.** Com 3 valores e $`n = 5`$, a janela tem 3 valores e a soma é 6. A função divide por 5 (1,2); o certo é dividir pelo tamanho real da janela, 3 (2,0).
+4. **Real.** $`r = (1+i)/(1+\pi) - 1`$, onde $`i`$ é o nominal e $`\pi`$ a inflação: $`1{,}149/1{,}045 - 1 = 9{,}95\%`$. Note que a aproximação $`i - \pi = 10{,}4\%`$ erraria por quase meio ponto: a IA acertou porque usou Fisher.
+
+O ponto: nenhuma função falhou com erro. Só um teste com valor conferido pega.
+
+### Mão na massa
+
+1. Garanta que a pasta de treino existe e tem o `rendimento.py` (o script do 4.2 copia o arquivo; se a pasta já existia sem ele, copie):
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+if (-not (Test-Path rendimento.py)) { Copy-Item ..\curso-ia\exercicios\m04\rendimento.py . }
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Test-Path rendimento.py`: devolve verdadeiro se o arquivo existe.
+> - `if (-not (...)) { Copy-Item ... }`: copia o arquivo da pasta de exercícios só se ele não existir.
+> - `git status --short`: mostra o que mudou no repositório.
+
+**O que você deve ver:** nenhuma linha (arquivo já commitado) ou `?? rendimento.py` (copiado agora). Se aparecer o `??`, faça `git add rendimento.py` e `git commit -m "chore: rendimento.py gerado por IA"` para ter um ponto de volta.
+
+2. Rode o arquivo e veja que "parece funcionar".
+
+```powershell
+py rendimento.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py rendimento.py`: roda o script com o lançador do Python (1.5).
+
+**O que você deve ver:**
+
+```text
+Acumulado: 2.49
+Real: 9.95
+Diaria: 0.0591
+Media: 1.2
+```
+
+Tudo plausível, nenhum erro: é a armadilha do vibe coding.
+
+3. **Revise sem ajuda primeiro.** Abra o arquivo no VS Code (`code rendimento.py`) e percorra o checklist: para cada função, escreva uma frase do que ela deveria fazer e confira se o corpo faz isso. Python ainda não foi ensinado (o 6.4 ensina), mas as funções são curtas e você sabe a matemática: busque juros compostos, Fisher e média. Anote o que parecer errado.
+
+**O que você deve ver:** nada no terminal; uma lista sua com suspeitas. Aponte as linhas com `for`, a linha da divisão por 252 e a linha `sum(janela) / n`.
+
+4. Peça uma revisão ao Claude e compare com a sua lista. Abra `claude` (modo manual) e peça: "Revise o rendimento.py como um revisor cético. Para cada função: o que faz, se a fórmula está certa e um caso de teste com valor calculado à mão. Não edite nada."
+
+**O que você deve ver:** uma lista de achados por função. Compare com a sua: o que ele pegou que você não pegou, e o contrário. Se ele disser que está tudo certo, discorde com o passo 5.
+
+5. Prove com testes. Copie o arquivo de testes (valores calculados à mão) da pasta de exercícios e rode:
+
+```powershell
+Copy-Item ..\curso-ia\exercicios\m04\testar_rendimento.py .
+py testar_rendimento.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item ... .`: copia o arquivo de testes para a pasta atual.
+> - `py testar_rendimento.py`: roda os testes; cada caso compara o resultado da função com o valor esperado, dentro de uma tolerância pequena.
+
+**O que você deve ver:**
+
+```text
+FALHOU acumular_taxas (composto): esperado 2.5146, veio 2.49
+OK     taxa_real (Fisher)
+FALHOU selic_diaria (base 252): esperado 0.0551, veio 0.0591
+FALHOU media_ultimos (janela maior que a lista): esperado 2.0, veio 1.2
+1 de 4 testes passaram.
+```
+
+6. Conserte, mas com o fluxo do módulo. Faça o commit do estado atual e peça: "Os testes de testar_rendimento.py falham. Corrija o rendimento.py sem mexer no arquivo de testes. Explique cada correção em uma frase."
+
+**O que você deve ver:** um diff com três funções alteradas e nenhuma mexida no arquivo de testes. **Leia o diff:** a conta composta usa multiplicação, a taxa diária usa `** (1 / 252)` e a média divide por `len(janela)`. Aceite.
+
+7. Reexecute os testes.
+
+```powershell
+py testar_rendimento.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py testar_rendimento.py`: o mesmo comando do passo 5, agora contra o código corrigido.
+
+**O que você deve ver:**
+
+```text
+OK     acumular_taxas (composto)
+OK     taxa_real (Fisher)
+OK     selic_diaria (base 252)
+OK     media_ultimos (janela maior que a lista)
+4 de 4 testes passaram.
+```
+
+8. Verifique que o teste vale: quebre de propósito. Peça ao Claude "volte a `acumular_taxas` para a soma simples" (ou use `git stash`) e rode o teste: ele precisa falhar. Se não falhar, o teste não protege nada. Depois desfaça com `/rewind` ou `git restore rendimento.py`, e faça o commit final: `git add .` e `git commit -m "fix: corrige calculos de rendimento e adiciona testes"`.
+
+**O que você deve ver:** `FALHOU` na reversão e `4 de 4 testes passaram.` depois de restaurar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'rendimento'` | Você está em outra pasta | `cd` para a pasta onde estão os dois arquivos |
+| O Claude "corrige" mudando o teste | O teste ficou no caminho do agente | Diga explicitamente "não mexa no arquivo de testes" e leia o diff |
+| Todos os testes passam logo de cara | Teste fraco, ou ele já foi consertado | Quebre o código de propósito (passo 8) |
+| `py` abre a Microsoft Store ou não acha | Lançador não instalado ou PATH | Reveja o 1.5; use `py -3.14` |
+| Resultado "perto" mas não igual | Tolerância mal escolhida | Use diferença absoluta com tolerância e escreva o valor esperado com as casas certas |
+| O Claude disse "está tudo certo" | Revisor com os mesmos vieses | Teste com número calculado por você; peça segundo parecer em outra sessão |
+
+### Exercícios
+
+- **Básico:** aplique o checklist de 8 passos ao diff de `selic.html` do 4.2 e escreva uma linha por passo (ok, falha ou não se aplica).
+- **Intermediário:** acrescente ao `testar_rendimento.py` um caso novo para cada função, incluindo valores de borda: lista vazia em `acumular_taxas` (esperado 0), inflação de 0% em `taxa_real` (esperado igual ao nominal) e `n = 1` em `media_ultimos`. Rode e registre o que passou.
+- **Desafio:** peça ao Claude para escrever uma função nova, `desvio_padrao_amostral(valores)`, sem revisar nada. Depois use o método: derive a fórmula (divisão por $`n-1`$), calcule à mão o desvio de `[2, 4, 4, 4, 5, 5, 7, 9]` (amostral, aproximadamente 2,138), escreva o teste e veja se o código bate. Documente o que você mudaria no `CLAUDE.md` para evitar o erro.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Vibe coding | Aceitar código sem ler; ok para descartável, perigoso para decisão |
+| Pior erro | O que roda e entrega o número errado |
+| Cinco riscos | Lógica silenciosa, invenções, segredos, escopo, testes fracos |
+| Método | 8 passos: entender, diff, nomes, segredos, fórmula, teste, teste que falha, desfazer |
+| Segunda opinião | `/code-review` e `/security-review` ajudam, não substituem |
+| Teste que vale | Valor que você calculou à mão; quebre o código para ver o teste falhar |
+| Rede de proteção | Commit antes, um pedido por commit, modo manual, `deny` em `.env` |
+
+### Para ir além
+
+- [Comandos do Claude Code (documentação oficial)](https://code.claude.com/docs/en/commands): `/code-review`, `/security-review`, `/diff` e `/rewind`.
+- [Boas práticas do Claude Code (documentação oficial)](https://code.claude.com/docs/en/best-practices): como dar alvos de verificação (testes, saídas esperadas) ao agente.
+- [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): o ciclo de verificar e a diferença entre checkpoint e controle de versão.
