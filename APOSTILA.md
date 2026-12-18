@@ -12767,3 +12767,148 @@ Faça o quiz do capítulo 4.11 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: B -->
 
 Neste módulo você aprende a pedir bem. Ao final, você vai conseguir escrever prompts claros, estruturados e testados, montar o contexto de uma conversa longa ou de um projeto, e manter uma biblioteca de prompts para ler atas do Copom, releases de resultados e o Boletim Focus. Tudo roda no chat do Claude.ai e no Claude Code, pelo plano, sem chave de API: no módulo 6 você executa os mesmos prompts pela API e mede custo. Conte de 10 a 14 horas de estudo, em cerca de duas semanas. Os capítulos 5.1 a 5.7 são a técnica; o 5.8 amplia para engenharia de contexto; o 5.9 ensina a testar; o 5.10 junta tudo numa biblioteca que você vai reaproveitar até o fim do curso.
+
+
+## 5.1 Clareza: escrever para um estagiário brilhante que não tem contexto nenhum
+
+### Por que isso importa
+
+Quase todo prompt ruim falha pelo mesmo motivo: quem escreveu sabe o que quer, mas o modelo não sabe. A diferença entre uma resposta genérica e uma resposta útil costuma estar em três ou quatro frases a mais, escritas antes de apertar Enter. Este capítulo ensina a escrever essas frases.
+
+### Analogia
+
+> [!TIP]
+> Imagine que você contratou um estagiário brilhante, que leu quase tudo o que existe, escreve bem e nunca reclama. Mas ele chegou hoje: não conhece você, o Insper, o seu trabalho, nem o que "bom" significa para você. Se você disser só "faz um resumo da ata do Copom", ele vai entregar um resumo correto e genérico, porque não sabe se é para uma prova, para um relatório de gestora ou para uma conversa de corredor. O guia oficial da Anthropic propõe um teste parecido: mostre o prompt a um colega sem contexto. Se ele ficar confuso, o modelo também vai ficar. [1]
+
+### Conceito
+
+**Prompt** (instrução) é o texto que você manda ao modelo. **Prompt engineering** (engenharia de prompt) é a prática de escrever e testar esse texto até a resposta ficar confiável. A documentação atual da Anthropic avisa que o trabalho só vale a pena depois de três coisas: critérios de sucesso claros, um jeito de testar contra eles e um primeiro rascunho do prompt. [2] Esse é o roteiro do módulo: escrever (5.1 a 5.7), organizar o contexto (5.8) e testar (5.9).
+
+Um prompt claro responde a seis perguntas, e você não precisa de todas em toda tarefa:
+
+| Pergunta | O que escrever | Exemplo em economia |
+| --- | --- | --- |
+| Para que serve? | O objetivo final e quem vai usar | "Vou usar isto para decidir se o Copom sinalizou corte" |
+| Qual é a tarefa? | Um verbo concreto | "Extraia", "compare", "classifique", em vez de "fale sobre" |
+| Qual é o material? | O texto ou dado, separado da instrução | A ata colada ou anexada |
+| O que é uma boa resposta? | Critérios verificáveis | "No máximo 5 itens, cada um com o parágrafo da ata" |
+| Qual formato? | Tabela, lista, JSON, prosa | "Tabela com colunas indicador, valor, unidade" |
+| O que fazer na dúvida? | Uma saída honesta | "Se a ata não disser, escreva 'não consta'" |
+
+**Dois princípios do guia oficial** valem ouro:
+
+1. **Peça explicitamente o que você quer.** Os modelos atuais seguem instruções com precisão. Se você pergunta "você poderia sugerir mudanças?", pode receber só sugestões; se quer a mudança feita, diga "faça a mudança". Se quer uma análise exaustiva, diga que quer exaustiva. O modelo não adivinha que você queria "além do básico". [1]
+2. **Explique o motivo.** Uma regra com razão generaliza melhor do que uma regra solta. "Nunca use reticências" é pior que "a resposta será lida em voz alta por um sintetizador, que não sabe pronunciar reticências". Com o motivo, o modelo acerta também os casos que você não previu. [1]
+
+**Cuidado com o exagero.** Em modelos mais antigos, era comum gritar: "CRÍTICO: você DEVE sempre...". Os modelos atuais respondem tão bem ao prompt que o grito faz o modelo exagerar. O guia recomenda trocar "CRÍTICO: você DEVE usar esta ferramenta quando..." por "Use esta ferramenta quando...". [1] Do mesmo jeito, prompts antigos cheios de passos prescritivos, escritos para compensar um modelo fraco, hoje podem atrapalhar: o modelo obedece à letra e perde o objetivo. Regra prática: **comece curto, teste, e só acrescente instrução para corrigir uma falha que você viu**. É o mesmo conselho do artigo da Anthropic sobre engenharia de contexto: comece com o prompt mínimo, teste no melhor modelo disponível e adicione instruções para os erros observados. [3]
+
+**Positivo em vez de negativo.** "Não use markdown" funciona pior do que "escreva em parágrafos corridos, sem listas". Dizer o que fazer dá ao modelo um alvo; dizer o que evitar só aponta para o que ele deve evitar. [1]
+
+**Fonte de verdade.** O modelo foi treinado até uma data e pode errar números. Em economia, cole ou anexe o documento e peça que ele só use o que está nele (capítulo 5.7). Sem isso, a Selic "de cabeça" do modelo pode estar defasada (3.6).
+
+### Exemplo numérico
+
+Compare dois prompts para a mesma tarefa. Os tokens são estimativas (3.2): em português, conte cerca de 1 token para cada 3 a 4 caracteres.
+
+| | Prompt vago | Prompt claro |
+| --- | --- | --- |
+| Texto | "Resuma a ata do Copom." | Objetivo, material, critérios, formato e saída para dúvida (cerca de 120 palavras) |
+| Tokens de entrada (sem a ata) | 8 | 240 |
+| Resultado típico | Resumo genérico de 400 palavras, sem decisão destacada | Tabela com decisão, votação, projeções e sinalização, cada linha com o parágrafo da ata |
+
+Custo do prompt claro numa chamada pela API no Claude Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada, até 100 mil tokens). Suponha a ata de 6 páginas com cerca de 6.000 tokens e uma resposta de 400 tokens (US$ 0,50 por milhão de saída):
+
+$$
+\text{custo} = \frac{(240 + 6000) \times 0{,}10}{10^6} + \frac{400 \times 0{,}50}{10^6} = 0{,}000624 + 0{,}0002 = \text{US\$ } 0{,}000824
+$$
+
+Menos de um milésimo de dólar. Os 232 tokens extras de instrução custaram US$ 0,0000232. Esclarecer o pedido é a otimização mais barata que existe. No módulo 6 você vai rodar este mesmo prompt pela API e conferir a conta no campo `usage` da resposta.
+
+### Mão na massa
+
+Você vai usar o chat do Claude.ai (plano que você já tem). Para o documento, use a ata do Copom de dezembro de 2026: https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf. Baixe o PDF.
+
+1. Abra uma conversa nova em claude.ai e anexe o PDF (clipe, "Adicionar arquivo").
+2. Envie primeiro o prompt vago:
+
+```text
+Resuma a ata.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Resuma a ata.`: pedido de duas palavras. Não diz para quem, para quê, nem em que formato. É de propósito, para ser o ponto de comparação.
+
+3. Salve a resposta num arquivo `vago.md` (ou deixe a conversa aberta). Abra outra conversa nova, anexe o mesmo PDF e envie o prompt claro:
+
+```text
+Estou estudando política monetária e preciso decidir se a ata de dezembro sinaliza corte de juros em 2027. Seu resumo será lido por mim, estudante de economia, que já conhece Selic e meta de inflação.
+
+Leia a ata anexada e responda só com base nela. Entregue uma tabela com as colunas: item, o que a ata diz, parágrafo. Os itens são: decisão sobre a Selic, votação, projeção de inflação para 2026, projeção para o horizonte relevante, principal risco de alta, principal risco de baixa e sinalização para as próximas reuniões. Depois da tabela, escreva três frases sobre o que mudaria a sinalização.
+
+Se um item não estiver na ata, escreva "não consta" em vez de deduzir.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Estou estudando... decidir se...": objetivo e leitor. O modelo ajusta profundidade e vocabulário.
+> - "responda só com base nela": fonte de verdade; reduz alucinação.
+> - "tabela com as colunas": formato verificável. A coluna "parágrafo" obriga o modelo a apontar a fonte.
+> - "Os itens são": lista fechada; você sabe o que conferir.
+> - "três frases": limite concreto de tamanho.
+> - "não consta": saída honesta para o caso de falta de dado.
+
+4. Compare as duas respostas. Abra a ata e confira três linhas da tabela contra o parágrafo citado.
+
+**O que você deve ver:**
+
+```text
+A resposta do prompt vago: texto corrido, sem decisão em destaque, parágrafos sem número.
+A resposta do prompt claro: tabela com 7 linhas, cada uma com número de parágrafo,
+seguida de três frases. Itens ausentes aparecem como "não consta".
+```
+
+5. Rode um teste de "colega sem contexto": releia o prompt claro como se fosse um estagiário novo. Anote uma pergunta que ele ainda faria (por exemplo, "o que é horizonte relevante?"). Acrescente a resposta ao prompt e rode de novo.
+
+As respostas do modelo variam de uma execução para outra. Se a sua tabela tiver itens diferentes dos descritos aqui, está normal. O que importa é a comparação entre vago e claro.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Resposta genérica, "enciclopédica" | O prompt não diz objetivo nem leitor | Acrescente para quê e para quem |
+| O modelo só "sugere" quando você queria a mudança feita | Verbo ambíguo ("você poderia...") | Use o imperativo: "reescreva", "extraia" |
+| Resposta enorme quando você queria curta | Falta limite | Dê um número: "até 5 itens", "3 frases" |
+| Número inventado que parece plausível | Sem documento-fonte e sem saída para a dúvida | Anexe o documento e permita "não consta" |
+| Resposta ignora uma regra do prompt | Regra enterrada no meio de um parágrafo longo | Use lista numerada para regras que precisam ser todas cumpridas |
+| Modelo exagera, repete, vira robótico | Prompt cheio de MAIÚSCULAS e "NUNCA/SEMPRE" | Reescreva em tom normal e explique o motivo |
+
+### Exercícios
+
+1. **Básico.** Escolha uma tarefa sua (por exemplo, "explique o que é spread bancário") e escreva um prompt vago e um claro, usando as seis perguntas da tabela. Rode os dois no chat e descreva a diferença em duas frases.
+2. **Intermediário.** Pegue o prompt claro do passo 4 e reescreva as regras em forma positiva ("faça") onde houver negativas. Rode e confira se algo mudou.
+3. **Desafio.** Crie um prompt de 4 versões para "analise o Boletim Focus mais recente" (vago, com objetivo, com formato, com saída para dúvida). Rode as 4 e monte uma tabela com a nota (0 a 2) que você daria a cada uma. Esse é o embrião do que você faz no 5.9.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Estagiário brilhante sem contexto | O modelo sabe muito, mas não sabe o que você quer |
+| Seis perguntas | Para que, tarefa, material, boa resposta, formato, dúvida |
+| Explique o motivo | Regra com razão generaliza melhor |
+| Sem gritar | Tom normal; MAIÚSCULAS fazem os modelos atuais exagerar |
+| Comece curto | Acrescente instrução só para falhas observadas |
+| Custo | Instrução extra custa frações de centavo; esclarecer é barato |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- [2] Anthropic, Prompt engineering overview: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview
+- [3] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Tutorial interativo oficial (escrito para modelos Claude 3; bom para treinar a base, mas algumas dicas estão superadas, como o uso de prefill): https://github.com/anthropics/prompt-eng-interactive-tutorial
