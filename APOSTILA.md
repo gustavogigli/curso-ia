@@ -25969,3 +25969,198 @@ Faça o quiz do capítulo 9.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Anthropic: definir critérios de sucesso e criar avaliações](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests): métodos de correção (exato, similaridade, ROUGE, LLM com escala e binário).
 - [Anthropic: reduzir jailbreaks e injeções](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks): exemplo de classificador com saída estruturada, o mesmo padrão do juiz.
 - [Wikipedia: kappa de Cohen](https://en.wikipedia.org/wiki/Cohen%27s_kappa): fórmula e interpretação.
+
+
+## 9.3 Observabilidade: logs, traces e custos
+
+### Por que isso importa
+
+Um programa com IA falha de jeitos silenciosos: a resposta vem, mas ficou 5 vezes mais cara, 3 vezes mais lenta ou pior depois de uma troca de modelo. Sem registro, você descobre pela fatura ou pela reclamação de um usuário. Com um log de uma linha por chamada, você responde em segundos "quanto gastei hoje, em qual tarefa, e qual foi a chamada mais lenta".
+
+### Analogia
+
+> [!TIP]
+> Observabilidade é o **extrato bancário** do seu programa. Você não precisa gravar a conversa do caixa com o cliente (o conteúdo); precisa de data, valor, categoria e saldo. Com o extrato, achar a cobrança estranha leva um minuto. Sem ele, você só descobre o problema quando o cartão é recusado.
+
+### Conceito
+
+**Log, trace e métrica.**
+
+| Conceito | O que é | Exemplo |
+| --- | --- | --- |
+| Log (registro) | Um evento, com campos | "Às 10h03, tarefa `resumo_ata`, 3.200 tokens de entrada, 2,6 s, US$ 0,0005" |
+| Métrica | Um número agregado no tempo | Custo por dia; taxa de erro por hora |
+| Trace (rastro) | O caminho de uma requisição por várias etapas | Um agente que faz 6 chamadas ao modelo e 4 a ferramentas, ligadas por um identificador comum |
+| Span (trecho) | Um passo dentro do trace, com início e fim | Cada chamada à API dentro do agente |
+
+**JSON Lines.** Um arquivo `.jsonl` guarda **um objeto JSON por linha**. Acrescentar uma chamada é só escrever uma linha no fim do arquivo; ler é percorrer linha por linha. Funciona em Windows, Excel (via Power Query), pandas e qualquer ferramenta de observabilidade. É melhor que texto livre ("chamada ok em 2s") porque você filtra e soma por campo.
+
+**O que registrar por chamada.**
+
+| Campo | Para quê |
+| --- | --- |
+| `id`, `ts` (data e hora em UTC) | Achar e ordenar |
+| `tarefa` | Agrupar custos por função do sistema (`resumo_ata`, `classifica`) |
+| `modelo` | Comparar modelos |
+| `tokens_in`, `tokens_out`, `cache_escrita`, `cache_leitura` | Calcular o custo exato (capítulo 6.9) |
+| `custo_usd` | O número que você vai somar |
+| `latencia_ms` | Tempo total da chamada |
+| `parada` (`stop_reason`) | Achar respostas cortadas (`max_tokens`) ou recusadas |
+| `ok`, `erro` | Taxa de erro |
+
+**O que NÃO registrar sem pensar.** Texto do prompt e da resposta. Eles podem conter dados pessoais (capítulo 9.6) e segredos. O padrão seguro é gravar só metadados; se precisar do texto para depurar, grave num arquivo à parte, com acesso restrito e prazo para apagar.
+
+**Custo por chamada.** Com $`t_e`$ tokens de entrada comuns, $`t_w`$ de escrita no cache, $`t_r`$ de leitura do cache, $`t_s`$ de saída e preços por milhão de tokens $`P_e`$ e $`P_s`$, e $`m_r`$ o múltiplo de leitura do cache (0,10 no Haiku 5.5; 0,05 no Sonnet 5.5 e no Opus 5.5):
+
+$$
+C = \frac{t_e P_e + 1{,}25\,t_w P_e + m_r\,t_r P_e + t_s P_s}{1.000.000}
+$$
+
+Os tokens de raciocínio já estão em $`t_s`$ (`usage.output_tokens`, capítulo 6.4).
+
+**Latência: use percentis, não média.** Tempos de resposta têm cauda longa: algumas chamadas demoram muito mais. A média esconde isso. O **p50** (mediana) diz o que é típico; o **p95** diz que 95% das chamadas foram mais rápidas que esse valor e 5% foram mais lentas. Um app com p50 de 3 s e p95 de 20 s parece lento para 1 usuário em 20.
+
+**Ferramentas prontas** (pesquisadas em 18/12/2026; verifique licença e preço antes de adotar, e leia o código antes de instalar qualquer coisa de terceiros):
+
+| Ferramenta | O que é | Licença | Observação |
+| --- | --- | --- | --- |
+| OpenTelemetry | Padrão aberto de traces, métricas e logs; existe um conjunto de convenções para IA generativa (GenAI semantic conventions) | Apache-2.0 | Projeto da CNCF; você instrumenta uma vez e exporta para vários destinos |
+| OpenLLMetry (Traceloop) | Instrumentação OpenTelemetry pronta para SDKs de LLM, incluindo o da Anthropic (pacote `opentelemetry-instrumentation-anthropic`, versão 0.64.1) | Apache-2.0 | Mantido pela Traceloop |
+| Langfuse | Plataforma de observabilidade e avaliação: traces, custos, datasets e evals. SDK Python `langfuse` 5.3.0 | MIT (núcleo); pastas `ee/` sob licença separada | Direitos autorais de ClickHouse, Inc. no repositório; pode ser hospedada por você (Docker Compose) ou usada na nuvem deles |
+| Arize Phoenix | Rastreio e avaliação, com instrumentação OpenInference (`openinference-instrumentation-anthropic`, Apache-2.0) | **Elastic License 2.0** (o código é aberto para leitura, mas não é "open source" no sentido da OSI: proíbe oferecer o software como serviço gerenciado) | Pacote `arize-phoenix` 23.0.0 |
+
+Preços de nuvem mudam com frequência. O plano gratuito do Langfuse Cloud está descrito na página de preços do projeto (veja "Para ir além"); consulte lá o limite atual de eventos antes de depender dele. Para um projeto de estudo, o log em JSON Lines deste capítulo resolve, e a migração para uma das ferramentas acima fica fácil porque os campos são os mesmos.
+
+### Exemplo numérico
+
+O arquivo `log_exemplo.jsonl` tem 150 chamadas: 100 de classificação e 40 de resumo de ata no Haiku (2 falharam por limite de taxa) e 10 resumos de ata no Sonnet. O script `resumir_log.py` produz:
+
+| Tarefa | Modelo | Chamadas | Custo (US$) | Custo por chamada |
+| --- | --- | --- | --- | --- |
+| `classifica` | Haiku 5.5 | 100 | 0,00303 | 0,00003 |
+| `resumo_ata` | Haiku 5.5 | 38 com sucesso | 0,01898 | 0,00050 |
+| `resumo_ata` | Sonnet 5.5 | 10 | 0,11745 | 0,01175 |
+
+O Sonnet custa $`0{,}01175 / 0{,}00050 = 23{,}5`$ vezes mais por resumo, o que bate com a razão de preços (entrada 20 vezes, saída 20 vezes, e um pouco mais de saída por resposta). Se você faz 200 resumos por mês, a diferença é US$ 0,10 contra US$ 2,35. A decisão de trocar de modelo passa a ser uma conta, não um palpite. O log também mostra que as 2 falhas do Haiku foram do tipo `RateLimitError`: 2 em 40 é 5% de erro, um número que um alerta pode vigiar.
+
+### Mão na massa
+
+Todo o passo a passo roda sem chave, exceto o passo 4 (custo estimado: **US$ 0,0005**: 3 chamadas de uns 25 tokens de entrada e 100 de saída, $`3 \times (25 \times 0{,}10 + 100 \times 0{,}50)/1.000.000 \approx`$ US$ 0,00016, arredondado para cima por causa do raciocínio).
+
+1. Copie os arquivos para a pasta do projeto (com o ambiente ativado):
+
+```powershell
+cd ~\cursos\evals
+Copy-Item ~\cursos\curso-ia\exercicios\m09\9.3\* .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem\* .`: copia os arquivos do capítulo para a pasta atual.
+
+**O que você deve ver:** nenhuma saída; confira com `ls` que `registro.py`, `resumir_log.py`, `chamada_com_log.py`, `teste_registro.py` e `log_exemplo.jsonl` estão lá.
+
+2. Rode o teste do registrador, que usa um cliente **falso** (sem API):
+
+```powershell
+python teste_registro.py
+```
+
+**O que você deve ver:** uma linha com um dicionário (o id, a hora e a latência variam) e, na última linha:
+
+```text
+tudo certo
+```
+
+3. Resuma o log de exemplo:
+
+```powershell
+python resumir_log.py log_exemplo.jsonl
+```
+
+**O que você deve ver:**
+
+```text
+tarefa        modelo                 n erros  custo US$  p50 ms  p95 ms  tok in tok out
+classifica    claude-haiku-5-5     100     0    0.00303     921    1489   18199    2425
+resumo_ata    claude-haiku-5-5      40     2    0.01898    3008    4697  120314   13903
+resumo_ata    claude-sonnet-5-5     10     0    0.11745    3896    6466   32955    5154
+
+Custo total registrado: US$ 0.13947
+```
+
+4. **Com chave.** Gere um log real com três chamadas e resuma:
+
+```powershell
+python chamada_com_log.py
+python resumir_log.py
+Get-Content log_chamadas.jsonl -TotalCount 1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `chamar_com_log(client, tarefa=..., model=..., ...)`: no `registro.py`, uma função que **embrulha** `client.messages.create`. Ela repassa todos os argumentos (`**kwargs` significa "todos os argumentos com nome") e acrescenta o registro.
+> - `time.perf_counter()`: relógio de alta precisão do Python; a diferença entre antes e depois da chamada é a latência.
+> - `try ... except Exception as erro: ... raise`: se a chamada falhar, registra o erro e **deixa o erro continuar** (`raise`), para o seu programa saber que falhou. O módulo 10 explica `try`.
+> - `json.dumps(registro, ensure_ascii=False)`: transforma o dicionário em uma linha de JSON, mantendo acentos.
+> - `open(arquivo, "a", encoding="utf-8")`: abre em modo "a" (append, acrescentar) para nunca apagar as linhas anteriores.
+> - `getattr(uso, "cache_creation_input_tokens", 0) or 0`: lê o campo se existir; se for `None`, vira 0.
+
+**O que você deve ver:** três respostas curtas, a linha `log gravado em log_chamadas.jsonl`, uma tabela com `pergunta_curta`, 3 chamadas e custo em torno de 0,0001 a 0,0004, e uma linha JSON como:
+
+```text
+{"id": "a37f05221dc4", "ts": "2026-12-18T17:32:53+00:00", "tarefa": "pergunta_curta", "modelo": "claude-haiku-5-5", "ok": true, "latencia_ms": 2100, "tokens_in": 25, "tokens_out": 140, "cache_escrita": 0, "cache_leitura": 0, "parada": "end_turn", "custo_usd": 7.25e-05}
+```
+
+(Seus valores serão diferentes.)
+
+5. Acrescente `log_chamadas.jsonl` ao `.gitignore`: logs não vão para o GitHub.
+
+```powershell
+Add-Content .gitignore "log_chamadas.jsonl"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content arquivo texto`: acrescenta uma linha ao fim do arquivo (cria se não existir).
+
+**O que você deve ver:** nenhuma saída.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `KeyError: 'claude-...'` em `custo_usd` | Modelo que não está na tabela `PRECOS` | Acrescente o modelo e o preço no `registro.py` |
+| `json.decoder.JSONDecodeError` ao resumir | Uma linha do log ficou pela metade (programa interrompido na escrita) ou você abriu e salvou o arquivo com outro editor | Apague a linha quebrada; grave sempre com `newline="\n"` e `utf-8` |
+| Custo do log diferente da fatura | Prompts acima de 100 mil tokens no Haiku (preço 5 vezes maior), lote, ou chamadas fora do wrapper | Some também chamadas de teste; confira a página **Usage** do Console |
+| Latência registrada baixíssima (0 ms) | Rodou com o cliente falso do teste | Normal no teste; com a API real ela é de segundos |
+| Log cresce sem parar | Nunca há rotação | Um arquivo por dia (`log_2026-12-18.jsonl`) ou apague logs com mais de 30 dias |
+| Dados pessoais no log | Gravou o prompt inteiro | Grave só metadados e, se precisar do texto, anonimize antes (9.6) |
+
+### Exercícios
+
+1. **Básico.** Rode `resumir_log.py` no `log_exemplo.jsonl` e responda: qual tarefa consome mais dinheiro? Qual tem o maior p95? Qual a taxa de erro do Haiku em `resumo_ata`?
+2. **Intermediário.** Altere `resumir_log.py` para aceitar a opção `--por-dia` e somar o custo por data (dica: `r["ts"][:10]`). Em seguida, imprima um aviso se o custo de qualquer dia passar de US$ 0,50.
+3. **Desafio.** Estenda `chamar_com_log` para receber um `trace_id` opcional e gravá-lo no registro. Faça um programa que encadeia 3 chamadas (resumir, classificar, traduzir uma frase) com o mesmo `trace_id` e escreva um script que some custo e latência **por trace**. Qual é o custo de uma "requisição do usuário" inteira?
+
+### Quiz
+
+Faça o quiz do capítulo 9.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+
+### Resumo
+
+| Ideia | Regra |
+| --- | --- |
+| Formato | Uma linha JSON por chamada (JSON Lines) |
+| Campos mínimos | `ts`, `tarefa`, `modelo`, tokens, `custo_usd`, `latencia_ms`, `parada`, `ok` |
+| Conteúdo | Metadados sim; texto de prompt e resposta só com cuidado (9.6) |
+| Latência | p50 e p95, nunca só a média |
+| Custo | Soma por tarefa e por modelo; alerta por dia |
+| Trace | Um identificador comum liga as chamadas de uma requisição |
+| Ferramentas | OpenTelemetry (padrão), OpenLLMetry, Langfuse, Phoenix: confira licença e preço |
+
+### Para ir além
+
+- [OpenTelemetry: convenções semânticas para IA generativa](https://opentelemetry.io/docs/specs/semconv/gen-ai/): os nomes padrão dos campos (a ser verificado: ver links.md).
+- [Langfuse no GitHub](https://github.com/langfuse/langfuse): código, licença e guia de auto-hospedagem.
+- [Anthropic: contagem de tokens e uso (`usage`)](https://platform.claude.com/docs/en/api/messages): campos de uso retornados pela API.
