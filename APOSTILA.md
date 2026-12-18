@@ -38922,3 +38922,197 @@ Faça o quiz do capítulo 13.9 no site (aba Quiz) ou leia as perguntas em `quizz
 - [On the Biology of a Large Language Model, Transformer Circuits (2025)](https://transformer-circuits.pub/2025/attribution-graphs/biology.html)
 - [Towards Monosemanticity: Decomposing Language Models With Dictionary Learning, Anthropic (2023)](https://www.anthropic.com/research/towards-monosemanticity-decomposing-language-models-with-dictionary-learning)
 - [Página de interpretabilidade da Anthropic](https://www.anthropic.com/research/interpretability)
+
+
+## 13.10 Como ler um paper de IA, com a leitura guiada de "Attention Is All You Need"
+
+### Por que isso importa
+
+Blogs e vídeos explicam o que já é consenso. O que é novo aparece primeiro em **papers** (artigos científicos), quase sempre no arXiv, de graça, antes de qualquer revisão formal. Quem sabe ler um paper separa rápido o que é resultado sólido do que é marketing, e consegue verificar números por conta própria. Você já tem a matemática e a formação de economista para isso: a leitura crítica de um artigo de ML é parente da de um working paper de econometria.
+
+### Analogia
+
+> [!TIP]
+> Ler um paper é como avaliar um relatório de resultados de uma empresa, não um romance. Você não lê da primeira à última linha: olha o resumo e as manchetes, depois vai direto às tabelas e às notas de rodapé onde estão as ressalvas, e só então lê o texto com calma onde algo chamou atenção. E faz as perguntas do analista: quem pagou, qual o benchmark, o que ficou de fora, os números fecham?
+
+### Conceito
+
+**O método de três passadas** (inspirado no artigo "How to Read a Paper", de S. Keshav, 2007):
+
+| Passada | Tempo | O que fazer | Saída |
+| --- | --- | --- | --- |
+| 1. Visão geral | 5 a 10 min | título, resumo, introdução, títulos de seção, figuras e conclusão | você sabe o **tema**, o **problema** e a **afirmação principal** |
+| 2. Conteúdo | 1 hora | ler figuras, tabelas e o método; ignorar provas detalhadas | você consegue explicar o método a um colega |
+| 3. Reconstrução | várias horas | refazer: reimplementar, conferir contas, questionar cada hipótese | você sabe **onde o paper erra ou exagera** |
+
+Para um estudo de rotina, as passadas 1 e 2 bastam. A passada 3 é para o que você vai usar.
+
+**Perguntas para cada paper (a lista do analista).**
+
+1. **Problema**: o que tentam resolver, e por que importa?
+2. **Contribuição**: o que é realmente novo? (Um método? Um conjunto de dados? Uma medição?)
+3. **Método**: em 3 frases, o que fazem?
+4. **Evidência**: em que dados e contra quais *baselines* (referências de comparação)? As comparações são justas (mesmo orçamento de computação, mesmos dados)?
+5. **Ablações**: eles removeram cada peça e mediram? (Elas mostram o que de fato importa.)
+6. **Números**: quantas execuções (sementes)? Há barra de erro? A melhora é maior que a variação?
+7. **Limites**: o que os autores admitem? O que não testaram?
+8. **Reprodução**: há código, dados e hiperparâmetros?
+9. **Vazamento (contamination)**: o teste pode ter aparecido no treino? (Em LLMs, é um problema real.)
+10. **Custo**: quanta computação foi preciso? Dá para repetir?
+
+**Sinais de alerta.** Resultado em um benchmark só; comparação com baseline fraco; ausência de ablações e de barras de erro; conclusões maiores que a evidência ("resolve o raciocínio"); resultados que dependem de hiperparâmetros escolhidos no próprio conjunto de teste. Em economia isso tem nomes: *p-hacking*, viés de seleção, falta de grupo de controle.
+
+**Onde achar e como organizar.** O arXiv (`arxiv.org/abs/NUMERO`) traz o artigo e as versões. O número vem de ano e mês (`1706` = junho de 2017). Guarde as referências no seu repositório do curso, uma nota curta por paper (problema, método, evidência, limites, dúvidas). O capítulo 14.2 mostra onde acompanhar novidades.
+
+**IA como assistente de leitura.** Você pode enviar o PDF ao Claude (capítulo 13.5) e pedir um mapa: "liste as afirmações principais e a tabela que sustenta cada uma". Um PDF de 15 páginas custa no máximo 15 × 4.568 ≈ 68.520 tokens de entrada, ou cerca de US$ 0,007 no Haiku 5.5 (US$ 0,10 por milhão), mais cerca de US$ 0,0005 para 1.000 tokens de saída. Regra: o modelo gera um **mapa**, não substitui a leitura. Ele pode errar números e inventar uma seção; confira cada afirmação importante no texto.
+
+### Exemplo numérico
+
+**Leitura guiada de "Attention Is All You Need".**
+
+O artigo é de Vaswani et al. (2017), arXiv 1706.03762. A tabela abaixo é a passada 2, seção por seção, ligando ao que você já fez. Os números foram conferidos no PDF em 18/12/2026.
+
+| Seção | O que diz | Onde você já viu | Pergunta para você |
+| --- | --- | --- | --- |
+| **Resumo** | propõe a arquitetura Transformer, só com atenção, sem recorrência nem convolução; 28,4 BLEU em inglês-alemão (WMT 2014, mais de 2 BLEU acima do melhor anterior, incluindo conjuntos de modelos) e 41,8 BLEU em inglês-francês, com 3,5 dias em 8 GPUs | 12.10 | o que é BLEU? Uma média de coincidência de n-gramas entre a tradução e a de referência |
+| **1. Introdução** | modelos recorrentes processam em sequência, o que impede paralelizar dentro de um exemplo | 12.7 (o modelo de bigramas é sequencial na geração) | por que paralelizar importa? Porque GPUs são boas em multiplicar matrizes grandes de uma vez |
+| **2. Fundamentos (Background)** | modelos convolucionais ligam posições distantes com custo que cresce com a distância; a auto-atenção liga qualquer par em um passo | 12.9 | o que se perde ao fazer média ponderada? A resolução: um dos motivos das várias cabeças |
+| **3. Arquitetura** | codificador e decodificador, cada um com $`N=6`$ camadas idênticas | 12.10 | desenhe o diagrama da Figura 1 de memória depois |
+| 3.1 Pilhas de codificador e decodificador | subcamadas com conexão residual e normalização: $`\text{LayerNorm}(x+\text{Subcamada}(x))`$. O decodificador mascara posições futuras | 12.10 | a máscara causal do 12.9 está aqui |
+| 3.2.1 Atenção por produto escalar com escala | $`\text{softmax}(\mathbf{Q}\mathbf{K}^\top/\sqrt{d_k})\mathbf{V}`$ | **12.9, a fórmula inteira** | por que $`\sqrt{d_k}`$? (as pontuações têm desvio padrão $`\sqrt{d_k}`$; o 12.9 mediu) |
+| 3.2.2 Atenção multicabeça | $`h=8`$ cabeças, cada uma com $`d_k=d_v=d_{\text{modelo}}/h=64`$; concatena e projeta com $`\mathbf{W}^O`$ | 12.9 | por que o custo total é parecido com o de uma cabeça só? |
+| 3.2.3 Usos da atenção | três usos: atenção codificador-decodificador, auto-atenção do codificador e auto-atenção mascarada do decodificador | 12.10 | qual deles o GPT mantém? Só o último |
+| 3.3 Rede posição a posição | duas camadas lineares com ReLU; $`d_{\text{modelo}}=512`$ e $`d_{ff}=2048`$ | 12.10, 12.1 | quanto de parâmetros tem? (a conta abaixo) |
+| 3.4 Embeddings e softmax | a mesma matriz de pesos compartilhada entre as duas camadas de embedding e a saída; os embeddings são multiplicados por $`\sqrt{d_{\text{modelo}}}`$ | 12.8 | por que compartilhar reduz parâmetros? Evita guardar duas tabelas de 37 mil × 512 |
+| 3.5 Codificação posicional | senos e cossenos de frequências diferentes: $`PE_{(pos,2i)}=\sin(pos/10000^{2i/d})`$ | 12.9 (posição), 12.12 (o mini-GPT usa posições aprendidas) | o programa abaixo confere os valores |
+| **4. Por que auto-atenção** | compara custo por camada, operações sequenciais e comprimento do caminho máximo (Tabela 1) | 12.9 (custo $`T^2`$) | veja a Tabela 1 abaixo |
+| **5. Treinamento** | dados WMT 2014: cerca de 4,5 milhões de pares inglês-alemão (vocabulário compartilhado de cerca de 37 mil tokens por BPE) e 36 milhões de sentenças inglês-francês (32 mil *word-pieces*); 8 GPUs P100; modelo base: 100 mil passos, cerca de 12 horas; modelo grande: 300 mil passos, 3,5 dias | 12.11 (BPE), 12.13 (escala) | quanto isso custaria hoje? Muito menos que um treino de LLM atual |
+| 5.3 Otimizador | Adam com $`\beta_1=0{,}9`$, $`\beta_2=0{,}98`$, $`\epsilon=10^{-9}`$; a taxa de aprendizado sobe linearmente por 4.000 passos (*warmup*) e depois cai com a raiz inversa do passo | 12.6 | o programa abaixo calcula a curva |
+| 5.4 Regularização | dropout de 0,1 (0,3 no modelo grande para inglês-alemão) e *label smoothing* de 0,1 | 12.6 | label smoothing troca o alvo "100% na classe certa" por 90%, espalhando o resto |
+| **6. Resultados** | base: 27,3 (en-de) e 38,1 (en-fr) BLEU; grande: 28,4 e 41,8 | 12.13 | atenção: a seção 6.1 cita 41,0 para o modelo grande en-fr; o resumo e a Tabela 2 dizem 41,8. Um paper também tem inconsistências: anote |
+| 6.2 Variações | ablações: número de cabeças, $`d_k`$, tamanho do modelo, dropout, posição aprendida vs senoidal | 12.9 | quanto se perde com uma cabeça só? (confira na Tabela 3 do PDF; não confie na minha memória) |
+| 6.3 Análise sintática | o Transformer também vai bem em outra tarefa (parsing), indício de generalidade | 14.1 | é só um teste: não prova generalidade ampla |
+| **7. Conclusão** | primeiro modelo de transdução só com atenção; planeja estender a imagem, áudio e vídeo | 13.5, 13.6 | isso se confirmou? Sim: a maioria dos modelos multimodais usa transformers |
+
+**Tabela 1 do artigo** (n é o comprimento da sequência, d a dimensão, k o tamanho do filtro):
+
+| Tipo de camada | Complexidade por camada | Operações sequenciais | Comprimento máximo do caminho |
+| --- | --- | --- | --- |
+| Auto-atenção | $`O(n^2\cdot d)`$ | $`O(1)`$ | $`O(1)`$ |
+| Recorrente | $`O(n\cdot d^2)`$ | $`O(n)`$ | $`O(n)`$ |
+| Convolucional | $`O(k\cdot n\cdot d^2)`$ | $`O(1)`$ | $`O(\log_k n)`$ |
+
+Interpretação: a auto-atenção é **mais barata que a recorrente quando $`n<d`$** (frases de 100 palavras e $`d=512`$: $`10^4\cdot512=5{,}12`$ milhões contra $`100\cdot512^2=26{,}2`$ milhões), mas vira **mais cara quando $`n`$ cresce** ($`n=5.000`$: 12,8 bilhões contra 1,31 bilhão). Esse $`n^2`$ é o limite de contexto que o 12.9 já mostrou. E a auto-atenção ganha em paralelismo ($`O(1)`$ operações sequenciais) e em ligar qualquer par de posições em um passo.
+
+**Contando os parâmetros do modelo base** (Tabela 3 do paper: 65 milhões). Conta com $`d=512`$, $`d_{ff}=2048`$, $`h=8`$, $`N=6`$ e vocabulário de 37.000:
+
+- atenção (4 matrizes $`512\times512`$ mais vieses): $`4\times(512\times512+512)=1.050.624`$;
+- rede posição a posição: $`512\times2048+2048+2048\times512+512=2.099.712`$;
+- normalizações: $`2\times512`$ por LayerNorm;
+- codificador: $`6\times(\text{atenção}+\text{rede}+2\,\text{LayerNorm})=18.914.304`$;
+- decodificador (duas atenções por camada): $`25.224.192`$;
+- embedding compartilhada: $`37.000\times512=18.944.000`$.
+
+Total: **63.082.496**, cerca de 63,1 milhões, perto dos 65 milhões do artigo. A diferença de cerca de 3% vem de detalhes de implementação que o texto não descreve (como o tratamento do vocabulário e dos vieses); isso mostra a utilidade de reproduzir contas: você descobre que os números "batem de perto", não exatamente.
+
+**O que mudou de 2017 para hoje** (use como lista de "o que procurar" em papers novos): os modelos de linguagem atuais, como o seu mini-GPT do 12.12, usam só a pilha do **decodificador** (sem codificador); a maioria move a normalização para antes da subcamada (pre-norm), troca a posição senoidal por outras formas de posição (como as rotativas) e muda a ativação da rede posição a posição. O artigo de 2017 continua certo sobre a ideia central e errado sobre os detalhes que a prática mudou: ler o original e comparar com o que existe hoje é um bom exercício.
+
+### Mão na massa
+
+1. Rode a conferência das contas do artigo (parâmetros, posição senoidal, taxa de aprendizado, Tabela 1):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.10
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch
+python contar_parametros.py
+```
+
+**O que você deve ver:**
+
+```text
+encoder  : 18,914,304
+decoder  : 25,224,192
+embedding: 18,944,000
+total    : 63,082,496  (o artigo diz ~65 milhoes para o modelo base)
+
+PE[1, :4] = [0.8415, 0.5403, 0.8219, 0.5697]
+conferindo: sen(1) = 0.8415 | cos(1) = 0.5403 | sen(1/10000^(2/512)) = 0.8219
+produto interno PE[10].PE[13] = 211.749 | PE[30].PE[33] = 211.749 (mesma distancia 3)
+
+taxa de aprendizado do artigo (warmup = 4000):
+  passo   1000: 0.000175
+  passo   4000: 0.000699
+  passo  16000: 0.000349
+  passo 100000: 0.000140
+
+n=100, d=512: auto-atencao n^2*d = 5,120,000 | recorrente n*d^2 = 26,214,400
+n=5000, d=512: auto-atencao n^2*d = 12,800,000,000 | recorrente n*d^2 = 1,310,720,000
+```
+
+O produto interno entre posições à mesma distância dá o mesmo número (211,749): a codificação senoidal faz o produto interno depender só da **distância**, não da posição absoluta. É o argumento do artigo para a escolha de senos e cossenos.
+
+> [!NOTE]
+> **Lendo o código**
+> - `torch.pow(10000.0, i / d)`: eleva 10.000 a cada expoente $`2i/d`$; `i` vai de 0 a $`d`$ de 2 em 2 (`torch.arange(0, d, 2)`), dando a sequência de frequências.
+> - `pe[:, 0::2] = torch.sin(...)` e `pe[:, 1::2] = torch.cos(...)`: colunas pares recebem seno e colunas ímpares recebem cosseno (`0::2` significa "do início ao fim, de 2 em 2").
+> - `min(passo ** -0.5, passo * warmup ** -1.5)`: a fórmula da seção 5.3; antes do passo 4.000 vale o segundo termo (sobe linearmente), depois vale o primeiro (desce com a raiz inversa).
+> - `d_model ** -0.5`: escala a taxa pela raiz do tamanho do modelo.
+
+2. Faça a leitura guiada. Baixe o PDF de `arxiv.org/abs/1706.03762` e reserve 90 minutos:
+
+   1. **Passada 1 (10 min)**: leia só título, resumo, introdução, a Figura 1 e a conclusão. Escreva, em 3 linhas, problema, contribuição e resultado principal.
+   2. **Passada 2 (60 min)**: leia as seções 3 a 6 acompanhando a tabela deste capítulo. Para a seção 3.2.1, tenha o 12.9 aberto. Para a seção 3.2.3, escreva qual dos três usos de atenção seu mini-GPT (12.12) mantém.
+   3. **Passada 3 (20 min)**: escolha **uma** afirmação e verifique. Por exemplo, confira que $`d_k=512/8=64`$ e refaça a conta de parâmetros do modelo base.
+
+3. Use o Claude como assistente de leitura (custo cerca de US$ 0,007 com o PDF inteiro, no Haiku 5.5, conta acima). Reaproveite o script do 13.5:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.5
+python ler_documento.py C:\Users\gusta\Downloads\1706.03762.pdf "Liste as 5 afirmacoes principais do artigo e, para cada uma, a tabela ou secao que a sustenta. Aponte uma limitacao que os autores reconhecem."
+```
+
+**O que você deve ver:** uma lista de afirmações (o texto varia) e a linha de tokens e custo no final. Confira cada número citado no PDF: é o exercício da passada 3.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Ler o paper do começo ao fim e não entender nada | pulou a passada 1 | voltar: resumo, figuras e conclusão primeiro |
+| Travar numa prova ou notação | detalhe que não é necessário na 1ª e 2ª passadas | pular e voltar só se precisar usar |
+| Confiar no resumo sem olhar a tabela | os resumos destacam o melhor caso | ir à tabela de resultados e às ablações |
+| Citar um número do paper e estar errado | o paper tem versões e inconsistências (como os 41,0 e 41,8) | citar a versão (v7, por exemplo) e a tabela |
+| Aceitar o resumo gerado pela IA sem conferir | o modelo pode errar números ou inventar uma seção | conferir cada afirmação importante no PDF |
+| "O paper prova que..." | papers de ML mostram evidências empíricas em certos conjuntos de dados | trocar por "os autores relatam que, em X, ..." |
+
+### Exercícios
+
+1. **Básico.** Sem olhar o texto, desenhe o diagrama do Transformer (codificador e decodificador) e marque onde estão: atenção multicabeça, atenção mascarada, rede posição a posição e conexões residuais. Depois compare com a Figura 1 do artigo.
+2. **Intermediário.** Rode `contar_parametros.py` e responda: (a) qual fração dos 63 milhões é embedding? (b) quanto a rede posição a posição ocupa em relação à atenção em cada camada do codificador? (c) com que $`n`$ a auto-atenção fica mais cara que a recorrente (resolva $`n^2d=nd^2`$)?
+3. **Desafio.** Aplique a passada 2 ao artigo do LoRA (arXiv 2106.09685, capítulo 13.2): preencha as 10 perguntas do analista em uma página. Confira a contagem de parâmetros do paper com a fórmula $`r(d+k)`$ e aponte uma limitação que os autores reconhecem. Custo opcional de usar o Claude como assistente de leitura: cerca de US$ 0,005 a US$ 0,01.
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Três passadas | visão geral (10 min), conteúdo (1 h), reconstrução (horas) |
+| Perguntas | problema, contribuição, evidência, baselines, ablações, limites, reprodução, vazamento |
+| Alertas | um só benchmark, baseline fraco, sem barras de erro, conclusão maior que a evidência |
+| Attention Is All You Need | Transformer: só atenção, $`N=6`$, $`d=512`$, $`h=8`$, $`d_{ff}=2048`$, 65 milhões de parâmetros |
+| Tabela 1 | auto-atenção $`O(n^2d)`$, $`O(1)`$ operações sequenciais |
+| Treino | 8 GPUs P100; base 12 h, grande 3,5 dias; Adam com warmup de 4.000 passos |
+| IA como leitora | gera um mapa; você confere os números no PDF |
+
+### Para ir além
+
+- [Attention Is All You Need, Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)
+- [The Illustrated Transformer, de Jay Alammar](https://jalammar.github.io/illustrated-transformer/)
+- [LoRA: Low-Rank Adaptation of Large Language Models, Hu et al., 2021](https://arxiv.org/abs/2106.09685)
+- [Artigo da Anthropic: Tracing the thoughts of a large language model](https://www.anthropic.com/research/tracing-thoughts-language-model)
