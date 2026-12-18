@@ -35756,3 +35756,190 @@ Faça o quiz do capítulo 12.7 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - [Corpus `machado` no repositório nltk_data (README com a licença)](https://github.com/nltk/nltk_data)
 - [The spelled-out intro to language modeling: building makemore, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=PaCmpygFfXo)
+
+
+## 12.8 Embeddings aprendidos
+
+### Por que isso importa
+
+No capítulo 8.2 você usou embeddings prontos, vetores de significado, para buscar textos parecidos. De onde eles vêm? De uma tabela de números que a própria rede aprende durante o treino, junto com o resto dos pesos. Esta é a primeira camada de todo modelo de linguagem, do nosso mini-GPT ao Claude: transformar um símbolo discreto (uma letra, um token) num vetor que a rede sabe manipular.
+
+### Analogia
+
+> [!TIP]
+> Imagine um sistema de CEP que, em vez de ser definido por burocratas, é aprendido: ruas que "se comportam" de forma parecida (mesmo tipo de comércio, mesma faixa de aluguel) acabam com CEPs vizinhos. Ninguém diz ao sistema que a Faria Lima e a Berrini se parecem. Ele descobre ao ver que as duas aparecem nos mesmos contextos. Um embedding aprendido é um CEP assim: o endereço de cada símbolo num espaço em que **ser parecido no uso** significa **ficar perto**.
+
+### Conceito
+
+**O problema do one-hot.** Para alimentar um símbolo numa rede, o jeito ingênuo é o vetor one-hot: $`V`$ posições, uma com 1. Dois defeitos: o vetor é enorme (com 50 mil tokens, 50 mil números por token) e todos os símbolos ficam equidistantes. O "a" é tão diferente de "e" quanto de "z". O one-hot não carrega significado.
+
+**A tabela de embeddings.** Em vez disso, guarde uma matriz $`\mathbf{E}`$ de dimensão $`V\times d`$, com $`d`$ pequeno (10 aqui; 768 no GPT-2; milhares em modelos grandes). O embedding do símbolo de índice $`i`$ é a linha $`i`$:
+
+$$
+\mathbf{e}_i = \mathbf{E}[i,:] = \text{one-hot}(i)\cdot\mathbf{E}
+$$
+
+A segunda igualdade mostra que a busca na tabela é uma multiplicação de matrizes feita de forma barata: o PyTorch implementa isso como `nn.Embedding(V, d)`, que só **indexa** as linhas.
+
+**Como a tabela aprende.** `E` começa aleatória e é um parâmetro como outro qualquer: a perda do 12.3 gera gradiente para ele pela backpropagation (12.4). Só as linhas dos símbolos usados no lote recebem gradiente. Símbolos que aparecem em contextos parecidos recebem empurrões parecidos, e acabam com vetores parecidos. Dois símbolos que a rede precisa tratar de forma diferente são afastados.
+
+**O modelo de contexto (estilo Bengio et al., 2003).** O bigrama (12.7) só olhava um símbolo. Agora a rede olha os últimos $`k`$ símbolos. Para $`k=6`$ e $`d=10`$:
+
+1. Busque o embedding de cada um dos 6 símbolos: 6 vetores de 10 números.
+2. Concatene: um vetor de $`6\times10=60`$ números.
+3. Camada oculta: $`\mathbf{h}=\tanh(\mathbf{W}_1\mathbf{c}+\mathbf{b}_1)`$, com 200 neurônios.
+4. Camada de saída: $`V`$ logits, depois softmax (12.2).
+5. Perda: entropia cruzada contra o símbolo que veio de fato.
+
+A concatenação preserva a **ordem** (a posição de cada símbolo fica numa fatia fixa do vetor), mas a rede tem de reaprender a mesma coisa para cada posição, e o contexto é fixo e curto. A self-attention (12.9) resolve ambos os problemas.
+
+**Contagem de parâmetros do modelo.**
+
+| Peça | Conta | Parâmetros |
+| --- | --- | --- |
+| Embeddings | $`89\times10`$ | 890 |
+| Oculta | $`(60\times200)+200`$ | 12.200 |
+| Saída | $`(200\times89)+89`$ | 17.889 |
+| **Total** | | **30.979** |
+
+**Medindo "perto".** Use a similaridade de cosseno do 8.2:
+
+$$
+\cos(\theta)=\frac{\mathbf{e}_a\cdot\mathbf{e}_b}{\lVert\mathbf{e}_a\rVert\lVert\mathbf{e}_b\rVert}
+$$
+
+**Palavras.** O mesmo princípio com palavras deu o famoso resultado de Mikolov et al. (2013, word2vec): $`\mathbf{e}_{\text{rei}}-\mathbf{e}_{\text{homem}}+\mathbf{e}_{\text{mulher}}\approx\mathbf{e}_{\text{rainha}}`$. Os embeddings que você usa para RAG (capítulo 8) são o resultado do mesmo processo em escala muito maior. A diferença é que, lá, o treino foi desenhado para aproximar textos com o mesmo significado.
+
+### Exemplo numérico
+
+**À mão, com $`d=2`$.** Vocabulário `{a, e, z}` e tabela:
+
+| Símbolo | $`\mathbf{e}`$ |
+| --- | --- |
+| a | $`(1{,}0;\ 0{,}2)`$ |
+| e | $`(0{,}9;\ 0{,}4)`$ |
+| z | $`(-0{,}5;\ 1{,}0)`$ |
+
+Cossenos: $`\cos(a,e) = (0{,}9+0{,}08)/(1{,}0198\times0{,}9849) = 0{,}98/1{,}0043 = 0{,}9757`$ e $`\cos(a,z) = (-0{,}5+0{,}2)/(1{,}0198\times1{,}1180) = -0{,}30/1{,}1402 = -0{,}2631`$. Nesta tabela de brinquedo, "a" está perto de "e" e longe de "z".
+
+**Treino e resultado, em Machado.** O modelo de contexto de 30.979 parâmetros, treinado por 3.000 passos de 256 exemplos, derrubou a perda de validação do bigrama (2,34) para cerca de 1,93: a perplexidade cai de uns 10 para uns 7. Dois resultados do cosseno entre os vetores aprendidos (10 dimensões):
+
+| Comparação | Cosseno médio |
+| --- | --- |
+| vogal com vogal (`a e i o u`) | 0,423 |
+| vogal com consoante | 0,012 |
+
+Ninguém ensinou à rede o que é vogal. Ela descobriu que vogais ocupam os mesmos lugares ao redor das consoantes e pôs os vetores no mesmo lado do espaço.
+
+### Mão na massa
+
+1. Copie os arquivos (o `machado_dados.py` é o do capítulo anterior; se você já rodou o 12.7, o corpus já está em `dados\`):
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.8\embeddings_char.py .
+python embeddings_char.py
+```
+
+**O que você deve ver** (leva menos de 1 minuto; os decimais variam um pouco):
+
+```text
+parametros: 30979 | dos quais embeddings: 890
+passo    0 | perda treino 4.5872 | perda valid 4.4289 | 0 s
+passo 1000 | perda treino 2.0637 | perda valid 2.0390 | 7 s
+passo 2000 | perda treino 1.8469 | perda valid 1.8793 | 13 s
+passo 3000 | perda treino 2.0170 | perda valid 1.9260 | 19 s
+(referencia: bigramas tinham ~2.34 de perda; chute uniforme ln(V) = 4.49 )
+vizinhos de 'a': [('A', 0.84), ('Ú', 0.81), ('í', 0.68), ('à', 0.56)]
+vizinhos de 'e': [(';', 0.64), ('Ú', 0.6), ('à', 0.55), ('i', 0.55)]
+vizinhos de 'm': [('M', 0.66), ('V', 0.64), ('õ', 0.61), ('?', 0.56)]
+vizinhos de '5': [('u', 0.66), ('4', 0.62), ('-', 0.59), ('À', 0.53)]
+vizinhos de ',': [('É', 0.7), ('?', 0.63), (';', 0.57), ('h', 0.56)]
+cosseno medio vogal-vogal:       0.423
+cosseno medio vogal-consoante:   0.012
+```
+
+Leia com senso crítico. O vizinho do "a" é o "A" maiúsculo (0,84): faz sentido. A maiúscula "M" é vizinha do "m". O "5" tem vizinhos sem sentido: aparece raras vezes e não houve dados para posicioná-lo. Os valores individuais são ruidosos com apenas 10 dimensões e 3.000 passos. O padrão de grupo (vogais perto de vogais) é o que se vê com clareza. A perda de treino em 3.000 (2,017) é a de **um lote só**, e oscila de lote a lote; a de validação é uma média de 4.096 exemplos.
+
+2. O modelo inteiro cabe em poucas linhas:
+
+```python
+class ModeloContexto(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.emb = nn.Embedding(V, DIM)
+        self.oculta = nn.Linear(CONTEXTO * DIM, 200)
+        self.saida = nn.Linear(200, V)
+
+    def forward(self, x):
+        e = self.emb(x)
+        h = torch.tanh(self.oculta(e.flatten(1)))
+        return self.saida(h)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `class ModeloContexto(nn.Module)`: define um modelo próprio. Todo modelo do PyTorch herda de `nn.Module`; o `__init__` cria as peças e o `forward` diz como o dado passa por elas. `super().__init__()` é obrigatório na primeira linha.
+> - `nn.Embedding(V, DIM)`: a tabela $`\mathbf{E}`$ de $`V\times d`$ parâmetros.
+> - `self.emb(x)`: `x` tem forma `(B, 6)` de índices inteiros; a saída tem forma `(B, 6, 10)`.
+> - `e.flatten(1)`: achata a partir da dimensão 1, juntando os 6 vetores num só de 60 números: forma `(B, 60)`.
+> - `torch.tanh(...)`: a ativação tanh do 12.1.
+
+3. Veja como os vizinhos são calculados, com a ideia do 8.2:
+
+```python
+E = modelo.emb.weight.detach()
+En = F.normalize(E, dim=1)
+sim = En @ En[para_id[c]]
+top = torch.topk(sim, 5).indices.tolist()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `modelo.emb.weight.detach()`: a tabela aprendida, solta do grafo de gradientes (só queremos ler).
+> - `F.normalize(E, dim=1)`: deixa cada vetor com norma 1. Com normas 1, o cosseno é só o produto interno (capítulo 8.2).
+> - `En @ En[i]`: o produto de todas as linhas pelo vetor do símbolo $`i`$ dá os cossenos de uma vez.
+> - `torch.topk(sim, 5)`: os 5 maiores valores e suas posições.
+
+4. Experimente `DIM = 2` (e mude `CONTEXTO` para 3). A perda piora, mas agora cada símbolo é um ponto num plano e você pode desenhá-lo com `matplotlib` (`plt.scatter` e `plt.annotate`).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `IndexError: index out of range in self` | Um índice maior ou igual a `V` chegou ao `nn.Embedding` | Garanta que todos os ids estão em `0..V-1`; o vocabulário do treino e o da geração têm de ser o mesmo |
+| `Expected tensor for argument #1 'indices' to have scalar type Long` | Índices vieram como `float` | Use `torch.long` nos ids |
+| Os vizinhos parecem aleatórios | Poucos passos, símbolos raros ou semente | Treine mais, olhe só símbolos frequentes |
+| `mat1 and mat2 shapes cannot be multiplied (256x6 and 60x200)` | Esqueceu de achatar os embeddings | Use `e.flatten(1)` antes da camada linear |
+| A perda cai e depois sobe de novo | Taxa de aprendizado alta sem decaimento | Reduza o `lr` ou use um cronograma (12.12) |
+
+### Exercícios
+
+1. **Básico.** Quantos parâmetros tem a tabela de embeddings para $`V=50.000`$ tokens e $`d=768`$? Em megabytes, em `float32`?
+2. **Intermediário.** Mude `DIM` para 2, 5, 10 e 20 e registre a perda de validação final de cada um. Onde o ganho de aumentar a dimensão se esgota?
+3. **Desafio.** Aumente `CONTEXTO` de 6 para 12 e para 24. A perda melhora? Explique por que o número de parâmetros da camada oculta cresce com o contexto, e por que isso é um problema que a atenção (12.9) evita.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| One-hot | vetor enorme e sem noção de semelhança |
+| Embedding | linha de uma tabela $`V\times d`$, aprendida por gradiente |
+| `nn.Embedding` | indexa a tabela; equivale a one-hot vezes matriz |
+| Aprendizado | símbolos em contextos parecidos ficam perto |
+| Modelo de contexto | concatena $`k`$ embeddings, camada oculta, softmax |
+| Limite | contexto fixo e curto, parâmetros crescem com $`k`$ |
+| Medida | similaridade de cosseno (8.2) |
+
+### Para ir além
+
+- [PyTorch: `nn.Embedding`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.Embedding.html)
+- [A Neural Probabilistic Language Model, Bengio et al., JMLR 2003](https://www.jmlr.org/papers/v3/bengio03a.html)
+- [Efficient Estimation of Word Representations in Vector Space (word2vec), Mikolov et al., 2013](https://arxiv.org/abs/1301.3781)
