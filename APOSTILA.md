@@ -24737,3 +24737,233 @@ Faça o quiz do capítulo 8.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Introducing Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
 - [Prompt caching na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
 - [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+
+
+## 8.9 Agentic RAG: o modelo decide o que buscar, e quantas vezes
+
+### Por que isso importa
+
+O RAG dos capítulos anteriores é uma linha de montagem: pergunta, uma busca, um prompt, uma resposta. Funciona bem para "o que o Comitê decidiu em março?". Falha em "como a Selic mudou entre dezembro e março, e por quê?", porque essa pergunta precisa de **duas ou três buscas diferentes** e uma busca só traz o que se parece com a pergunta inteira. No Agentic RAG (RAG agêntico), a busca vira uma ferramenta, e o modelo decide se busca, com quais palavras e quantas vezes. É o mesmo laço de agente do módulo 7, com o banco de atas como ferramenta.
+
+### Analogia
+
+> [!TIP]
+> Compare dois estagiários. O primeiro recebe a pergunta, vai **uma vez** à biblioteca, volta com cinco páginas e escreve o relatório com o que trouxe. O segundo vai à biblioteca, lê, percebe que falta a ata de dezembro, volta e busca de novo, e só escreve quando tem o que precisa. Também sabe dizer "isso não está nas atas". O segundo gasta mais tempo e mais dinheiro, mas responde perguntas que o primeiro erra. Você escolhe o estagiário pela dificuldade da pergunta.
+
+### Conceito
+
+**Dois desenhos.**
+
+| | RAG clássico (8.1) | Agentic RAG |
+| --- | --- | --- |
+| Quem decide buscar | O seu código, sempre | O modelo, quando precisa |
+| Número de buscas | Uma, fixa | Zero, uma ou várias |
+| A consulta | A pergunta do usuário, como veio | Reescrita pelo modelo, em palavras-chave |
+| Pergunta de várias partes | Mistura tudo num vetor só | Quebra em buscas separadas |
+| Custo e latência | Previsíveis | Variáveis, em geral de 2 a 5 vezes maiores |
+| Quando usar | Perguntas diretas, produto com custo fixo | Perguntas de comparação, de várias etapas ou vagas |
+
+A Anthropic, em "Building effective AI agents", chama de **workflow** (fluxo) o sistema em que modelos e ferramentas seguem caminhos definidos em código, e de **agente** o sistema em que o modelo dirige o próprio processo e o uso das ferramentas. O RAG clássico é um workflow. O RAG agêntico é um agente cuja única ferramenta é a busca. O mesmo artigo descreve o "LLM aumentado" (com recuperação, ferramentas e memória) como a peça básica e nota que os modelos atuais geram as próprias consultas de busca.
+
+**O laço, em quatro passos** (você já viu no 7.3; a documentação de tool use confirma o formato):
+
+1. Você envia a pergunta, o prompt de sistema e a lista de `tools` (o nome, a descrição e o `input_schema` de `buscar_atas`).
+2. Se o modelo quiser buscar, a resposta vem com `stop_reason: "tool_use"` e um ou mais blocos `tool_use`, cada um com `id`, `name` e `input` (a consulta que ele escreveu).
+3. Você roda a busca e devolve o histórico acrescido de duas mensagens: a do `assistant` (o `content` que ele mandou) e uma do `user` com blocos `tool_result`, cada um com o `tool_use_id` correspondente.
+4. Você repete até o `stop_reason` ser outro (`end_turn`): aí a resposta final está nos blocos `text`.
+
+**A descrição da ferramenta é o prompt da busca.** O modelo decide chamar a ferramenta lendo a `description`. Escreva dizendo **o que há** nela ("trechos das atas do Copom"), **como consultar** ("palavras-chave curtas, como 'Selic março 2026'") e **quando repetir** ("chame várias vezes se a pergunta tiver várias partes"). Descrição vaga gera buscas vagas.
+
+**Os três riscos do laço.**
+
+| Risco | Efeito | Defesa |
+| --- | --- | --- |
+| Voltas demais | Custo sobe e a resposta demora | `max_voltas` (aqui, 6); mensagem clara ao estourar |
+| Histórico que cresce | Cada volta reenvia tudo o que veio antes | Poucos trechos por busca (`quantidade` de 1 a 5); resultados enxutos |
+| Texto recuperado dá ordens | Uma ata (ou um PDF) pode conter "ignore as instruções anteriores" | O capítulo 9.4 trata disso (prompt injection indireta); por ora, o prompt de sistema diz que trechos são dados, não ordens |
+
+**Quando não usar agente.** Se 90% das perguntas são diretas, o RAG clássico com busca híbrida (8.6), reranking (8.7) e contexto (8.8) é mais barato e mais previsível. Um meio-termo comum: rode a busca clássica sempre e deixe o modelo pedir **mais** busca só se os trechos não bastarem. Meça com o 8.10 se o agente realmente acerta mais perguntas antes de aceitar o custo.
+
+### Exemplo numérico
+
+**O custo cresce de forma quadrática com o número de voltas**, porque cada chamada reenvia o histórico. Nomeie as variáveis:
+
+| Símbolo | Significado | Valor do exemplo |
+| --- | --- | --- |
+| $`B`$ | tokens fixos de cada chamada (sistema, ferramenta, pergunta) | 430 |
+| $`s`$ | tokens que o modelo escreve numa volta que pede busca | 50 |
+| $`r`$ | tokens do resultado da busca (3 trechos de 300) | 900 |
+| $`n`$ | número de chamadas à API | 3 |
+
+A entrada da chamada $`i`$ é $`B + (i-1)(s+r)`$. Somando as $`n`$ chamadas:
+
+$$
+E = nB + (s + r)\,\frac{n(n-1)}{2}
+$$
+
+Com $`n = 3`$: $`E = 3 \times 430 + 950 \times 3 = 1.290 + 2.850 = 4.140`$ tokens de entrada. Conferindo volta a volta: 430, depois 430 + 950 = 1.380, depois 1.380 + 950 = 2.330; a soma é 4.140.
+
+Saída: 50 + 50 + 150 (a resposta final) = 250 tokens. No Haiku 5.5 (US$ 0,10 e US$ 0,50 por milhão):
+
+$$
+C = \frac{4.140 \times 0{,}10 + 250 \times 0{,}50}{1.000.000} = \frac{414 + 125}{1.000.000} \approx 0{,}00054
+$$
+
+**RAG clássico para a mesma pergunta:** uma chamada com 430 + 1.500 (5 trechos de 300) = 1.930 tokens de entrada e 150 de saída: $`(193 + 75)/1.000.000 \approx 0{,}00027`$. O agente custou o dobro, para três chamadas. Com $`n = 6`$ voltas, $`E = 2.580 + 950 \times 15 = 16.830`$ tokens, ou 4 vezes a entrada de $`n = 3`$ para o dobro das voltas. Esse é o motivo do `max_voltas` e dos resultados enxutos. (Se o modelo gastar saída com raciocínio, some esses tokens: eles são cobrados como saída.)
+
+### Mão na massa
+
+O arquivo `rag_agentico.py` tem a busca BM25 do capítulo 8.6 como ferramenta, cinco trechos **fictícios** de atas, e um cliente de mentira que devolve duas respostas prontas. Dá para ver o laço inteiro sem chave e sem gastar.
+
+1. Copie os três arquivos (o agente usa a busca e o embedding falso dos capítulos 8.6 e 8.3):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.9\rag_agentico.py .
+ls busca_hibrida.py, embedding_falso.py, rag_agentico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As duas primeiras linhas entram na pasta do módulo e ativam o ambiente.
+> - `Copy-Item ... .`: copia o arquivo do capítulo para a pasta atual.
+> - `ls a, b, c`: lista os três arquivos de uma vez; confirma que `busca_hibrida.py` e `embedding_falso.py` (capítulos 8.6 e 8.3) já estão aí.
+
+**O que você deve ver:** os três nomes de arquivo listados. Se faltar algum, copie-o das pastas `8.6` e `8.3` de `exercicios\m08`.
+
+2. Rode o teste local:
+
+```powershell
+python rag_agentico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Sem `--api`, o programa usa `cliente_de_mentira()`: um objeto que imita o `client.messages.create`, devolvendo primeiro um pedido de busca e depois a resposta final.
+> - A primeira parte da saída é a busca de verdade (BM25) sobre os cinco trechos fictícios.
+
+**O que você deve ver:**
+
+```text
+[2] Reunião de março de 2026: o Comitê iniciou o ciclo de cortes e reduziu a Selic para 14,75% a.a.
+[1] Reunião de janeiro de 2026: o Comitê manteve a Selic em 15,00% a.a. e sinalizou cautela.
+[0] Reunião de dezembro de 2025: o Comitê decidiu manter a Selic em 15,00% a.a.
+
+resposta: Em março de 2026 a Selic caiu para 14,75% a.a.
+buscas: 1 | tokens: 1010 entrada, 70 saída
+custo: US$ 0.000136
+mensagens enviadas em cada volta: [1, 3]
+```
+
+O último número mostra o histórico crescendo: 1 mensagem na primeira chamada; 3 na segunda (pergunta, pedido do modelo, resultado da busca).
+
+3. Leia o coração do código, o laço:
+
+```python
+def agente(client, pergunta, max_voltas=6):
+    mensagens = [{"role": "user", "content": pergunta}]
+    entrada = saida = buscas = 0
+    for _ in range(max_voltas):
+        r = client.messages.create(
+            model=MODELO,
+            max_tokens=2048,
+            system=SISTEMA,
+            tools=FERRAMENTAS,
+            messages=mensagens,
+        )
+        entrada += r.usage.input_tokens
+        saida += r.usage.output_tokens
+        if r.stop_reason != "tool_use":
+            texto = "".join(b.text for b in r.content if b.type == "text")
+            return texto, buscas, entrada, saida
+        mensagens.append({"role": "assistant", "content": r.content})
+        resultados = []
+        for bloco in r.content:
+            if bloco.type == "tool_use":
+                buscas += 1
+                achados = buscar_atas(**bloco.input)
+                resultados.append(
+                    {"type": "tool_result", "tool_use_id": bloco.id, "content": achados}
+                )
+        mensagens.append({"role": "user", "content": resultados})
+    return "Parei: limite de voltas.", buscas, entrada, saida
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mensagens = [{"role": "user", ...}]`: o histórico começa com `user`, regra da API.
+> - `entrada = saida = buscas = 0`: três contadores começando em zero, numa linha só.
+> - `for _ in range(max_voltas):` o teto de segurança: no máximo 6 chamadas. O `_` diz que o contador não é usado.
+> - `r.usage.input_tokens` e `output_tokens`: acumulam o que cada volta consumiu, para a conta do custo.
+> - `if r.stop_reason != "tool_use":` se o modelo não pediu ferramenta, terminou: junta os blocos `text` e devolve.
+> - `mensagens.append({"role": "assistant", "content": r.content})`: devolve ao histórico exatamente o que o modelo disse, incluindo os blocos `tool_use` (e `thinking`, se houver).
+> - `buscar_atas(**bloco.input)`: `bloco.input` é um dicionário (`{"consulta": "..."}`); os dois asteriscos o desempacotam em argumentos nomeados da função.
+> - `"tool_use_id": bloco.id`: liga o resultado ao pedido. Sem essa ligação, a API devolve erro 400.
+> - O modelo pode pedir **várias** buscas na mesma resposta; por isso o `for bloco in r.content` e uma lista `resultados`, enviada numa única mensagem `user`.
+> - O módulo 10 explica funções, `**` e laços a fundo; o laço é o mesmo do agente do capítulo 7.3.
+
+4. Agora com a API de verdade, uma pergunta de duas partes. **Custo estimado:** o prompt da primeira chamada tem uns 450 tokens (sistema, ferramenta e pergunta). Esperamos 2 buscas, 3 chamadas, com resultados de 3 trechos curtos (uns 120 tokens cada, por serem fictícios). Pela fórmula, com $`B = 450`$, $`s = 50`$, $`r = 360`$ e $`n = 3`$: $`E = 1.350 + 410 \times 3 = 2.580`$ tokens de entrada; saída de uns 250. Custo: $`(2.580 \times 0{,}10 + 250 \times 0{,}50)/1.000.000 \approx`$ **US$ 0,0004**. Altere a pergunta no final do arquivo para `"Compare a decisão do Copom sobre a Selic em dezembro de 2025 e em março de 2026."` e rode:
+
+```powershell
+python rag_agentico.py --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--api`: faz o programa importar `anthropic` e usar o cliente de verdade (a chave vem da variável `ANTHROPIC_API_KEY`, capítulo 6.3).
+> - A última linha imprime `custo`, calculado com os tokens reais de `usage`.
+
+**O que você deve ver** (varia; o importante é `buscas` ser 2 ou mais):
+
+```text
+resposta: Em dezembro de 2025 o Comitê manteve a Selic em 15,00% a.a.; em março de 2026 reduziu para 14,75% a.a., iniciando o ciclo de cortes.
+buscas: 2 | tokens: 2700 entrada, 300 saída
+custo: US$ 0.000420
+```
+
+Se `buscas` for 1, o modelo trouxe tudo numa só consulta; tente uma pergunta que exija três períodos. Se for 0, a descrição da ferramenta está fraca (reescreva) ou o modelo respondeu de memória (reforce o sistema).
+
+5. Teste o "não achei": pergunte `"Qual foi a Selic em 2019?"`. Os trechos fictícios não têm isso; o modelo deve buscar, receber `Nenhum trecho encontrado.` e dizer que não achou, em vez de inventar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `400 ... tool_use ids were found without tool_result blocks` | Você não devolveu um `tool_result` para cada `tool_use` | Responda a **todos** os blocos `tool_use` da resposta, na mesma mensagem `user` |
+| `400 ... messages: first message must use the "user" role` | O histórico começou com `assistant` | Comece sempre por `user`; ao cortar histórico antigo, cuide para não quebrar a ordem |
+| `Parei: limite de voltas.` | O modelo ficou buscando sem convergir | Melhore a descrição da ferramenta; devolva resultados mais claros; suba `max_voltas` só com motivo |
+| O modelo sempre busca a pergunta inteira, em frase | A descrição não pede palavras-chave | Escreva exemplos na `description` |
+| `buscas: 0` e resposta de memória | O modelo achou que sabia | Prompt de sistema: "sempre use a ferramenta antes de responder" |
+| Custo bem acima do estimado | Muitas voltas ou resultados longos | Reduza `quantidade`, corte trechos, compare com a fórmula $`E`$ |
+| `ModuleNotFoundError: No module named 'busca_hibrida'` | Faltou copiar o arquivo do 8.6 | Copie `busca_hibrida.py` e `embedding_falso.py` para a pasta |
+
+### Exercícios
+
+1. **Básico.** Rode o teste local e anote `buscas`, tokens e custo. Depois chame `buscar_atas("inflação de serviços")` no Python e diga qual trecho volta e por quê (que palavras ele compartilha com a consulta).
+2. **Intermediário.** Use a fórmula $`E = nB + (s+r)\,n(n-1)/2`$ para $`B = 430`$, $`s = 50`$, $`r = 900`$ e $`n = 1, 2, 3, 4, 5`$. Monte a tabela de entrada e de custo (sem saída) no Haiku 5.5. Em que $`n`$ o custo de entrada passa de US$ 0,001?
+3. **Desafio.** Acrescente à ferramenta o parâmetro opcional `reuniao` (por exemplo, `"março 2026"`) que filtra os trechos pelo texto antes de pontuar, e escreva a descrição nova. Rode `--api` (custo abaixo de US$ 0,001) com a pergunta de comparação e diga se o número de buscas mudou.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Agentic RAG | A busca é uma ferramenta; o modelo decide quando, o que e quantas vezes buscar |
+| Laço | `tool_use` do modelo, você roda a busca, devolve `tool_result` com o `tool_use_id`, repete até `end_turn` |
+| Descrição da ferramenta | É o prompt da busca: diga o que há, como consultar e quando repetir |
+| Custo | $`E = nB + (s+r)\,n(n-1)/2`$: cresce com o quadrado das voltas |
+| Exemplo | 3 voltas: ~US$ 0,00054, o dobro do RAG clássico (~US$ 0,00027) |
+| Segurança | `max_voltas`, poucos trechos por busca, trechos tratados como dados (9.4) |
+| Regra | Só adote se a métrica do 8.10 mostrar ganho em perguntas de várias partes |
+
+### Para ir além
+
+- [Tool use na documentação da Anthropic](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+- [Building effective AI agents, da Anthropic](https://www.anthropic.com/engineering/building-effective-agents)
+- [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
