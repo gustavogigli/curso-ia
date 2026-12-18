@@ -35361,3 +35361,188 @@ Faça o quiz do capítulo 12.5 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Instalação do PyTorch (seletor oficial)](https://pytorch.org/get-started/locally/)
 - [PyTorch: tutorial de autograd](https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html)
 - [PyTorch: tutorial de tensores](https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html)
+
+
+## 12.6 Treinando uma rede de ponta a ponta
+
+### Por que isso importa
+
+Agora você junta tudo: dados, modelo, perda, otimizador e o laço que repete "prever, medir o erro, derivar, ajustar". O desenho desse laço é o mesmo para uma rede de 1.185 parâmetros e para um modelo de linguagem de bilhões. Aprendê-lo numa rede pequena, que treina em segundos no seu notebook, é o que torna o mini-GPT do 12.12 fácil de entender.
+
+### Analogia
+
+> [!TIP]
+> Treinar é estudar para uma prova com simulados. O **treino** são os exercícios que você refaz e corrige a cada rodada (época). A **validação** é o simulado que você faz de vez em quando para ver se está mesmo aprendendo, e não decorando o gabarito. O **teste** é a prova final, que você só abre uma vez. Se a nota nos exercícios sobe e a do simulado cai, você está decorando (overfitting, do capítulo 11.3).
+
+### Conceito
+
+**As cinco peças.**
+
+| Peça | No PyTorch | Papel |
+| --- | --- | --- |
+| Dados | `TensorDataset`, `DataLoader` | entrega lotes embaralhados |
+| Modelo | `nn.Module`, `nn.Sequential` | o forward e os parâmetros |
+| Perda | `nn.BCEWithLogitsLoss`, `nn.CrossEntropyLoss`, `nn.MSELoss` | o número a minimizar |
+| Otimizador | `torch.optim.Adam`, `SGD` | atualiza os parâmetros com o gradiente |
+| Laço | `for` sobre épocas e lotes | repete o ciclo |
+
+**O ciclo de cada lote** (decore a ordem):
+
+1. `logits = modelo(xb)`: forward.
+2. `perda = perda_fn(logits, yb)`: mede o erro.
+3. `otim.zero_grad()`: zera os gradientes do passo anterior.
+4. `perda.backward()`: backpropagation.
+5. `otim.step()`: aplica $`\boldsymbol\theta\leftarrow\boldsymbol\theta-\eta\,(\dots)`$.
+
+**Logits e a perda estável.** A última camada devolve o **logit** $`z`$ (a pré-ativação), e `BCEWithLogitsLoss` aplica a sigmoid e a entropia cruzada juntas, com uma fórmula numericamente estável. Não coloque `Sigmoid` no modelo ao usá-la. Na hora de prever: logit maior que 0 equivale a probabilidade maior que 0,5. O mesmo vale para `CrossEntropyLoss` com $`K`$ classes: ela já inclui o softmax e recebe logits.
+
+**Modos do modelo.** `modelo.train()` liga comportamentos que só valem no treino (como o dropout, que desliga neurônios ao acaso para reduzir overfitting); `modelo.eval()` desliga. Na avaliação, use também `torch.no_grad()`.
+
+**Adam.** É o otimizador padrão. Mantém médias móveis do gradiente ($`m`$) e do gradiente ao quadrado ($`v`$) e dá a cada parâmetro um passo próprio, aproximadamente $`\eta\,m/\sqrt{v}`$. É menos sensível à escolha de $`\eta`$ do que o SGD puro. Valor inicial razoável: `lr=1e-3` a `1e-2` para redes pequenas.
+
+**O que olhar durante o treino.** Duas curvas: perda de treino e perda de validação. As duas caem juntas: bom. Treino cai e validação sobe: overfitting; pare antes (**early stopping**) ou regularize. As duas ficam altas e paradas: o modelo é pequeno demais ou $`\eta`$ está errado.
+
+### Exemplo numérico
+
+O problema: classificar pontos de duas "meias-luas" entrelaçadas (uma classe é o arco de cima, a outra é o arco de baixo, com ruído). É um estandarte do aprendizado de máquina porque nenhuma reta separa as classes. Pense em duas variáveis de um score de crédito cuja fronteira entre bom e mau pagador é curva.
+
+- 3.000 pontos: 2.000 de treino, 500 de validação, 500 de teste.
+- Lotes de 64: $`2000/64 \approx 32`$ passos por época. Em 60 épocas, 1.920 passos.
+- MLP 2-32-32-1: parâmetros $`(2\cdot32+32)+(32\cdot32+32)+(32\cdot1+1) = 96+1.056+33 = 1.185`$.
+- Linha de base: um único neurônio (`nn.Linear(2, 1)`), que é a regressão logística, com $`2+1=3`$ parâmetros.
+
+Resultado esperado: a reta acerta cerca de 88%, porque só enxerga uma fronteira reta. A rede com ReLU entre as camadas acerta cerca de 97%.
+
+### Mão na massa
+
+1. Copie e rode o programa (tempo: de 30 segundos a 2 minutos, dependendo do notebook):
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.6\treino_mlp.py .
+python treino_mlp.py
+```
+
+**O que você deve ver** (os decimais podem variar um pouco entre máquinas):
+
+```text
+== Modelo linear (equivale a uma regressao logistica) ==
+epoca   1 | perda treino 0.7173 | perda valid 0.6401 | acc valid 0.688
+epoca  15 | perda treino 0.3259 | perda valid 0.2954 | acc valid 0.872
+epoca  30 | perda treino 0.3005 | perda valid 0.2668 | acc valid 0.884
+epoca  45 | perda treino 0.2965 | perda valid 0.2618 | acc valid 0.884
+epoca  60 | perda treino 0.2960 | perda valid 0.2599 | acc valid 0.886
+acuracia no teste: 0.884
+
+== MLP 2-32-32-1 com ReLU ==
+parametros: 1185
+epoca   1 | perda treino 0.3649 | perda valid 0.2231 | acc valid 0.912
+epoca  15 | perda treino 0.0862 | perda valid 0.0699 | acc valid 0.974
+epoca  30 | perda treino 0.0819 | perda valid 0.0729 | acc valid 0.972
+epoca  45 | perda treino 0.0750 | perda valid 0.0862 | acc valid 0.966
+epoca  60 | perda treino 0.0755 | perda valid 0.0802 | acc valid 0.968
+acuracia no teste: 0.976 | tempo: 27.5 s
+acuracia da copia carregada: 0.976
+```
+
+Leia os números. A reta estaciona em 88%: não há reta que faça melhor. A rede chega a 97% já na época 15. Depois da época 15 a perda de validação para de cair e oscila (0,0699, 0,0729, 0,0862, 0,0802) enquanto a de treino continua descendo: os primeiros sinais de overfitting, e um bom ponto para parar. O tempo de 27,5 segundos foi medido num computador compartilhado e ocupado; no seu notebook costuma ser menor.
+
+2. Entenda o laço, que é o centro do programa:
+
+```python
+def treinar(modelo, epocas=60, lr=0.01):
+    perda_fn = nn.BCEWithLogitsLoss()
+    otim = torch.optim.Adam(modelo.parameters(), lr=lr)
+    for epoca in range(1, epocas + 1):
+        modelo.train()
+        for xb, yb in carregador:
+            logits = modelo(xb).squeeze(1)
+            perda = perda_fn(logits, yb)
+            otim.zero_grad()
+            perda.backward()
+            otim.step()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `modelo.parameters()`: entrega ao otimizador todos os pesos e vieses do modelo, para ele saber o que atualizar.
+> - `for xb, yb in carregador:`: o `DataLoader` devolve um lote de 64 exemplos por vez, embaralhado a cada época (`shuffle=True`). `xb` são as entradas, `yb` os rótulos.
+> - `.squeeze(1)`: o modelo devolve forma `(64, 1)`; a perda quer `(64,)`. `squeeze(1)` remove a dimensão de tamanho 1.
+> - `otim.zero_grad()`, `perda.backward()`, `otim.step()`: os passos 3, 4 e 5 do ciclo.
+
+3. O modelo e a avaliação:
+
+```python
+mlp = nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 32), nn.ReLU(), nn.Linear(32, 1))
+
+def acuracia(modelo, X, y):
+    modelo.eval()
+    with torch.no_grad():
+        pred = (modelo(X).squeeze(1) > 0).float()
+    return (pred == y).float().mean().item()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `nn.Sequential(...)`: encadeia as camadas na ordem; a saída de uma é a entrada da próxima. Os quatro blocos são exatamente a rede 2-32-32-1 do exemplo numérico.
+> - `modelo(X) > 0`: logit positivo significa probabilidade acima de 0,5. `.float()` converte `True/False` em `1.0/0.0`.
+> - `(pred == y).float().mean()`: a fração de acertos.
+
+4. O final do programa salva e recarrega os pesos:
+
+```python
+torch.save(mlp.state_dict(), "mlp.pt")
+copia.load_state_dict(torch.load("mlp.pt"))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `state_dict()`: um dicionário com todos os pesos, nome a nome. É o que se guarda em disco, não o modelo inteiro.
+> - `load_state_dict(...)`: devolve os pesos a um modelo com a mesma arquitetura. A cópia acertou os mesmos 0,976, prova de que nada se perdeu. Quando terminar, apague o arquivo: `Remove-Item mlp.pt`.
+
+5. Experimente. Troque `nn.ReLU()` por `nn.Tanh()`; mude 32 neurônios para 4; mude `lr` para 0.0001. Anote como a curva de validação reage. Isso é a "intuição de treino" que só se forma rodando.
+
+> [!WARNING]
+> Redes neurais não são a melhor escolha para dados tabulares como o de inadimplência do capítulo 11.13. Para tabelas pequenas ou médias, gradient boosting (XGBoost, LightGBM) costuma vencer e treina em segundos. As redes brilham em texto, imagem, áudio e sequências, onde as variáveis não vêm prontas. Este exemplo de meias-luas é didático.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: Target size (torch.Size([64])) must be the same as input size (torch.Size([64, 1]))` | Faltou `.squeeze(1)` nos logits | Alinhe as formas: logits `(64,)` e rótulos `(64,)` |
+| `RuntimeError: Found dtype Long but expected Float` | Rótulos inteiros com `BCEWithLogitsLoss` | `yb.float()`; com `CrossEntropyLoss` use `long()` |
+| A perda fica em 0,693 e não se mexe | Taxa de aprendizado errada, dados não normalizados ou `Sigmoid` duplicada | Reduza o `lr`, padronize as variáveis, tire a `Sigmoid` do modelo |
+| Acurácia ótima no treino e ruim na validação | Overfitting | Parar mais cedo, menos neurônios, dropout, mais dados |
+| Resultados diferentes a cada execução | Sementes aleatórias não fixadas | `torch.manual_seed(0)` no começo |
+| Esqueceu `model.eval()` | Dropout e normalizações no modo de treino durante a avaliação | Sempre `eval()` e `no_grad()` ao avaliar |
+
+### Exercícios
+
+1. **Básico.** Rode o programa e anote a acurácia de teste da reta e da rede. Quantas vezes a rede reduz o erro (1 menos a acurácia) em relação à reta?
+2. **Intermediário.** Adicione **early stopping**: guarde a melhor perda de validação e interrompa o treino se ela não melhorar por 10 épocas, restaurando os melhores pesos (`copy.deepcopy(modelo.state_dict())`). Em qual época ele para?
+3. **Desafio.** Troque o problema: sorteie 5 variáveis, defina $`y = 1`$ se $`x_1 x_2 + \sin(3x_3) - x_4^2 > 0`$ e treine uma rede 5-64-64-1. Compare com uma regressão logística no scikit-learn (capítulo 11.6). Em que ponto a rede começa a ganhar da regressão logística, medindo pelo número de exemplos de treino (200, 1.000, 5.000)?
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Ciclo | forward, perda, `zero_grad`, `backward`, `step` |
+| Perda | `BCEWithLogitsLoss` ou `CrossEntropyLoss` recebem logits |
+| Divisão dos dados | treino ajusta, validação decide, teste só no fim |
+| Overfitting | treino cai e validação sobe: pare antes |
+| Adam | otimizador padrão, `lr` entre 1e-3 e 1e-2 em redes pequenas |
+| Salvar | `state_dict()` e `load_state_dict()` |
+| Honestidade | em tabelas, boosting costuma ganhar da rede |
+
+### Para ir além
+
+- [PyTorch: tutorial de treino de modelo (Quickstart)](https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html)
+- [PyTorch: `torch.optim`](https://docs.pytorch.org/docs/2.16/optim.html)
+- [A Recipe for Training Neural Networks, de Andrej Karpathy](https://karpathy.github.io/2019/04/25/recipe/)
