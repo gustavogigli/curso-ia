@@ -23227,3 +23227,244 @@ Faça o quiz do capítulo 8.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Contextual Retrieval, da Anthropic (inclui a regra dos 200 mil tokens)](https://www.anthropic.com/news/contextual-retrieval)
 - [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
 - [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+
+
+## 8.2 Embeddings (vetores de significado) e similaridade de cosseno
+
+### Por que isso importa
+
+Para o RAG achar o trecho certo, o computador precisa medir "este texto fala da mesma coisa que aquela pergunta". Palavras iguais não bastam: "Selic sobe" e "juros básicos aumentam" não compartilham palavra nenhuma e dizem quase o mesmo. A solução é transformar texto em números (um embedding, ou vetor de significado) e medir o ângulo entre os vetores. Esse ângulo é a similaridade de cosseno, e você já tem toda a matemática para entendê-la.
+
+### Analogia
+
+> [!TIP]
+> Imagine um mapa em que cada frase é um ponto, e frases com significado parecido ficam perto. "O Copom subiu os juros" cai no bairro da política monetária; "o time venceu a final" cai em outro bairro, longe. Um **embedding** é o endereço da frase nesse mapa. O mapa de verdade tem centenas ou milhares de dimensões, mas a ideia é a mesma: perto significa parecido. A **similaridade de cosseno** mede se dois endereços apontam para a mesma direção a partir da origem, sem se importar com a distância até ela.
+
+### Conceito
+
+**Embedding.** Um modelo de embeddings recebe um texto e devolve um vetor de números reais, por exemplo 384 ou 1.024 números. O mesmo modelo, texto parecido, vetor parecido. Cada coordenada, sozinha, não tem significado que um humano consiga ler: o significado está no conjunto.
+
+**Produto interno, norma e cosseno.** Para dois vetores $`\mathbf{a}`$ e $`\mathbf{b}`$ com $`n`$ dimensões:
+
+$$
+\cos(\theta) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}
+= \frac{\sum_{i=1}^{n} a_i b_i}{\sqrt{\sum_{i=1}^{n} a_i^2}\;\sqrt{\sum_{i=1}^{n} b_i^2}}
+$$
+
+| Símbolo | Nome | Em palavras |
+| --- | --- | --- |
+| $`a_i`$, $`b_i`$ | coordenada $`i`$ | o $`i`$-ésimo número de cada vetor |
+| $`\mathbf{a}\cdot\mathbf{b}`$ | produto interno | multiplica coordenada a coordenada e soma |
+| $`\lVert\mathbf{a}\rVert`$ | norma (comprimento) | raiz da soma dos quadrados |
+| $`\theta`$ | ângulo entre os vetores | 0° se apontam para o mesmo lado, 90° se são ortogonais |
+
+**Passo a passo.**
+
+1. Calcule o produto interno: multiplique par a par e some.
+2. Calcule a norma de cada vetor: eleve cada coordenada ao quadrado, some, tire a raiz.
+3. Divida o produto interno pelo produto das duas normas.
+
+**Como ler o resultado.**
+
+| Cosseno | Ângulo | Significado |
+| --- | --- | --- |
+| 1 | 0° | mesma direção (significado igual) |
+| perto de 0 | perto de 90° | sem relação |
+| -1 | 180° | direções opostas |
+
+Na prática, com modelos de texto, os valores ficam quase sempre entre 0 e 1, e o que importa é a **ordem**: o trecho com cosseno maior é o mais parecido. Não existe um "0,8 é bom" universal: cada modelo tem a sua escala.
+
+**Duas observações que você vai usar.**
+
+- **O tamanho do vetor não importa.** Se você multiplicar $`\mathbf{a}`$ por 5, o cosseno não muda, porque a norma de $`\mathbf{a}`$ também cresce 5 vezes e cancela. Só a direção conta.
+- **Vetores normalizados.** Se $`\lVert\mathbf{a}\rVert = \lVert\mathbf{b}\rVert = 1`$, o denominador vale 1 e o cosseno é só o produto interno. Muitos modelos já devolvem vetores de norma 1, e os bancos vetoriais (8.5) aproveitam isso para ganhar velocidade.
+
+**Distância de cosseno.** Bancos como o Chroma devolvem a distância $`d = 1 - \cos(\theta)`$: quanto menor, mais parecido. Similaridade 0,98 é distância 0,02.
+
+**Ponte com a econometria.** Se você subtrair a média de cada vetor antes de calcular o cosseno, o resultado é exatamente o coeficiente de correlação de Pearson entre as duas séries de coordenadas. Cosseno é "correlação sem centralizar". A diferença é que aqui as "observações" são as dimensões do embedding.
+
+### Exemplo numérico
+
+Três "embeddings de brinquedo" com 3 dimensões, que vamos imaginar como [juros, inflação, futebol]:
+
+| Frase | Vetor |
+| --- | --- |
+| A: "A Selic sobe" | $`\mathbf{a} = (0{,}9;\ 0{,}4;\ 0{,}0)`$ |
+| B: "Os juros estão altos" | $`\mathbf{b} = (0{,}8;\ 0{,}5;\ 0{,}1)`$ |
+| C: "Final da Copa" | $`\mathbf{c} = (0{,}0;\ 0{,}1;\ 0{,}95)`$ |
+
+**A contra B.**
+
+1. Produto interno: $`0{,}9 \times 0{,}8 + 0{,}4 \times 0{,}5 + 0{,}0 \times 0{,}1 = 0{,}72 + 0{,}20 + 0 = 0{,}92`$.
+2. Normas: $`\lVert\mathbf{a}\rVert = \sqrt{0{,}81 + 0{,}16 + 0} = \sqrt{0{,}97} \approx 0{,}9849`$ e $`\lVert\mathbf{b}\rVert = \sqrt{0{,}64 + 0{,}25 + 0{,}01} = \sqrt{0{,}90} \approx 0{,}9487`$.
+3. Cosseno: $`0{,}92 / (0{,}9849 \times 0{,}9487) = 0{,}92 / 0{,}9344 \approx 0{,}9846`$.
+
+O ângulo é $`\arccos(0{,}9846) \approx 10{,}1^\circ`$: quase a mesma direção.
+
+**A contra C.**
+
+1. Produto interno: $`0{,}9 \times 0 + 0{,}4 \times 0{,}1 + 0 \times 0{,}95 = 0{,}04`$.
+2. $`\lVert\mathbf{c}\rVert = \sqrt{0 + 0{,}01 + 0{,}9025} \approx 0{,}9553`$.
+3. Cosseno: $`0{,}04 / (0{,}9849 \times 0{,}9553) = 0{,}04 / 0{,}9409 \approx 0{,}0425`$.
+
+Ângulo de cerca de 87,6°: quase perpendiculares, sem relação.
+
+**Uma busca.** A pergunta "juros e um pouco de inflação" vira $`\mathbf{q} = (1{,}0;\ 0{,}3;\ 0{,}0)`$, com norma $`\sqrt{1{,}09} \approx 1{,}0440`$.
+
+| Documento | Produto interno com $`\mathbf{q}`$ | Cosseno |
+| --- | --- | --- |
+| A | $`0{,}90 + 0{,}12 = 1{,}02`$ | $`1{,}02 / (1{,}0440 \times 0{,}9849) \approx 0{,}9920`$ |
+| B | $`0{,}80 + 0{,}15 = 0{,}95`$ | $`0{,}95 / (1{,}0440 \times 0{,}9487) \approx 0{,}9592`$ |
+| C | $`0 + 0{,}03 + 0 = 0{,}03`$ | $`0{,}03 / (1{,}0440 \times 0{,}9553) \approx 0{,}0301`$ |
+
+O documento A é o mais parecido, depois B, e C fica longe. Isso é uma busca vetorial inteira: calcular o cosseno da pergunta com cada trecho e ordenar.
+
+### Mão na massa
+
+O Python puro não faz contas com vetores de forma prática. Vamos usar o **NumPy**, a biblioteca padrão de arrays numéricos (mantida pela comunidade NumPy, versão 2.5.5 em 18/12/2026). O capítulo 10.12 ensina NumPy a fundo; aqui você aprende só as 5 funções de que precisa. Este exercício não usa API e custa zero.
+
+1. Ative o ambiente e instale o NumPy:
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+pip install numpy
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\api-claude\rag`: entra na pasta criada no capítulo 8.1.
+> - `..\.venv\Scripts\Activate.ps1`: ativa o ambiente que está na pasta de cima.
+> - `pip install numpy`: baixa o NumPy do PyPI para dentro do `.venv`.
+
+**O que você deve ver:** várias linhas de download e `Successfully installed numpy-2.5.5` (ou versão mais nova).
+
+2. Copie e rode o programa do capítulo:
+
+```powershell
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.2\cosseno.py .
+python cosseno.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item ... .`: copia o arquivo do repositório do curso para a pasta atual.
+> - `python cosseno.py`: roda o programa.
+
+**O que você deve ver:**
+
+```text
+selic_sobe x juros_altos: 0.9846
+selic_sobe x final_copa:  0.0425
+similaridades com a pergunta: [0.992  0.9592 0.0301]
+mais parecido: documento 0
+```
+
+Os valores batem com a conta feita à mão. Agora leia o código, que é este:
+
+```python
+import numpy as np
+
+selic_sobe = np.array([0.9, 0.4, 0.0])
+juros_altos = np.array([0.8, 0.5, 0.1])
+final_copa = np.array([0.0, 0.1, 0.95])
+
+
+def cosseno(a, b):
+    produto = np.dot(a, b)
+    norma_a = np.linalg.norm(a)
+    norma_b = np.linalg.norm(b)
+    return produto / (norma_a * norma_b)
+
+
+print(f"selic_sobe x juros_altos: {cosseno(selic_sobe, juros_altos):.4f}")
+print(f"selic_sobe x final_copa:  {cosseno(selic_sobe, final_copa):.4f}")
+
+documentos = np.array([selic_sobe, juros_altos, final_copa])
+pergunta = np.array([1.0, 0.3, 0.0])
+normas = np.linalg.norm(documentos, axis=1)
+similaridades = documentos @ pergunta / (normas * np.linalg.norm(pergunta))
+print("similaridades com a pergunta:", np.round(similaridades, 4))
+print("mais parecido: documento", int(np.argmax(similaridades)))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import numpy as np`: traz o NumPy e o apelida de `np`, para digitar menos. Todo mundo usa esse apelido.
+> - `np.array([0.9, 0.4, 0.0])`: transforma a lista em um **array** do NumPy, que permite contas com vetores inteiros de uma vez.
+> - `def cosseno(a, b):`: define uma **função** chamada `cosseno` que recebe dois vetores. O módulo 10 explica funções; por ora, é uma receita reutilizável.
+> - `np.dot(a, b)`: o produto interno, a soma de `a[i] * b[i]`. É o passo 1 da fórmula.
+> - `np.linalg.norm(a)`: a norma, raiz da soma dos quadrados. É o passo 2. (`linalg` vem de álgebra linear.)
+> - `return produto / (norma_a * norma_b)`: o passo 3, a divisão. `return` devolve o valor para quem chamou a função.
+> - `{... :.4f}` dentro do f-string: mostra o número com 4 casas decimais.
+> - `np.array([selic_sobe, juros_altos, final_copa])`: empilha os três vetores numa **matriz** de 3 linhas e 3 colunas, um documento por linha.
+> - `np.linalg.norm(documentos, axis=1)`: `axis=1` manda calcular a norma **de cada linha**, devolvendo 3 números de uma vez.
+> - `documentos @ pergunta`: o operador `@` é a multiplicação de matriz por vetor. O resultado tem um produto interno por documento, ou seja, os 3 produtos de uma vez.
+> - `.../ (normas * np.linalg.norm(pergunta))`: divide cada produto pela norma do documento vezes a da pergunta. O NumPy faz a conta elemento a elemento (o nome técnico é *broadcasting*).
+> - `np.round(similaridades, 4)`: arredonda para 4 casas, só para imprimir.
+> - `np.argmax(similaridades)`: a **posição** do maior valor (começando em 0). O documento 0 é o `selic_sobe`.
+
+3. Teste a propriedade do tamanho. Abra o Python e rode as linhas abaixo (digite `python` e depois cada linha; `exit()` sai):
+
+```powershell
+python
+```
+
+```python
+import numpy as np
+a = np.array([2.0, 1.0, 0.0])
+print(np.dot(a, 5 * a) / (np.linalg.norm(a) * np.linalg.norm(5 * a)))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python` sozinho abre o modo interativo (REPL, capítulo 10.1): você digita, ele responde. Aparece o prompt `>>>`.
+> - `5 * a`: multiplica cada coordenada por 5 (o NumPy faz isso em todo o array).
+> - A linha do `print` calcula o cosseno de `a` com ele mesmo esticado 5 vezes.
+
+**O que você deve ver:**
+
+```text
+1.0
+```
+
+(ou `0.9999999999999999`, por arredondamento do computador). O vetor cinco vezes maior aponta para o mesmo lugar. Digite `exit()` para sair.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'numpy'` | Ambiente não ativado, ou pip rodou fora dele | Ative o `.venv` e rode `pip install numpy` |
+| `ValueError: shapes (3,) and (4,) not aligned` | Os dois vetores têm dimensões diferentes | Use sempre o mesmo modelo de embeddings para a pergunta e para os textos |
+| Cosseno `nan` | Um vetor só de zeros (norma 0, divisão por zero) | Texto vazio gera isso; descarte textos vazios antes |
+| Cosseno maior que 1 (como 1.0000000000000002) | Erro de arredondamento do ponto flutuante | Ignore, ou use `min(1.0, valor)` |
+| Resultados estranhos misturando dois modelos | Vetores de modelos diferentes não são comparáveis | Reindexe tudo com o mesmo modelo |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão (e confira no Python) o cosseno entre $`\mathbf{u} = (1, 0, 0)`$ e $`\mathbf{v} = (1, 1, 0)`$. Qual é o ângulo?
+2. **Intermediário.** Mostre no Python que o cosseno de dois vetores centralizados (subtraia a média de cada um com `a - a.mean()`) é igual ao coeficiente de correlação de Pearson de `np.corrcoef(a, b)[0, 1]`. Use `a = [1, 2, 4, 7]` e `b = [2, 3, 5, 9]`.
+3. **Desafio.** Escreva uma função `mais_parecidos(pergunta, documentos, k)` que devolva as posições dos `k` documentos de maior cosseno (dica: `np.argsort(...)[::-1][:k]`). Teste com 5 vetores de 3 dimensões inventados.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Embedding | Vetor de números que representa o significado de um texto |
+| Cosseno | Produto interno dividido pelo produto das normas |
+| Interpretação | 1 = mesma direção; 0 = sem relação; só a ordem importa |
+| Distância de cosseno | 1 menos o cosseno (o Chroma devolve esta) |
+| Vetores normalizados | Cosseno vira só o produto interno |
+| NumPy | `np.dot`, `np.linalg.norm`, `@`, `np.argmax` bastam |
+
+### Para ir além
+
+- [Documentação do NumPy](https://numpy.org/doc/stable/)
+- [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+- [Cosine similarity no scikit-learn](https://scikit-learn.org/stable/modules/metrics.html#cosine-similarity)
