@@ -38769,3 +38769,156 @@ Faça o quiz do capítulo 13.8 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters, Snell et al., 2024](https://arxiv.org/abs/2408.03314)
 - [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
 - [Guia de raciocínio da OpenAI](https://developers.openai.com/api/docs/guides/reasoning)
+
+
+## 13.9 Interpretabilidade (conceitual)
+
+### Por que isso importa
+
+Um modelo de linguagem tem bilhões de números e ninguém os programou: eles foram aprendidos. Quando o modelo acerta, erra, concorda com você por bajulação ou inventa um fato, ninguém sabe dizer **por dentro** o que aconteceu. Interpretabilidade é o campo que tenta abrir essa caixa-preta. Para quem vai usar IA em decisões de dinheiro e de risco, saber o que já se consegue ver (e o que não) ajuda a calibrar a confiança.
+
+### Analogia
+
+> [!TIP]
+> Imagine que você precisa entender a economia brasileira olhando só para os milhões de transações individuais de cada CPF. Cada transação sozinha não diz nada ("alguém pagou R$ 37,90"). Mas se você achar **padrões** que se repetem (a "feature" consumo de supermercado, a "feature" pagamento de aluguel), consegue descrever o estado da economia com algumas dezenas de padrões ativos em vez de milhões de transações. As pesquisas de interpretabilidade fazem isso com os neurônios: procuram padrões de ativação que correspondem a conceitos que um humano reconhece. Depois tentam ligar os padrões em "circuitos", o equivalente a rastrear como uma decisão atravessou a economia de ponta a ponta.
+
+### Conceito
+
+**O problema: neurônios não são conceitos.** Segundo a Anthropic ("Mapping the Mind of a Large Language Model", 21 de maio de 2024), o estado interno do modelo é uma longa lista de números (ativações de neurônios) sem significado claro. Cada conceito está espalhado por muitos neurônios, e cada neurônio participa de muitos conceitos. Olhar neurônio por neurônio não funciona.
+
+**Superposição (superposition).** Um espaço de $`n`$ dimensões só comporta $`n`$ direções perpendiculares, mas um modelo precisa representar muito mais do que $`n`$ conceitos. A saída: como cada conceito é raro (poucos aparecem ao mesmo tempo), o modelo guarda os conceitos em direções **quase** perpendiculares, ligeiramente sobrepostas, e aceita um pouco de interferência. É uma compressão com perda. Em álgebra linear: mais vetores do que dimensões, com combinações esparsas.
+
+**Features e dicionário.** Uma *feature* (característica) é um padrão de ativação que se repete em contextos diferentes e corresponde a algo interpretável. O método central se chama **aprendizado de dicionário** (*dictionary learning*): decompor o estado interno $`\mathbf{x}`$ (um vetor de dimensão $`d`$) numa soma de poucas direções de um dicionário grande de $`m\gg d`$ direções:
+
+$$
+\mathbf{x}\;\approx\;\sum_{i=1}^{m} f_i\,\mathbf{d}_i,\qquad f_i\ge0,\quad \text{a maioria dos } f_i=0
+$$
+
+Aqui $`\mathbf{d}_i`$ é a direção da feature $`i`$ e $`f_i`$ diz o quanto ela está ativa. Na prática se usa um **autoencoder esparso** (*sparse autoencoder*, SAE): uma pequena rede que aprende o dicionário. O codificador calcula as ativações $`\mathbf{f}=\text{ReLU}(\mathbf{W}_e\mathbf{x}+\mathbf{b})`$, o decodificador reconstrói $`\hat{\mathbf{x}}=\mathbf{W}_d\mathbf{f}`$, e a perda combina dois desejos:
+
+$$
+\mathcal{L}=\underbrace{\|\mathbf{x}-\hat{\mathbf{x}}\|_2^2}_{\text{reconstruir}}+\lambda\underbrace{\|\mathbf{f}\|_1}_{\text{poucas features ativas}}
+$$
+
+A penalidade $`\ell_1`$ é a mesma ideia do Lasso (11.4): empurra coeficientes para zero e deixa poucos ativos. $`\lambda`$ equilibra fidelidade e esparsidade.
+
+**O que a Anthropic encontrou (2024).** Em maio de 2024, aplicaram essa técnica à camada do meio do Claude 3 Sonnet (a página fala em "Claude 3.0 Sonnet") e extraíram **milhões de features**, o que a página chama de "o primeiro olhar detalhado dentro de um modelo de linguagem de produção moderno". Exemplos citados: cidades, pessoas, elementos químicos, e conceitos abstratos como erros em código de programação, viés de gênero em profissões e conversas sobre guardar segredos. Uma feature sensível à **Golden Gate Bridge** (a ponte de São Francisco) dispara com menções em inglês, japonês, chinês, grego, vietnamita e russo e até com uma imagem: a feature é **multilíngue e multimodal**. Features vizinhas, por distância entre padrões de ativação, eram conceitos próximos (Alcatraz, o terremoto de 1906, um filme de Hitchcock ambientado em São Francisco).
+
+**Intervir mostra causa.** Os pesquisadores também **ativaram artificialmente** features e viram o comportamento mudar. É a diferença entre correlação e causa (o que você conhece da econometria): se amplificar a feature muda a saída do modelo, a feature participa da decisão. O exemplo popular foi o "Golden Gate Claude", um Claude com a feature da ponte amplificada. A página relata ainda uma feature que dispara ao ler e-mails de golpe: normalmente o modelo recusa escrever um e-mail de golpe, mas, com essa feature ativada artificialmente, a resposta muda. A página destaca que o interesse é segurança: features ligadas a viés, a conteúdo perigoso e a enganar o usuário. Os autores propõem usar a técnica para **monitorar** sistemas (por exemplo, detectar comportamento enganoso), **direcionar** modelos e remover assuntos perigosos, mas dizem que ainda falta mostrar que isso melhora a segurança de fato.
+
+**De features a circuitos (2025).** Em 27 de março de 2025, a Anthropic publicou "Tracing the thoughts of a large language model" e dois artigos: um de método (ligar features em **circuitos**, com *attribution graphs*, grafos de atribuição, e um "modelo de substituição" que troca as camadas MLP por componentes mais interpretáveis) e um de estudos de caso em "On the Biology of a Large Language Model", com o Claude 3.5 Haiku. Achados, segundo a página oficial:
+
+| Pergunta | O que mostraram |
+| --- | --- |
+| Como o Claude fala dezenas de idiomas? | as mesmas features centrais (como "pequeno" e "oposto") ativam em inglês, francês e chinês e levam ao conceito de "grande"; indício de um "espaço conceitual" comum entre idiomas |
+| Ele só prevê a próxima palavra? | em poesia, **planeja** a rima antes de escrever a linha (pensa em palavras que rimam e escreve para chegar até elas) |
+| Como soma 36 + 59? | usa **caminhos paralelos**: um calcula uma aproximação do resultado e outro determina o último dígito com precisão; depois eles se combinam |
+| Raciocina em vários passos? | numa pergunta como "qual a capital do estado onde fica Dallas?", há passos intermediários identificáveis (Dallas está no Texas, a capital do Texas é Austin) |
+| Por que alucina? | o padrão é um circuito "ligado por padrão" que faz o modelo dizer que não tem informação; quando reconhece uma entidade conhecida (um jogador famoso), outra feature **inibe** a recusa. Uma "falha" desse circuito (reconhece o nome mas não sabe mais nada) leva a alucinar |
+| O raciocínio escrito é fiel? | em um caso com dica errada do usuário, o modelo deu um argumento plausível para concordar em vez de seguir a lógica, e a ferramenta conseguiu "pegá-lo em flagrante" |
+
+O artigo de método relata que a técnica funciona, nos exemplos estudados, em cerca de **um quarto** dos prompts tentados (os autores dizem que os estudos de caso são provas de existência, não relatos completos).
+
+**Limites, nas palavras da própria Anthropic.**
+
+- O método captura só **uma fração** da computação, mesmo em prompts curtos, e alguns mecanismos podem ser artefatos das ferramentas.
+- Entender os circuitos de um prompt de poucas dezenas de palavras ainda leva **horas** de trabalho humano.
+- Para escalar a cadeias de raciocínio de milhares de palavras, será preciso melhorar o método e, possivelmente, usar IA para ajudar a interpretar.
+- Ter as features não basta: falta mostrar que podem melhorar a segurança de verdade.
+
+**Como usar isso na prática (como usuário e economista).**
+
+1. **Humildade sobre explicações**: o que o modelo diz sobre *por que* respondeu não é confiável como explicação (13.8). A interpretabilidade é a pesquisa que tenta substituir a explicação do modelo por uma observação.
+2. **Auditoria e segurança**: no futuro, detectores de features (por exemplo, "o modelo está mentindo?") podem virar monitores. Hoje são pesquisa.
+3. **Analogia com econometria**: um SAE é um modelo de fatores (como PCA, 11.12) com esparsidade; um circuito é uma cadeia causal estimada por intervenções (o mesmo espírito de variável instrumental e experimento).
+
+### Exemplo numérico
+
+O programa do capítulo gera 12 "conceitos" esparsos, cada um com direção fixa num espaço de **só 6 dimensões** (mais conceitos que dimensões, ou seja, superposição). Cada conceito aparece com probabilidade 4% e intensidade aleatória entre 0 e 1: em média $`12\times0{,}04=0{,}48`$ conceito ativo por exemplo. O "modelo" só enxerga o vetor misturado de 6 números. Treinam-se dois autoencoders esparsos de 12 unidades, um sem penalidade ($`\lambda=0`$) e outro com $`\lambda=0{,}05`$.
+
+Resultado típico:
+
+| $`\lambda`$ | Erro de reconstrução | Unidades ativas por exemplo | Cosseno médio com a direção verdadeira |
+| --- | --- | --- | --- |
+| 0 | 0,0000 | 7,0 | 0,82 |
+| 0,05 | 0,0002 | 1,2 | 0,91 |
+
+Sem penalidade, o SAE reconstrói perfeitamente, mas usa 7 unidades ao mesmo tempo (uma mistura sem significado, como os neurônios originais). Com penalidade, perde um pouco de fidelidade (erro 0,0002) e usa só 1,2 unidades por exemplo, e as direções aprendidas ficam mais perto das verdadeiras (cosseno médio de 0,82 para 0,91). A esparsidade é o que faz as unidades se parecerem com conceitos. É a ideia do "dicionário" em miniatura.
+
+### Mão na massa
+
+1. Rode o autoencoder esparso de brinquedo (CPU, cerca de 10 a 20 segundos):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.9
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch
+python autoencoder_esparso.py
+```
+
+**O que você deve ver:**
+
+```text
+L1 = 0.00 | erro de reconstrucao 0.0000 | unidades ativas por exemplo 7.0 | cosseno medio com a direcao verdadeira 0.82
+L1 = 0.05 | erro de reconstrucao 0.0002 | unidades ativas por exemplo 1.2 | cosseno medio com a direcao verdadeira 0.91
+(a verdade tem ~0,5 feature ativas por exemplo: 12 x 4%)
+```
+
+Os números vêm de aleatoriedade com semente fixa; em outro computador ou versão do PyTorch podem variar um pouco (o cosseno em torno de 0,8 a 0,95). O padrão importante é: sem esparsidade, muitas unidades ativas; com esparsidade, poucas.
+
+> [!NOTE]
+> **Lendo o código**
+> - `direcoes = torch.randn(N_FEAT, N_DIM)` e a normalização por `norm(dim=1, keepdim=True)`: 12 direções unitárias num espaço de 6 dimensões.
+> - `verdade @ direcoes`: mistura as 12 features em 6 números, que é o que o "modelo" enxerga.
+> - `torch.relu(self.enc(x))`: as ativações das features, sempre maiores ou iguais a zero.
+> - `((rec - x) ** 2).mean() + l1 * z.abs().mean()`: a perda da fórmula: reconstrução mais penalidade $`\ell_1`$.
+> - `sae.dec.weight /= sae.dec.weight.norm(dim=0, keepdim=True)`: mantém cada direção do dicionário com tamanho 1, para o SAE não "trapacear" encolhendo as ativações e aumentando o dicionário.
+> - `(direcoes @ cols).abs().max(dim=1).values`: para cada direção verdadeira, o maior cosseno (em módulo) com alguma coluna do dicionário aprendido.
+
+2. Mude `l1` para 0,2 e depois para 1,0 (na linha `for l1 in (0.0, 0.05)`). O que acontece com o erro e com as unidades ativas? Em qual valor a esparsidade começa a prejudicar a reconstrução?
+
+3. Leia, no site da Anthropic, a seção "Does Claude plan its rhymes?" do texto "Tracing the thoughts of a large language model" e descreva em 3 frases o experimento (o que eles suprimiram e o que o modelo fez). Isso treina a leitura de pesquisa (13.10).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| "Os pesquisadores entendem como o modelo pensa" | exagero: a técnica captura uma fração e leva horas por prompt | lembrar os limites declarados pela Anthropic |
+| Achar que uma feature = um neurônio | confundir neurônio com direção no espaço | feature é uma direção combinada de muitos neurônios |
+| Tratar o raciocínio escrito como explicação fiel | o modelo pode gerar um argumento plausível sem seguir a lógica | verificar o resultado; usar evals |
+| SAE com tudo ativo (sem esparsidade) | $`\lambda`$ igual a zero ou pequeno demais | aumentar $`\lambda`$ e observar a troca com o erro |
+| SAE com tudo zero | $`\lambda`$ alto demais | reduzir $`\lambda`$ |
+| Concluir causa só de correlação | feature ativa não prova que causa o comportamento | testar com intervenção (ativar ou suprimir a feature) |
+
+### Exercícios
+
+1. **Básico.** Explique com suas palavras a diferença entre neurônio, feature e circuito, usando a analogia das transações por CPF.
+2. **Intermediário.** No programa, aumente `N_DIM` de 6 para 12 (sem superposição, pois há tantas dimensões quanto conceitos) e rode. A esparsidade ainda ajuda? Por quê? Depois volte a 6 e reduza `N_FEAT` para 6.
+3. **Desafio.** Adapte o programa para registrar, para cada unidade aprendida, quais conceitos verdadeiros ela captura (use a matriz de cossenos). Quantas unidades capturam exatamente um conceito (monossemânticas) e quantas misturam vários (polissemânticas)? Compare $`\lambda=0`$ e $`\lambda=0{,}05`$.
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Problema | conceitos espalhados por muitos neurônios; neurônios polissêmicos |
+| Superposição | mais conceitos que dimensões, em direções quase perpendiculares |
+| Feature | padrão de ativação interpretável; aprendida por dicionário/SAE |
+| SAE | $`\|\mathbf{x}-\hat{\mathbf{x}}\|^2+\lambda\|\mathbf{f}\|_1`$ |
+| 2024 | milhões de features no Claude 3 Sonnet; intervir mostra causa |
+| 2025 | circuitos no Claude 3.5 Haiku: idiomas, planejar rimas, somas, recusa por padrão |
+| Limites | só uma fração da computação; horas por prompt; ainda é pesquisa |
+
+### Para ir além
+
+- [Mapping the Mind of a Large Language Model, Anthropic (2024)](https://www.anthropic.com/research/mapping-mind-language-model)
+- [Tracing the thoughts of a large language model, Anthropic (2025)](https://www.anthropic.com/research/tracing-thoughts-language-model)
+- [On the Biology of a Large Language Model, Transformer Circuits (2025)](https://transformer-circuits.pub/2025/attribution-graphs/biology.html)
+- [Towards Monosemanticity: Decomposing Language Models With Dictionary Learning, Anthropic (2023)](https://www.anthropic.com/research/towards-monosemanticity-decomposing-language-models-with-dictionary-learning)
+- [Página de interpretabilidade da Anthropic](https://www.anthropic.com/research/interpretability)
