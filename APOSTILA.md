@@ -39416,3 +39416,156 @@ Faça o quiz do capítulo 14.2 no site (aba Quiz) ou leia as perguntas em `quizz
 - [METR](https://metr.org/blog/2026-11-20-q4-2026-capability-update/): medidas de capacidade de agentes.
 - [Import AI](https://importai.substack.com/): newsletter semanal de Jack Clark.
 - [Simon Willison's Weblog](https://simonwillison.net/): notas práticas e diárias sobre LLMs e ferramentas.
+
+
+## 14.3 IA em economia e finanças
+
+### Por que isso importa
+
+É aqui que a sua formação vira vantagem. Quem sabe econometria desconfia de resultado bonito, pensa em identificação, viés e custo. Bancos centrais, bancos privados e a academia já usam LLMs para ler texto, classificar dados e simular agentes. Este capítulo mostra o que foi feito, com papers reais e abertos por mim em 18/12/2026, e o que ainda não se sabe.
+
+### Analogia
+
+> [!TIP]
+> Um LLM, para um economista, é um **estagiário que leu muito e nunca pisou no mercado**: lê mil atas em uma tarde, mas não tem skin in the game e às vezes inventa. Dá para usá-lo como instrumento de medida (classificar texto), como assistente (código, revisão) ou como "sujeito de experimento". Em cada papel, a pergunta do economista é a mesma: como eu valido isso?
+
+### Conceito
+
+**Cinco usos, com um paper ou relatório para cada.**
+
+| Uso | O que é | Fonte (aberta em 18/12/2026) | Resultado principal |
+| --- | --- | --- | --- |
+| 1. Assistente do pesquisador | Escrita, código, revisão de literatura, derivações | Korinek, *Generative AI for Economic Research*, Journal of Economic Literature, v. 61, n. 4, dez. 2023 | Dezenas de usos, cada um avaliado de "experimental" a "muito útil"; ganhos de produtividade em microtarefas |
+| 2. Sujeito de experimento | "Homo silicus": dar dotação, informação e preferências ao modelo e simular | Horton, Filippas e Manning, NBER Working Paper 31122 (2023) | Resultados qualitativamente parecidos com os de experimentos humanos antigos; as diferenças sugerem pesquisas novas |
+| 3. Medida a partir de texto | Classificar o tom de comunicados e notícias | Hansen e Kazinnik, *Can ChatGPT Decipher Fedspeak?*, FRBSF, 1/3/2024; Kwon, Park, Rungcharoenkitkul e Smets, BIS Working Paper 1294, 3/10/2025 | O GPT classifica o tom de comunicados do FOMC melhor que métodos comuns; índices de sentimento de notícias seguem os dados duros e melhoram previsões fora da amostra |
+| 4. Previsão de mercado | Ler manchetes e prever retorno | Lopez-Lira e Tang, arXiv 2304.07619 (v1 em 15/4/2023; v6 em 28/10/2025) | O modelo acerta a direção da reação inicial do mercado cerca de 90% das vezes, segundo o resumo; os retornos da estratégia encolhem conforme a adoção de LLMs cresce |
+| 5. Dados em escala | Classificar milhões de produtos para estatística oficial | BIS Innovation Hub, *Project Spectrum*, 17/2/2026 (com Bundesbank e BCE) | Embeddings mais aprendizado de máquina clássico igualaram a precisão do LLM por prompt, a uma fração do custo |
+
+**Um caso de alerta: o paper retirado.** Kim, Muhn e Nikolaev, *Financial Statement Analysis with Large Language Models* (arXiv 2407.17866), alegava que o GPT-4 previa a direção dos lucros melhor que analistas. A página do arXiv (cópia de 23/11/2026) informa que o paper foi **retirado**: um coautor encontrou inconsistências nos dados e nas análises ao tentar replicar um trabalho anterior. Use como exemplo de método, não como resultado.
+
+**Por que um economista desconfia (o seu diferencial).**
+
+| Problema | Em linguagem de econometria | Como checar |
+| --- | --- | --- |
+| Vazamento de informação (look-ahead) | O modelo foi treinado depois do evento e "sabe" o que aconteceu | Testar em períodos posteriores ao corte de conhecimento do modelo, ou anonimizar nomes e datas |
+| Não reprodutibilidade | Modelos mudam de versão; a mesma pergunta dá respostas diferentes | Fixar o ID do modelo, salvar prompt e resposta, rodar várias vezes |
+| Viés de seleção do prompt | Você ajusta o prompt até dar o resultado esperado | Congelar o prompt antes de ver o conjunto de teste |
+| Alfa que desaparece | O efeito sumiu quando todos passaram a usar | Estudar o retorno por período (o paper 4 reporta isso) |
+| Sem grupo de controle | "A IA melhorou" em relação a quê? | Comparar com baseline simples (dicionário, regressão) |
+
+**O Brasil e o Banco Central.** Em 8/12/2026, o Banco Central publicou em seu blog os resultados do levantamento sobre IA no Sistema Financeiro Nacional (segundo reportagem do Finsiders Brasil): a edição de 2026 cobriu 1.365 instituições supervisionadas, cerca de 87% do universo (a de 2025 teve 606). 760 declararam usar IA. Os usos mais citados são operacionais: scripts e automações (75,8%), código-fonte (74,5%) e análise de documentos (71,3%); nos negócios, risco de crédito (51,6%) e modelagem (49,9%). Cerca de 62% adotam IA generativa. Só 53,4% mantêm inventário das soluções, 27,8% passaram por auditoria interna e 5,1% por avaliação independente. A conclusão do BC, na reportagem: a adoção avança mais rápido que a maturidade em governança. Esse é um mercado de trabalho para economistas (seção 14.6).
+
+> [!WARNING]
+> Os números do Banco Central acima vêm de uma reportagem, não do blog do BC, que eu não consegui abrir. Para citar em trabalho, leia o texto original.
+
+### Exemplo numérico
+
+**1. Custo de classificar em escala (BIS, Project Spectrum).** O projeto classificou o conjunto de preços do BCE (34 milhões de produtos) em 5 dias, por cerca de EUR 1.500. A página estima que o GPT-5 levaria mais de 6 meses e custaria mais de EUR 0,5 milhão. Razão de custo:
+
+$$
+\frac{500.000}{1.500} \approx 333
+$$
+
+Pelo menos 333 vezes mais caro, e pelo menos $`180/5 = 36`$ vezes mais lento (6 meses ≈ 180 dias). A lição: a ferramenta mais cara nem sempre é a certa. Você viu isso no módulo 8 (embeddings) e no 11 (modelos clássicos).
+
+**2. Adoção no sistema financeiro brasileiro.**
+
+$$
+\text{participação} = \frac{760}{1.365} = 55{,}7\%
+$$
+
+das instituições pesquisadas usam IA. Se "cerca de 62%" adotam IA generativa, e a base do percentual for as 760 que usam IA (a reportagem não deixa claro), são 0,62 × 760 ≈ 471 instituições. Com 27,8% auditadas internamente, são 0,278 × 760 ≈ 211: restam cerca de 549 sem auditoria interna do uso de IA.
+
+**3. Um teste de "alfa que some".** Suponha uma estratégia que ganhava 8% ao ano quando poucos usavam o modelo e passou a 2% ao ano. A perda é $`(8-2)/8 = 75\%`$. Esse é o sentido do achado de Lopez-Lira e Tang de que o retorno encolhe com a adoção: o mercado fica mais eficiente.
+
+### Mão na massa
+
+1. **Faça uma ficha de um paper.** Escolha um dos cinco da tabela (sugestão: Hansen e Kazinnik, que usa comunicados parecidos com os do Copom). Abra a página, leia o resumo e preencha numa planilha: pergunta, dados, modelo usado, métrica, resultado, limite, status (publicado, preprint, retirado).
+
+**O que você deve ver:** uma linha completa, e uma frase sua sobre qual item da tabela de desconfianças mais pesa nesse paper.
+
+2. **Mini-replicação com o Copom.** Pegue 8 trechos reais de comunicados do Copom no site do Banco Central, rotule-os à mão como `duro`, `brando` ou `neutro` e salve em `trechos.csv` (colunas `id`, `trecho`, `rotulo_manual`). Antes, teste o programa sem API:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m14\14.3
+py classifica_tom.py --simular
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--simular`: o script lê isso de `sys.argv` (a lista de argumentos) e usa uma regra de palavras-chave no lugar da API.
+> - `csv.DictReader`: lê cada linha do CSV como um dicionário, por exemplo `linha["trecho"]`.
+> - `acertos += certo`: soma 1 quando `certo` é verdadeiro (em Python, `True` vale 1).
+
+**O que você deve ver:**
+
+```text
+ 1 manual=duro    modelo=duro    ok
+ ...
+acerto: 8/8 = 100%
+tokens: 960 entrada, 40 saida; custo US$ 0.000116
+```
+
+O 100% é da regra boba de palavras-chave, que foi feita para esses 8 exemplos: só prova que o programa roda.
+
+3. **Agora com o Haiku 5.5.** Com a variável `ANTHROPIC_API_KEY` configurada (capítulo 1.5) e o ambiente do módulo 6 ativo (`pip install anthropic`):
+
+```powershell
+py classifica_tom.py trechos.csv
+```
+
+Custo estimado: 8 trechos de uns 150 tokens com a instrução ≈ 1.200 tokens de entrada e até 8 × 1.000 = 8.000 de saída (o raciocínio conta); $`(1.200 \times 0{,}10 + 8.000 \times 0{,}50)/1.000.000 = `$ US$ 0,0041, menos de meio centavo.
+
+> [!NOTE]
+> **Lendo o código**
+> - `system=INSTRUCAO`: o prompt de sistema (capítulo 6.5) define a tarefa e o formato da resposta (uma palavra).
+> - `extrair_rotulo`: devolve `invalido` se o modelo escrever algo fora da lista; assim a resposta fora do formato aparece como erro, não passa em silêncio.
+> - `resposta.usage.input_tokens` e `output_tokens`: os tokens que a API cobrou.
+
+**O que você deve ver:** uma linha por trecho, a taxa de acerto e o custo. Nenhum número exato é garantido: depende dos seus trechos.
+
+4. **Pense como economista.** Escreva 5 linhas: com 8 trechos, qual é o erro-padrão da taxa de acerto? (Para uma proporção $`\hat p`$ com $`n`$ observações, $`EP = \sqrt{\hat p(1-\hat p)/n}`$.) O que você precisaria para afirmar que o modelo é melhor que um dicionário de palavras?
+
+**O que você deve ver:** com $`\hat p = 0{,}875`$ e $`n = 8`$: $`EP = \sqrt{0{,}875 \times 0{,}125/8} = 0{,}117`$, ou 11,7 pontos percentuais. Um intervalo de 95% aproximado ($`\pm 1{,}96\,EP`$) vai de 64% a 100%: com 8 exemplos, quase nada se afirma.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `UnicodeDecodeError` ao ler `trechos.csv` | O Excel salvou em ANSI | Salve como "CSV UTF-8" |
+| `KeyError: 'trecho'` | Cabeçalho do CSV diferente (por exemplo `;` como separador) | Use vírgulas e os três nomes de coluna exatos |
+| Muitos `invalido` | O modelo escreveu uma frase em vez de uma palavra | Reforce o formato no prompt; confira `stop_reason` |
+| Acerto de 100% em 8 trechos | Amostra pequena; prompt ajustado aos mesmos trechos | Use um conjunto de teste separado e maior (módulo 9) |
+| `anthropic.AuthenticationError` | Chave ausente ou terminal antigo | Abra um terminal novo; revise o capítulo 1.5 |
+| Citar um paper sem checar o status | Preprint pode ser retirado | Confira a página do arXiv antes de citar |
+
+### Exercícios
+
+- **Básico.** Calcule a razão de custo e de tempo do Project Spectrum e diga o que significa "embedding mais modelo clássico" nas suas palavras.
+- **Intermediário.** Rode a classificação do passo 2 com 20 trechos e calcule o intervalo de confiança de 95% da taxa de acerto. Compare com o do passo 4.
+- **Desafio.** Proponha um desenho de estudo para testar se um LLM prevê o tom do próximo comunicado do Copom, evitando vazamento: que período, que modelo, que baseline, que métrica. Uma página. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Usos | Assistente, sujeito de experimento, medida de texto, previsão, dados em escala |
+| Desconfianças | Vazamento, reprodutibilidade, seleção do prompt, alfa que some, falta de controle |
+| Custo | Clássico com embeddings igualou o LLM por prompt, a uma fração do custo (BIS, 17/2/2026) |
+| Brasil | 760 de 1.365 instituições usam IA; só 27,8% com auditoria interna (BC, 8/12/2026, via reportagem) |
+| Alerta | Paper retirado: resultado bonito não é verificado |
+
+### Para ir além
+
+- [Korinek: Generative AI for Economic Research (JEL, 2023)](https://www.aeaweb.org/doi/10.1257/jel.20231736)
+- [Horton, Filippas e Manning: Homo Silicus (NBER 31122)](https://www.nber.org/papers/w31122)
+- [Hansen e Kazinnik: Can ChatGPT Decipher Fedspeak? (FRBSF)](https://www.frbsf.org/research-and-insights/publications/system-research-richmond-fed/2024/03/can-chatgpt-decipher-fedspeak/)
+- [Kwon et al.: Parsing the pulse (BIS Working Paper 1294)](https://www.bis.org/publ/work1294.htm)
+- [Lopez-Lira e Tang: Can ChatGPT Forecast Stock Price Movements? (arXiv)](https://arxiv.org/abs/2304.07619)
+- [BIS: Project Spectrum](https://www.bis.org/publ/othp109.htm)
+- [Kim, Muhn e Nikolaev (retirado do arXiv): página com o aviso](https://arxiv.org/abs/2407.17866v3)
+- [Finsiders Brasil: IA no setor financeiro cresce, mostra pesquisa do BC](https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/)
