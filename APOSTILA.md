@@ -31117,3 +31117,224 @@ Faça o quiz do capítulo 10.15 no site (aba Quiz) ou leia as perguntas em `quiz
 <!-- bloco: D -->
 
 Este módulo transforma o que você já sabe de econometria (MQO, logit, inferência, notação matricial) em machine learning: modelos que **preveem fora da amostra** em vez de explicar parâmetros. Ao final você vai treinar, validar e comparar regressões, árvores, florestas e gradient boosting com o scikit-learn 1.10, XGBoost 3.4 e LightGBM 4.7, derivar à mão a solução fechada e o gradiente, explicar Ridge, Lasso e o trade-off viés-variância com a decomposição matemática, validar séries econômicas com `TimeSeriesSplit`, escolher o limiar de decisão pelo custo dos erros, evitar vazamento de dados com pipelines e agrupar dados com k-means e PCA. O projeto final prevê inadimplência de cartão de crédito. Conta com cerca de 25 a 35 horas (13 capítulos de 2 a 3 horas cada), e **nenhum capítulo usa API paga: o custo do módulo é zero**. Tudo roda no seu computador, com bibliotecas gratuitas, em `C:\Users\gusta\cursos\ml`.
+
+
+## 11.1 De MQO para machine learning: mesma regressão, outro objetivo
+
+### Por que isso importa
+
+Você já sabe estimar uma regressão e interpretar um coeficiente com erro padrão. Machine learning (ML, aprendizado de máquina) usa muitas das mesmas ferramentas para outra pergunta: não "qual é o efeito da educação sobre o salário?", mas "quanto este novo candidato vai ganhar?". Mudar a pergunta muda tudo: o que você otimiza, como avalia e o que considera erro. Este capítulo monta o ambiente do módulo e a ponte entre as duas culturas.
+
+> [!NOTE]
+> **Custo do módulo: zero.** Nenhum capítulo do módulo 11 usa API paga. Tudo roda no seu computador, com bibliotecas gratuitas e de código aberto. Os dados são sintéticos ou públicos.
+
+### Analogia
+
+> [!TIP]
+> O econometrista é o engenheiro que **explica por que a ponte fica de pé**: quanto cada viga contribui, com que incerteza. O praticante de ML é o engenheiro que **diz se a ponte aguenta o caminhão de amanhã**, sem se importar com qual viga é responsável. O mesmo conhecimento de física serve aos dois, mas o primeiro precisa isolar cada viga (inferência sobre $`\beta`$), e o segundo só precisa acertar o veredicto (previsão $`\hat{y}`$).
+
+### Conceito
+
+**Dois objetivos para o mesmo modelo.** Mullainathan e Spiess (2017) resumem: problemas de estimação querem $`\hat{\beta}`$; problemas de previsão querem $`\hat{y}`$. Compare:
+
+| | Econometria (explicar) | Machine learning (prever) |
+| --- | --- | --- |
+| Pergunta | Qual o efeito de $`x_j`$ sobre $`y`$? | Qual será $`y`$ para um $`x`$ novo? |
+| Objeto de interesse | O parâmetro $`\hat{\beta}_j`$ e seu erro padrão | A previsão $`\hat{y}`$ e seu erro |
+| Qualidade medida por | Viés, consistência, intervalo de confiança | Erro de previsão **fora da amostra** |
+| Perigo principal | Viés de variável omitida, endogeneidade | Sobreajuste (overfitting) e vazamento de dados |
+| Variável omitida | Estraga $`\hat{\beta}`$ | Pode até ajudar, se a variável incluída for um bom substituto |
+| Multicolinearidade | Infla o erro padrão de $`\hat{\beta}`$ | Quase irrelevante para $`\hat{y}`$ |
+
+Um exemplo de previsão que não é causal: o atraso do pagamento do mês passado prevê bem a inadimplência deste mês, mas "pagar atrasado" não *causa* o calote; ambos refletem a saúde financeira do cliente. Para um banco decidir quem recebe crédito, basta prever. Para o governo decidir se um programa de renda reduz a inadimplência, é preciso efeito causal, e aí volta a econometria (identificação, experimentos, variáveis instrumentais). **ML não resolve causalidade sozinho.**
+
+**Tradução de vocabulário.** O módulo inteiro usa estes termos; tudo mapeia para algo que você conhece.
+
+| Econometria | Machine learning | Observação |
+| --- | --- | --- |
+| Variável dependente $`y`$ | alvo, rótulo (target, label) | O que queremos prever |
+| Regressores $`X`$ | atributos, variáveis (features) | As colunas de entrada |
+| Observação | amostra (sample), exemplo | Uma linha da base |
+| Estimar | treinar (train, fit) | Ajustar parâmetros aos dados |
+| Amostra de estimação | conjunto de treino | Onde o modelo aprende |
+| Constante | intercepto, viés (bias) | Não confundir com o viés estatístico |
+| Parâmetros $`\beta`$ | pesos (weights), coeficientes | |
+| Hiperparâmetro | (sem equivalente direto) | Escolha que você faz antes de treinar, como o grau de um polinômio |
+
+**Tipos de aprendizado.**
+
+- **Supervisionado** (supervised): há alvo conhecido. Regressão (alvo numérico: inflação, salário) e classificação (alvo categórico: inadimplente ou não). Capítulos 11.2 a 11.11.
+- **Não supervisionado** (unsupervised): não há alvo; busca-se estrutura, como grupos de clientes ou fatores da curva de juros. Capítulo 11.12.
+- **Por reforço** (reinforcement): um agente aprende por tentativa e recompensa. Fora deste módulo.
+
+**O que fica igual e o que muda.** O MQO continua sendo um modelo de ML (a "regressão linear"). A perda quadrática é a mesma: $`\sum_i (y_i - \hat{y}_i)^2`$. O que muda é o critério de sucesso: em vez de olhar o $`R^2`$ e a significância dentro da amostra, você mede o erro em dados que o modelo **nunca viu**. A medida padrão é o erro quadrático médio (EQM, ou MSE em inglês):
+
+$$
+EQM = \frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2
+$$
+
+Aqui $`n`$ é o número de observações do conjunto de **teste**, $`y_i`$ o valor real e $`\hat{y}_i`$ a previsão do modelo para a observação $`i`$. A raiz do EQM (RMSE) volta à unidade de $`y`$.
+
+### Exemplo numérico
+
+Simulamos o log do salário de 120 pessoas com coeficiente verdadeiro de 0,09 por ano de estudo e ruído de desvio 0,45. O ruído tem variância $`0{,}45^2 = 0{,}2025`$: nenhum modelo, por melhor que seja, erra menos que isso em média (é o **erro irredutível**).
+
+- **Visão econometrista:** MQO dá coeficiente de educação 0,1065, erro padrão 0,0134, IC 95% de [0,080; 0,133]. Interpretação: cada ano de estudo associa-se a um salário cerca de 11% maior (0,1065 em log-pontos). O intervalo contém o valor verdadeiro (0,09).
+- **Visão de ML:** separamos 30% dos dados para teste e ajustamos polinômios de graus 1, 2 e 10 nas duas variáveis. O EQM no treino só cai (0,2129, 0,2039, 0,1990), mas no teste faz um "U": 0,2474, 0,2398, 0,2871. O grau 10 chega a um EQM de treino **abaixo** do ruído de 0,2025: ele decorou o ruído, e por isso piora no teste.
+
+Lição: o modelo "melhor" em R² dentro da amostra não é o melhor para prever. O capítulo 11.3 formaliza isso.
+
+### Mão na massa
+
+Vamos criar a pasta e o ambiente virtual do módulo, como você fez no módulo 10.
+
+1. Abra o PowerShell e crie a pasta de trabalho (fora do OneDrive):
+
+```powershell
+cd ~\cursos
+mkdir ml
+cd ml
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**O que você deve ver:** o prompt passa a começar com `(.venv)`.
+
+```text
+(.venv) PS C:\Users\gusta\cursos\ml>
+```
+
+2. Instale as bibliotecas. `scikit-learn` é mantida pelo projeto scikit-learn (comunidade, licença BSD), `statsmodels` pelo projeto de mesmo nome (a "econometria em Python"), `xgboost` e `lightgbm` aparecem no 11.10, e `joblib` serve ao 11.11:
+
+```powershell
+python -m pip install scikit-learn==1.10.0 statsmodels pandas numpy matplotlib scipy xgboost==3.4.1 lightgbm==4.7.0 joblib xlrd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python -m pip install ...`: roda o `pip` do Python do ambiente ativo (não o de outro Python da máquina).
+> - `scikit-learn==1.10.0`: fixa a versão. O nome do pacote no `pip` é `scikit-learn`, mas no código você importa `sklearn`.
+> - `xlrd`: lê arquivos `.xls` antigos; será usado no projeto do 11.13.
+
+**O que você deve ver:** muitas linhas de download e, no fim, uma linha que começa com `Successfully installed`.
+
+```text
+Successfully installed ... scikit-learn-1.10.0 ... xgboost-3.4.1 lightgbm-4.7.0 ...
+```
+
+3. Confira a versão:
+
+```powershell
+python -c "import sklearn, xgboost, lightgbm; print(sklearn.__version__, xgboost.__version__, lightgbm.__version__)"
+```
+
+**O que você deve ver:**
+
+```text
+1.10.0 3.4.1 4.7.0
+```
+
+4. No VS Code, crie `ols_vs_ml.py` na pasta `ml` com o código abaixo:
+
+```python
+import numpy as np
+import statsmodels.api as sm
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error
+from sklearn.preprocessing import PolynomialFeatures
+
+rng = np.random.default_rng(42)
+n = 120
+educ = rng.uniform(8, 20, n)                      # anos de estudo
+exper = rng.uniform(0, 30, n)                     # anos de experiência
+ruido = rng.normal(0, 0.45, n)
+lsal = 0.8 + 0.09 * educ + 0.04 * exper - 0.0007 * exper**2 + ruido  # log do salário
+X = np.column_stack([educ, exper])
+
+# 1) Econometria: inferência sobre o coeficiente da educação
+X_ols = sm.add_constant(X)
+ols = sm.OLS(lsal, X_ols).fit()
+print("Coef. educ:", round(ols.params[1], 4), "EP:", round(ols.bse[1], 4))
+print("IC 95% educ:", np.round(ols.conf_int()[1], 4))
+
+# 2) ML: previsão fora da amostra
+X_tr, X_te, y_tr, y_te = train_test_split(X, lsal, test_size=0.3, random_state=0)
+for grau in [1, 2, 10]:
+    poli = PolynomialFeatures(grau, include_bias=False)
+    A_tr = poli.fit_transform(X_tr)
+    A_te = poli.transform(X_te)
+    m = LinearRegression().fit(A_tr, y_tr)
+    eqm_tr = mean_squared_error(y_tr, m.predict(A_tr))
+    eqm_te = mean_squared_error(y_te, m.predict(A_te))
+    print(f"grau {grau:2d}: EQM treino = {eqm_tr:.4f} | EQM teste = {eqm_te:.4f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.random.default_rng(42)`: gerador de números aleatórios com semente fixa; qualquer pessoa que rode o código obtém os mesmos números.
+> - `sm.add_constant(X)`: o `statsmodels` não inclui intercepto sozinho (como o `reg` do Stata faz); esta função acrescenta a coluna de 1s.
+> - `sm.OLS(y, X).fit()`: MQO com a saída de inferência que você conhece: `.params` (coeficientes), `.bse` (erros padrão), `.conf_int()`.
+> - `train_test_split(X, y, test_size=0.3, random_state=0)`: embaralha e separa 70% para treino e 30% para teste. É a ideia central do ML.
+> - `PolynomialFeatures(grau, include_bias=False)`: cria potências e produtos das colunas (para grau 2: $`x_1, x_2, x_1^2, x_1x_2, x_2^2`$). O modelo continua **linear nos parâmetros**.
+> - `.fit(...)` treina e `.predict(...)` prevê: o padrão de todo modelo do scikit-learn.
+> - `poli.fit_transform(X_tr)` e depois `poli.transform(X_te)`: o `fit` só vê o treino; o teste só passa pela transformação.
+
+5. Rode:
+
+```powershell
+python ols_vs_ml.py
+```
+
+**O que você deve ver:**
+
+```text
+Coef. educ: 0.1065 EP: 0.0134
+IC 95% educ: [0.0801 0.133 ]
+grau  1: EQM treino = 0.2129 | EQM teste = 0.2474
+grau  2: EQM treino = 0.2039 | EQM teste = 0.2398
+grau 10: EQM treino = 0.1990 | EQM teste = 0.2871
+```
+
+6. Troque `random_state=0` por `random_state=1` e rode de novo. O EQM de teste muda: o teste tem só 36 observações e é ruidoso. Guarde essa sensação; o 11.5 mostra como estabilizar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `.\.venv\Scripts\Activate.ps1 : ... a execução de scripts foi desabilitada neste sistema` | Política de execução do PowerShell | Rode `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (capítulo 1.6) |
+| `ModuleNotFoundError: No module named 'sklearn'` | O ambiente `.venv` não está ativo, ou você tentou `pip install sklearn` | Ative o ambiente; o pacote se chama `scikit-learn` |
+| `ModuleNotFoundError: No module named 'statsmodels'` | Instalação interrompida ou feita em outro Python | Ative o `.venv` e rode o `pip install` do passo 2 de novo |
+| `ValueError: Expected 2D array, got 1D array instead` | Passou um vetor onde o scikit-learn espera matriz $`n \times p`$ | Use `x.reshape(-1, 1)` ou `np.column_stack` |
+| EQM de teste muda a cada rodada | Divisão aleatória sem semente fixa | Fixe `random_state` e lembre que o teste pequeno é ruidoso |
+| `pip` instala em outro Python (Anaconda) | O `.venv` não foi ativado | Confira com `Get-Command python`: deve apontar para `...\ml\.venv\Scripts\python.exe` |
+
+### Exercícios
+
+1. **Básico.** Rode o script com `random_state` de 1 a 5 na divisão treino/teste do grau 1. Anote os cinco EQMs de teste. Qual é a amplitude (máximo menos mínimo)? O que isso diz sobre confiar em uma única divisão?
+2. **Intermediário.** Calcule o $`R^2`$ de treino e de teste (use `m.score`) para os graus 1 e 10. Em qual caso o $`R^2`$ de teste fica menor que o de treino, e por quê?
+3. **Desafio.** Simule habilidade (variável não observada) que aumenta tanto a educação quanto o salário. Estime o coeficiente da educação com e sem a habilidade, e compare o EQM de teste dos dois modelos. O que isso mostra sobre "variável omitida" em inferência versus previsão?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.1/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Ideia | Lembre |
+| --- | --- | --- |
+| Estimação vs previsão | $`\hat{\beta}`$ para explicar; $`\hat{y}`$ para prever | Mesma regressão, critérios diferentes |
+| EQM | $`\frac{1}{n}\sum (y_i - \hat{y}_i)^2`$ no conjunto de teste | Fora da amostra, nunca no treino |
+| Erro irredutível | Variância do ruído ($`0{,}45^2`$ no exemplo) | Piso que nenhum modelo supera |
+| Overfitting | EQM de treino cai, o de teste sobe | Grau 10: 0,1990 no treino, 0,2871 no teste |
+| Supervisionado vs não supervisionado | Com alvo vs sem alvo | Módulo 11: 11.2 a 11.11 e 11.12 |
+| ML e causalidade | Previsão não é efeito causal | Para causalidade, identificação |
+
+### Para ir além
+
+- Documentação do scikit-learn, modelos lineares (regressão linear, Ridge, Lasso, logística): https://scikit-learn.org/stable/modules/linear_model.html
+- Mullainathan e Spiess (2017), "Machine Learning: An Applied Econometric Approach", Journal of Economic Perspectives: https://www.aeaweb.org/articles?id=10.1257/jep.31.2.87
+- Varian (2014), "Big Data: New Tricks for Econometrics", Journal of Economic Perspectives: https://www.aeaweb.org/articles?id=10.1257/jep.28.2.3
+- James, Witten, Hastie, Tibshirani, *An Introduction to Statistical Learning* (com versão em Python, ISLP): https://www.statlearning.com/
