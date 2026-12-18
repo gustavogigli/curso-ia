@@ -202,6 +202,7 @@
     nuvem: "Progresso salvo na sua conta: aparece igual no PC e no celular.",
     erro: "Não deu para salvar na sua conta agora. O progresso continua salvo neste aparelho.",
   };
+  const STATUS_CURTO = { local: "salvo neste aparelho", conectando: "conectando à conta", lento: "salvo neste aparelho", nuvem: "salvo na sua conta", erro: "salvo neste aparelho" };
   function mostrarStatus(s) {
     nuvem.status = s;
     for (const el of $$(".salvo-txt")) el.textContent = STATUS[s];
@@ -287,7 +288,7 @@
     return null;
   }
 
-  const ROTA_HUB = /^#(trilha|provas|projetos|glossario|revisar|ajustes|busca|(cap|quiz)-\d+-\d+|(prova|objetiva|gabarito)-[a-z0-9-]+|projeto-[a-z0-9]+|solucoes-m\d+|(pasta|arquivo)-\d+)$/;
+  const ROTA_HUB = /^#(inicio|aulas|bloco-[a-f]|modulo-\d+|trilha|provas|projetos|glossario|revisar|ajustes|busca|(cap|quiz)-\d+-\d+|(prova|objetiva|gabarito)-[a-z0-9-]+|projeto-[a-z0-9]+|solucoes-m\d+|(pasta|arquivo)-\d+)$/;
   const ROTULOS = { note: "Nota", tip: "Dica", warning: "Atenção", caution: "Cuidado", important: "Importante" };
   function enfeitar(el, base) {
     base = base || "APOSTILA.md";
@@ -450,6 +451,7 @@
   const abertos = new Set();
   function montarSidebar() {
     const nav = $("#nav-modulos");
+    if (!nav) return;
     let html = "";
     for (const b of Object.keys(BLOCOS)) {
       html += `<div class="bloco-titulo">Bloco ${b}. ${esc(BLOCOS[b])}</div>`;
@@ -479,7 +481,8 @@
     return `<a class="prova-link ${st}" href="#prova-${p.id}">${st === "fechado" ? IC.cadeado : st === "feito" ? IC.ok : IC.seta}<span>${esc(p.titulo)}</span></a>`;
   }
   function marcarSidebar(rota) {
-    for (const a of $$(".sidebar a, .barra-baixo a")) a.classList.toggle("ativo", a.getAttribute("href") === "#" + rota);
+    const aba = /^(cap|quiz|modulo|bloco|solucoes|pasta|arquivo)-|^aulas$/.test(rota) ? "aulas" : /^(prova|objetiva|gabarito)-|^provas$/.test(rota) ? "provas" : /^(inicio|trilha|)$/.test(rota) ? "inicio" : "";
+    for (const a of $$(".barra-baixo a:not(#bb-continuar)")) a.classList.toggle("ativo", a.getAttribute("href") === "#" + aba);
     const ativo = $(".caps a.ativo");
     if (ativo) {
       const mod = ativo.closest(".mod"); mod.classList.add("aberto"); abertos.add(+mod.dataset.mod);
@@ -489,34 +492,55 @@
   }
   function atualizarAtalhos() {
     const a = atual(), cont = $("#bb-continuar");
-    if (cont) cont.setAttribute("href", a ? rotaItem(a) : "#trilha");
+    if (cont) cont.setAttribute("href", a ? rotaItem(a) : "#inicio");
   }
   let rotaAtual = "";
   function aoMudarProgresso() {
     montarSidebar(); marcarSidebar(rotaAtual); atualizarAtalhos();
-    if (/^(trilha|provas|projetos|ajustes|)$/.test(rotaAtual)) rotear();
+    if (/^(inicio|trilha|aulas|provas|projetos|ajustes|bloco-[a-f]|modulo-\d+|)$/.test(rotaAtual)) rotear();
   }
 
   /* ---------- Telas ---------- */
   let vivo = {}, restaurar = {};
   const conteudo = () => $("#conteudo");
-  function tela(html) { vivo = {}; const c = conteudo(); c.innerHTML = html; window.scrollTo(0, 0); return c; }
+  function tela(html, larga) { vivo = {}; const c = conteudo(); c.classList.toggle("larga", !!larga); c.innerHTML = html; window.scrollTo(0, 0); return c; }
+  // Caminho no topo: Início / Aulas / Bloco A / Módulo 0
+  function migalhas(...partes) {
+    return `<nav class="migalhas" aria-label="Caminho">${[["Início", "#inicio"], ...partes].map(([t, h], i, l) => i < l.length - 1 || h ? `<a href="${h}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join('<span class="sep">/</span>')}</nav>`;
+  }
+  const mBloco = (b) => [b === "F" ? "Fim do curso" : "Bloco " + b, "#bloco-" + b.toLowerCase()];
+  const mModulo = (m) => ["Módulo " + m.num, "#modulo-" + m.num];
+  const mAulas = ["Aulas", "#aulas"];
   const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
 
   function telaFechada(oQue, fem) {
     const a = atual();
     tela(`<div class="card fechada"><div class="selo">${IC.cadeado}</div><h2>${esc(oQue)} ainda está ${fem ? "fechada" : "fechado"}</h2>
       <p>O curso abre uma etapa de cada vez. Conclua o próximo passo da trilha e esta etapa abre quando chegar a vez dela.</p>
-      ${a ? `<div class="acoes"><a class="btn primario" href="${rotaItem(a)}">Ir para o próximo passo: ${esc(tituloItem(a))}</a><a class="btn" href="#trilha">Ver a trilha</a></div>` : ""}
+      ${a ? `<div class="acoes"><a class="btn primario" href="${rotaItem(a)}">Ir para o próximo passo: ${esc(tituloItem(a))}</a><a class="btn" href="#inicio">Início</a></div>` : ""}
       <p class="muted small">Quer só dar uma olhada? Em <a href="#ajustes">Ajustes</a> você pode ligar o modo livre, que abre tudo.</p></div>`);
   }
 
-  function telaTrilha() {
+  const IC_SECAO = {
+    aulas: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+    provas: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 13l2 2 4-4"/>',
+    projetos: '<path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5zM9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/>',
+    revisar: '<path d="M7 6.5A1.5 1.5 0 0 1 8.5 5h10A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 7 15.5zM4 9v9.5A1.5 1.5 0 0 0 5.5 20H16"/>',
+    glossario: '<path d="M4 19l4.5-12h1L14 19M5.8 15h6.4M15.5 13.5c.6-1 1.6-1.5 2.7-1.5 1.6 0 2.3.9 2.3 2.3V19M20.5 16.3c-3.6-.2-5 .5-5 1.6 0 .7.6 1.2 1.6 1.2 1.9 0 3.4-1.2 3.4-2.8"/>',
+    ajustes: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4"/>',
+  };
+  const icSecao = (k) => `<svg class="ic-secao" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${IC_SECAO[k]}</svg>`;
+  function flashAbertos() { return GLOSSARIO.filter((g) => !g.capitulo || !ITEM_CAP[g.capitulo] || liberado(ITEM_CAP[g.capitulo])); }
+  function cartaoSecao(k, href, titulo, linha, barra, faixa) {
+    return `<a class="card mod-card secao-card" href="${href}"><span class="secao-ic">${icSecao(k)}</span><div class="mod-titulo">${titulo}</div><div class="muted small">${linha}</div>
+      ${barra === null ? "<span></span>" : `<div class="barra"><i style="width:${barra}%"></i></div>`}<div class="faixa">${faixa.map((f) => `<span>${f}</span>`).join("")}</div></a>`;
+  }
+  function telaTrilha() { telaInicio(); }
+  function telaInicio() {
     const total = SEQ.length, nFeitos = SEQ.filter(feito).length, a = atual();
-    let html = `<section class="heroi"><div><h1>Sua trilha</h1>
-      <p class="muted">${nFeitos} de ${total} etapas</p>
-      <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div>
-      <p class="dica">Quiz com ${NOTA}% abre o próximo capítulo. A prova abre o próximo bloco.</p></div>`;
+    let html = `<section class="heroi"><div><h1>Curso de IA</h1>
+      <p class="muted">${nFeitos} de ${total} etapas concluídas</p>
+      <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div></div>`;
     if (a) {
       const q = a.tipo === "cap" ? melhorQuiz(a.id) : melhorProva(a.id);
       const dica = q !== null ? `Última nota: ${q}%. Precisa de ${NOTA}%.` : a.tipo === "cap" ? `Módulo ${a.cap.mod.num}. ${a.cap.mod.titulo}` : `${a.prova.questoes.length} questões · ${a.prova.minutos} min`;
@@ -524,31 +548,66 @@
         <div class="proximo-titulo">${esc(tituloItem(a))}</div><div class="muted small">${esc(dica)}</div><span class="btn primario">${nFeitos ? "Continuar" : "Começar"} ${IC.seta}</span></a>`;
     } else html += `<div class="proximo"><div class="proximo-titulo">Curso concluído</div><a class="btn primario" href="#projeto-10">Projeto final</a></div>`;
     html += `</section>`;
-
-    const blocos = [...Object.keys(BLOCOS), "F"];
-    for (const b of blocos) {
-      const its = SEQ.filter((x) => x.bloco === b);
-      if (!its.length) continue;
-      const n = its.filter(feito).length, st = n === its.length ? "feito" : its.some(liberado) ? "andando" : "fechado";
-      const chip = st === "fechado" ? `${IC.cadeado} fechado` : st === "feito" ? `${IC.ok} concluído` : `${pct(n, its.length)}%`;
-      let cartoes = "";
-      if (b === "F") cartoes = PROVAS.filter((x) => !BLOCOS[x.bloco]).map(cartaoProva).join("");
-      else {
-        for (const m of MODULOS.filter((x) => x.bloco === b)) cartoes += cartaoModulo(m);
-        const p = PROVAS.find((x) => x.bloco === b);
-        if (p) cartoes += cartaoProva(p);
-      }
-      html += `<section class="bloco" id="b-${b}"><div class="bloco-cab"><h3>${b === "F" ? "Fim do curso" : `Bloco ${b}. ${esc(BLOCOS[b])}`}</h3><span class="chip ${st}">${chip}</span>${b === "F" ? "" : `<div class="setas"><button type="button" data-dir="-1" aria-label="Voltar">‹</button><button type="button" data-dir="1" aria-label="Avançar">›</button></div>`}</div>
-        <div class="fileira" tabindex="0" aria-label="${b === "F" ? "Prova final" : "Módulos do bloco " + b}">${cartoes}</div></section>`;
+    const caps = CAPS.filter(capFeito).length, provasOk = PROVAS.filter((p) => feito(ITEM_PROVA[p.id])).length;
+    const projAb = PROJETOS.filter(projetoAberto).length, hoje = Date.now();
+    const devidos = flashAbertos().filter((g) => { const f = estado.flash[g.termo]; return !f || f.proxima <= hoje; }).length;
+    const blocoAtual = a ? (a.bloco === "F" ? "prova final" : "bloco " + a.bloco) : "concluído";
+    html += `<div class="secoes">`
+      + cartaoSecao("aulas", "#aulas", "Aulas", `${caps} de ${CAPS.length} capítulos`, pct(caps, CAPS.length), [`${MODULOS.length} módulos`, `agora: ${blocoAtual}`])
+      + cartaoSecao("provas", "#provas", "Provas", `${provasOk} de ${PROVAS.length} aprovadas`, pct(provasOk, PROVAS.length), ["uma por bloco", `${NOTA}% para passar`])
+      + cartaoSecao("projetos", "#projetos", "Projetos", `${projAb} de ${PROJETOS.length} abertos`, pct(projAb, PROJETOS.length), ["portfólio no GitHub"])
+      + cartaoSecao("revisar", "#revisar", "Revisar", `${devidos} cartões para hoje`, null, ["flashcards", "repetição espaçada"])
+      + cartaoSecao("glossario", "#glossario", "Glossário", `${GLOSSARIO.length} termos`, null, ["com o capítulo de cada um"])
+      + cartaoSecao("ajustes", "#ajustes", "Ajustes", "Tema e modo livre", null, [STATUS_CURTO[nuvem.status] || "salvo neste aparelho"])
+      + `</div>`;
+    ligarCartoes(tela(html, true));
+  }
+  function statusBloco(b) {
+    const its = SEQ.filter((x) => x.bloco === b), n = its.filter(feito).length;
+    const st = n === its.length ? "feito" : its.some(liberado) ? "andando" : "fechado";
+    return { its, n, st, chip: st === "fechado" ? `${IC.cadeado} fechado` : st === "feito" ? `${IC.ok} concluído` : `${pct(n, its.length)}%` };
+  }
+  function telaAulas() {
+    let html = migalhas(["Aulas", ""]) + `<h2>Aulas</h2><div class="grid">`;
+    for (const b of Object.keys(BLOCOS)) {
+      const { its, n, st } = statusBloco(b), mods = MODULOS.filter((x) => x.bloco === b);
+      const caps = mods.reduce((s, m) => s + m.caps.length, 0);
+      html += `<a class="card mod-card${st === "fechado" ? " fechado" : ""}${st === "feito" ? " feito" : ""}" href="#bloco-${b.toLowerCase()}"><div class="rotulo">${st === "fechado" ? IC.cadeado : ""}Bloco ${b}</div><div class="mod-titulo">${esc(BLOCOS[b])}</div>
+        <div class="barra"><i style="width:${pct(n, its.length)}%"></i></div><div class="faixa"><span>${mods.length} módulos</span><span>${caps} capítulos</span><span>${st === "fechado" ? "fechado" : st === "feito" ? "concluído" : pct(n, its.length) + "%"}</span></div></a>`;
     }
-    ligarCartoes(tela(html));
+    html += PROVAS.filter((x) => !BLOCOS[x.bloco]).map(cartaoProva).join("") + `</div>`;
+    ligarCartoes(tela(html, true));
+  }
+  function telaBloco(b) {
+    if (b === "F") { const f = PROVAS.find((x) => !BLOCOS[x.bloco]); return f ? telaProva(f.id) : telaAulas(); }
+    if (!BLOCOS[b]) return telaAulas();
+    const { chip, st } = statusBloco(b);
+    let html = migalhas(mAulas, ["Bloco " + b, ""]) + `<div class="titulo-chip"><h2>${esc(BLOCOS[b])}</h2><span class="chip ${st}">${chip}</span></div><div class="grid">`;
+    for (const m of MODULOS.filter((x) => x.bloco === b)) html += cartaoModulo(m);
+    const p = PROVAS.find((x) => x.bloco === b);
+    if (p) html += cartaoProva(p);
+    ligarCartoes(tela(html + `</div>`, true));
+  }
+  function telaModulo(num) {
+    const m = MODULOS.find((x) => x.num === num);
+    if (!m) return telaAulas();
+    const n = m.caps.filter(capFeito).length, a = atual();
+    let html = migalhas(mAulas, mBloco(m.bloco), ["Módulo " + m.num, ""]) + `<h2>${esc(m.titulo)}</h2>
+      <div class="linha-progresso"><div class="barra"><i style="width:${pct(n, m.caps.length)}%"></i></div><span class="muted small">${n} de ${m.caps.length}</span></div><div class="card lista-caps">`;
+    for (const c of m.caps) {
+      const it = ITEM_CAP[c.id], f = feito(it), lib = liberado(it), eh = a && a.id === c.id, q = melhorQuiz(c.id);
+      html += `<a class="cap-linha${f ? " feito" : ""}${lib ? "" : " fechado"}${eh ? " atual" : ""}" href="#cap-${rotaDe(c.id)}"><span class="num">${c.id}</span><span class="t">${esc(c.titulo)}</span><span class="st">${f ? IC.ok : !lib ? IC.cadeado : eh ? "próximo" : q !== null ? q + "%" : ""}</span></a>`;
+    }
+    html += `</div>`;
+    const sol = textoArq("exercicios/m" + dois(num) + "/solucoes.md") !== null, pasta = "exercicios/m" + dois(num);
+    if (sol || pasta in PASTA_IDX) html += `<div class="acoes">${sol ? `<a class="btn" href="#solucoes-m${dois(num)}">${IC.arquivo} Soluções</a>` : ""}${pasta in PASTA_IDX ? `<a class="btn" href="#pasta-${PASTA_IDX[pasta]}">${IC.pasta} Arquivos</a>` : ""}</div>`;
+    tela(html, true);
   }
   function cartaoModulo(m) {
     const n = m.caps.filter(capFeito).length, aberto = moduloAberto(m.num), tudo = n === m.caps.length;
-    const alvo = m.caps.find((c) => liberado(ITEM_CAP[c.id]) && !capFeito(c)) || m.caps[0];
     const perguntas = m.caps.reduce((s, c) => s + (QUIZ[c.id] || []).length, 0);
     const status = tudo ? "concluído" : !aberto ? "fechado" : n ? "em andamento" : "aberto";
-    return `<a class="card mod-card${aberto ? "" : " fechado"}${tudo ? " feito" : ""}" href="#cap-${rotaDe(alvo.id)}">
+    return `<a class="card mod-card${aberto ? "" : " fechado"}${tudo ? " feito" : ""}" href="#modulo-${m.num}">
       <div class="rotulo">${aberto ? "" : IC.cadeado}Módulo ${m.num}</div><div class="mod-titulo">${esc(m.titulo)}</div>
       <div class="barra"><i style="width:${pct(n, m.caps.length)}%"></i></div>
       <div class="faixa"><span>${m.caps.length} capítulos</span><span>${perguntas} perguntas</span><span>${status}</span></div></a>`;
@@ -597,7 +656,7 @@
     if (!liberado(it)) return telaFechada("O capítulo " + id);
     const prox = SEQ[it.i + 1], ant = SEQ[it.i - 1];
     const perguntas = (QUIZ[id] || []).length, q = melhorQuiz(id), f = feito(it);
-    let html = `<div class="cap-meta">Bloco ${c.mod.bloco} · Módulo ${c.mod.num}. ${esc(c.mod.titulo)}</div><h2>${esc(c.id)} ${esc(c.titulo)}</h2>`;
+    let html = migalhas(mAulas, mBloco(c.mod.bloco), mModulo(c.mod), [c.id, ""]) + `<h2>${esc(c.id)} ${esc(c.titulo)}</h2>`;
     if (c === c.mod.caps[0] && c.mod.intro) html += renderMd(c.mod.intro);
     html += renderMd(c.md);
     html += `<div class="fim-cap ${f ? "ok" : ""}">`;
@@ -627,7 +686,7 @@
         if (nota >= NOTA && !estado.lidos[id]) estado.lidos[id] = new Date().toISOString();
         salvar(); montarSidebar(); marcarSidebar(rotaAtual); atualizarAtalhos();
         const prox = SEQ[it.i + 1];
-        let html = `<div class="cap-meta">Quiz do capítulo ${esc(id)}</div><h2>${nota >= NOTA ? "Mandou bem" : "Vale revisar"}: ${acertos} de ${perguntas.length}</h2><div class="card"><div class="barra grossa"><i style="width:${nota}%"></i></div>`;
+        let html = migalhas(mAulas, mModulo(c.mod), [id, "#cap-" + rotaDe(id)], ["Quiz", ""]) + `<h2>${nota >= NOTA ? "Mandou bem" : "Vale revisar"}: ${acertos} de ${perguntas.length}</h2><div class="card"><div class="barra grossa"><i style="width:${nota}%"></i></div>`;
         if (nota >= NOTA) html += `<p>${nota}% de acerto. ${jaEra ? "Este capítulo já estava concluído." : prox ? `<b>Próximo passo liberado:</b> ${esc(tituloItem(prox))}.` : "Capítulo concluído."}</p><div class="acoes">${prox ? `<a class="btn primario" href="${rotaItem(prox)}">${prox.tipo === "prova" ? "Ir para a prova" : "Próximo capítulo"}</a>` : ""}<a class="btn" href="#cap-${rotaDe(id)}">Voltar ao capítulo</a></div>`;
         else html += `<p>${nota}% de acerto. Precisa de ${NOTA}% para abrir o próximo passo. Releia as seções das perguntas que errou e tente de novo.</p><div class="acoes"><button class="btn primario" id="refazer" type="button">Refazer o quiz</button><a class="btn" href="#cap-${rotaDe(id)}">Voltar ao capítulo</a></div>`;
         html += `</div>`;
@@ -636,7 +695,7 @@
         return;
       }
       const p = perguntas[i];
-      const el = tela(`<div class="cap-meta">Quiz do capítulo ${esc(id)} · ${esc(c.titulo)}</div>
+      const el = tela(migalhas(mAulas, mModulo(c.mod), [id, "#cap-" + rotaDe(id)], ["Quiz", ""]) + `
         <div class="progresso-quiz"><span>${i + 1} de ${perguntas.length}</span><div class="barra"><i style="width:${pct(i, perguntas.length)}%"></i></div><span>${acertos} certa(s)</span></div>
         <div class="card"><div class="md enunciado">${renderMd(p.pergunta)}</div><div class="opcoes">${p.opcoes.map((o, k) => `<button class="opcao" data-k="${k}" type="button"><span class="letra">${"ABCDEFG"[k]}</span><span>${renderInline(o)}</span></button>`).join("")}</div><div id="fb"></div></div>`);
       vivo = { quiz: id, i, acertos };
@@ -659,9 +718,9 @@
   let relogio = null;
   function pararRelogio() { if (relogio) { clearInterval(relogio); relogio = null; } }
   function telaProvas() {
-    let html = `<h2>Provas</h2><p class="muted">Uma por bloco e uma final. ${NOTA}% na parte objetiva abre o bloco seguinte.</p><div class="grid">`;
+    let html = migalhas(["Provas", ""]) + `<h2>Provas</h2><p class="muted">Uma por bloco e uma final. ${NOTA}% na parte objetiva abre o bloco seguinte.</p><div class="grid">`;
     html += PROVAS.map(cartaoProva).join("") + `</div>`;
-    ligarCartoes(tela(html));
+    ligarCartoes(tela(html, true));
   }
   function telaProva(id) {
     const p = PROVA[id];
@@ -670,7 +729,7 @@
     if (!liberado(it)) return telaFechada("A " + p.titulo.charAt(0).toLowerCase() + p.titulo.slice(1), true);
     const m = melhorProva(id), f = feito(it), prox = SEQ[it.i + 1];
     const hist = estado.provas.filter((r) => r.id === id);
-    let html = `<div class="cap-meta">Prova</div><h2>${esc(p.titulo)}</h2><div class="card destaque">`;
+    let html = migalhas(["Provas", "#provas"], [p.titulo.replace(/^Prova (do|da) /, "").replace(/:.*/, "").replace(/^./, (x) => x.toUpperCase()), ""]) + `<h2>${esc(p.titulo)}</h2><div class="card destaque">`;
     html += f ? `<p><b>${IC.ok} Aprovado na parte objetiva com ${m}%.</b> ${prox ? `O próximo passo já está aberto: ${esc(tituloItem(prox))}.` : ""}</p>`
       : m !== null ? `<p>Sua melhor nota na parte objetiva: <b>${m}%</b>. Precisa de ${NOTA}% para abrir ${prox ? "o próximo bloco" : "o fim do curso"}.</p>`
       : `<p>${p.questoes.length} questões objetivas, ${p.minutos} minutos, sem consulta. Com ${NOTA}% ou mais, ${prox ? "o próximo bloco abre" : "você conclui o curso"}.</p>`;
@@ -687,7 +746,7 @@
     if (!provaTentada(id) && !estado.livre) {
       return tela(`<div class="card fechada"><div class="selo">${IC.cadeado}</div><h2>O gabarito abre depois da sua primeira tentativa</h2><p>Faça a parte objetiva da ${esc(p.titulo.charAt(0).toLowerCase() + p.titulo.slice(1))} primeiro. Depois o gabarito comentado das três partes fica aqui.</p><div class="acoes"><a class="btn primario" href="#prova-${id}">Ir para a prova</a></div></div>`);
     }
-    enfeitar(tela(`<div class="cap-meta"><a href="#prova-${id}">${esc(p.titulo)}</a> · gabarito</div><div class="md">${renderMd(md)}</div>`), "provas/gabaritos/" + id + ".md");
+    enfeitar(tela(migalhas(["Provas", "#provas"], [p.titulo.replace(/:.*/, ""), "#prova-" + id], ["Gabarito", ""]) + `<div class="md">${renderMd(md)}</div>`), "provas/gabaritos/" + id + ".md");
   }
   function telaObjetiva(id) {
     const p = PROVA[id];
@@ -697,7 +756,7 @@
     let fim = Date.now() + p.minutos * 60e3;
     if (restaurar.prova === id && restaurar.fim > Date.now()) { Object.assign(respostas, restaurar.respostas || {}); fim = restaurar.fim; }
     restaurar = {};
-    let html = `<div class="topo-prova"><div><div class="cap-meta"><a href="#prova-${id}">Prova</a> · parte objetiva</div><h2>${esc(p.titulo)}</h2></div><div class="cronometro" id="cron" aria-live="off"></div></div><p class="muted small">Sem consulta. As respostas aparecem quando você entregar.</p>`;
+    let html = `<div class="topo-prova"><div>${migalhas(["Provas", "#provas"], [p.titulo.replace(/:.*/, ""), "#prova-" + id], ["Parte objetiva", ""])}<h2>${esc(p.titulo)}</h2></div><div class="cronometro" id="cron" aria-live="off"></div></div><p class="muted small">Sem consulta. As respostas aparecem quando você entregar.</p>`;
     p.questoes.forEach((q, n) => {
       html += `<div class="card questao" data-q="${esc(q.id)}"><div class="muted small">Questão ${n + 1} de ${p.questoes.length}${q.capitulo ? " · capítulo " + esc(q.capitulo) : ""}</div><div class="enunciado">${renderMd(q.pergunta)}</div><div class="opcoes">${q.opcoes.map((o, k) => `<button class="opcao" data-k="${k}" type="button"><span class="letra">${"ABCDEFG"[k]}</span><span>${renderInline(o)}</span></button>`).join("")}</div><div class="fb"></div></div>`;
     });
@@ -760,7 +819,7 @@
 
   /* Projetos de portfólio */
   function telaProjetos() {
-    let html = `<h2>Projetos</h2><p class="muted">Dez projetos para o seu GitHub. Cada um abre com o módulo que ele usa.</p><div class="grid">`;
+    let html = migalhas(["Projetos", ""]) + `<h2>Projetos</h2><p class="muted">Dez projetos para o seu GitHub. Cada um abre com o módulo que ele usa.</p><div class="grid">`;
     for (const p of PROJETOS) {
       const ab = projetoAberto(p), apos = (p.apos.length > 1 ? "módulos " + p.apos.join(" e ") : "módulo " + p.apos[0]);
       html += `<a class="card mod-card${ab ? "" : " fechado"}" href="#projeto-${p.n}"><div class="rotulo">${ab ? "" : IC.cadeado}Projeto ${+p.n}</div><div class="mod-titulo">${esc(p.titulo)}</div><span></span>
@@ -769,7 +828,7 @@
     html += `</div>`;
     const md = textoArq("portfolio/README.md");
     if (md) html += `<div class="md">${renderMd(md.split(/\n(?=## )/).slice(1).join("\n"))}</div>`;
-    const el = tela(html);
+    const el = tela(html, true);
     enfeitar(el, "portfolio/README.md");
     ligarCartoes(el);
   }
@@ -778,7 +837,7 @@
     if (!p) return telaProjetos();
     if (!projetoAberto(p)) return telaFechada("Este projeto");
     const md = textoArq(p.arquivo) || "";
-    enfeitar(tela(`<div class="cap-meta"><a href="#projetos">Projetos</a></div><div class="md">${renderMd(md)}</div>`), p.arquivo);
+    enfeitar(tela(migalhas(["Projetos", "#projetos"], [p.n === "perfil" ? "Perfil" : "Projeto " + +p.n, ""]) + `<div class="md">${renderMd(md)}</div>`), p.arquivo);
   }
 
   /* Soluções e arquivos dos exercícios */
@@ -787,12 +846,14 @@
     if (md === null) return telaTrilha();
     if (!estado.livre && !moduloAberto(num)) return telaFechada("O módulo " + num);
     const pasta = "exercicios/m" + dois(num);
-    const el = tela(`<div class="cap-meta">Módulo ${num} · <a href="#pasta-${PASTA_IDX[pasta]}">arquivos do módulo</a></div><div class="alerta tip"><span class="alerta-rotulo">Antes de olhar</span>Tente o exercício primeiro. A solução ensina mais depois que você travou nela.</div><div class="md">${renderMd(md)}</div>`);
+    const mod = MODULOS.find((x) => x.num === num);
+    const el = tela(migalhas(mAulas, mModulo(mod), ["Soluções", ""]) + `<div class="acoes" style="margin-top:0"><a class="btn" href="#pasta-${PASTA_IDX[pasta]}">${IC.pasta} Arquivos do módulo</a></div>`
+      + `<div class="alerta tip"><span class="alerta-rotulo">Antes de olhar</span>Tente o exercício primeiro. A solução ensina mais depois que você travou nela.</div><div class="md">${renderMd(md)}</div>`);
     enfeitar(el, pasta + "/solucoes.md");
   }
   function trilhaCaminho(d) {
     const partes = d.split("/");
-    return partes.map((p, k) => {
+    return `<a href="#inicio">Início</a> / ` + partes.map((p, k) => {
       const sub = partes.slice(0, k + 1).join("/");
       return k < partes.length - 1 && sub in PASTA_IDX ? `<a href="#pasta-${PASTA_IDX[sub]}">${esc(p)}</a>` : `<span>${esc(p)}</span>`;
     }).join(" / ");
@@ -843,7 +904,7 @@
   /* Flashcards com repetição espaçada simples (caixas de Leitner), só dos capítulos já abertos */
   const INTERVALOS = [0, 1, 3, 7, 16, 35];
   function telaFlashcards() {
-    const abertos = GLOSSARIO.filter((g) => !g.capitulo || !ITEM_CAP[g.capitulo] || liberado(ITEM_CAP[g.capitulo]));
+    const abertos = flashAbertos();
     const hoje = Date.now();
     const devidos = abertos.filter((g) => { const f = estado.flash[g.termo]; return !f || f.proxima <= hoje; });
     const porCaixa = [0, 0, 0, 0, 0, 0];
@@ -851,12 +912,12 @@
     let fila = embaralhar(devidos.slice()).slice(0, 20), virado = false;
     const desenhar = () => {
       if (!fila.length) {
-        tela(`<h2>Revisar com flashcards</h2><div class="card"><p><b>Nada para revisar agora.</b> Os cartões que você acerta voltam em intervalos cada vez maiores (1, 3, 7, 16 e 35 dias). Novos cartões entram conforme você abre capítulos.</p>${resumoCaixas(porCaixa)}<div class="acoes"><button class="btn" id="todos" type="button">Revisar 20 cartões mesmo assim</button></div></div>`);
+        tela(migalhas(["Revisar", ""]) + `<h2>Revisar com flashcards</h2><div class="card"><p><b>Nada para revisar agora.</b> Os cartões que você acerta voltam em intervalos cada vez maiores (1, 3, 7, 16 e 35 dias). Novos cartões entram conforme você abre capítulos.</p>${resumoCaixas(porCaixa)}<div class="acoes"><button class="btn" id="todos" type="button">Revisar 20 cartões mesmo assim</button></div></div>`);
         $("#todos").addEventListener("click", () => { fila = embaralhar(abertos.slice()).slice(0, 20); desenhar(); });
         return;
       }
       const g = fila[0];
-      const el = tela(`<h2>Revisar com flashcards</h2><p class="muted small">${abertos.length} termos dos capítulos que você já abriu · ${fila.length} nesta rodada. Toque no cartão para ver a resposta.</p>
+      const el = tela(migalhas(["Revisar", ""]) + `<h2>Revisar com flashcards</h2><p class="muted small">${abertos.length} termos dos capítulos que você já abriu · ${fila.length} nesta rodada. Toque no cartão para ver a resposta.</p>
         <div class="card flash" id="cartao">${virado
           ? `<div><div class="muted small">${esc(g.termo)}${g.traducao ? " · " + esc(g.traducao) : ""}</div><div class="def">${renderInline(g.definicao)}</div>${g.capitulo && CAP[g.capitulo] ? `<div class="small" style="margin-top:14px"><a href="#cap-${rotaDe(g.capitulo)}">Capítulo ${g.capitulo}</a></div>` : ""}</div>`
           : `<div><div class="termo">${renderInline(g.termo)}</div><div class="muted small" style="margin-top:10px">O que é?</div></div>`}</div>
@@ -889,7 +950,7 @@
 
   /* Glossário */
   function telaGlossario() {
-    const el = tela(`<h2>Glossário</h2><p class="muted">${GLOSSARIO.length} termos. Cada um aponta para o capítulo onde é explicado.</p><div class="busca-wrap larga"><span class="lupa">⌕</span><input id="filtro-g" type="search" placeholder="Filtrar termos" autocomplete="off" aria-label="Filtrar termos"></div><div class="card" id="lista-g"></div>`);
+    const el = tela(migalhas(["Glossário", ""]) + `<h2>Glossário</h2><p class="muted">${GLOSSARIO.length} termos. Cada um aponta para o capítulo onde é explicado.</p><div class="busca-wrap larga"><span class="lupa">⌕</span><input id="filtro-g" type="search" placeholder="Filtrar termos" autocomplete="off" aria-label="Filtrar termos"></div><div class="card" id="lista-g"></div>`);
     const desenhar = (f) => {
       const q = semAcento(f || "");
       const itens = GLOSSARIO.filter((g) => !q || semAcento(g.termo + " " + g.traducao + " " + g.definicao).includes(q))
@@ -962,7 +1023,7 @@
   function telaAjustes() {
     const nCaps = CAPS.filter(capFeito).length, nProvas = PROVAS.filter((p) => feito(ITEM_PROVA[p.id])).length;
     const t = temaPref();
-    const el = tela(`<h2>Ajustes</h2>
+    const el = tela(migalhas(["Ajustes", ""]) + `<h2>Ajustes</h2>
       <div class="card"><h3>Tema</h3><div class="temas" role="group" aria-label="Tema">${Object.entries(TEMAS).map(([k, v]) => `<button type="button" data-tema="${k}" aria-pressed="${k === t}">${v}</button>`).join("")}</div></div>
       <div class="card"><h3>Modo livre</h3><p class="muted">Abre tudo para consulta. O progresso continua contando.</p>
         <button class="interruptor" id="livre" type="button" role="switch" aria-checked="${estado.livre}"><span></span>${estado.livre ? "Modo livre ligado" : "Modo livre desligado"}</button></div>
@@ -987,7 +1048,10 @@
     if (h.startsWith("/")) h = { "/glossario": "glossario", "/flashcards": "revisar", "/provas": "provas" }[h] || "";
     rotaAtual = h;
     let m;
-    if (!h || h === "trilha") telaTrilha();
+    if (!h || h === "trilha" || h === "inicio") telaInicio();
+    else if (h === "aulas") telaAulas();
+    else if ((m = h.match(/^bloco-([a-f])$/))) telaBloco(m[1].toUpperCase());
+    else if ((m = h.match(/^modulo-(\d+)$/))) telaModulo(+m[1]);
     else if ((m = h.match(/^cap-(\d+)-(\d+)$/))) telaCapitulo(m[1] + "." + m[2]);
     else if ((m = h.match(/^quiz-(\d+)-(\d+)$/))) telaQuiz(m[1] + "." + m[2]);
     else if (h === "provas") telaProvas();
@@ -1003,9 +1067,8 @@
     else if (h === "revisar") telaFlashcards();
     else if (h === "busca") { telaBusca(); $("#busca").value = buscaTermo; }
     else if (h === "ajustes") telaAjustes();
-    else if ((m = h.match(/^bloco-([a-f])$/))) { telaTrilha(); const alvo = document.getElementById("b-" + m[1].toUpperCase()); if (alvo) alvo.scrollIntoView(); }
     else telaTrilha();
-    marcarSidebar(h || "trilha");
+    marcarSidebar(h || "inicio");
     const c = (m = h.match(/^cap-(\d+)-(\d+)$/)) && CAP[m[1] + "." + m[2]];
     document.title = c ? `${c.id} ${c.titulo} · Curso de IA` : "Curso de IA";
   }
@@ -1018,9 +1081,6 @@
     mostrarStatus(nuvem.status);
     desenharBotaoTema();
     $("#tema-btn").addEventListener("click", () => { const ordem = ["sistema", "claro", "escuro"]; definirTema(ordem[(ordem.indexOf(temaPref()) + 1) % 3]); });
-    $("#menu-btn").addEventListener("click", () => document.body.classList.toggle("menu-aberto"));
-    $("#bb-menu").addEventListener("click", () => document.body.classList.toggle("menu-aberto"));
-    $(".overlay").addEventListener("click", () => document.body.classList.remove("menu-aberto"));
     let espera = null;
     $("#busca").addEventListener("input", (e) => {
       clearTimeout(espera);

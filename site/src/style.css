@@ -454,3 +454,41 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
 @media (max-width: 900px) {
   .topbar .spacer { display: none; }
 }
+/* Hub sem barra lateral: tela inicial em seções que vão abrindo */
+.main { margin-left: 0; }
+.sidebar, .overlay, .menu-btn { display: none !important; }
+.topbar { padding: var(--e3) max(var(--e5), calc((100% - 1080px) / 2)); gap: var(--e3); }
+.topbar .brand { padding: 0; font-size: 16px; margin-right: var(--e3); }
+.content.larga { max-width: 1128px; }
+.migalhas, .caminho { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-3); margin: var(--e2) 0 var(--e3); }
+.migalhas a, .caminho a { color: var(--text-2); }
+.migalhas .sep { opacity: 0.5; }
+.migalhas span:last-child { color: var(--text-3); }
+.heroi h1 { font-size: clamp(32px, 5vw, 44px); }
+.secoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e4); }
+.secao-card { min-height: 190px; grid-template-rows: auto auto auto 1fr auto; }
+.secao-card .mod-titulo { font-size: 20px; font-weight: 700; }
+.secao-card .barra { align-self: end; }
+.secao-ic { width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.ic-secao { width: 24px; height: 24px; }
+.titulo-chip { display: flex; align-items: center; gap: var(--e3); flex-wrap: wrap; }
+.titulo-chip h2 { margin: 0 0 var(--e2); }
+.linha-progresso { display: flex; align-items: center; gap: var(--e3); margin: var(--e2) 0 var(--e5); }
+.linha-progresso .barra { flex: 1; max-width: 320px; }
+.lista-caps { padding: var(--e2); display: grid; gap: 2px; }
+.cap-linha { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); border-radius: var(--radius-sm); color: var(--text); min-height: 48px; }
+.cap-linha:hover { background: var(--surface-2); text-decoration: none; }
+.cap-linha .num { color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 40px; font-size: 14px; }
+.cap-linha .t { flex: 1; }
+.cap-linha .st { color: var(--text-3); font-size: 13px; font-weight: 600; }
+.cap-linha.feito .st { color: var(--good); }
+.cap-linha.fechado { color: var(--text-3); }
+.cap-linha.atual { background: var(--accent-soft); }
+.cap-linha.atual .st { color: var(--accent); }
+@media (max-width: 900px) {
+  .secoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e3); }
+  .secao-card { min-height: 150px; padding: var(--e4); }
+  .secao-card .faixa { display: none; }
+  .secao-card .mod-titulo { font-size: 17px; }
+  .topbar .brand { margin-right: 0; }
+}
