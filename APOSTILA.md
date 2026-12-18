@@ -10450,3 +10450,10 @@ Faça o quiz do capítulo 3.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [How can I create and manage projects? (central de ajuda)](https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects): passo a passo para criar projeto, conhecimento e instruções.
 - [What are artifacts and how do I use them? (central de ajuda)](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them): criação, edição, exportação e planos.
 - [Uploading files to Claude (central de ajuda)](https://support.claude.com/en/articles/8241126-uploading-files-to-claude): limites e tipos de arquivo.
+
+
+# Módulo 4. Programar com IA
+
+<!-- bloco: B -->
+
+Neste módulo você passa de "conversar com a IA" a "trabalhar com um agente que mexe nos seus arquivos", sem perder o controle. Ao final, você consegue pedir uma mudança ao Claude Code, ler o diff, aceitar ou recusar, desfazer com checkpoints e Git, escrever o seu `CLAUDE.md`, escolher o modo de permissão e as regras que protegem os seus segredos, criar uma skill e um subagente, proteger comandos com um hook em PowerShell, conectar um servidor MCP e usar o Claude no Chrome com cuidado. Também aprende a comparar as ferramentas concorrentes com preços e fontes, e, principalmente, a revisar código que você não escreveu. Tempo estimado: de 10 a 14 horas, em 4 a 6 sessões. O campo de prática é uma pasta pequena em `C:\Users\gusta\cursos\treino-claude` e o próprio repositório do curso. Ainda não há Python nem chave de API: o foco é o fluxo, e o Claude Code roda pelo seu plano.
