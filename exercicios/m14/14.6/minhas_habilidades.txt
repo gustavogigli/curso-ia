@@ -1,0 +1,12 @@
+python
+pandas
+estatistica
+econometria
+series temporais
+apis de llm
+rag
+avaliacao
+prompting
+git
+comunicacao
+ml classico

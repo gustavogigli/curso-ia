@@ -1,0 +1,537 @@
+{
+  "modulo": 14,
+  "titulo": "Fronteira e carreira",
+  "capitulos": {
+    "14.1": [
+      {
+        "pergunta": "Um relatório diz que o preço de um dado nível de capacidade cai 13 vezes por ano. Uma tarefa custa hoje US$ 1,00 nesse nível. Quanto custaria em 2 anos, se a taxa se mantivesse?",
+        "opcoes": [
+          "US$ 0,038",
+          "US$ 0,077",
+          "US$ 0,0059",
+          "US$ 0,50"
+        ],
+        "correta": 2,
+        "explicacao": "O custo é c0 / 13^t. Com t = 2, 1/169 = US$ 0,0059. A opção US$ 0,077 é a de 1 ano, a mais tentadora para quem esquece de elevar o fator ao número de anos. As demais não seguem a fórmula."
+      },
+      {
+        "pergunta": "O METR mede o 'horizonte de tempo a 50% de sucesso' de agentes. O que essa medida representa?",
+        "opcoes": [
+          "O tempo que o modelo leva para responder uma pergunta",
+          "A janela de contexto máxima do modelo",
+          "O tamanho da tarefa (em horas de trabalho humano) que o modelo completa em metade das tentativas",
+          "A porcentagem de tarefas que ele faz mais rápido que um humano"
+        ],
+        "correta": 2,
+        "explicacao": "É o tamanho da tarefa, medido pelo tempo que um humano levaria, em que o agente acerta 50% das vezes. Não é latência (a opção mais tentadora, pelo nome 'tempo') nem janela de contexto."
+      },
+      {
+        "pergunta": "Com doubling de 3,6 meses, qual é o fator de crescimento anual do horizonte, e por que não se deve extrapolar em linha reta por muito tempo?",
+        "opcoes": [
+          "Cerca de 3,3x; porque o crescimento é linear",
+          "Cerca de 36x; porque o intervalo de confiança é largo",
+          "Cerca de 2x; porque o modelo para de aprender",
+          "Cerca de 10x; porque a medida tem poucas referências humanas e pode saturar a bateria de tarefas"
+        ],
+        "correta": 3,
+        "explicacao": "2^(12/3,6) = 2^3,33 ≈ 10,1. O METR avisa sobre poucas referências humanas e tarefas difíceis de construir. 3,3 é o número de doublings por ano, e não o fator. A extrapolação não falha por 'parar de aprender', mas pela fragilidade da medida."
+      },
+      {
+        "pergunta": "Segundo o pacote 'Digital Omnibus' publicado no Jornal Oficial da UE em 24/7/2026, quando passam a valer as obrigações dos sistemas de alto risco independentes (Anexo III)?",
+        "opcoes": [
+          "2/8/2026",
+          "2/12/2027",
+          "2/8/2028",
+          "27/7/2026"
+        ],
+        "correta": 1,
+        "explicacao": "A fonte (White & Case) informa 2/12/2027 para o Anexo III; 2/8/2028 vale para os sistemas embutidos em produtos (Anexo I); 2/8/2026 é a data de grande parte das regras de transparência; 27/7/2026 é a entrada em vigor do pacote."
+      },
+      {
+        "pergunta": "Em 16/12/2026 a Câmara dos Deputados aprovou, por 298 a 154, um requerimento sobre o PL 2338/2023. O que isso significa?",
+        "opcoes": [
+          "O projeto voltou ao Senado",
+          "A urgência para votar o projeto foi aprovada; o mérito ainda não tinha sido votado até a hora da reportagem",
+          "O projeto foi aprovado e vai à sanção",
+          "O projeto foi rejeitado e arquivado"
+        ],
+        "correta": 1,
+        "explicacao": "Foi aprovada a urgência, não o texto. Confundir urgência com aprovação é o erro mais comum; a própria fonte diz que, até as 22h40, o projeto em si não tinha sido votado. Antes de citar, confira o estado atual na página da Câmara."
+      },
+      {
+        "pergunta": "O preço por token de um modelo cai à metade e o número de tarefas triplica. O que acontece com a despesa total?",
+        "opcoes": [
+          "Sobe 50%",
+          "Triplica",
+          "Cai 50%",
+          "Fica igual"
+        ],
+        "correta": 0,
+        "explicacao": "A despesa é preço × volume: 0,5 × 3 = 1,5, ou seja, sobe 50%. Preço menor não garante fatura menor se a demanda crescer mais, ponto importante nos agentes, que fazem muitas chamadas."
+      },
+      {
+        "pergunta": "Qual hábito protege mais contra citar uma 'tendência' que já envelheceu?",
+        "opcoes": [
+          "Anotar, para cada afirmação, o que foi medido, por quem, em que data e com qual limite",
+          "Citar o número sem a data para parecer atual",
+          "Usar sempre o número mais alto",
+          "Confiar na fonte que aparece primeiro numa busca"
+        ],
+        "correta": 0,
+        "explicacao": "O método do capítulo é registrar medida, autor, data e limite, e refazer a pesquisa antes de citar. Omitir a data é justamente o que faz um número virar erro com o tempo."
+      }
+    ],
+    "14.2": [
+      {
+        "pergunta": "Qual é a melhor fonte para saber o preço e o ID atuais de um modelo?",
+        "opcoes": [
+          "A página oficial de preços e a documentação da empresa",
+          "Um vídeo de resumo",
+          "A resposta do próprio modelo, sem busca",
+          "Um fio em rede social sobre o lançamento"
+        ],
+        "correta": 0,
+        "explicacao": "A fonte primária é a documentação ou a página de preços da empresa. O modelo sem busca pode errar nomes e preços porque seu conhecimento tem data de corte, e redes sociais servem só para achar a fonte."
+      },
+      {
+        "pergunta": "Um preprint no arXiv mostra um resultado impressionante. O que fazer antes de citá-lo como fato?",
+        "opcoes": [
+          "Citar só o título",
+          "Nada: o arXiv é revisado por pares",
+          "Verificar o número de downloads",
+          "Conferir o status (publicado, versão mais recente, retirado) e se há código e dados abertos"
+        ],
+        "correta": 3,
+        "explicacao": "O arXiv não faz revisão por pares. O caso do paper de análise de demonstrações financeiras, retirado depois de inconsistências, mostra por que o status importa. Downloads medem popularidade, não correção."
+      },
+      {
+        "pergunta": "A listagem 'recentes' do arXiv cs.CL tinha 651 entradas. Ler só os títulos a 5 segundos cada leva cerca de quanto tempo?",
+        "opcoes": [
+          "54 minutos",
+          "5 minutos",
+          "3 horas",
+          "11 minutos"
+        ],
+        "correta": 0,
+        "explicacao": "651 × 5 s = 3.255 s, ou cerca de 54 minutos, mais que o orçamento semanal de 30 minutos. Por isso o funil filtra antes por palavras-chave. 11 minutos seria 1 segundo por título."
+      },
+      {
+        "pergunta": "Qual regra é recomendada para newsletters de curadoria?",
+        "opcoes": [
+          "Nunca assinar nenhuma",
+          "No máximo duas; cancelar a que você não abriu em três edições seguidas",
+          "Assinar só as pagas",
+          "Assinar todas as que parecerem boas"
+        ],
+        "correta": 1,
+        "explicacao": "O objetivo é reduzir ruído. Assinar tudo gera uma pilha que ninguém lê; pago ou gratuito não indica qualidade."
+      },
+      {
+        "pergunta": "Num funil semanal, qual etapa vem logo depois de ler os títulos filtrados?",
+        "opcoes": [
+          "Compartilhar os títulos",
+          "Leitura dos resumos de poucos itens",
+          "Leitura inteira de todos os papers",
+          "Escrever o seu próprio paper"
+        ],
+        "correta": 1,
+        "explicacao": "A ordem é título, resumo, figura 1 e conclusão, e só então leitura inteira de um ou dois. Cada etapa descarta itens, o que mantém o tempo dentro do orçamento."
+      },
+      {
+        "pergunta": "O script `verifica_fontes.py` imprime `VER 403` para um site que abre normalmente no navegador. A explicação mais provável é:",
+        "opcoes": [
+          "O link está quebrado",
+          "O Python está desatualizado",
+          "O site bloqueia clientes automáticos",
+          "O CSV está corrompido"
+        ],
+        "correta": 2,
+        "explicacao": "O código 403 significa acesso negado: muitos sites recusam scripts mesmo abrindo no navegador. Confirme à mão. Link quebrado costuma dar 404 ou erro de conexão."
+      }
+    ],
+    "14.3": [
+      {
+        "pergunta": "No Project Spectrum (BIS, 17/2/2026), qual foi o achado principal sobre custo?",
+        "opcoes": [
+          "Só o GPT-5 por prompt conseguiu classificar os dados",
+          "Usar IA apenas para criar embeddings e aplicar aprendizado de máquina clássico igualou a precisão do LLM por prompt, a uma fração do custo",
+          "O custo foi irrelevante",
+          "Classificar os produtos manualmente era mais barato"
+        ],
+        "correta": 1,
+        "explicacao": "A página relata que a classificação de 34 milhões de produtos levou 5 dias por cerca de EUR 1.500, enquanto o prompt com GPT-5 levaria mais de 6 meses e custaria mais de EUR 0,5 milhão. A lição: a ferramenta mais cara não é sempre a certa."
+      },
+      {
+        "pergunta": "Por que o paper 'Financial Statement Analysis with Large Language Models' deve ser citado com cautela?",
+        "opcoes": [
+          "Porque é muito antigo",
+          "Porque usa o GPT-4",
+          "Porque não tem autores",
+          "Porque o arXiv informa que ele foi retirado após inconsistências nos dados e nas análises"
+        ],
+        "correta": 3,
+        "explicacao": "A página do arXiv mostra o aviso de retirada. Usar o modelo GPT-4 não invalida um estudo; o problema é a retirada pelos próprios autores. Serve como exemplo de que resultado bonito não é resultado verificado."
+      },
+      {
+        "pergunta": "O que é 'vazamento de informação' (look-ahead) ao testar um LLM para prever eventos passados?",
+        "opcoes": [
+          "O modelo vazar sua chave de API",
+          "Os resultados serem publicados cedo demais",
+          "O modelo foi treinado depois do evento e já 'sabe' o resultado",
+          "O modelo gastar muitos tokens"
+        ],
+        "correta": 2,
+        "explicacao": "Se o treino do modelo inclui o desfecho, o teste mede memória, não previsão. O remédio é testar em períodos posteriores ao corte de conhecimento ou anonimizar nomes e datas. Chave vazada é outro problema (6.3)."
+      },
+      {
+        "pergunta": "Numa amostra de 8 trechos, o modelo acerta 7 (87,5%). Qual é o erro-padrão aproximado da taxa de acerto?",
+        "opcoes": [
+          "50 pontos percentuais",
+          "1,2 ponto percentual",
+          "11,7 pontos percentuais",
+          "0,1 ponto percentual"
+        ],
+        "correta": 2,
+        "explicacao": "EP = raiz(0,875 × 0,125 / 8) = 0,117, ou 11,7 pontos. O intervalo de 95% aproximado vai de 64% a 100%: com n tão pequeno, quase nada se afirma. Um erro de 1,2 pontos exigiria cerca de 800 observações."
+      },
+      {
+        "pergunta": "Segundo o artigo que cobre o levantamento do Banco Central de 2026, qual conclusão sobre IA no sistema financeiro brasileiro é relatada?",
+        "opcoes": [
+          "A governança está mais madura que a adoção",
+          "A adoção avança mais rápido que a maturidade em governança, qualidade de dados e auditoria independente",
+          "A IA generativa é proibida",
+          "Nenhuma instituição usa IA"
+        ],
+        "correta": 1,
+        "explicacao": "A reportagem relata que 760 das 1.365 instituições usam IA, mas só 27,8% passaram por auditoria interna e 5,1% por avaliação independente. Os números vêm de uma reportagem sobre o blog do BC e devem ser conferidos no original."
+      },
+      {
+        "pergunta": "O que o paper 'Homo Silicus' (NBER 31122) propõe?",
+        "opcoes": [
+          "Usar LLMs como sujeitos simulados de experimentos, dando-lhes dotações, informação e preferências",
+          "Substituir economistas por modelos",
+          "Prever a taxa Selic",
+          "Treinar um modelo de pesos abertos"
+        ],
+        "correta": 0,
+        "explicacao": "Os autores tratam o LLM como um modelo computacional implícito de humanos e simulam experimentos. Não afirmam que ele substitui pessoas; as diferenças em relação aos humanos são fonte de novas perguntas."
+      },
+      {
+        "pergunta": "Uma estratégia baseada em LLM rendia 8% ao ano e hoje rende 2%. Qual é a queda relativa, e o que o paper de Lopez-Lira e Tang sugere sobre o motivo?",
+        "opcoes": [
+          "75%; mais adoção de LLMs torna o mercado mais eficiente",
+          "75%; os dados foram apagados",
+          "6%; o custo subiu",
+          "25%; o modelo piorou"
+        ],
+        "correta": 0,
+        "explicacao": "(8 - 2)/8 = 75%. O resumo do paper associa o encolhimento dos retornos à adoção crescente de LLMs e à maior eficiência de preços. A queda de 6 pontos percentuais não é a queda relativa (a opção de 6%)."
+      },
+      {
+        "pergunta": "Qual desenho reduz o risco de o prompt ser 'ajustado ao resultado' num estudo com LLM?",
+        "opcoes": [
+          "Rodar uma vez e não registrar",
+          "Usar um único exemplo",
+          "Mexer no prompt até o acerto subir",
+          "Congelar o prompt antes de rodar o conjunto de teste separado"
+        ],
+        "correta": 3,
+        "explicacao": "Ajustar o prompt olhando o teste é seleção pós-hoc e infla o resultado. Congelar o prompt e testar em dados separados, registrando modelo e data, dá uma medida honesta."
+      }
+    ],
+    "14.4": [
+      {
+        "pergunta": "Por que o capítulo recomenda pôr um 'resultado em uma linha' com número no topo do README?",
+        "opcoes": [
+          "Porque o GitHub exige",
+          "Porque o visitante decide em segundos se vale aprofundar, e um número medido é prova",
+          "Para enfeitar",
+          "Para o README ficar mais longo"
+        ],
+        "correta": 1,
+        "explicacao": "Quem avalia vê o resumo antes do anexo. O número só vale se foi medido por você; inventar número destrói a confiança. O GitHub não exige essa linha."
+      },
+      {
+        "pergunta": "No exemplo do capítulo, um projeto recebe 2, 2, 2, 1, 2 e 2 pontos nos seis critérios. Qual é a pontuação e a porcentagem do máximo?",
+        "opcoes": [
+          "12 de 12, 100%",
+          "11 de 12, 92%",
+          "9 de 12, 75%",
+          "10 de 12, 83%"
+        ],
+        "correta": 1,
+        "explicacao": "2+2+2+1+2+2 = 11, e 11/12 = 91,7%, ou 92%. O 12 exigiria nota 2 em todos os critérios, e o 1 do quarto critério tira um ponto."
+      },
+      {
+        "pergunta": "Quantos repositórios o GitHub permite fixar no perfil, segundo o guia do curso, e qual critério escolhe quais fixar?",
+        "opcoes": [
+          "10; os mais antigos",
+          "3; ordem alfabética",
+          "Todos; sem critério",
+          "6; os de maior pontuação nos critérios (README, roda do zero, números, demo, relevância, economia)"
+        ],
+        "correta": 3,
+        "explicacao": "O guia do perfil diz que se fixam até 6. O capítulo propõe escolher por pontuação. Ordem alfabética ou antiguidade não dizem nada sobre a qualidade."
+      },
+      {
+        "pergunta": "Qual comando ajuda a checar se uma chave de API entrou no histórico do repositório?",
+        "opcoes": [
+          "git log -p | Select-String \"sk-ant\"",
+          "git status",
+          "git push --force",
+          "dir"
+        ],
+        "correta": 0,
+        "explicacao": "O `git log -p` mostra o conteúdo de cada commit, e o `Select-String` procura o prefixo da chave. `git status` só mostra o estado atual, e `--force` reescreve o remoto sem resolver o vazamento: a chave deve ser revogada no Console."
+      },
+      {
+        "pergunta": "Num projeto de finanças, o que é boa prática incluir no README?",
+        "opcoes": [
+          "Um aviso de que é um estudo e não recomendação de investimento, e a seção de limites",
+          "Previsões de preço como garantia",
+          "A chave da API para facilitar",
+          "Os dados de clientes reais"
+        ],
+        "correta": 0,
+        "explicacao": "O aviso e os limites protegem o leitor e mostram maturidade. Dados de clientes e chaves nunca vão para um repositório público."
+      },
+      {
+        "pergunta": "Seu repositório de treino tem descrição vazia e último commit de 8 meses atrás. O que o capítulo sugere?",
+        "opcoes": [
+          "Deixar em destaque",
+          "Trocar o nome",
+          "Arquivar ou deixar privado, em vez de fixar",
+          "Apagar o histórico do Git"
+        ],
+        "correta": 2,
+        "explicacao": "Projetos mortos em destaque passam sensação de abandono. Arquivar preserva o histórico sem poluir o perfil. Apagar o histórico não é necessário."
+      }
+    ],
+    "14.5": [
+      {
+        "pergunta": "Na estrutura SAR+N, o que é o 'N'?",
+        "opcoes": [
+          "Novo emprego",
+          "Número e aprendizado",
+          "Nome do chefe",
+          "Nota do entrevistador"
+        ],
+        "correta": 1,
+        "explicacao": "SAR+N é situação, ação, resultado, número e aprendizado. O número dá prova e o aprendizado mostra o que mudou depois."
+      },
+      {
+        "pergunta": "Qual resposta mostra melhor julgamento numa pergunta que você não sabe?",
+        "opcoes": [
+          "Inventar uma resposta confiante",
+          "Dizer que a pergunta é ruim",
+          "'Não sei de cor; eu testaria X e mediria Y'",
+          "Mudar de assunto"
+        ],
+        "correta": 2,
+        "explicacao": "Assumir o limite e descrever como descobrir mostra honestidade e método. Inventar uma resposta pode ser desmascarado com uma pergunta de acompanhamento."
+      },
+      {
+        "pergunta": "Quanto custa processar 50 mil documentos de 3.000 tokens com o Haiku 5.5, devolvendo 200 tokens cada? (entrada US$ 0,10 e saída US$ 0,50 por milhão)",
+        "opcoes": [
+          "US$ 200,00",
+          "US$ 20,00",
+          "US$ 15,00",
+          "US$ 2,00"
+        ],
+        "correta": 1,
+        "explicacao": "Entrada: 150 milhões de tokens × US$ 0,10 = US$ 15; saída: 10 milhões × US$ 0,50 = US$ 5; total US$ 20. US$ 15 é só a entrada, tentadora por esquecer a saída. Com Batch API, US$ 10."
+      },
+      {
+        "pergunta": "Se cada processo seletivo tem 3 etapas e você passa de cada uma com probabilidade 0,5, qual a chance de chegar à oferta em um processo?",
+        "opcoes": [
+          "12,5%",
+          "50%",
+          "1,5%",
+          "25%"
+        ],
+        "correta": 0,
+        "explicacao": "0,5 × 0,5 × 0,5 = 0,125. A probabilidade composta cai rápido, e é por isso que treinar para subir a probabilidade por etapa rende mais do que só mandar mais candidaturas."
+      },
+      {
+        "pergunta": "Por que dizer 'usei o Claude Code no projeto' costuma ser aceitável, e o que se espera junto?",
+        "opcoes": [
+          "É normal; espera-se que você entenda e explique cada parte do código",
+          "Nunca é aceitável",
+          "Só vale se o código estiver perfeito",
+          "Só em empresas de tecnologia"
+        ],
+        "correta": 0,
+        "explicacao": "O que se avalia é o seu entendimento: o entrevistador pode abrir o repositório e pedir que você explique uma função. Esconder o uso de ferramentas é pior do que explicar como as revisou."
+      },
+      {
+        "pergunta": "Numa simulação de entrevista com o Claude, qual instrução ajuda mais a evitar elogios vazios?",
+        "opcoes": [
+          "Não dar contexto",
+          "'Responda rápido'",
+          "Pedir nota de 1 a 5, o que ficou bom e o que faltou, em formato fixo",
+          "'Seja gentil'"
+        ],
+        "correta": 2,
+        "explicacao": "Uma rubrica fixa força crítica comparável entre rodadas. 'Seja gentil' aumenta a bajulação."
+      },
+      {
+        "pergunta": "A que diferença conceitual a Economia dá vantagem numa entrevista de dados?",
+        "opcoes": [
+          "Entre GPU e CPU",
+          "Entre Python e R",
+          "Entre Windows e Linux",
+          "Entre prever (menor erro fora da amostra) e estimar efeito causal (exige identificação)"
+        ],
+        "correta": 3,
+        "explicacao": "A formação em econometria ensina que bom ajuste preditivo não dá causalidade. É uma distinção que muita gente da área de dados confunde."
+      }
+    ],
+    "14.6": [
+      {
+        "pergunta": "O Canaltech cita o Guia Salarial 2026 da Robert Half. O que ele NÃO informa, e por que isso importa?",
+        "opcoes": [
+          "Se os valores são mensais ou anuais e se são CLT; sem isso, comparações e contas anuais podem estar erradas",
+          "O cargo; porque os cargos são óbvios",
+          "O ano; porque é 2026",
+          "A empresa; porque isso não importa"
+        ],
+        "correta": 0,
+        "explicacao": "O texto trata de faixas do 25º ao 75º percentil, mas não dá a base temporal nem o regime. Por isso, o capítulo manda conferir a fonte original antes de usar os números numa negociação."
+      },
+      {
+        "pergunta": "Segundo o BLS, a mediana salarial de cientistas de dados nos EUA (maio de 2025) é de US$ 120.230 e o emprego deve crescer 35% de 2025 a 2035, a partir de 275.600 empregos. Quantos empregos a mais isso implica?",
+        "opcoes": [
+          "Cerca de 275.600",
+          "Cerca de 9.646",
+          "Cerca de 35.000",
+          "Cerca de 96.460"
+        ],
+        "correta": 3,
+        "explicacao": "0,35 × 275.600 = 96.460. A opção 9.646 é por ano, em média (96.460/10), e não o total. O total chega a 372.060 empregos."
+      },
+      {
+        "pergunta": "Qual destes papéis tende a usar mais diretamente o seu diferencial de economista (identificação, viés, tradução para decisão)?",
+        "opcoes": [
+          "Nenhum",
+          "Pesquisa econômica aplicada, risco e crédito, produto e governança de IA",
+          "Só administração de servidores",
+          "Só pesquisa em arquitetura de modelos"
+        ],
+        "correta": 1,
+        "explicacao": "A formação em Economia favorece papéis em que medir efeito, entender incentivos e comunicar números pesa. A pesquisa em arquitetura de modelos exige, em geral, pós-graduação em ciência da computação."
+      },
+      {
+        "pergunta": "Uma vaga pede 6 habilidades e você cobre 4. Qual é a cobertura, e o que fazer com as 2 que faltam?",
+        "opcoes": [
+          "50%; desistir",
+          "67%; colocá-las no plano de estudo como lacunas",
+          "33%; ignorar",
+          "100%; nada"
+        ],
+        "correta": 1,
+        "explicacao": "4/6 = 66,7%. As lacunas medidas em vagas reais viram metas do plano de estudo; desistir por falta de 2 itens é raro que seja necessário."
+      },
+      {
+        "pergunta": "Por que o capítulo destaca papéis de governança e conformidade de IA?",
+        "opcoes": [
+          "Porque a adoção no sistema financeiro brasileiro cresce mais rápido que a auditoria, e regras como o AI Act exigem mais de sistemas de alto risco",
+          "Porque é o único papel disponível",
+          "Porque pagam mais que todos",
+          "Porque não exigem técnica"
+        ],
+        "correta": 0,
+        "explicacao": "Os dados do BC (via reportagem) mostram lacuna de auditoria, e o AI Act aplica regras a sistemas de alto risco a partir de dezembro de 2027. Isso cria demanda por quem junta crédito, regulação e IA. O capítulo não afirma que pagam mais."
+      },
+      {
+        "pergunta": "Por que um guia salarial não responde à pergunta 'quanto paga um estágio em IA?'",
+        "opcoes": [
+          "Porque estágio é sempre grátis",
+          "Porque todo guia é falso",
+          "Porque o guia mostra percentis de profissionais com experiência, não vagas de entrada",
+          "Porque estágio não existe"
+        ],
+        "correta": 2,
+        "explicacao": "Os cargos do guia são de profissionais; o capítulo diz que não achou fonte aberta sobre salários de estágio e manda pedir a faixa ao recrutador."
+      }
+    ],
+    "14.7": [
+      {
+        "pergunta": "Com 40 semanas de semestre a 4 horas e 12 semanas de recesso a 10 horas, quantas horas de estudo por ano?",
+        "opcoes": [
+          "280 h",
+          "160 h",
+          "200 h",
+          "520 h"
+        ],
+        "correta": 0,
+        "explicacao": "40 × 4 = 160 e 12 × 10 = 120, total 280. 160 é só o semestre letivo, e 200 resulta de usar 20 semanas."
+      },
+      {
+        "pergunta": "Com a divisão 60/20/10/10 (construir, lacunas, leitura, revisão), quantas horas de construção em 280 h?",
+        "opcoes": [
+          "28",
+          "168",
+          "84",
+          "56"
+        ],
+        "correta": 1,
+        "explicacao": "0,60 × 280 = 168. 56 é a parte de lacunas (20%), e 28 é a de leitura ou a de revisão."
+      },
+      {
+        "pergunta": "Qual é a principal limitação do subagente `atualizador`, por projeto?",
+        "opcoes": [
+          "Não consegue ler arquivos",
+          "Só corrige o glossário",
+          "Só funciona nos finais de semana",
+          "Não faz merge: trabalha num branch e escreve um relatório para você revisar"
+        ],
+        "correta": 3,
+        "explicacao": "O texto do subagente manda criar um branch `atualizacao/AAAA-MM-DD`, corrigir só o que tem fonte oficial, gerar relatório e não fazer merge. A decisão final é sua, via pull request."
+      },
+      {
+        "pergunta": "O que o `professor` faz quando você pede a resposta de um exercício?",
+        "opcoes": [
+          "Escreve o código inteiro",
+          "Recusa e encerra",
+          "Dá uma dica que destrava o próximo passo e aponta o capítulo; a solução completa fica em exercicios/",
+          "Dá a solução completa"
+        ],
+        "correta": 2,
+        "explicacao": "É o comportamento definido no arquivo do subagente: dica e apontamento do capítulo. A solução completa fica para depois da tentativa."
+      },
+      {
+        "pergunta": "Qual meta de 3 meses está bem escrita?",
+        "opcoes": [
+          "'Aprender mais IA'",
+          "'Projeto final com versão mínima funcionando até 18/3/2027, provado por um repositório com README e demonstração'",
+          "'Estudar bastante'",
+          "'Ser contratado'"
+        ],
+        "correta": 1,
+        "explicacao": "Uma boa meta tem número, prazo e prova. As outras não permitem saber se foram cumpridas."
+      },
+      {
+        "pergunta": "Para que serve a rotina mensal de rodar o `atualizador` no dia 18?",
+        "opcoes": [
+          "Para manter o curso, que é o seu material de consulta, com links, preços e nomes de modelos corretos",
+          "Para gastar créditos",
+          "Para apagar branches",
+          "Para fazer backup do computador"
+        ],
+        "correta": 0,
+        "explicacao": "Preços, IDs e links mudam em meses; verificar mensalmente evita estudar com informação velha. A rotina não é backup nem limpeza de branches."
+      },
+      {
+        "pergunta": "Por que a revisão com quiz e flashcards vale mais do que reler o capítulo?",
+        "opcoes": [
+          "Porque relê-lo é proibido",
+          "Porque o site exige",
+          "Porque recordar ativamente fortalece a memória mais do que reler, que só dá sensação de domínio",
+          "Porque é mais rápido de ler"
+        ],
+        "correta": 2,
+        "explicacao": "Testar-se obriga a recuperar a informação da memória, o que a consolida; reler dá familiaridade, mas não prova que você sabe."
+      }
+    ]
+  }
+}

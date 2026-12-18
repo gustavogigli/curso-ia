@@ -1,0 +1,8 @@
+nome,tipo,url,frequencia,o_que_acompanhar
+Anthropic News,blog oficial,https://www.anthropic.com/news,semanal,lancamentos e pesquisa da Anthropic
+Google DeepMind Blog,blog oficial,https://deepmind.google/discover/blog/,semanal,lancamentos do Gemini e pesquisa
+arXiv cs.CL recent,papers,https://arxiv.org/list/cs.CL/recent,diaria (so titulos),papers de linguagem
+Simon Willison,pessoa,https://simonwillison.net/,diaria,ferramentas e notas praticas sobre LLMs
+Import AI,newsletter,https://importai.substack.com/,semanal,pesquisa e politica de IA (Jack Clark)
+Epoch AI,dados,https://epoch.ai/data-insights/ai-inference-price-trends,mensal,custo e computacao
+METR,avaliacao,https://metr.org/blog/2026-11-20-q4-2026-capability-update/,trimestral,capacidade de agentes
