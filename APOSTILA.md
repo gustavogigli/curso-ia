@@ -10248,3 +10248,205 @@ Faça o quiz do capítulo 3.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Qwen3.8 (Alibaba Cloud)](https://www.alibabacloud.com/blog/alibaba-unveils-qwen3-8-27b-and-releases-weights-of-qwen3-8-flagship-model_603463): modelos e licença do Qwen3.8-27B.
 - [Notas de versão da API da xAI](https://docs.grok.com/developers/release-notes): modelos Grok.
 - [Sabiá-4 Technical Report (arXiv, em inglês)](https://arxiv.org/abs/2603.10213): o modelo da Maritaca AI para português do Brasil.
+
+
+## 3.10 Usando bem o chat: projetos, artefatos e anexos
+
+### Por que isso importa
+
+Tudo o que você aprendeu no módulo aparece no chat do Claude.ai: o contexto limitado, os tokens, o custo em limite de uso, a alucinação. Três recursos usam isso a seu favor: **anexos** (colocar o documento no contexto), **projetos** (guardar documentos e instruções para várias conversas) e **artefatos** (resultados que ficam ao lado da conversa, como documentos e tabelas). Os nomes e a localização dos botões mudam; este capítulo foi conferido na central de ajuda oficial (support.claude.com) em 18/12/2026.
+
+### Analogia
+
+> [!TIP]
+> Pense num escritório de pesquisa em economia. O **anexo** é o relatório que você coloca na mesa para uma conversa específica. O **projeto** é a pasta do cliente: tem as atas, o manual de estilo e as regras da casa, e qualquer conversa nova naquela pasta já começa com tudo isso à vista. O **artefato** é o entregável: a nota técnica ou a tabela que fica pronta ao lado, para você revisar, editar e exportar.
+
+### Conceito
+
+**Anexos (upload de arquivos).** Segundo a central de ajuda (artigo "Uploading files to Claude", 18/12/2026):
+
+| Item | Limite ou regra |
+| --- | --- |
+| Tamanho por arquivo no chat | Até 500 MB (30 MB se a organização Enterprise verifica os envios) |
+| Arquivos por conversa | 20 |
+| Imagens | Até 8000 x 8000 pixels; JPEG, PNG, GIF e WebP |
+| Documentos | PDF, DOCX, CSV, TXT, HTML, ODT, RTF, EPUB, JSON e XLSX (XLSX exige que a execução de código e criação de arquivos esteja ligada na conta) |
+| PDF de até 100 páginas | Analisado em texto e em elementos visuais (gráficos, tabelas como imagem) |
+| PDF de 101 a 1000 páginas | Só o texto é processado |
+| PDF acima de 1000 páginas | Erro "Uploaded file is too large" |
+| Outros documentos | Só o texto é extraído; imagens dentro do arquivo são ignoradas |
+
+Para anexar na web: botão **+** no canto inferior esquerdo da caixa de mensagem, **Adicionar arquivos ou fotos** (em inglês, "Add files or photos"), escolher o arquivo e abrir. Também funciona arrastar e soltar e colar imagens da área de transferência. **Tudo o que você anexa entra na janela de contexto** (3.3) e consome tokens a cada turno.
+
+**Projetos.** Um projeto (project) é uma área de trabalho com seu próprio histórico de conversas e sua própria base de conhecimento. Na versão clássica descrita na central de ajuda:
+
+| Parte do projeto | O que é | Onde |
+| --- | --- | --- |
+| Conhecimento do projeto (project knowledge) | Documentos, textos e código que o Claude usa como contexto em **todas** as conversas do projeto | Lado direito da página do projeto, botão **+** |
+| Instruções do projeto (project instructions) | Texto que molda as respostas: papel, tom, formato | Botão **Set project instructions** (Definir instruções do projeto), depois **Save instructions** |
+| RAG ampliado | Em planos pagos, quando o conhecimento se aproxima do limite do contexto, o Claude passa a recuperar só os trechos relevantes; a página diz que isso pode ampliar a capacidade em até 10 vezes | Automático (módulo 8 explica RAG) |
+
+Para criar: **Projects** na barra lateral esquerda (ou claude.ai/projects), **+ New Project** no canto superior direito, e preencher nome e descrição (o Claude não vê esses dois campos). A conta gratuita permite até 5 projetos. Arquivos de projeto: 30 MB por arquivo, sem limite de quantidade, mas o conteúdo total precisa caber na janela de contexto (ou no RAG, nos planos pagos). Apagar um projeto é permanente: arquive se puder querer de volta. **O contexto não passa de uma conversa para outra, a menos que esteja no conhecimento do projeto.**
+
+> [!WARNING]
+> A central de ajuda também descreve uma **nova versão de projetos, em beta**, que funciona como uma conversa que divide o trabalho em fios paralelos na nuvem. Ela está sendo liberada por etapas e, nos planos de equipe, pode aparecer um interruptor "Project coordinator". Neste capítulo, usamos projetos **clássicos**. Se você vir o interruptor "Project coordinator", desligue-o ao criar o projeto, como a página orienta. A tela da sua conta pode diferir da descrita aqui.
+
+**Artefatos.** Um artefato (artifact) é um conteúdo autônomo que o Claude cria para você, como documento, apresentação, desenho, painel ou pequena ferramenta interativa, e que abre ao lado da conversa. O Claude cria um quando o conteúdo é significativo (tipicamente mais de 15 linhas), autônomo e provável de ser reutilizado. Pontos da central de ajuda:
+
+- Você pode pedir um artefato em qualquer conversa ou começar de um modelo na aba **Artifacts**. Tudo fica salvo em claude.ai/artifacts.
+- Criar e editar artefatos no chat exige a opção **Create and edit files** (Criar e editar arquivos) em **Settings > Capabilities** (Configurações > Recursos). Em versões antigas da tela, chama-se "Cloud code execution and file creation".
+- Para editar, peça uma mudança ao Claude; em documentos, selecione o texto e use **Edit with Claude**.
+- **Export**: documentos exportam para Word, PDF, Markdown, HTML, texto simples ou Google Docs; apresentações, para PowerPoint, PDF ou Google Slides.
+- Artefatos novos começam **privados**.
+- Os modelos de Documentos, Apresentações, Design, Planilhas e Quadros brancos estão em todos os planos.
+
+**Boas práticas que vêm dos capítulos anteriores.**
+
+| Situação | Prática | Capítulo |
+| --- | --- | --- |
+| Assunto novo | Nova conversa em vez de continuar a antiga | 3.3 |
+| Documento longo | Anexe só o que precisa; peça citações literais | 3.6 |
+| Fato recente | Cole o dado ou use busca; confira na fonte | 3.5 |
+| Trabalho recorrente | Projeto com instruções e documentos fixos | 3.10 |
+| Entregável | Artefato, revisado por você antes de usar | 3.6 |
+| Dado pessoal ou sigiloso | Não anexe; veja LGPD | 9.6 |
+
+> [!CAUTION]
+> Não anexe a nenhum chat documentos com dados pessoais de terceiros, senhas, chaves de API ou informações confidenciais de empresa ou do Insper sem saber a política de dados do seu plano. O que entra no contexto sai do seu controle direto. O capítulo 9.6 aprofunda privacidade e LGPD.
+
+### Exemplo numérico
+
+**Projeto "Copom".** Você coloca no conhecimento do projeto 5 atas de 3.500 palavras cada. Pelo fator do capítulo 3.2 (1,47 token por palavra em português), cada uma tem cerca de 3.500 × 1,47 = 5.145 tokens, então o conhecimento ocupa $`5 \times 5.145 = 25.725`$ tokens (estimativa).
+
+**Quanto isso pesa por conversa?** Se, em cada conversa nova do projeto, esses 25.725 tokens entram no contexto, e você abre 20 conversas por mês, são $`20 \times 25.725 = 514.500`$ tokens processados só com o conhecimento fixo, sem contar perguntas e respostas.
+
+**Equivalente em dinheiro (só para dimensionar).** No chat, você paga por assinatura e limite de uso, não por token. Mas, se essa mesma carga fosse enviada por API, custaria:
+
+| Modelo | Conta | Custo |
+| --- | --- | --- |
+| Haiku 5.5 | 514.500 × 0,10 / 1.000.000 | US$ 0,0515 |
+| Sonnet 5.5 | 514.500 × 2 / 1.000.000 | US$ 1,029 |
+
+Isso mostra a ordem de grandeza e por que, no plano, conhecimento enorme e conversas longas esgotam o limite mais rápido. Um conhecimento do projeto enxuto (só o que importa) vale mais do que "tudo que eu tenho".
+
+**Limite de arquivos no chat.** 20 arquivos de 5.145 tokens são 102.900 tokens: cabem na janela de 1 milhão com folga, mas já passam de 10% dela, e o *context rot* (capítulo 3.3) começa a pesar. Melhor resumir primeiro e analisar depois.
+
+### Mão na massa
+
+Os arquivos de treino são as duas **atas fictícias** em `exercicios\m03\` (`ata-ficticia-1.txt` e `ata-ficticia-2.txt`). Os textos foram inventados para o exercício e não são documentos reais do Banco Central.
+
+1. **Crie o projeto.** Em claude.ai, clique em **Projects** na barra lateral, depois em **+ New Project**. Nome: `Copom (treino)`. Descrição: `Exercícios do módulo 3`. Se aparecer o interruptor "Project coordinator", desligue-o.
+
+**O que você deve ver:** a página do projeto, com a área de conversa, um espaço para instruções e o painel de conhecimento do projeto à direita.
+
+2. **Defina as instruções.** Clique em **Set project instructions** e cole:
+
+```text
+Você é um assistente de análise de política monetária para um estudante
+de economia. Responda em português do Brasil, com frases curtas. Use só
+os documentos do projeto para fatos. Se a resposta não estiver neles,
+escreva "não consta nos documentos". Cite o número do item de onde tirou
+cada dado.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Você é um assistente de análise...`: define o papel (capítulo 5.2).
+> - `Use só os documentos do projeto`: restringe o conhecimento, reduzindo alucinação (3.6).
+> - `não consta nos documentos`: saída segura para o "não sei".
+> - `Cite o número do item`: ancora cada dado numa fonte.
+
+Depois de colar, clique em **Save instructions**.
+
+**O que você deve ver:** as instruções salvas, listadas no projeto.
+
+3. **Adicione o conhecimento.** No painel de conhecimento, clique em **+** e envie os dois arquivos `.txt` (pelo Explorador de Arquivos, em `C:\Users\gusta\cursos\curso-ia\exercicios\m03\`).
+
+**O que você deve ver:** os dois arquivos listados no conhecimento do projeto.
+
+4. **Converse dentro do projeto.** Inicie uma conversa **no projeto** e envie:
+
+```text
+Compare as duas reuniões: o que mudou na inflação de 12 meses, nas
+expectativas e na decisão sobre a Selic? Cite os itens.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Pede comparação entre dois documentos, algo que só funciona porque os dois estão no contexto do projeto.
+> - `Cite os itens`: segue a regra das instruções.
+
+**O que você deve ver:** uma comparação como esta (as palavras variam): inflação de 12 meses de 5,2% (acima do teto de 4,5%) para 4,4% (dentro da banda); expectativas de 4,8% para 4,3%; Selic de uma alta de 0,50 p.p., de 14,50% para 15,00% (item 5 da reunião A), para manutenção em 15,00% (item 5 da reunião B).
+
+5. **Teste o limite do projeto.** Na mesma conversa: `Qual foi o PIB do trimestre em reais?`
+
+**O que você deve ver:** `não consta nos documentos` (as atas só falam de crescimento de 0,3% e 0,4% frente ao trimestre anterior). Se vier um número, o modelo inventou: reforce as instruções.
+
+6. **Peça um artefato.** Na mesma conversa:
+
+```text
+Crie um artefato com uma tabela comparando as duas reuniões (inflação
+de 12 meses, expectativas, atividade, desemprego e decisão sobre a
+Selic). Inclua uma coluna com o número do item de origem.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Crie um artefato`: pede o entregável ao lado da conversa.
+> - A tabela com coluna de origem deixa a conferência fácil.
+
+**O que você deve ver:** um painel ao lado da conversa com a tabela. Se o artefato não aparecer, abra **Settings > Capabilities** e confira se **Create and edit files** está ligado (o nome pode variar na sua tela).
+
+7. **Edite e exporte.** Peça: `Acrescente uma linha com a variação da inflação em pontos percentuais.` Depois use **Export** e escolha, por exemplo, Word ou PDF, se a opção existir para o tipo de artefato criado.
+
+**O que você deve ver:** a linha nova (5,2% para 4,4%, queda de 0,8 ponto percentual) e o arquivo exportado na sua pasta de Downloads.
+
+8. **Anexo avulso.** Numa conversa **fora** do projeto, anexe `ata-ficticia-2.txt` com **+** e **Add files or photos** e pergunte `O que a ata diz sobre as expectativas?`. Depois abra outra conversa fora do projeto e repita a pergunta sem anexar.
+
+**O que você deve ver:** na primeira, a resposta correta (4,3%, em queda pela segunda reunião seguida); na segunda, o Claude diz que não tem o documento. Isso comprova: sem anexo e sem projeto, não há contexto.
+
+9. **Arquive o projeto** (se a tela oferecer a opção) em vez de apagar; apagar é permanente.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Não vejo **Projects** | Sua tela é uma versão diferente, ou plano sem o recurso | Procure o ícone de projetos na barra lateral e confira o plano |
+| Uma conversa nova no projeto "esqueceu" o que falamos na anterior | O contexto não passa entre conversas | Ponha o que importa no conhecimento ou nas instruções |
+| "Uploaded file is too large" | PDF com mais de 1000 páginas ou arquivo acima do limite | Divida o arquivo |
+| O Claude ignora gráficos de um PDF longo | PDF de 101 a 1000 páginas só tem o texto processado | Extraia as páginas com gráficos para um PDF menor (até 100 páginas) |
+| O artefato não aparece | **Create and edit files** desligado | Settings > Capabilities |
+| Tabela de planilha anexada não é lida (XLSX) | Execução de código e criação de arquivos desligada | Ligue em Capabilities ou salve como CSV |
+| Resposta ignora as instruções do projeto | Instruções vagas ou conflitantes | Reescreva curtas e específicas; teste |
+| Limite de uso acabou | Conhecimento enorme e conversas longas | Enxugue o projeto; nova conversa por assunto |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Quantos tokens, aproximadamente, tem um projeto com 8 atas de 3.500 palavras? Use o fator 1,47.
+2. **Intermediário.** Escreva instruções de projeto para um projeto "Resumos de balanços" que exijam citação da página, proíbam usar conhecimento externo e peçam resposta em tabela quando houver comparação.
+3. **Desafio.** Projete (sem criar) um projeto para o seu trabalho de uma disciplina do Insper: liste os documentos do conhecimento, as instruções, três perguntas típicas e dois cuidados de privacidade. Estime os tokens do conhecimento e justifique o que ficou de fora.
+
+### Quiz
+
+Faça o quiz do capítulo 3.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Anexo | Arquivo no contexto de uma conversa | 20 arquivos por chat, 500 MB cada |
+| PDF | Até 100 páginas: texto e imagem; 101 a 1000: só texto | Release de resultados |
+| Projeto | Pasta com conhecimento e instruções | `Copom (treino)` |
+| Conhecimento do projeto | Contexto fixo para todas as conversas do projeto | 5 atas = 25.725 tokens |
+| Instruções do projeto | Papel, formato e regras | "não consta nos documentos" |
+| Artefato | Entregável editável e exportável ao lado do chat | Tabela comparativa |
+| Contexto | Nada passa de uma conversa a outra sem projeto ou anexo | Teste do passo 8 |
+
+### Para ir além
+
+- [What are projects? (central de ajuda do Claude)](https://support.claude.com/en/articles/9517075-what-are-projects): projetos clássicos e a nova versão em beta.
+- [How can I create and manage projects? (central de ajuda)](https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects): passo a passo para criar projeto, conhecimento e instruções.
+- [What are artifacts and how do I use them? (central de ajuda)](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them): criação, edição, exportação e planos.
+- [Uploading files to Claude (central de ajuda)](https://support.claude.com/en/articles/8241126-uploading-files-to-claude): limites e tipos de arquivo.
