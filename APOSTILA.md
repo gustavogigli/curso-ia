@@ -1682,3 +1682,325 @@ Faça o quiz do capítulo 0.6 no site (aba Quiz) ou leia as perguntas em `quizze
 
 Neste módulo você troca o mouse pelo teclado. Ao final, vai saber ler e montar comandos do PowerShell, navegar entre pastas sem o Explorador, criar, mover e apagar arquivos com segurança, espiar e pesquisar dentro de bases de dados do Banco Central e do IBGE, entender por que o Windows às vezes "não reconhece" um programa (o PATH), liberar scripts do jeito seguro, ler mensagens de erro sem pânico e montar atalhos pessoais no seu perfil. No caminho, você muda a pasta do curso para o lugar definitivo dela, `C:\Users\<usuário>\cursos\curso-ia`, onde ela vai morar até o fim. São 8 capítulos; reserve cerca de 7 horas, em 4 ou 5 sessões, com o terminal aberto ao lado do texto.
 
+
+## 1.1 Anatomia de um comando
+
+### Por que isso importa
+
+Tudo o que você vai usar no curso (Git, Python, Node, Claude Code) se controla digitando comandos. Se você enxerga as partes de um comando, consegue ler qualquer instrução nova, adaptar exemplos da internet e entender o que o Claude sugere antes de apertar Enter.
+
+### Analogia
+
+> [!TIP]
+> Um comando é uma frase no imperativo. Pense no pedido "Traga as atas do Copom de 2025, só os PDFs". Tem um **verbo** (traga), um **objeto** (as atas do Copom), e **complementos** que refinam o pedido (de 2025, só os PDFs). No PowerShell a frase `Get-ChildItem -Path atas -Filter *.pdf` diz quase a mesma coisa: "obtenha os itens de dentro da pasta `atas`, só os que terminam em `.pdf`". O computador é um estagiário muito rápido e muito literal: faz exatamente o que a frase diz, nem mais, nem menos.
+
+### Conceito
+
+**Terminal** (a janela onde você digita) e **shell** (o programa que interpreta o que você digita) são coisas diferentes. No Windows, a janela costuma ser o **Windows Terminal** e o shell é o **PowerShell**. Existem duas versões do PowerShell no seu computador ou disponíveis para ele:
+
+| Versão | Nome do programa | Vem com o Windows? | Ícone/título |
+| --- | --- | --- | --- |
+| Windows PowerShell 5.1 | `powershell.exe` | Sim, sempre | "Windows PowerShell" |
+| PowerShell 7 | `pwsh.exe` | Não, instala à parte | "PowerShell" |
+
+Tudo neste módulo funciona nas duas. Quando houver diferença, o texto avisa. Para saber qual você está usando, rode `$PSVersionTable.PSVersion` (você vai fazer isso na Mão na massa).
+
+**O prompt.** Quando o PowerShell está pronto para receber um comando, ele mostra o **prompt** (o aviso de "pode digitar"):
+
+```text
+PS C:\Users\gusta>
+```
+
+`PS` diz que é o PowerShell. `C:\Users\gusta` é a pasta onde você está agora. O `>` marca o fim do aviso. Você digita depois dele. Nos exemplos do curso, o seu nome de usuário aparece no lugar de `gustavo`.
+
+**As partes de um comando.** Veja este exemplo:
+
+```text
+Get-ChildItem   C:\Users\gusta\Downloads   -Filter *.csv   -Recurse
+└─ comando ─┘   └──── argumento ────────┘   └ parâmetro ┘   └ switch ┘
+```
+
+| Parte | O que é | Exemplo | Na frase |
+| --- | --- | --- | --- |
+| Comando | A ação. Sempre a primeira palavra | `Get-ChildItem` | O verbo |
+| Argumento posicional | Um valor passado sem nome; o comando sabe o que ele é pela posição | `C:\Users\gusta\Downloads` | O objeto |
+| Parâmetro com valor | Um nome que começa com `-`, seguido de um valor | `-Filter *.csv` | "só os .csv" |
+| Switch (chave liga/desliga) | Um parâmetro sem valor: só de aparecer, liga uma opção | `-Recurse` | "procure também nas subpastas" |
+
+Parâmetro também é chamado de **opção**. O argumento posicional é um atalho: `Get-ChildItem C:\Users\gusta\Downloads` é o mesmo que `Get-ChildItem -Path C:\Users\gusta\Downloads`, porque o `-Path` é o primeiro da fila. Na dúvida, escreva o nome do parâmetro: fica mais longo, mas fica claro.
+
+**Verbo-Substantivo.** Os comandos nativos do PowerShell se chamam **cmdlets** (pronuncia-se "command-lets", pequenos comandos). Todo cmdlet segue o padrão `Verbo-Substantivo`, com o substantivo no singular:
+
+| Verbo | Significa | Exemplos |
+| --- | --- | --- |
+| `Get` | Obter, mostrar | `Get-ChildItem`, `Get-Content`, `Get-Location` |
+| `Set` | Mudar, definir | `Set-Location`, `Set-Content` |
+| `New` | Criar | `New-Item` |
+| `Remove` | Apagar | `Remove-Item` |
+| `Copy`, `Move`, `Rename` | Copiar, mover, renomear | `Copy-Item`, `Move-Item`, `Rename-Item` |
+| `Invoke` | Executar, abrir | `Invoke-Item` |
+
+A vantagem é que você consegue **adivinhar** comandos. Se `Copy-Item` copia, `Move-Item` provavelmente move. E se você quer tudo que mexe com "Item", pede ao próprio PowerShell: `Get-Command -Noun Item`.
+
+**Aliases (apelidos).** Digitar `Get-ChildItem` toda hora cansa. Por isso o PowerShell tem **aliases**: nomes curtos que apontam para um cmdlet. Vários imitam comandos do antigo CMD do Windows e do Linux, para quem vem de lá se sentir em casa:
+
+| Alias | Cmdlet de verdade | Origem do apelido |
+| --- | --- | --- |
+| `ls`, `dir`, `gci` | `Get-ChildItem` | Linux, CMD, abreviação |
+| `cd` | `Set-Location` | CMD e Linux |
+| `pwd` | `Get-Location` | Linux |
+| `cat`, `type` | `Get-Content` | Linux, CMD |
+| `cp`, `mv`, `rm` | `Copy-Item`, `Move-Item`, `Remove-Item` | Linux |
+| `cls` | `Clear-Host` | CMD |
+
+> [!WARNING]
+> O alias empresta só o **nome**. Os parâmetros continuam sendo os do PowerShell. Em tutoriais de Linux você vai ver `ls -la`; no PowerShell isso dá erro, porque `Get-ChildItem` não tem parâmetro `-la`. O equivalente é `ls -Force` (mostra também os ocultos). Quando copiar um comando da internet, confira se ele foi escrito para PowerShell, CMD ou Bash.
+
+**Maiúsculas não importam.** No PowerShell, `Get-ChildItem`, `get-childitem` e `GET-CHILDITEM` são o mesmo comando. Nomes de pastas e arquivos no Windows também ignoram maiúsculas: `Downloads` e `downloads` são a mesma pasta. A convenção é escrever cmdlets com iniciais maiúsculas (fica mais legível). Cuidado: isso vale para o PowerShell, não para tudo. Dentro do Python (módulo 3), `Print` e `print` são coisas diferentes.
+
+**Programas externos têm regras próprias.** Nem todo comando é um cmdlet. `git`, `python`, `node`, `code` e `claude` são programas instalados à parte. O PowerShell só os encontra e executa (como isso acontece é o assunto do capítulo 1.5). Eles costumam usar dois traços nas opções longas:
+
+| Tipo | Exemplo | Estilo das opções |
+| --- | --- | --- |
+| Cmdlet do PowerShell | `Get-ChildItem -Recurse` | Um traço, nome inteiro |
+| Programa externo | `git --version`, `python --version` | Dois traços (longas) ou um traço e uma letra (`-V`) |
+
+**Pedindo ajuda ao próprio PowerShell.** Dois cmdlets respondem quase qualquer dúvida:
+
+| Pergunta | Comando |
+| --- | --- |
+| "Que comandos existem com Item no nome?" | `Get-Command -Noun Item` |
+| "Que comandos começam com Get-?" | `Get-Command -Verb Get` |
+| "Como se usa este comando?" | `Get-Help Get-ChildItem` |
+| "Me mostra a página completa no navegador" | `Get-Help Get-ChildItem -Online` |
+| "Este nome curto é apelido de quê?" | `Get-Alias ls` |
+
+No Windows PowerShell 5.1, a ajuda que vem instalada é resumida (só a sintaxe). Na primeira vez, ele pode perguntar se você quer rodar `Update-Help`. Responda `N` por enquanto: no 5.1 essa atualização exige abrir o terminal como administrador. O `-Online` resolve sem nada disso, abrindo a página oficial da Microsoft.
+
+### Exemplo numérico
+
+Quantos caracteres você economiza usando alias e argumento posicional? Compare duas formas de listar todos os CSV dentro de Downloads e das subpastas:
+
+| Forma | Comando | Caracteres |
+| --- | --- | --- |
+| Completa | `Get-ChildItem -Path C:\Users\gusta\Downloads -Filter *.csv -Recurse` | 69 |
+| Curta | `ls ~\Downloads *.csv -Recurse` | 29 |
+
+A economia é de 40 caracteres:
+
+$$
+\text{economia} = \frac{69 - 29}{69} \approx 0{,}58 = 58\%
+$$
+
+Os dois comandos fazem exatamente a mesma coisa. Na forma curta, `ls` é o alias de `Get-ChildItem`, `~` é atalho para a sua pasta de usuário (capítulo 1.2), `~\Downloads` ocupa a posição 1 (o `-Path`) e `*.csv` ocupa a posição 2 (o `-Filter`).
+
+Agora conte as peças da forma completa: 1 comando, 2 parâmetros com valor (`-Path` e `-Filter`, cada um com seu valor) e 1 switch (`-Recurse`). São 6 "palavras" separadas por espaço. O espaço é o separador: é por isso que nomes de pasta com espaço precisam de aspas (capítulo 1.2).
+
+Regra prática: escreva a forma curta quando estiver digitando no dia a dia; escreva a forma completa em scripts e quando for pedir ajuda, porque quem lê entende sem decorar apelidos.
+
+### Mão na massa
+
+1. Abra o PowerShell: tecla Windows, digite `terminal` e abra o **Terminal** (ou procure por `PowerShell`). Descubra a versão:
+
+```powershell
+$PSVersionTable.PSVersion
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$PSVersionTable`: uma variável (o `$` indica variável) que o PowerShell cria sozinho com informações sobre ele mesmo.
+> - `.PSVersion`: o ponto pega só uma parte dessa informação, a versão.
+
+**O que você deve ver:**
+
+```text
+Major  Minor  Build  Revision
+-----  -----  -----  --------
+5      1      26100  7462
+```
+
+Se `Major` for `5`, você está no Windows PowerShell 5.1. Se for `7`, no PowerShell 7. Os números de `Build` e `Revision` variam de computador para computador.
+
+2. Rode seu primeiro cmdlet, duas vezes, com maiúsculas diferentes:
+
+```powershell
+Get-Date
+get-date
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Date`: verbo `Get` (obter) e substantivo `Date` (data). Não tem argumentos: só a ação.
+> - `get-date`: o mesmo comando em minúsculas. O PowerShell não diferencia.
+
+**O que você deve ver:**
+
+```text
+sexta-feira, 18 de dezembro de 2026 10:30:15
+
+sexta-feira, 18 de dezembro de 2026 10:30:16
+```
+
+A data e a hora serão as do seu relógio.
+
+3. Peça ao PowerShell a lista de comandos que mexem com "Item" (arquivos e pastas):
+
+```powershell
+Get-Command -Noun Item
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Command`: lista comandos disponíveis.
+> - `-Noun Item`: parâmetro com valor; filtra pelo substantivo `Item`.
+
+**O que você deve ver:**
+
+```text
+CommandType     Name                Version    Source
+-----------     ----                -------    ------
+Cmdlet          Clear-Item          3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Copy-Item           3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Get-Item            3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Invoke-Item         3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Move-Item           3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          New-Item            3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Remove-Item         3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Rename-Item         3.1.0.0    Microsoft.PowerShell.Management
+Cmdlet          Set-Item            3.1.0.0    Microsoft.PowerShell.Management
+```
+
+No PowerShell 7, a coluna `Version` mostra `7.0.0.0`. Repare: nove comandos, todos com o mesmo substantivo. Você acabou de ver o "vocabulário" do capítulo 1.3.
+
+4. Descubra o que está por trás de `ls`:
+
+```powershell
+Get-Alias ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Alias`: mostra para qual cmdlet um apelido aponta.
+> - `ls`: argumento posicional, o apelido que você quer investigar.
+
+**O que você deve ver:**
+
+```text
+CommandType     Name                                               Version    Source
+-----------     ----                                               -------    ------
+Alias           ls -> Get-ChildItem
+```
+
+5. Liste a pasta Downloads com as três formas: completa, alias e com filtro:
+
+```powershell
+Get-ChildItem -Path ~\Downloads
+ls ~\Downloads
+ls ~\Downloads -Filter *.pdf
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: cmdlet completo, com o parâmetro `-Path` escrito.
+> - Linha 2: mesma coisa com o alias `ls` e o caminho na posição 1, sem nome.
+> - Linha 3: acrescenta `-Filter *.pdf`. O `*` é um curinga que significa "qualquer coisa" (capítulo 1.3), então `*.pdf` é "qualquer nome terminado em .pdf".
+
+**O que você deve ver:** as duas primeiras linhas mostram a mesma lista (a sua pasta Downloads, incluindo a pasta `curso-ia`). A terceira mostra só os PDFs. O começo da saída tem este formato:
+
+```text
+    Diretório: C:\Users\gusta\Downloads
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     09:12                curso-ia
+-a----        15/12/2026     14:03         482133 ata-copom-275.pdf
+```
+
+`d` na coluna `Mode` indica pasta (directory). `Length` é o tamanho em bytes. Os nomes e datas serão os seus. No PowerShell 7, o cabeçalho aparece como `Directory:`.
+
+6. Rode um programa externo, com opção de dois traços:
+
+```powershell
+git --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git`: programa externo que você instalou no módulo 0, não é cmdlet.
+> - `--version`: opção longa do Git, no estilo de dois traços.
+
+**O que você deve ver:**
+
+```text
+git version 2.52.0.windows.1
+```
+
+O número pode ser outro; o que importa é aparecer `git version`.
+
+7. Peça ajuda sobre um cmdlet e depois a versão completa no navegador:
+
+```powershell
+Get-Help Get-ChildItem
+Get-Help Get-ChildItem -Online
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Help Get-ChildItem`: mostra nome, sintaxe e parâmetros de `Get-ChildItem` no próprio terminal.
+> - `-Online`: switch que abre a página oficial no navegador.
+
+**O que você deve ver:** a primeira linha imprime um bloco que começa assim (no 5.1 em português, os títulos das seções aparecem traduzidos), com a lista de parâmetros entre colchetes:
+
+```text
+NOME
+    Get-ChildItem
+
+SINTAXE
+    Get-ChildItem [[-Path] <string[]>] [[-Filter] <string>] [-Include <string[]>] [-Exclude <string[]>] [-Recurse] ...
+```
+
+ A segunda abre o navegador na página do Microsoft Learn sobre `Get-ChildItem`. Se o 5.1 perguntar sobre `Update-Help`, responda `N`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `O termo 'Get-ChildItm' não é reconhecido como nome de cmdlet...` | Erro de digitação no nome (aqui faltou o `e` de `Item`) | Use Tab para completar o nome (capítulo 1.2): digite `Get-Chi` e aperte Tab |
+| `Não é possível localizar um parâmetro que coincida com o nome de parâmetro 'la'.` | Você usou parâmetro de Linux (`ls -la`) no PowerShell | Use `ls -Force`. Lembre: alias empresta só o nome |
+| O comando não faz nada e o prompt vira `>>` | Uma aspa ou parêntese ficou aberto, e o PowerShell espera o resto | Aperte Ctrl+C e digite de novo, fechando as aspas |
+| `Get-Help` pergunta "Deseja executar Update-Help?" | No 5.1 a ajuda vem resumida | Responda `N` e use `Get-Help nome -Online` |
+| `git --version` dá "não é reconhecido" | O Git não está instalado ou o terminal foi aberto antes da instalação | Feche e abra o terminal. Se continuar, volte ao módulo 0 e ao capítulo 1.5 |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Para cada comando abaixo, diga qual é o comando, quais são os parâmetros com valor e quais são os switches: (a) `Get-ChildItem ~\Downloads -Filter *.xlsx -Recurse`; (b) `Copy-Item selic.csv -Destination dados\ -Force`; (c) `Get-Content ata.txt -Tail 5`.
+2. **Intermediário.** Usando só `Get-Command`, descubra todos os cmdlets cujo substantivo é `Location`. Depois use `Get-Alias` para descobrir o cmdlet por trás de `pwd` e de `cat`.
+3. **Desafio.** Reescreva `ls ~\Documents *.docx -Recurse` na forma completa, com todos os nomes de parâmetro e sem alias. Rode as duas formas e confirme que dão o mesmo resultado (se não houver `.docx`, troque por `*.pdf`).
+
+### Quiz
+
+Faça o quiz do capítulo 1.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Prompt | O aviso de que o shell espera um comando, com a pasta atual | `PS C:\Users\gusta>` |
+| Comando | A primeira palavra, a ação | `Get-ChildItem` |
+| Argumento posicional | Valor sem nome, reconhecido pela posição | `ls ~\Downloads` |
+| Parâmetro | Nome com `-` seguido de valor | `-Filter *.csv` |
+| Switch | Parâmetro sem valor que liga uma opção | `-Recurse` |
+| Cmdlet | Comando nativo no padrão Verbo-Substantivo | `New-Item`, `Remove-Item` |
+| Alias | Apelido curto de um cmdlet | `ls`, `cd`, `cat` |
+| Maiúsculas | Não importam no PowerShell nem em nomes de arquivo do Windows | `get-date` = `Get-Date` |
+| Ajuda | Descobrir e entender comandos | `Get-Command -Noun Item`, `Get-Help ... -Online` |
+
+### Para ir além
+
+- [O Sistema de Ajuda (PowerShell 101, Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/scripting/learn/ps101/02-help-system): como usar `Get-Help` e `Get-Command` para se virar sozinho.
+- [Introdução ao PowerShell 101 (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/scripting/learn/ps101/00-introduction): livro curto e gratuito da Microsoft, testado no Windows 11 com o PowerShell 5.1.
+- [Get-ChildItem (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/get-childitem): a página completa do cmdlet que você mais vai usar, com a lista de aliases.
+
