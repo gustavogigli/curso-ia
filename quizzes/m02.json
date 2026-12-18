@@ -1,0 +1,1110 @@
+{
+  "modulo": 2,
+  "titulo": "Git e GitHub",
+  "capitulos": {
+    "2.1": [
+      {
+        "pergunta": "Você fecha o Word depois de salvar o relatório e, no dia seguinte, percebe que apagou um parágrafo importante dois dias atrás. Qual diferença entre o Ctrl+Z e um commit explica por que o Git teria salvado você?",
+        "opcoes": [
+          "O Ctrl+Z guarda mais versões que o Git",
+          "O commit é um registro nomeado e permanente do projeto inteiro, que não some ao fechar o programa",
+          "O commit salva automaticamente a cada tecla digitada",
+          "O Ctrl+Z funciona em todos os arquivos da pasta ao mesmo tempo"
+        ],
+        "correta": 1,
+        "explicacao": "O commit é uma foto deliberada de todos os arquivos do staging, com mensagem, autor e data, guardada em .git e disponível para sempre. A alternativa tentadora, 'salva a cada tecla', está errada: o Git só grava quando você manda (git commit)."
+      },
+      {
+        "pergunta": "Qual frase descreve corretamente a relação entre Git e GitHub?",
+        "opcoes": [
+          "São o mesmo programa, um em inglês e outro em português",
+          "O Git roda no seu computador e funciona sem internet; o GitHub é um site que hospeda repositórios Git e adiciona colaboração",
+          "O GitHub é necessário para usar o Git",
+          "O GitHub roda no seu computador e o Git é o site"
+        ],
+        "correta": 1,
+        "explicacao": "Git é o programa local de controle de versão; GitHub é o serviço online que hospeda repositórios Git e adiciona issues, pull requests, Actions e Pages. Você pode usar o Git sem GitHub, como nos capítulos 2.3 e 2.4."
+      },
+      {
+        "pergunta": "Você corrigiu um erro de digitação e começou uma seção nova pela metade no mesmo arquivo. Para que serve a staging area nessa situação?",
+        "opcoes": [
+          "Para enviar o arquivo ao GitHub",
+          "Para guardar uma cópia de segurança fora da pasta .git",
+          "Para apagar a seção incompleta automaticamente",
+          "Para escolher exatamente o que entra na próxima foto e deixar o resto para outra"
+        ],
+        "correta": 3,
+        "explicacao": "O staging é o palco: você escolhe o que entra no próximo commit. Assim cada commit conta uma história só. Ele não envia nada ao GitHub (isso é o push) e não apaga nada."
+      },
+      {
+        "pergunta": "Qual é a ordem correta do caminho de uma mudança no Git?",
+        "opcoes": [
+          "pasta de trabalho → repositório → staging",
+          "repositório → staging → pasta de trabalho",
+          "pasta de trabalho → staging (git add) → repositório (git commit)",
+          "staging → pasta de trabalho → repositório"
+        ],
+        "correta": 2,
+        "explicacao": "Você edita na pasta de trabalho, leva ao staging com git add e grava no repositório com git commit. As outras ordens invertem as áreas."
+      },
+      {
+        "pergunta": "Um colega apagou sem querer a pasta oculta .git do projeto, mas não mexeu nos outros arquivos. O que aconteceu?",
+        "opcoes": [
+          "Os arquivos atuais continuam, mas o histórico local foi perdido",
+          "O GitHub restaura a pasta automaticamente em segundos",
+          "Todos os arquivos do projeto foram apagados",
+          "Nada: o .git é só um atalho"
+        ],
+        "correta": 0,
+        "explicacao": "O histórico mora na pasta .git. Sem ela, os arquivos atuais ficam, mas as versões anteriores somem do computador. Só dá para recuperar se o repositório tiver sido enviado a um remoto antes, clonando de novo."
+      },
+      {
+        "pergunta": "Um projeto de 100 KB tem 20 versões e, em cada uma, só um arquivo de 40 KB muda. Sem contar compressão, quanto o Git guarda aproximadamente, comparado às cópias da pasta inteira?",
+        "opcoes": [
+          "40 KB contra 100 KB",
+          "100 KB contra 2.000 KB",
+          "860 KB contra 2.000 KB",
+          "2.000 KB contra 860 KB"
+        ],
+        "correta": 2,
+        "explicacao": "O Git guarda a versão inicial (100 KB) e só os arquivos alterados nas 19 versões seguintes: 100 + 19 × 40 = 860 KB. Copiar a pasta 20 vezes custa 20 × 100 = 2.000 KB. A alternativa invertida troca os dois valores."
+      },
+      {
+        "pergunta": "O git status mostra 'nothing to commit, working tree clean'. O que isso significa?",
+        "opcoes": [
+          "A pasta de trabalho está igual ao último commit",
+          "O Git não está instalado corretamente",
+          "O repositório foi enviado ao GitHub",
+          "Não há nenhum commit no repositório"
+        ],
+        "correta": 0,
+        "explicacao": "'Working tree clean' quer dizer que a mesa está igual à última foto: não há mudanças a adicionar. Não diz nada sobre o GitHub; um repositório sem commits mostraria 'No commits yet'."
+      }
+    ],
+    "2.2": [
+      {
+        "pergunta": "Por que o curso recomenda configurar user.email com o endereço noreply do GitHub?",
+        "opcoes": [
+          "Para esconder o seu e-mail pessoal nos commits públicos e ainda assim ligar os commits à sua conta",
+          "Para receber notificações dos commits no e-mail",
+          "Porque o GitHub não aceita outros e-mails",
+          "Porque o Git só aceita e-mails terminados em github.com"
+        ],
+        "correta": 0,
+        "explicacao": "Em repositório público, qualquer um lê o e-mail dos commits. O noreply (ID+USUARIO@users.noreply.github.com) não recebe mensagens, mas identifica a conta, e o GitHub mostra sua foto ao lado do commit. O Git aceita qualquer e-mail; o problema é privacidade."
+      },
+      {
+        "pergunta": "Você configurou core.editor como \"code\" (sem --wait). Ao rodar git commit sem -m, o VS Code abre, mas o Git cancela o commit na hora. Por quê?",
+        "opcoes": [
+          "Porque o VS Code não sabe editar texto",
+          "Porque falta o --global",
+          "Porque o commit precisa de internet",
+          "Porque sem --wait o Git não espera você fechar a aba e recebe a mensagem vazia"
+        ],
+        "correta": 3,
+        "explicacao": "O --wait faz o comando code só devolver o controle quando a aba é fechada. Sem ele, o Git lê o arquivo de mensagem imediatamente, vazio, e aborta. --global só define onde a configuração é gravada."
+      },
+      {
+        "pergunta": "Um CSV de 361 linhas foi salvo em LF por um colega no Mac. Você muda um número e salva em CRLF, num repositório sem core.autocrlf. Quantas linhas o git diff tende a mostrar como alteradas?",
+        "opcoes": [
+          "0",
+          "2",
+          "361",
+          "1"
+        ],
+        "correta": 2,
+        "explicacao": "Como o fim de linha de todas as linhas mudou de LF para CRLF, o Git vê todas como diferentes: 361 linhas. Com core.autocrlf true, o repositório fica em LF e o diff mostra só a linha que mudou de verdade."
+      },
+      {
+        "pergunta": "Qual é a recomendação da documentação do GitHub e do Pro Git para core.autocrlf no Windows?",
+        "opcoes": [
+          "true",
+          "false",
+          "auto",
+          "input"
+        ],
+        "correta": 0,
+        "explicacao": "No Windows, a recomendação é true: o Git converte para LF ao guardar e para CRLF ao entregar os arquivos. 'input' é a recomendação para Linux e macOS. Projetos podem reforçar a regra com .gitattributes (* text=auto)."
+      },
+      {
+        "pergunta": "Você roda git config --global user.name \"Gustavo Silva\" e nada aparece na tela. O que isso indica?",
+        "opcoes": [
+          "Que o Git está esperando mais texto",
+          "Que é preciso reiniciar o computador",
+          "Que provavelmente deu certo: no Git, silêncio costuma indicar sucesso",
+          "Que o comando falhou"
+        ],
+        "correta": 2,
+        "explicacao": "Comandos de gravação de configuração não imprimem nada quando funcionam. Para conferir, rode git config --global user.name ou git config --global --list."
+      },
+      {
+        "pergunta": "Quando o Git Credential Manager pede o seu login no GitHub pela primeira vez?",
+        "opcoes": [
+          "Ao rodar git config",
+          "Toda vez que você faz um commit",
+          "Na instalação do Git",
+          "Na primeira vez que o Git precisa falar com o GitHub com autenticação, como o primeiro git push"
+        ],
+        "correta": 3,
+        "explicacao": "O commit é local e não precisa de login. O GCM entra em ação quando o Git conversa com o GitHub (por exemplo, o primeiro push), abre o navegador para login e guarda o token no Gerenciador de Credenciais do Windows."
+      },
+      {
+        "pergunta": "Qual destes é um benefício do GitHub Student Developer Pack citado na página oficial?",
+        "opcoes": [
+          "Repositórios que nunca podem ser apagados",
+          "GitHub Pro grátis enquanto você for estudante",
+          "Minutos ilimitados de GitHub Actions em repositórios privados",
+          "Domínio .com.br gratuito para sempre"
+        ],
+        "correta": 1,
+        "explicacao": "A página do pacote diz 'Free GitHub Pro while you are a student'. O Pro aumenta a cota de Actions em repositório privado (US$ 18 por mês), mas não a torna ilimitada."
+      },
+      {
+        "pergunta": "Qual comando mostra o valor de core.autocrlf e de qual arquivo de configuração ele veio?",
+        "opcoes": [
+          "git config --global --edit",
+          "git config --show-origin core.autocrlf",
+          "git status --autocrlf",
+          "git log --config"
+        ],
+        "correta": 1,
+        "explicacao": "--show-origin imprime o arquivo de origem (por exemplo, C:/Program Files/Git/etc/gitconfig) e o valor. --edit abre o arquivo global no editor, mas não mostra a origem de valores de outros níveis."
+      }
+    ],
+    "2.3": [
+      {
+        "pergunta": "Você editou relatorio-inflacao.md e rodou git add. Depois editou o arquivo de novo e rodou git commit sem outro add. O que entra no commit?",
+        "opcoes": [
+          "As duas edições",
+          "Só a primeira edição, a que estava no staging",
+          "Só a segunda edição",
+          "Nenhuma edição"
+        ],
+        "correta": 1,
+        "explicacao": "git add copia a versão do momento para o staging. A segunda edição ficou só na pasta de trabalho; precisaria de outro git add. É por isso que git status mostraria o arquivo como 'Changes to be committed' e também 'Changes not staged'."
+      },
+      {
+        "pergunta": "Logo depois de git add relatorio-inflacao.md, você roda git diff e não aparece nada. Por quê?",
+        "opcoes": [
+          "Porque o arquivo não mudou",
+          "Porque é preciso internet",
+          "Porque o git diff compara a pasta de trabalho com o staging, e agora os dois são iguais",
+          "Porque o git diff só funciona depois do commit"
+        ],
+        "correta": 2,
+        "explicacao": "Sem opções, git diff mostra o que mudou e ainda não foi para o staging. Para ver o que vai entrar no commit, use git diff --staged."
+      },
+      {
+        "pergunta": "Quantas combinações existem para um hash curto de 7 caracteres hexadecimais?",
+        "opcoes": [
+          "2^7 = 128",
+          "16^7 = 268.435.456",
+          "7 × 16 = 112",
+          "10^7 = 10.000.000"
+        ],
+        "correta": 1,
+        "explicacao": "Cada caractere hexadecimal tem 16 valores; com 7 caracteres, 16^7 = 268.435.456. 10^7 seria o caso de dígitos decimais apenas."
+      },
+      {
+        "pergunta": "Você muda uma frase do relatório e acrescenta uma linha no CSV. O git diff --stat mostra '2 files changed, 2 insertions(+), 1 deletion(-)'. Por que 1 deletion, se você não apagou nada?",
+        "opcoes": [
+          "Porque a linha alterada conta como uma saída (versão velha) e uma entrada (versão nova)",
+          "Porque o CSV perdeu o cabeçalho",
+          "Porque o Git apagou uma linha em branco",
+          "Porque o --stat sempre soma 1"
+        ],
+        "correta": 0,
+        "explicacao": "Uma linha alterada aparece no diff como '-' (versão antiga) e '+' (versão nova). Por isso: 1 inserção no CSV + 1 inserção e 1 remoção no relatório."
+      },
+      {
+        "pergunta": "Você e um colega digitam exatamente os mesmos arquivos e a mesma mensagem de commit. Os hashes dos commits serão iguais?",
+        "opcoes": [
+          "Sim, se os dois usarem Windows",
+          "Não, porque o hash é aleatório",
+          "Sim, porque o conteúdo é igual",
+          "Não, porque o hash também inclui autor e data, que são diferentes"
+        ],
+        "correta": 3,
+        "explicacao": "O SHA-1 do commit é calculado a partir de tudo que ele contém: árvore de arquivos, autor, data, mensagem e commit pai. Ele não é aleatório: o mesmo conteúdo com os mesmos metadados daria o mesmo hash, mas autor e data diferem."
+      },
+      {
+        "pergunta": "Qual comando mostra só o que vai entrar no próximo commit?",
+        "opcoes": [
+          "git log --oneline",
+          "git diff",
+          "git show",
+          "git diff --staged"
+        ],
+        "correta": 3,
+        "explicacao": "git diff --staged compara o staging com o último commit. git diff compara a pasta com o staging; git show mostra um commit que já existe."
+      },
+      {
+        "pergunta": "Num repositório com 1.000 commits e hash curto de 7 caracteres, qual é a chance aproximada de existir pelo menos uma colisão de hash curto?",
+        "opcoes": [
+          "Cerca de 0,19%",
+          "Cerca de 50%",
+          "Exatamente 0%",
+          "Cerca de 19%"
+        ],
+        "correta": 0,
+        "explicacao": "Pela aproximação do aniversário, P ≈ n(n−1)/(2N) = 1.000 × 999 / (2 × 268.435.456) ≈ 0,0019, ou 0,19%. Não é zero, e por isso o Git aumenta o hash curto quando há ambiguidade."
+      },
+      {
+        "pergunta": "O que o '(root-commit)' na saída do primeiro git commit indica?",
+        "opcoes": [
+          "Que o commit tem conflitos",
+          "Que o commit foi feito como administrador",
+          "Que é o primeiro commit do repositório, sem commit pai",
+          "Que o commit foi enviado ao GitHub"
+        ],
+        "correta": 2,
+        "explicacao": "Root commit é o commit inicial, que não aponta para nenhum anterior. Todos os seguintes têm pelo menos um pai."
+      }
+    ],
+    "2.4": [
+      {
+        "pergunta": "Você commitou um arquivo .env com uma chave de API e, depois, adicionou .env ao .gitignore. A chave está protegida?",
+        "opcoes": [
+          "Não: o .gitignore só vale para arquivos não rastreados, e a chave continua nos commits antigos",
+          "Sim, o .gitignore remove o arquivo de todos os commits",
+          "Sim, desde que você faça git push",
+          "Não, porque o .gitignore só funciona no Linux"
+        ],
+        "correta": 0,
+        "explicacao": "O .gitignore não age sobre arquivos já rastreados nem sobre o histórico. É preciso parar de rastrear (git rm --cached .env) e, se a chave chegou ao GitHub, considerá-la vazada e revogá-la."
+      },
+      {
+        "pergunta": "Qual padrão de .gitignore ignora a pasta __pycache__ em qualquer nível do projeto, mas não um arquivo comum com esse nome?",
+        "opcoes": [
+          "/__pycache__",
+          "__pycache__/",
+          "*.pycache",
+          "!__pycache__"
+        ],
+        "correta": 1,
+        "explicacao": "A barra no fim faz o padrão casar só com pastas, e sem barra no começo ele vale em qualquer nível. '/__pycache__' prenderia o padrão à raiz; '!' nega um padrão."
+      },
+      {
+        "pergunta": "Você quer saber por que dados-brutos/pnad-2024.csv não aparece no git status. Qual comando responde qual linha do .gitignore o ignora?",
+        "opcoes": [
+          "git status --short",
+          "git log --ignored",
+          "git check-ignore -v dados-brutos/pnad-2024.csv",
+          "git show .gitignore"
+        ],
+        "correta": 2,
+        "explicacao": "git check-ignore -v mostra o arquivo .gitignore, o número da linha e o padrão responsável. git status --ignored listaria os ignorados, mas não diz qual regra."
+      },
+      {
+        "pergunta": "Um arquivo de microdados tem 150 MiB. O que acontece se você fizer commit dele e tentar enviar ao GitHub?",
+        "opcoes": [
+          "O GitHub aceita, mas avisa",
+          "O Git recusa o commit localmente",
+          "O GitHub bloqueia o push, porque o limite por arquivo é 100 MiB",
+          "O GitHub comprime e aceita"
+        ],
+        "correta": 2,
+        "explicacao": "O GitHub avisa acima de 50 MiB e bloqueia acima de 100 MiB. O commit local funciona; o problema aparece no push, e aí é preciso tirar o arquivo do histórico. Melhor ignorar a pasta desde o início."
+      },
+      {
+        "pergunta": "Por que .venv/ deve ficar no .gitignore de um projeto Python?",
+        "opcoes": [
+          "Porque o ambiente virtual pesa muito e é recriado a partir do requirements.txt",
+          "Porque o Git não consegue ler arquivos binários",
+          "Porque o GitHub proíbe pastas que começam com ponto",
+          "Porque o .venv contém senhas"
+        ],
+        "correta": 0,
+        "explicacao": "O ambiente virtual tem centenas de MB de bibliotecas que se recriam com um comando. Versioná-lo infla o histórico para sempre. O Git lê binários; o problema é tamanho e redundância."
+      },
+      {
+        "pergunta": "No Markdown, qual sintaxe cria uma imagem que aparece corretamente no GitHub para quem clonar o repositório?",
+        "opcoes": [
+          "<grafico.png>",
+          "![Gráfico do IPCA](imagens/grafico.png), com a imagem commitada",
+          "[Gráfico do IPCA](imagens/grafico.png)",
+          "![Gráfico do IPCA](C:\\Users\\gusta\\grafico.png)"
+        ],
+        "correta": 1,
+        "explicacao": "Imagem usa ! antes dos colchetes, e o caminho deve ser relativo ao README, com o arquivo no repositório. Um caminho do seu disco (C:\\...) só funciona no seu computador; sem ! vira um link."
+      },
+      {
+        "pergunta": "A sua tabela em Markdown aparece como texto cheio de barras no GitHub. Qual a causa mais provável?",
+        "opcoes": [
+          "Faltou colocar a tabela entre crases",
+          "O GitHub não aceita tabelas",
+          "Tabelas só funcionam com 3 colunas",
+          "Faltou a linha separadora | --- | abaixo do cabeçalho ou uma linha em branco antes da tabela"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação do GitHub exige a linha de hífens abaixo do cabeçalho e uma linha em branco antes da tabela. Entre crases ela viraria código, não tabela."
+      }
+    ],
+    "2.5": [
+      {
+        "pergunta": "Você criou o repositório no GitHub com 'Add README' ligado e depois rodou git push -u origin main com o curso. O que acontece?",
+        "opcoes": [
+          "O GitHub apaga o seu histórico local",
+          "O push funciona e o README do GitHub é apagado",
+          "O Git junta as duas histórias sozinho",
+          "O push é recusado porque o remoto tem um commit que você não tem, de uma história não relacionada"
+        ],
+        "correta": 3,
+        "explicacao": "O GitHub criou um commit inicial próprio. O push é rejeitado (fetch first) e um pull comum responde 'refusing to merge unrelated histories'. Por isso o repositório deve ser criado vazio."
+      },
+      {
+        "pergunta": "Qual a diferença entre git fetch e git pull?",
+        "opcoes": [
+          "fetch envia, pull recebe",
+          "pull baixa só o README",
+          "fetch baixa as novidades para origin/main sem mexer nos seus arquivos; pull faz o fetch e o merge na sua branch",
+          "Não há diferença"
+        ],
+        "correta": 2,
+        "explicacao": "fetch atualiza a referência origin/main e deixa a sua main e a pasta intactas; pull = fetch + merge. Por isso, para só olhar, fetch e git status é o caminho seguro."
+      },
+      {
+        "pergunta": "Para que serve o -u em git push -u origin main?",
+        "opcoes": [
+          "Envia só os arquivos alterados",
+          "Envia as tags junto",
+          "Liga a main local à origin/main, para os próximos push e pull funcionarem sem argumentos",
+          "Força o envio mesmo com conflito"
+        ],
+        "correta": 2,
+        "explicacao": "-u (--set-upstream) grava que a main local segue a origin/main. Só é preciso no primeiro push de cada branch. Forçar envio é --force, e tags vão com --tags."
+      },
+      {
+        "pergunta": "Depois de git fetch, o git status diz: 'Your branch is behind origin/main by 1 commit, and can be fast-forwarded.' O que fazer para trazer o commit?",
+        "opcoes": [
+          "git remote add origin",
+          "git push",
+          "git commit",
+          "git pull"
+        ],
+        "correta": 3,
+        "explicacao": "Behind quer dizer que o remoto tem um commit que você não tem. git pull aplica esse commit; como você não tem commits próprios novos, é um fast-forward. Push enviaria na direção contrária."
+      },
+      {
+        "pergunta": "A sua main e a origin/main partiram de C10; você fez 2 commits locais e 1 foi feito pelo site. Depois de git pull com merge, quantos commits o histórico terá, se antes havia 10?",
+        "opcoes": [
+          "14",
+          "13",
+          "11",
+          "12"
+        ],
+        "correta": 0,
+        "explicacao": "10 originais + 2 seus + 1 do site + 1 commit de merge = 14. Sem commits locais (só behind), seria fast-forward e ficariam 11."
+      },
+      {
+        "pergunta": "Ao rodar git remote add origin <url>, aparece 'error: remote origin already exists.' Qual a saída sem perder o endereço antigo?",
+        "opcoes": [
+          "git push --force",
+          "git remote rename origin autor e depois git remote add origin <url>",
+          "Apagar a pasta .git",
+          "Rodar git init de novo"
+        ],
+        "correta": 1,
+        "explicacao": "rename muda o apelido do remoto existente e libera o nome origin. Apagar .git destruiria o histórico; git init não remove remotos; --force não tem relação com remotos."
+      },
+      {
+        "pergunta": "Você clonou octocat/Hello-World e o git branch mostra '* master'. O que isso ensina?",
+        "opcoes": [
+          "Que o clone falhou",
+          "Que nem todo repositório usa main como branch principal; master é o nome histórico",
+          "Que o repositório é privado",
+          "Que é preciso renomear para main antes de ler"
+        ],
+        "correta": 1,
+        "explicacao": "O nome da branch principal é uma escolha do projeto. Repositórios antigos usam master; o GitHub e o curso usam main. O clone trouxe tudo normalmente."
+      },
+      {
+        "pergunta": "Com o pull.rebase não configurado, um git pull com histórias divergentes falha com 'Need to specify how to reconcile divergent branches'. Qual configuração o curso recomenda?",
+        "opcoes": [
+          "git config --global pull.rebase false",
+          "git config --global init.defaultBranch master",
+          "git config --global core.autocrlf false",
+          "git config --global push.default nothing"
+        ],
+        "correta": 0,
+        "explicacao": "pull.rebase false faz o pull juntar com merge, o comportamento clássico. As outras configurações não tratam de pull."
+      }
+    ],
+    "2.6": [
+      {
+        "pergunta": "O que é uma branch no Git, por dentro?",
+        "opcoes": [
+          "Uma etiqueta móvel que aponta para um commit",
+          "Uma cópia completa da pasta do projeto",
+          "Um repositório separado no GitHub",
+          "Um arquivo zip com o histórico"
+        ],
+        "correta": 0,
+        "explicacao": "A branch é uma referência de 41 bytes (hash + quebra de linha) que aponta para um commit e anda a cada commit novo. Nada é copiado, por isso criar branches é instantâneo."
+      },
+      {
+        "pergunta": "Você criou a branch analise, fez 1 commit nela e voltou à main sem fazer nenhum commit na main. O git merge analise será de que tipo?",
+        "opcoes": [
+          "Rebase",
+          "Fast-forward: a main só anda até o commit da branch",
+          "Conflito garantido",
+          "Merge commit, com dois pais"
+        ],
+        "correta": 1,
+        "explicacao": "Como a main não andou desde que a branch nasceu, basta mover a etiqueta main para frente. Merge commit só aparece quando as duas branches ganharam commits."
+      },
+      {
+        "pergunta": "Ao trocar de branch com git switch, o arquivo relatorio-inflacao.md 'perdeu' a seção nova. O que aconteceu?",
+        "opcoes": [
+          "A seção foi apagada para sempre",
+          "O VS Code corrompeu o arquivo",
+          "O Git reescreveu a pasta para refletir o último commit da branch de destino; a seção continua na outra branch",
+          "O git switch sempre desfaz o último commit"
+        ],
+        "correta": 2,
+        "explicacao": "O switch deixa a pasta igual à ponta da branch de destino. A seção está guardada nos commits da outra branch e volta quando você troca de novo ou faz o merge."
+      },
+      {
+        "pergunta": "Qual comando apaga uma branch que tem commits ainda não incorporados em lugar nenhum, aceitando perder esse trabalho?",
+        "opcoes": [
+          "git branch -D nome",
+          "git merge --abort",
+          "git switch -c nome",
+          "git branch -d nome"
+        ],
+        "correta": 0,
+        "explicacao": "-d recusa apagar branch não mesclada ('not fully merged'); -D força. Mesmo assim, os commits ainda podem ser achados pelo reflog por um tempo."
+      },
+      {
+        "pergunta": "A inflação mensal foi de 0,42%, 0,83% e 0,16%. Qual o acumulado do trimestre, como no relatório da branch?",
+        "opcoes": [
+          "0,47%, pela média",
+          "1,00%",
+          "1,42%, pelo produto (1,0042 × 1,0083 × 1,0016) − 1",
+          "1,41%, pela soma"
+        ],
+        "correta": 2,
+        "explicacao": "Inflação acumulada compõe: (1+π1)(1+π2)(1+π3) − 1 = 1,01415 − 1 ≈ 1,42%. A soma (1,41%) é a aproximação tentadora, mas ignora o efeito composto."
+      },
+      {
+        "pergunta": "Você roda git commit -am \"mensagem\" e o arquivo notas.md, recém-criado, não entra no commit. Por quê?",
+        "opcoes": [
+          "Porque o arquivo tem nome em português",
+          "Porque -a só inclui arquivos já rastreados que foram modificados",
+          "Porque falta internet",
+          "Porque -am só funciona na main"
+        ],
+        "correta": 1,
+        "explicacao": "-a faz o add automático apenas de arquivos que o Git já rastreia. Arquivo novo precisa de git add explícito."
+      },
+      {
+        "pergunta": "O git log --oneline --graph mostra duas linhas que se separam e se juntam num commit 'Merge branch grafico'. O que esse commit tem de especial?",
+        "opcoes": [
+          "Foi criado no GitHub",
+          "Não tem conteúdo",
+          "Apaga a branch grafico",
+          "Tem dois pais: a ponta de cada branch"
+        ],
+        "correta": 3,
+        "explicacao": "O commit de merge une as duas histórias e aponta para os dois commits anteriores. A branch só é apagada se você rodar git branch -d."
+      }
+    ],
+    "2.7": [
+      {
+        "pergunta": "No bloco de conflito, o que aparece entre <<<<<<< HEAD e =======?",
+        "opcoes": [
+          "A versão da branch que está chegando",
+          "A versão do ancestral comum",
+          "Um comentário do Git",
+          "A versão da branch em que você está (Current)"
+        ],
+        "correta": 3,
+        "explicacao": "HEAD é a sua branch atual, a que recebe o merge; o VS Code chama de Current. A versão que chega (Incoming) fica entre ======= e >>>>>>>. O ancestral só aparece com merge.conflictStyle diff3 ou zdiff3."
+      },
+      {
+        "pergunta": "Duas branches mudaram linhas diferentes do mesmo arquivo. O que acontece no merge?",
+        "opcoes": [
+          "O Git apaga as duas mudanças",
+          "O merge é recusado",
+          "O Git junta sozinho, sem conflito",
+          "Sempre há conflito"
+        ],
+        "correta": 2,
+        "explicacao": "Conflito só ocorre quando as mesmas linhas (ou vizinhas) mudam de jeitos diferentes. Mudanças em linhas distantes são combinadas automaticamente, como o CSV no cenário do capítulo."
+      },
+      {
+        "pergunta": "No meio de um merge com conflito, você entrou em pânico e quer voltar exatamente ao estado de antes. Qual comando?",
+        "opcoes": [
+          "git commit",
+          "git push --force",
+          "git merge --abort",
+          "git restore --staged ."
+        ],
+        "correta": 2,
+        "explicacao": "git merge --abort reconstrói o estado anterior ao merge. Commit concluiria o merge; restore --staged não cancela o estado de merge."
+      },
+      {
+        "pergunta": "Você editou o arquivo e apagou os marcadores. Qual é o próximo passo para dizer ao Git que o conflito está resolvido?",
+        "opcoes": [
+          "git switch main",
+          "git add no arquivo e depois git commit",
+          "git merge --continue sem add",
+          "git reset --hard"
+        ],
+        "correta": 1,
+        "explicacao": "No meio de um merge, git add marca o arquivo como resolvido; git commit cria o commit de merge. reset --hard descartaria tudo."
+      },
+      {
+        "pergunta": "O relatório tem 6 linhas e só a linha 4 conflita. Quantas linhas o arquivo tem durante o conflito?",
+        "opcoes": [
+          "10",
+          "8",
+          "6",
+          "12"
+        ],
+        "correta": 0,
+        "explicacao": "A linha 4 vira um bloco de 3 marcadores + 2 versões: 6 − 1 + 5 = 10. Depois de resolver, deve voltar a 6."
+      },
+      {
+        "pergunta": "No VS Code, qual ação mantém as duas versões, uma embaixo da outra, para você editar depois?",
+        "opcoes": [
+          "Accept Both Changes",
+          "Compare Changes",
+          "Accept Current Change",
+          "Accept Incoming Change"
+        ],
+        "correta": 0,
+        "explicacao": "Accept Both Changes mantém as duas versões. Compare Changes só mostra lado a lado, sem alterar o arquivo."
+      },
+      {
+        "pergunta": "No merge editor do VS Code, o que faz o botão Complete Merge?",
+        "opcoes": [
+          "Cria o commit de merge e faz push",
+          "Salva o resultado e marca o arquivo como resolvido (git add), sem criar o commit",
+          "Cancela o merge",
+          "Apaga a branch que chegou"
+        ],
+        "correta": 1,
+        "explicacao": "Segundo a documentação do VS Code, Complete Merge salva e faz o stage do arquivo. O commit continua sendo com git commit."
+      },
+      {
+        "pergunta": "Você fez git add e git commit, mas o arquivo commitado ainda contém '<<<<<<< HEAD'. O que deu errado?",
+        "opcoes": [
+          "Isso é normal e o GitHub remove os marcadores",
+          "O VS Code colocou os marcadores de novo",
+          "O Git deveria ter impedido, então é um bug",
+          "Você marcou como resolvido sem apagar os marcadores; o Git confia no seu add"
+        ],
+        "correta": 3,
+        "explicacao": "O Git não verifica o conteúdo: git add significa 'está resolvido'. Por isso vale conferir com Select-String antes. Para corrigir, edite e faça um commit novo."
+      }
+    ],
+    "2.8": [
+      {
+        "pergunta": "Qual mensagem segue melhor o padrão do curso?",
+        "opcoes": [
+          "Corrigido o IPCA.",
+          "fix(dados): corrige IPCA de julho de 2024",
+          "atualizações",
+          "FIX: corrigi uns dados aí"
+        ],
+        "correta": 1,
+        "explicacao": "Tipo, escopo, dois-pontos e descrição específica no presente, sem ponto final. As outras são vagas, no passado ou sem tipo."
+      },
+      {
+        "pergunta": "Você adicionou um gráfico novo ao site. Qual tipo de Conventional Commits é o mais adequado?",
+        "opcoes": [
+          "feat",
+          "chore",
+          "fix",
+          "docs"
+        ],
+        "correta": 0,
+        "explicacao": "feat indica funcionalidade ou conteúdo novo. fix é correção; docs, só documentação; chore, manutenção como .gitignore."
+      },
+      {
+        "pergunta": "Para que serve o corpo da mensagem de commit?",
+        "opcoes": [
+          "Guardar senhas",
+          "Listar todos os arquivos alterados",
+          "Explicar por que a mudança foi feita",
+          "Repetir o diff"
+        ],
+        "correta": 2,
+        "explicacao": "O 'como' já está no diff; o 'porquê' só existe na sua cabeça. O corpo vem depois de uma linha em branco."
+      },
+      {
+        "pergunta": "Como escrever assunto e corpo em um único comando no PowerShell?",
+        "opcoes": [
+          "git commit --body \"corpo\"",
+          "git commit -am",
+          "git commit -m \"assunto\\ncorpo\"",
+          "git commit -m \"assunto\" -m \"corpo\""
+        ],
+        "correta": 3,
+        "explicacao": "Cada -m vira um parágrafo separado por linha em branco. --body não existe; -am só junta add automático e mensagem."
+      },
+      {
+        "pergunta": "Numa tarde você fez 20 mudanças independentes e uma delas tinha um erro. Se estivessem num único commit, que fração do trabalho um git revert desfaria?",
+        "opcoes": [
+          "5%",
+          "0%",
+          "50%",
+          "100%"
+        ],
+        "correta": 3,
+        "explicacao": "O revert desfaz o commit inteiro: as 20 mudanças. Com 20 commits pequenos, você reverteria só 1 (5%) e manteria 95%."
+      },
+      {
+        "pergunta": "Segundo Conventional Commits e SemVer, um commit fix corresponde a qual tipo de versão?",
+        "opcoes": [
+          "CORREÇÃO (patch)",
+          "MENOR",
+          "Nenhuma",
+          "MAIOR"
+        ],
+        "correta": 0,
+        "explicacao": "fix corresponde a PATCH (correção); feat a MINOR (menor); mudança que quebra compatibilidade (! ou BREAKING CHANGE) a MAJOR."
+      },
+      {
+        "pergunta": "O assunto 'feat(relatorio): adiciona gráfico do IPCA mensal de 2024 com linha da meta e do teto da meta de inflação' tem 104 caracteres. O que fazer?",
+        "opcoes": [
+          "Nada, assunto longo é melhor",
+          "Encurtar o assunto e levar o detalhe para o corpo",
+          "Apagar o tipo para caber",
+          "Dividir em dois commits iguais"
+        ],
+        "correta": 1,
+        "explicacao": "O ideal é até cerca de 50 caracteres; detalhes vão no corpo. Tirar o tipo quebra o padrão; duplicar commits não faz sentido."
+      },
+      {
+        "pergunta": "Qual comando lista só os commits cuja mensagem contém '(m02)'?",
+        "opcoes": [
+          "git status m02",
+          "git diff (m02)",
+          "git log --oneline --grep \"(m02)\"",
+          "git show m02"
+        ],
+        "correta": 2,
+        "explicacao": "--grep filtra pela mensagem. As outras opções não filtram o histórico por texto."
+      }
+    ],
+    "2.9": [
+      {
+        "pergunta": "Você abriu as issues #1 e #2 e depois um pull request. Qual número o PR recebe?",
+        "opcoes": [
+          "#2",
+          "#3",
+          "PR-1",
+          "#1"
+        ],
+        "correta": 1,
+        "explicacao": "Issues e pull requests dividem a mesma numeração no repositório, então o PR é o #3."
+      },
+      {
+        "pergunta": "Qual texto no corpo do PR fecha a issue #2 automaticamente quando o PR é incorporado na main?",
+        "opcoes": [
+          "Closes #2",
+          "Veja #2",
+          "Relacionado a #2",
+          "Issue 2"
+        ],
+        "correta": 0,
+        "explicacao": "Palavras-chave como close, closes, fix, fixes, resolve e resolves, seguidas do número, fecham a issue quando o PR chega à branch padrão. Só mencionar #2 cria um link, mas não fecha."
+      },
+      {
+        "pergunta": "No PR, compare: corrige-readme e base: main. O que isso significa?",
+        "opcoes": [
+          "O PR compara dois repositórios diferentes",
+          "corrige-readme será incorporada na main",
+          "A main será incorporada em corrige-readme",
+          "As duas branches serão apagadas"
+        ],
+        "correta": 1,
+        "explicacao": "Compare é a branch com as mudanças; base é onde elas vão entrar. O merge leva corrige-readme para a main."
+      },
+      {
+        "pergunta": "Sua main tem 60 commits e a branch do PR tem 3. Quantos commits a main terá depois de um Squash and merge?",
+        "opcoes": [
+          "64",
+          "63",
+          "61",
+          "60"
+        ],
+        "correta": 2,
+        "explicacao": "Squash transforma os 3 commits em 1: 60 + 1 = 61. Com 'Create a merge commit' seriam 64 (3 + 1 de merge); com 'Rebase and merge', 63."
+      },
+      {
+        "pergunta": "Por que o botão Approve aparece indisponível na revisão do seu próprio PR?",
+        "opcoes": [
+          "Porque o autor do PR não pode aprovar o próprio PR",
+          "Porque o repositório é público",
+          "Porque falta o Student Pack",
+          "Porque o PR tem conflito"
+        ],
+        "correta": 0,
+        "explicacao": "O GitHub não deixa o autor aprovar o próprio PR. Num projeto solo, use Comment para registrar a revisão."
+      },
+      {
+        "pergunta": "Depois do merge do PR no site, o que você deve fazer no seu computador?",
+        "opcoes": [
+          "git push --force",
+          "Apagar a pasta e clonar de novo",
+          "git switch main, git pull e git branch -d da branch do PR",
+          "Nada, a main local se atualiza sozinha"
+        ],
+        "correta": 2,
+        "explicacao": "O merge aconteceu no GitHub; a main local está atrás e precisa de pull. Depois, apague a branch local já incorporada (e use git fetch --prune para limpar a referência remota)."
+      },
+      {
+        "pergunta": "O revisor pediu uma mudança no PR. Como você atualiza o PR?",
+        "opcoes": [
+          "Edita a mensagem do PR",
+          "Fecha o PR e abre outro",
+          "Faz commit direto na main",
+          "Faz novos commits na mesma branch e dá git push; o PR se atualiza sozinho"
+        ],
+        "correta": 3,
+        "explicacao": "O PR acompanha a branch: qualquer push novo nela aparece no PR, inclusive nas verificações automáticas."
+      }
+    ],
+    "2.10": [
+      {
+        "pergunta": "Um commit que já está no GitHub, numa main compartilhada, colocou um número errado no CSV. Qual é o comando seguro para desfazê-lo?",
+        "opcoes": [
+          "git restore dados-ipca.csv",
+          "git revert <hash> e git push",
+          "git reset --hard HEAD~1 e git push --force",
+          "git commit --amend"
+        ],
+        "correta": 1,
+        "explicacao": "revert cria um commit novo que desfaz o anterior, sem reescrever o histórico que outros já têm. reset e amend reescrevem histórico e exigiriam push forçado."
+      },
+      {
+        "pergunta": "Você rodou git add . e entrou um arquivo que não devia. Como tirá-lo do staging sem perder a mudança na pasta?",
+        "opcoes": [
+          "git reset --hard",
+          "git rm <arquivo>",
+          "git restore --staged <arquivo>",
+          "git restore <arquivo>"
+        ],
+        "correta": 2,
+        "explicacao": "restore --staged só tira do palco. restore sem opção descarta a mudança na pasta; reset --hard descarta tudo; git rm apagaria o arquivo."
+      },
+      {
+        "pergunta": "Qual modo de reset desfaz o último commit e deixa as mudanças dele no staging, prontas para outro commit?",
+        "opcoes": [
+          "--mixed",
+          "--hard",
+          "--soft",
+          "--staged"
+        ],
+        "correta": 2,
+        "explicacao": "--soft move a branch e mantém staging e pasta. --mixed (padrão) esvazia o staging, mantendo a pasta; --hard apaga as mudanças."
+      },
+      {
+        "pergunta": "Você rodou git reset --hard HEAD~1 e se arrependeu. Como achar o commit 'perdido'?",
+        "opcoes": [
+          "Não há como recuperar",
+          "git status mostra o commit",
+          "Ele está na Lixeira do Windows",
+          "git reflog mostra os movimentos do HEAD, inclusive o commit descartado"
+        ],
+        "correta": 3,
+        "explicacao": "O reflog registra cada movimento do HEAD no repositório local. Depois é só git reset --hard \"HEAD@{n}\". Mudanças que nunca foram commitadas, porém, não ficam no reflog."
+      },
+      {
+        "pergunta": "Qual destes comandos pode apagar trabalho de forma irrecuperável pelo Git?",
+        "opcoes": [
+          "git revert HEAD",
+          "git reflog",
+          "git restore --staged arquivo",
+          "git reset --hard com mudanças não commitadas na pasta"
+        ],
+        "correta": 3,
+        "explicacao": "reset --hard sobrescreve a pasta; o que não estava em commit não vai para o reflog. revert só adiciona um commit; restore --staged mantém a mudança na pasta."
+      },
+      {
+        "pergunta": "No PowerShell, git reset --hard HEAD@{1} sem aspas dá erro. Por quê?",
+        "opcoes": [
+          "Porque o PowerShell interpreta {1} como um bloco de código",
+          "Porque o Git não aceita HEAD@{1}",
+          "Porque o reflog expirou",
+          "Porque falta o --soft"
+        ],
+        "correta": 0,
+        "explicacao": "As chaves têm significado no PowerShell (script block). Com aspas, \"HEAD@{1}\", o texto chega inteiro ao Git."
+      },
+      {
+        "pergunta": "Por padrão, por quantos dias o reflog guarda entradas de commits que ficaram fora de todas as branches?",
+        "opcoes": [
+          "Para sempre",
+          "30 dias",
+          "90 dias",
+          "7 dias"
+        ],
+        "correta": 1,
+        "explicacao": "gc.reflogExpireUnreachable tem padrão de 30 dias; entradas ainda alcançáveis por branches ficam 90 dias (gc.reflogExpire)."
+      },
+      {
+        "pergunta": "A mensagem do último commit, ainda não enviado, tem um erro de digitação. Qual é o comando mais simples?",
+        "opcoes": [
+          "git commit --amend -m \"mensagem certa\"",
+          "git push --force",
+          "git revert HEAD",
+          "git reset --hard"
+        ],
+        "correta": 0,
+        "explicacao": "--amend substitui o último commit por um com a mensagem nova. Antes do push é seguro; revert criaria um commit extra só para isso."
+      }
+    ],
+    "2.11": [
+      {
+        "pergunta": "Qual é a principal diferença de resultado entre git merge main e git rebase main numa branch?",
+        "opcoes": [
+          "O rebase reaplica os seus commits sobre a ponta da main, gerando histórico linear com hashes novos; o merge cria um commit de merge e preserva os commits",
+          "O rebase apaga a main",
+          "O merge reescreve todos os commits da main",
+          "Não há diferença"
+        ],
+        "correta": 0,
+        "explicacao": "Rebase substitui os commits da branch por cópias com novo pai (e novo hash), deixando a história em linha reta. Merge preserva tudo e acrescenta um commit de merge."
+      },
+      {
+        "pergunta": "Quando é seguro fazer rebase de uma branch?",
+        "opcoes": [
+          "Quando os commits ainda não foram compartilhados com outras pessoas",
+          "Só depois do merge",
+          "Só na main",
+          "Sempre"
+        ],
+        "correta": 0,
+        "explicacao": "A regra do Pro Git: não faça rebase de commits que existem fora do seu repositório e sobre os quais outros podem ter trabalhado. Branch local, ainda não enviada, é o caso seguro."
+      },
+      {
+        "pergunta": "Durante um rebase, você resolveu um conflito e rodou git add. Qual é o próximo comando?",
+        "opcoes": [
+          "git commit",
+          "git rebase --continue",
+          "git merge --continue",
+          "git push"
+        ],
+        "correta": 1,
+        "explicacao": "No rebase, depois de resolver e adicionar, use git rebase --continue. Para desistir, git rebase --abort."
+      },
+      {
+        "pergunta": "Você criou a tag v0.1 e rodou git push. A tag aparece no GitHub?",
+        "opcoes": [
+          "Só depois de 10 minutos",
+          "Sim, o push sempre envia tags",
+          "Só se a tag for leve",
+          "Não, o git push comum não envia tags; use git push origin v0.1 ou git push --tags"
+        ],
+        "correta": 3,
+        "explicacao": "O Pro Git diz que o push padrão não transfere tags; é preciso enviá-las explicitamente."
+      },
+      {
+        "pergunta": "O projeto está em v1.4.2 e a próxima release traz uma funcionalidade nova compatível. Qual a nova versão pelo SemVer?",
+        "opcoes": [
+          "v1.4.3",
+          "v2.0.0",
+          "v1.5.0",
+          "v1.5.2"
+        ],
+        "correta": 2,
+        "explicacao": "Funcionalidade compatível sobe a MENOR e zera a CORREÇÃO: v1.5.0. v1.5.2 esquece de zerar; v2.0.0 é para mudanças que quebram compatibilidade."
+      },
+      {
+        "pergunta": "Qual a vantagem de uma tag anotada (git tag -a) sobre uma leve?",
+        "opcoes": [
+          "Ela é enviada automaticamente no push",
+          "Ela guarda autor, data e mensagem, como um objeto próprio",
+          "Ela ocupa menos espaço",
+          "Ela anda junto com a branch"
+        ],
+        "correta": 1,
+        "explicacao": "A tag anotada é um objeto com tagger, data e mensagem. Nenhuma tag anda com a branch, e nenhuma é enviada no push comum."
+      },
+      {
+        "pergunta": "No GitHub, uma release é:",
+        "opcoes": [
+          "Um tipo de issue",
+          "Um workflow do Actions",
+          "Uma página ligada a uma tag, com título, notas e arquivos para download",
+          "Uma branch protegida"
+        ],
+        "correta": 2,
+        "explicacao": "A release é criada a partir de uma tag (Releases → Draft a new release) e pode ter notas geradas automaticamente e arquivos anexos."
+      }
+    ],
+    "2.12": [
+      {
+        "pergunta": "Em que pasta o GitHub procura arquivos de workflow?",
+        "opcoes": [
+          "exercicios/m02/",
+          "workflows/ na raiz",
+          "site/",
+          ".github/workflows/"
+        ],
+        "correta": 3,
+        "explicacao": "A documentação diz que os workflows devem ficar em .github/workflows. O arquivo em exercicios/m02 é só o modelo a ser copiado."
+      },
+      {
+        "pergunta": "No workflow, o que a chave runs-on: ubuntu-latest define?",
+        "opcoes": [
+          "O tipo de máquina virtual onde o job roda",
+          "O nome do workflow",
+          "A versão do Python",
+          "O sistema do seu computador"
+        ],
+        "correta": 0,
+        "explicacao": "runs-on escolhe o runner. Por isso os comandos dos passos são de Linux (bash), não de PowerShell."
+      },
+      {
+        "pergunta": "Qual a diferença entre uses e run num step?",
+        "opcoes": [
+          "uses usa uma action pronta (como actions/checkout); run executa comandos de terminal",
+          "São sinônimos",
+          "uses roda comandos de terminal; run usa uma action pronta",
+          "run só funciona no Windows"
+        ],
+        "correta": 0,
+        "explicacao": "uses chama uma ação reutilizável; run executa comandos no shell do runner."
+      },
+      {
+        "pergunta": "No workflow de verificação, o passo 'test -s site/index.html' falha. O que acontece com o workflow?",
+        "opcoes": [
+          "O site é publicado mesmo assim",
+          "O GitHub apaga o PR",
+          "O passo, o job e o workflow falham, e o PR mostra um X vermelho",
+          "Nada, o passo é ignorado"
+        ],
+        "correta": 2,
+        "explicacao": "Um comando que retorna erro faz o passo falhar, o que derruba o job e o workflow. É exatamente o objetivo da integração contínua."
+      },
+      {
+        "pergunta": "No pages.yml do curso, por que o job deploy tem needs: build?",
+        "opcoes": [
+          "Para rodar no Windows",
+          "Para rodar antes do build",
+          "Para só começar se o build terminar com sucesso",
+          "Para pedir aprovação manual"
+        ],
+        "correta": 2,
+        "explicacao": "needs cria a dependência: o deploy só roda depois de um build bem-sucedido, que gera e empacota a pasta site/."
+      },
+      {
+        "pergunta": "Quanto custa rodar o workflow do curso, sabendo que o repositório é público e usa ubuntu-latest?",
+        "opcoes": [
+          "US$ 0,006 por minuto",
+          "Nada: runners padrão em repositório público são grátis e não gastam a cota",
+          "US$ 12 por mês fixos",
+          "Depende do número de commits"
+        ],
+        "correta": 1,
+        "explicacao": "A documentação de cobrança diz que runners padrão em repositórios públicos são grátis. A cota de US$ 12 (Free) ou US$ 18 (Pro) vale para repositórios privados."
+      },
+      {
+        "pergunta": "No plano Free, num repositório privado, quantos minutos de runner Linux cabem na cota mensal de US$ 12, ao preço de US$ 0,006 por minuto?",
+        "opcoes": [
+          "1.200",
+          "3.000",
+          "193",
+          "2.000"
+        ],
+        "correta": 3,
+        "explicacao": "12 / 0,006 = 2.000 minutos. 1.200 seria com Windows (US$ 0,010), 3.000 no Pro (US$ 18) e cerca de 193 com macOS."
+      },
+      {
+        "pergunta": "Para que servem as permissões pages: write e id-token: write no pages.yml?",
+        "opcoes": [
+          "Para dar acesso de administrador ao repositório",
+          "Para permitir que o job publique no Pages e prove a sua identidade ao Pages",
+          "Para editar o README",
+          "Para enviar e-mails"
+        ],
+        "correta": 1,
+        "explicacao": "A documentação do Pages exige essas duas permissões no job de deploy. Dar o mínimo de permissão é uma boa prática."
+      }
+    ],
+    "2.13": [
+      {
+        "pergunta": "Qual opção de Source o curso usa em Settings → Pages, e por quê?",
+        "opcoes": [
+          "None, porque o Pages se configura sozinho",
+          "GitHub Actions, porque o site é gerado pelo python build.py no workflow",
+          "Deploy from a branch, porque o site já está pronto na main",
+          "Jekyll, porque é o padrão"
+        ],
+        "correta": 1,
+        "explicacao": "Como há uma etapa de geração (build.py), a publicação é feita por um workflow do Actions. Deploy from a branch serve para sites que já estão prontos numa branch."
+      },
+      {
+        "pergunta": "Qual é o endereço do site de projeto do repositório curso-ia do usuário seu-usuario?",
+        "opcoes": [
+          "https://pages.github.com/curso-ia",
+          "https://seu-usuario.github.io/curso-ia/",
+          "https://github.com/seu-usuario/curso-ia",
+          "https://curso-ia.github.io/seu-usuario"
+        ],
+        "correta": 1,
+        "explicacao": "Site de projeto fica em https://<usuario>.github.io/<repositorio>/. O primeiro endereço é a página do repositório, não o site."
+      },
+      {
+        "pergunta": "Para ter um site em https://seu-usuario.github.io (sem pasta), como deve se chamar o repositório?",
+        "opcoes": [
+          "seu-usuario.github.io",
+          "seu-usuario",
+          "site",
+          "portfolio"
+        ],
+        "correta": 0,
+        "explicacao": "O site de usuário fica num repositório chamado exatamente <usuario>.github.io. O repositório com o nome do usuário é o do README de perfil."
+      },
+      {
+        "pergunta": "O README de perfil aparece no topo de https://github.com/<usuario> quando:",
+        "opcoes": [
+          "Qualquer repositório tem README",
+          "O usuário tem GitHub Pro",
+          "O repositório se chama profile",
+          "Existe um repositório público com o mesmo nome do usuário e um README.md na raiz"
+        ],
+        "correta": 3,
+        "explicacao": "Os requisitos são: nome igual ao usuário, repositório público e README.md na raiz com conteúdo."
+      },
+      {
+        "pergunta": "Logo depois do primeiro push, o job deploy do pages.yml falhou. Qual a causa mais provável e a solução?",
+        "opcoes": [
+          "Falta pagar o GitHub Actions",
+          "O build.py está errado; reescreva-o",
+          "O Pages ainda não estava ativado; ative Source: GitHub Actions e rode o workflow de novo (Re-run all jobs)",
+          "O repositório precisa ser privado"
+        ],
+        "correta": 2,
+        "explicacao": "O deploy precisa do Pages ativado com fonte GitHub Actions. Ativado, basta rodar de novo. Repositório público e runner padrão não custam nada."
+      },
+      {
+        "pergunta": "Um site de 3 MB, com limite flexível de banda de 100 GB por mês, aguenta cerca de quantas visitas completas por mês?",
+        "opcoes": [
+          "3.333",
+          "300",
+          "33.333",
+          "333.333"
+        ],
+        "correta": 2,
+        "explicacao": "100.000 MB / 3 MB ≈ 33.333 visitas, supondo que cada visitante baixe o site inteiro uma vez, sem cache."
+      },
+      {
+        "pergunta": "Qual destas informações NÃO deve ficar na pasta publicada pelo Pages?",
+        "opcoes": [
+          "Uma chave de API ou notas pessoais",
+          "As imagens dos gráficos",
+          "As fontes e o CSS",
+          "O HTML do site"
+        ],
+        "correta": 0,
+        "explicacao": "Tudo que está na pasta publicada é público na internet, inclusive em planos que permitem Pages a partir de repositório privado. Segredos nunca vão para lá."
+      }
+    ]
+  }
+}

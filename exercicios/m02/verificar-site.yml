@@ -1,0 +1,35 @@
+# Workflow de exemplo do capitulo 2.12 (integracao continua).
+# Copie para .github/workflows/verificar-site.yml no repositorio do curso.
+# Ele roda em todo pull request (e quando voce pede na aba Actions),
+# gera o site com python build.py e falha se site/index.html nao for criado.
+
+name: Verificar site
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v7
+
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Gerar o site
+        run: |
+          rm -f site/index.html
+          python build.py
+
+      - name: Conferir se o site foi gerado
+        run: |
+          test -s site/index.html
+          echo "OK: site/index.html tem $(wc -c < site/index.html) bytes"
