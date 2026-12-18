@@ -13047,3 +13047,171 @@ Faça o quiz do capítulo 5.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [1] Anthropic, Prompting best practices (seção "Give Claude a role"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - [2] Anthropic, Effective context engineering for AI agents (seção sobre prompts de sistema): https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - Tutorial interativo da Anthropic, capítulo "Assigning Roles": https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+## 5.3 Exemplos (few-shot)
+
+### Por que isso importa
+
+Descrever um formato com palavras é difícil. Mostrar dois ou três exemplos costuma ser mais rápido e mais preciso. Em economia, isso resolve tarefas como classificar o tom de um comunicado ou padronizar a extração de dados de um release.
+
+### Analogia
+
+> [!TIP]
+> Quando o professor passa a primeira lista de exercícios, ele resolve dois no quadro. Você não precisa de uma definição formal de "como resolver"; vê o padrão e repete. Os exemplos num prompt fazem o mesmo papel: o modelo infere a regra a partir deles.
+
+### Conceito
+
+**Few-shot prompting** (prompt com poucos exemplos; também "multishot") é incluir no prompt pares de entrada e saída esperada. Sem exemplos, é **zero-shot** (zero exemplos). Com um, **one-shot**. O guia oficial da Anthropic diz que exemplos são uma das formas mais confiáveis de controlar formato, tom e estrutura. [1]
+
+**Receita do guia.** Os exemplos devem ser:
+
+- **Relevantes:** parecidos com a tarefa real.
+- **Diversos:** cobrem casos diferentes, inclusive os de borda, para o modelo não aprender um padrão falso.
+- **Estruturados:** dentro de tags `<example>`, e vários dentro de `<examples>`.
+- **Em quantidade:** o guia sugere 3 a 5 exemplos. [1]
+
+**Por que a diversidade importa.** Se os três exemplos classificam trechos como "restritivo", o modelo aprende que a resposta quase sempre é "restritivo". É um viés de amostra, igual ao que você conhece em estatística: o modelo é o estimador, os exemplos são a amostra. Equilibre as classes e inclua um caso difícil.
+
+**Exemplos também têm armadilhas.**
+
+| Armadilha | Efeito | Remédio |
+| --- | --- | --- |
+| Todos os exemplos parecidos | Modelo copia o padrão superficial | Varie tamanho, tom e classe |
+| Exemplo com erro | Modelo reproduz o erro | Revise cada exemplo como se fosse gabarito |
+| Exemplos longos demais | Gastam tokens e atenção | Use trechos curtos e representativos |
+| Saída do exemplo diferente do formato pedido | Modelo fica confuso | Mantenha formato idêntico em todos |
+| Exemplos viram "lei" | Modelo não generaliza | Diga "estes exemplos ilustram; aplique o mesmo critério a casos novos" |
+
+**Exemplos substituem regras longas.** Em vez de dez linhas descrevendo como extrair "lucro líquido" (consolidado ou atribuível, em R$ mil ou milhões), mostre dois releases curtos com a linha extraída. Regra e exemplo se complementam: a regra diz o critério, o exemplo mostra o formato.
+
+**Dá para pedir ajuda.** O guia sugere que você peça ao próprio modelo para avaliar seus exemplos (relevância, diversidade) ou gerar mais a partir do conjunto. [1] Mas você revisa: um exemplo gerado com erro vira ensinamento errado.
+
+**Exemplos em prompts com raciocínio.** Mesmo quando o modelo "pensa" antes de responder (5.5), os exemplos continuam funcionando. O guia diz para apresentar cada um como problema, método e resposta esperada. [1]
+
+**Exemplos de economia, por quê?** Classificação de tom ("hawkish", "dovish", neutro), extração de campos, padronização de nomes de indicadores e tradução de jargão são tarefas em que o critério é difícil de explicar e fácil de demonstrar.
+
+### Exemplo numérico
+
+Tarefa: classificar frases curtas como `restritivo`, `neutro` ou `afrouxamento`, quanto à política monetária. As frases abaixo foram escritas por mim para treino; não são citações de atas.
+
+Teste com 10 frases novas (gabarito feito por você). Suponha que, sem exemplos, o modelo acerte 6 de 10, e com três exemplos balanceados acerte 9 de 10:
+
+$$
+\text{acurácia} = \frac{\text{acertos}}{\text{total}} \qquad
+\text{sem exemplos: } \frac{6}{10} = 60\% \qquad \text{com 3 exemplos: } \frac{9}{10} = 90\%
+$$
+
+Variáveis: acertos é o número de frases em que o rótulo do modelo coincide com o seu; total é 10. Os valores 6 e 9 são ilustrativos; você vai medir os seus. Custo dos três exemplos no Haiku 5.5: 3 exemplos x 60 tokens = 180 tokens, ou 180 x 0,10 / 1.000.000 = US$ 0,000018 por chamada. Com 10 frases de teste, 18 milésimos de centavo de dólar. Dez pontos percentuais de acurácia por esse preço é um bom negócio. Com 10 casos, porém, a incerteza é grande: um erro a mais muda 10 pontos. Por isso o 5.9 pede mais casos.
+
+### Mão na massa
+
+1. Abra uma conversa nova no Claude.ai (sem projeto). Cole o prompt zero-shot:
+
+```text
+Classifique cada frase como restritivo, neutro ou afrouxamento, quanto à política monetária. Responda só com o rótulo, uma linha por frase.
+
+1. O comitê avalia que a inflação segue acima da meta e que é preciso manter a taxa em patamar elevado por período prolongado.
+2. A atividade desacelerou e as expectativas recuaram, o que abre espaço para reduzir a taxa nas próximas reuniões.
+3. O comitê decidiu manter a taxa e não sinalizou direção.
+4. O balanço de riscos para a inflação se deteriorou, e o comitê não descarta elevar a taxa.
+5. As projeções de inflação convergiram para a meta no horizonte relevante, e o comitê iniciará a redução gradual da taxa.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Classifique cada frase como...": tarefa e rótulos fechados.
+> - "Responda só com o rótulo, uma linha por frase": formato de saída que dá para comparar com um gabarito.
+> - As cinco frases: material a classificar, numerado para facilitar a conferência.
+
+2. Anote o resultado. Agora cole a versão few-shot (mesmas 5 frases no final):
+
+```text
+Classifique cada frase como restritivo, neutro ou afrouxamento, quanto à política monetária. Responda só com o rótulo, uma linha por frase.
+
+<examples>
+<example>
+<frase>A inflação corrente segue pressionada e o comitê julga necessário manter a taxa em nível contracionista.</frase>
+<rotulo>restritivo</rotulo>
+</example>
+<example>
+<frase>O comitê reavaliará a calibração da taxa conforme chegarem novos dados, sem compromisso com direção.</frase>
+<rotulo>neutro</rotulo>
+</example>
+<example>
+<frase>Com a convergência das expectativas, o comitê considera apropriado reduzir a taxa em 0,25 ponto percentual.</frase>
+<rotulo>afrouxamento</rotulo>
+</example>
+</examples>
+
+Estes exemplos ilustram o critério; aplique o mesmo critério às frases abaixo.
+
+1. O comitê avalia que a inflação segue acima da meta e que é preciso manter a taxa em patamar elevado por período prolongado.
+2. A atividade desacelerou e as expectativas recuaram, o que abre espaço para reduzir a taxa nas próximas reuniões.
+3. O comitê decidiu manter a taxa e não sinalizou direção.
+4. O balanço de riscos para a inflação se deteriorou, e o comitê não descarta elevar a taxa.
+5. As projeções de inflação convergiram para a meta no horizonte relevante, e o comitê iniciará a redução gradual da taxa.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<examples>` e `<example>`: tags que separam os exemplos do resto (o 5.4 detalha as tags).
+> - `<frase>` e `<rotulo>`: entrada e saída de cada exemplo, com o mesmo formato em todos.
+> - Um exemplo de cada classe: equilibra a amostra.
+> - "Estes exemplos ilustram o critério...": evita que o modelo trate os exemplos como lista fechada.
+
+3. Compare com o seu gabarito (1 restritivo, 2 afrouxamento, 3 neutro, 4 restritivo, 5 afrouxamento). A frase 4 é a mais difícil: ela fala de elevar, não de manter.
+4. Peça: `Gere mais 4 exemplos, incluindo um caso ambíguo, no mesmo formato.` Revise cada um antes de usar.
+
+**O que você deve ver:**
+
+```text
+Zero-shot: pode haver divergência nas frases 3 e 4 (depende do modelo e da execução).
+Few-shot: saída como
+restritivo
+afrouxamento
+neutro
+restritivo
+afrouxamento
+```
+
+No módulo 6 você vai rodar este mesmo conjunto de frases pela API em loop, com Haiku 5.5, e calcular a acurácia por script.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Modelo responde sempre a mesma classe | Exemplos desbalanceados | Um exemplo por classe, no mínimo |
+| Saída com texto extra ("Claro! Aqui está...") | Formato dos exemplos não é rígido | Mostre só o rótulo e peça "só o rótulo" |
+| Modelo copia frases dos exemplos | Exemplos parecidos demais com a entrada | Varie o vocabulário dos exemplos |
+| Ganho some com modelo novo | Modelo já acerta sozinho; exemplos viram ruído | Teste zero-shot de novo; remova exemplos que não ajudam |
+| Resultado oscila entre execuções | Casos de borda sem critério | Acrescente um exemplo difícil e explique o critério |
+| Erro repetido em todo lote | Exemplo errado no prompt | Reveja os exemplos, um por um |
+
+### Exercícios
+
+1. **Básico.** Rode o zero-shot e o few-shot do passo 1 e 2 e calcule a acurácia de cada um contra o gabarito.
+2. **Intermediário.** Escreva 10 frases novas (inclua 2 ambíguas) com gabarito. Rode zero-shot, 1 exemplo e 3 exemplos. Monte a tabela de acurácia.
+3. **Desafio.** Crie few-shot para extrair, de uma frase de release, o par `indicador;valor;unidade` (por exemplo, "Lucro líquido;R$ 1,2 bilhão;trimestre"). Use 3 exemplos de formatos diferentes (milhões, bilhões, percentual) e teste em 6 frases suas.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Zero, one, few-shot | Nenhum, um ou poucos exemplos no prompt |
+| Receita | Relevantes, diversos, estruturados; 3 a 5 |
+| Amostra enviesada | Exemplos de uma classe só ensinam um viés |
+| Tags | `<examples>` e `<example>` separam exemplo de instrução |
+| Custo | 3 exemplos de 60 tokens no Haiku 5.5: US$ 0,000018 por chamada |
+| Verificar | Meça acurácia contra gabarito; poucos casos dão incerteza grande |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices (seção "Use examples effectively"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- Tutorial interativo da Anthropic, capítulo "Using Examples": https://github.com/anthropics/prompt-eng-interactive-tutorial
