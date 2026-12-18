@@ -39116,3 +39116,10 @@ Faça o quiz do capítulo 13.10 no site (aba Quiz) ou leia as perguntas em `quiz
 - [The Illustrated Transformer, de Jay Alammar](https://jalammar.github.io/illustrated-transformer/)
 - [LoRA: Low-Rank Adaptation of Large Language Models, Hu et al., 2021](https://arxiv.org/abs/2106.09685)
 - [Artigo da Anthropic: Tracing the thoughts of a large language model](https://www.anthropic.com/research/tracing-thoughts-language-model)
+
+
+# Módulo 14. Fronteira e carreira
+
+<!-- bloco: E -->
+
+O último módulo olha para fora do curso. Você vai ler, com data e fonte, o que está acontecendo de fato em IA hoje (agentes, custo por token, regulação como o AI Act e o PL 2338/2023), montar um sistema de 30 minutos por semana para acompanhar novidades sem se afogar, ver como bancos centrais, o BIS e a academia usam LLMs em economia e finanças, e aprender a desconfiar de resultados bonitos. Depois entra a parte prática de carreira: curar o portfólio de até 9 projetos e o perfil do GitHub, treinar entrevistas com o Claude, mapear papéis em IA para quem vem de Economia, com números de vagas e salários e suas fontes, e escrever um plano de estudo de 3, 6 e 12 meses que usa os subagentes professor e atualizador. O módulo termina no guia do projeto final livre (projeto 10). Leva de 15 a 20 horas, mais de 20 a 40 horas para o projeto final. O custo de API é de poucos centavos nos exercícios e de até US$ 10 no projeto final.
