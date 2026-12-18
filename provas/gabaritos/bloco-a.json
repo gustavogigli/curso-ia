@@ -1,0 +1,80 @@
+{
+  "id": "bloco-a",
+  "questoes": [
+    {
+      "id": "a01",
+      "correta": 2,
+      "explicacao": "De `curso-ia`, `..` sobe para `cursos` e o segundo `..` sobe para `gusta`; dali, `Downloads\\ipca.csv`. As outras opções procuram `Downloads` dentro da pasta atual ou na pasta do usuário sem a subpasta."
+    },
+    {
+      "id": "a02",
+      "correta": 0,
+      "explicacao": "O PowerShell sempre mostra `PS` antes do caminho. Sem ele, é o CMD, que não conhece cmdlets como `irm` ou `Get-ChildItem`."
+    },
+    {
+      "id": "a03",
+      "correta": 3,
+      "explicacao": "Cada programa copia as variáveis de ambiente ao abrir. O instalador mudou o PATH depois, então só um terminal novo enxerga a pasta do Git."
+    },
+    {
+      "id": "a04",
+      "correta": 1,
+      "explicacao": "A única entrada `python` no PATH era o atalho da Store. O Anaconda existia, mas fora do PATH. Depois de instalar o Python 3.14, vale desligar esse atalho em Aliases de execução de aplicativo."
+    },
+    {
+      "id": "a05",
+      "correta": 2,
+      "explicacao": "30 × 150.000 = 4.500.000 tokens; 4,5 milhões × US$ 2 = US$ 9. É por isso que o Claude Code fica no plano de assinatura e a API fica para scripts pequenos e medidos."
+    },
+    {
+      "id": "a06",
+      "correta": 3,
+      "explicacao": "`-Recurse` não recebe valor: só a presença dele já liga o comportamento. `-Path` é um parâmetro que recebe o valor `.\\dados`."
+    },
+    {
+      "id": "a07",
+      "correta": 0,
+      "explicacao": "`Remove-Item` (alias `rm`) apaga de verdade. Por isso a regra do curso é conferir com `ls` antes e usar `-WhatIf` quando estiver em dúvida."
+    },
+    {
+      "id": "a08",
+      "correta": 1,
+      "explicacao": "`Select-String` é o \"grep\" do PowerShell: filtra as linhas por um padrão. `-Head` recebe um número de linhas, não um texto."
+    },
+    {
+      "id": "a09",
+      "correta": 3,
+      "explicacao": "A busca percorre o PATH na ordem e para no primeiro programa com o nome procurado. A posição 6 vem antes da 7."
+    },
+    {
+      "id": "a10",
+      "correta": 2,
+      "explicacao": "`RemoteSigned` no escopo do seu usuário libera scripts criados na sua máquina e continua exigindo assinatura dos baixados da internet. Não precisa de administrador."
+    },
+    {
+      "id": "a11",
+      "correta": 0,
+      "explicacao": "`&&` (roda o segundo só se o primeiro der certo) chegou no PowerShell 7. No 5.1, `;` encadeia sem checar o sucesso."
+    },
+    {
+      "id": "a12",
+      "correta": 1,
+      "explicacao": "Você edita na pasta de trabalho, escolhe o que entra com `git add` (staging) e registra com `git commit`. O GitHub só entra no `push`."
+    },
+    {
+      "id": "a13",
+      "correta": 2,
+      "explicacao": "O README criou um commit no remoto. A sua `main` local não o contém, então o push seria uma sobrescrita e é recusado. Por isso o curso manda criar o repositório vazio."
+    },
+    {
+      "id": "a14",
+      "correta": 3,
+      "explicacao": "`HEAD` é onde você está. O trecho de cima é a sua versão atual; o de baixo, até `>>>>>>>`, é o que vem da outra branch."
+    },
+    {
+      "id": "a15",
+      "correta": 0,
+      "explicacao": "`git revert` adiciona um commit inverso: o histórico continua verdadeiro e ninguém que já baixou o repositório é prejudicado. `reset` + `--force` reescreve o passado."
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "id": "bloco-a",
+  "titulo": "Prova do bloco A: Fundação",
+  "bloco": "A",
+  "minutos": 30,
+  "descricao": "parte objetiva; a prova completa está em provas/bloco-a.md",
+  "questoes": [
+    {
+      "id": "a01",
+      "capitulo": "0.1",
+      "pergunta": "Você está em `C:\\Users\\gusta\\cursos\\curso-ia` e quer apontar para o arquivo `C:\\Users\\gusta\\Downloads\\ipca.csv`. Qual caminho relativo funciona?",
+      "opcoes": [
+        "`Downloads\\ipca.csv`",
+        "`.\\Downloads\\ipca.csv`",
+        "`..\\..\\Downloads\\ipca.csv`",
+        "`~\\ipca.csv`"
+      ]
+    },
+    {
+      "id": "a02",
+      "capitulo": "0.2",
+      "pergunta": "O prompt mostra `C:\\Users\\gusta>` (sem `PS` na frente). O que isso indica?",
+      "opcoes": [
+        "Que você está no CMD, e comandos como `irm` não vão funcionar",
+        "Que você está no PowerShell 7",
+        "Que o terminal está como administrador",
+        "Que a pasta atual é a raiz do disco"
+      ]
+    },
+    {
+      "id": "a03",
+      "capitulo": "0.3",
+      "pergunta": "Você instalou o Git com o winget, mas no mesmo terminal `git --version` diz que o termo não é reconhecido. Qual é a causa mais provável?",
+      "opcoes": [
+        "A instalação falhou e é preciso reinstalar",
+        "O Git só funciona no Git Bash",
+        "Falta rodar como administrador",
+        "O terminal leu o PATH quando abriu e não sabe da pasta nova; basta abrir um terminal novo"
+      ]
+    },
+    {
+      "id": "a04",
+      "capitulo": "0.3",
+      "pergunta": "No seu computador, antes de instalar o Python, `python --version` não imprimia nada. Por quê?",
+      "opcoes": [
+        "O Anaconda estava quebrado",
+        "O `python` encontrado no PATH era o atalho da Microsoft Store em `WindowsApps`, que não é um Python de verdade",
+        "A política de execução bloqueou o Python",
+        "O PowerShell não mostra versões de programas"
+      ]
+    },
+    {
+      "id": "a05",
+      "capitulo": "0.5",
+      "pergunta": "Numa tarde de trabalho com o Claude Code, você faz 30 mensagens e cada uma envia 150.000 tokens de entrada. Quantos tokens de entrada isso soma, e quanto custaria só a entrada no Sonnet 5.5 (US$ 2 por milhão), sem cache?",
+      "opcoes": [
+        "450.000 tokens, US$ 0,90",
+        "4.500.000 tokens, US$ 90",
+        "4.500.000 tokens, US$ 9",
+        "150.000 tokens, US$ 0,30"
+      ]
+    },
+    {
+      "id": "a06",
+      "capitulo": "1.1",
+      "pergunta": "No comando `Get-ChildItem -Path .\\dados -Recurse`, o que é `-Recurse`?",
+      "opcoes": [
+        "Um argumento obrigatório",
+        "O nome de um alias",
+        "Um caminho relativo",
+        "Um parâmetro de troca (switch): liga a busca dentro das subpastas"
+      ]
+    },
+    {
+      "id": "a07",
+      "capitulo": "1.3",
+      "pergunta": "O que acontece com uma pasta apagada por `Remove-Item .\\rascunhos -Recurse`?",
+      "opcoes": [
+        "Some sem passar pela Lixeira, e não há Ctrl+Z",
+        "Vai para a Lixeira",
+        "Fica oculta até reiniciar",
+        "O PowerShell guarda uma cópia em `$HOME`"
+      ]
+    },
+    {
+      "id": "a08",
+      "capitulo": "1.4",
+      "pergunta": "Qual comando mostra só as linhas que contêm `Copom` no arquivo `atas.txt`?",
+      "opcoes": [
+        "`Get-Content atas.txt -Head Copom`",
+        "`Select-String -Path atas.txt -Pattern Copom`",
+        "`Measure-Object atas.txt Copom`",
+        "`cat Copom atas.txt`"
+      ]
+    },
+    {
+      "id": "a09",
+      "capitulo": "1.5",
+      "pergunta": "Seu PATH tem 8 pastas. A pasta do Python 3.14 está na posição 6 e a do atalho da Store na posição 7. Ao digitar `python`, qual roda?",
+      "opcoes": [
+        "O atalho da Store, porque vem depois e sobrescreve",
+        "Os dois, um depois do outro",
+        "Nenhum: o Windows pergunta qual usar",
+        "O Python 3.14, porque o Windows usa o primeiro que encontrar na ordem da lista"
+      ]
+    },
+    {
+      "id": "a10",
+      "capitulo": "1.6",
+      "pergunta": "`.venv\\Scripts\\Activate.ps1` falha dizendo que a execução de scripts foi desabilitada. Qual é a correção recomendada no curso?",
+      "opcoes": [
+        "`Set-ExecutionPolicy Unrestricted` como administrador para toda a máquina",
+        "Renomear o arquivo para `.bat`",
+        "`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`",
+        "Desinstalar o PowerShell 5.1"
+      ]
+    },
+    {
+      "id": "a11",
+      "capitulo": "1.8",
+      "pergunta": "No Windows PowerShell 5.1, `git add . && git commit -m \"x\"` dá erro. Por quê?",
+      "opcoes": [
+        "O operador `&&` só existe a partir do PowerShell 7; no 5.1 use `;` ou rode um comando por vez",
+        "O Git não aceita dois comandos",
+        "Faltou abrir o terminal como administrador",
+        "As aspas precisam ser simples"
+      ]
+    },
+    {
+      "id": "a12",
+      "capitulo": "2.1",
+      "pergunta": "Em qual ordem um arquivo alterado passa pelas três áreas do Git até virar parte do histórico?",
+      "opcoes": [
+        "Repositório → staging → pasta de trabalho",
+        "Pasta de trabalho → staging (`git add`) → repositório (`git commit`)",
+        "Staging → pasta de trabalho → GitHub",
+        "Pasta de trabalho → GitHub → repositório"
+      ]
+    },
+    {
+      "id": "a13",
+      "capitulo": "2.5",
+      "pergunta": "Você criou o repositório no GitHub marcando \"Add README\" e o `git push` da sua pasta local foi recusado. Qual é a causa?",
+      "opcoes": [
+        "O GitHub não aceita pastas com mais de 100 arquivos",
+        "Faltou `git init`",
+        "O remoto já tem um commit (o README) que a sua pasta local não tem: os históricos divergiram",
+        "O nome da branch precisa ser `master`"
+      ]
+    },
+    {
+      "id": "a14",
+      "capitulo": "2.7",
+      "pergunta": "Num conflito, o arquivo mostra `<<<<<<< HEAD`, depois `=======`, depois `>>>>>>> nova-analise`. O que fica entre `<<<<<<< HEAD` e `=======`?",
+      "opcoes": [
+        "A versão da branch que está entrando (`nova-analise`)",
+        "O texto em comum às duas",
+        "Um comentário automático do Git",
+        "A versão da branch em que você está (a atual)"
+      ]
+    },
+    {
+      "id": "a15",
+      "capitulo": "2.10",
+      "pergunta": "Você já fez `push` de um commit com erro para a `main`. Qual comando desfaz o efeito sem reescrever o histórico compartilhado?",
+      "opcoes": [
+        "`git revert <hash>`, que cria um commit novo que desfaz o anterior",
+        "`git reset --hard HEAD~1` e `git push --force`",
+        "`git commit --amend`",
+        "`git restore .`"
+      ]
+    }
+  ]
+}
