@@ -11451,3 +11451,231 @@ Faça o quiz do capítulo 4.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Skills (documentação oficial)](https://code.claude.com/docs/en/skills): onde ficam, campos do cabeçalho, argumentos e boas práticas de tamanho.
 - [Descobrir e instalar plugins (documentação oficial)](https://code.claude.com/docs/en/discover-plugins): marketplaces, escopos, atualização e comandos `claude plugin`.
 - [anthropics/skills (GitHub)](https://github.com/anthropics/skills): o repositório oficial de skills de exemplo, para ler o código antes de decidir.
+
+
+## 4.6 Subagentes
+
+### Por que isso importa
+
+Cada coisa que o Claude lê vai para a janela de contexto e fica lá, custando tokens em todos os passos seguintes (4.1). Um subagente (subagent) é um segundo Claude, com a própria janela, que faz um trabalho isolado e devolve só um resumo. Ele serve para duas coisas: manter a sua conversa limpa e dar a cada tarefa a ferramenta e o modelo certos, nem mais nem menos poderosos do que o necessário.
+
+### Analogia
+
+> [!TIP]
+> Você é o gerente de uma equipe de pesquisa. Em vez de ler 10 relatórios, você manda um analista lê-los e voltar com um parágrafo. Você economiza a sua atenção (o contexto) e escolhe quem manda: um analista júnior e barato para buscar dados, um sênior só para decisões difíceis. E você decide o que cada um pode tocar: o analista de mercado lê e pesquisa, mas não assina cheques.
+
+### Conceito
+
+**O que é um subagente.** Um arquivo Markdown com um cabeçalho (nome, descrição, ferramentas, modelo) e um corpo que vira o prompt de sistema dele. Quando o Claude (ou você) o chama, ele começa com a janela vazia, trabalha, e o que volta para a sua conversa é o resumo final. As chamadas de ferramenta dele não entram no seu contexto.
+
+**Onde ficam** (da maior prioridade para a menor, quando há nomes repetidos):
+
+| Origem | Caminho |
+| --- | --- |
+| Política da organização | Configurações gerenciadas |
+| Flag `--agents` | Só aquela sessão (JSON) |
+| Projeto | `.claude\agents\*.md` |
+| Usuário | `%USERPROFILE%\.claude\agents\*.md` |
+| Plugin | Pasta `agents\` do plugin |
+
+A identidade vem do campo `name`, não do nome do arquivo. Só `name` e `description` são obrigatórios.
+
+**Campos do cabeçalho** (nomes em camelCase, e campos desconhecidos são ignorados):
+
+| Campo | Para que serve |
+| --- | --- |
+| `description` | Quando delegar; o Claude lê isto para decidir. Frases como "use proactively" incentivam o uso automático |
+| `tools` / `disallowedTools` | Lista de ferramentas permitidas / proibidas |
+| `model` | `haiku`, `sonnet`, `opus`, um ID completo (como `claude-opus-5-5`) ou `inherit`. Se omitido, usa o modelo da conversa |
+| `permissionMode` | Modo de permissão do subagente |
+| `skills`, `mcpServers`, `hooks` | Extensões só dele |
+| `memory` | `user`, `project` ou `local`: memória própria entre sessões |
+| `isolation: worktree` | Trabalha numa cópia isolada do repositório |
+
+**Embutidos.** Explore (busca no código, só leitura), Plan (desenho de planos), general-purpose (todas as ferramentas, tarefas de vários passos), entre outros. Você não precisa criar nada para eles serem usados.
+
+**Como chamar.** Pedindo em linguagem natural ("use o subagente professor para explicar..."); com `@agent-nome` (por exemplo `@agent-professor`); ou para a sessão inteira com `claude --agent nome`. Os subagentes customizados que o Claude chama a partir da conversa rodam, por padrão, em segundo plano; `Ctrl+B` manda uma tarefa em andamento para o segundo plano e `/tasks` lista o que está rodando. O comando `/agents`, nas versões atuais, só lembra que você pode pedir ao Claude para criar ou editar subagentes ou mexer nos arquivos direto.
+
+**Menor privilégio.** A decisão mais importante de um subagente é a lista `tools`. Compare os três subagentes deste repositório (em `.claude\agents\` do curso):
+
+| Subagente | Ferramentas | Modelo | Raciocínio de design |
+| --- | --- | --- | --- |
+| `professor` | Read, Glob, Grep, WebSearch, WebFetch | `sonnet` | Só lê e pesquisa. Não precisa (e não deve) editar nada |
+| `corretor` | Read, Glob, Grep, Bash, PowerShell | `sonnet` | Lê e **roda** comandos para conferir exercícios, mas não tem Edit nem Write |
+| `atualizador` | Read, Glob, Grep, Bash, WebSearch, WebFetch, Edit | `haiku` | Precisa editar para corrigir links e preços; trabalho repetitivo, então o modelo mais barato; o texto manda criar um branch e não fazer merge |
+
+Note três decisões: quem só pensa recebe só leitura; quem confere trabalho roda comandos mas não pode alterar o que está corrigindo; e tarefa mecânica vai para Haiku, o modelo mais barato (Haiku 5.5: US$ 0,10 por milhão de tokens de entrada contra US$ 2 do Sonnet 5.5).
+
+**Cuidados.**
+
+> [!WARNING]
+> Edições feitas por subagentes normalmente não entram nos checkpoints (4.2): `/rewind` pode não desfazê-las. Faça o commit antes de delegar um trabalho que edita arquivos, e desfaça pelo Git.
+
+Subagentes também gastam o seu plano: as chamadas deles somam ao uso. Cada um carrega o `CLAUDE.md`, os servidores MCP e as skills dele. Por padrão, subagentes podem chamar outros (até três níveis); retire `Agent` de `tools` para impedir.
+
+### Exemplo numérico
+
+Você quer saber como o curso trata o tema "custos" nos módulos. Se o Claude principal lê 10 capítulos de 3.000 tokens cada:
+
+| Caminho | Entra na sua conversa | Observação |
+| --- | --- | --- |
+| Você mesmo, sem subagente | $`10 \times 3.000 = 30.000`$ tokens, mais o reenvio a cada passo | A janela fica pesada |
+| Com subagente | Resumo de 600 tokens | Os 30.000 ficam na janela dele |
+
+A economia de contexto é $`30.000 - 600 = 29.400`$ tokens que você deixa de reenviar a cada passo seguinte. Se depois da pesquisa vierem 8 passos, são $`8 \times 29.400 = 235.200`$ tokens de entrada que você não paga de novo. Quanto ao custo da busca em si, por API (preço de entrada, prompts até 100 mil tokens): Haiku 5.5, $`30.000 / 1.000.000 \cdot 0{,}10 = 0{,}003`$ (US$ 0,003); Sonnet 5.5, $`30.000 / 1.000.000 \cdot 2 = 0{,}06`$ (US$ 0,06), vinte vezes mais. Por isso o `atualizador` usa Haiku.
+
+### Mão na massa
+
+1. Na pasta do curso, veja os subagentes que já existem.
+
+```powershell
+cd C:\Users\gusta\cursos\curso-ia
+Get-ChildItem .claude\agents
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-ChildItem .claude\agents`: lista os arquivos da pasta dos subagentes do projeto.
+
+**O que você deve ver:**
+
+```text
+    Directory: C:\Users\gusta\cursos\curso-ia\.claude\agents
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a---          18/12/2026    10:00           2321 atualizador.md
+-a---          18/12/2026    10:00           2087 corretor.md
+-a---          18/12/2026    10:00           1923 professor.md
+```
+
+Datas e tamanhos serão diferentes no seu computador.
+
+2. Leia o cabeçalho de cada um (as primeiras linhas) e preencha, de cabeça, a tabela de menor privilégio acima para o `corretor`: por que ele não tem `Edit`?
+
+```powershell
+Get-Content .claude\agents\corretor.md -TotalCount 6
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Content ... -TotalCount 6`: imprime só as 6 primeiras linhas do arquivo.
+
+**O que você deve ver:**
+
+```text
+---
+name: corretor
+description: Corrige exercícios e provas do curso-ia, dá nota por critério, explica cada erro e, abaixo de 70%, indica exatamente o que revisar. Use quando o Gustavo entregar um exercício, uma prova de bloco ou a prova final.
+tools: Read, Glob, Grep, Bash, PowerShell
+model: sonnet
+---
+```
+
+3. Abra o Claude Code e chame o professor.
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: abre a sessão na pasta do curso, que é onde estão os subagentes do projeto.
+
+Digite: `@agent-professor Explique a diferença entre checkpoint e commit, com um exemplo numérico.`
+
+**O que você deve ver:** uma linha indicando que o subagente `professor` foi chamado, o trabalho dele (leituras da apostila, talvez) e uma resposta que termina com uma pergunta de checagem, como manda o cabeçalho dele. Se o `@agent-professor` não aparecer, rode `/exit`, abra o `claude` de novo a partir da pasta `curso-ia` e confira o nome com `Get-Content .claude\agents\professor.md -TotalCount 3`.
+
+4. Rode `/tasks` enquanto um subagente trabalha (ou logo depois).
+
+**O que você deve ver:** a lista de tarefas em andamento, com o subagente e o modelo dele.
+
+5. Crie o seu subagente. Na pasta de treino:
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+New-Item -ItemType Directory -Path .claude\agents -Force | Out-Null
+code .claude\agents\revisor-html.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `New-Item -ItemType Directory -Path .claude\agents -Force`: cria a pasta dos subagentes do projeto.
+> - `code ...`: abre o arquivo novo no VS Code.
+
+6. Cole, salve e feche:
+
+```markdown
+---
+name: revisor-html
+description: Revisa páginas HTML do projeto procurando dados sem aviso de que são fictícios, tabelas sem cabeçalho e acentos quebrados. Use proactively depois de qualquer edição em arquivos .html.
+tools: Read, Glob, Grep
+model: haiku
+---
+
+Você revisa páginas HTML. Leia os arquivos .html da pasta e devolva uma lista curta:
+
+1. Dados numéricos sem aviso de que são fictícios ou sem fonte.
+2. Tabelas sem linha de cabeçalho (th).
+3. Texto com caracteres quebrados (acentos trocados por símbolos).
+
+Para cada achado, informe arquivo, linha e sugestão. Se não achar nada, diga "nenhum problema". Não edite arquivos.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `name`: identificador; é o que você usa em `@agent-revisor-html`.
+> - `description`: quando delegar; "use proactively" incentiva o Claude a chamá-lo sozinho.
+> - `tools: Read, Glob, Grep`: só leitura e busca. Sem `Edit`, ele não consegue alterar nada.
+> - `model: haiku`: o modelo mais barato, suficiente para uma revisão mecânica.
+> - Corpo: o prompt de sistema do subagente, com critérios numerados e a regra de não editar.
+
+7. Teste. Abra o `claude`, faça um commit do estado atual, e digite: `@agent-revisor-html Revise o selic.html.`
+
+**O que você deve ver:** o subagente sendo chamado, uma lista de achados (ou "nenhum problema") e o seu contexto sem as leituras do arquivo. Rode `/context` e compare com o 4.1.
+
+8. Prove o menor privilégio. Peça: `@agent-revisor-html Corrija o título do selic.html para "Selic".`
+
+**O que você deve ver:** ele diz que não tem ferramenta de edição e se recusa ou devolve só uma sugestão. `git status` continua limpo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `@agent-nome` não aparece | Arquivo em pasta errada, ou sessão aberta antes de criar o arquivo | Confira `.claude\agents\`; feche e reabra o `claude` |
+| O Claude nunca chama o subagente sozinho | Descrição vaga | Escreva "use proactively" e diga quando (ex.: "depois de editar `.html`") |
+| Subagente edita o que não devia | `tools` omitido (herda todas) | Liste `tools` explicitamente, só com o que ele precisa |
+| `/rewind` não desfez a edição do subagente | Edições de subagente em geral não entram nos checkpoints | Commit antes; desfaça com `git restore` |
+| Consumo do plano disparou | Muitos subagentes, ou todos em modelo grande | Use `model: haiku` onde possível; veja `/usage` |
+| Campo do cabeçalho sem efeito | Nome fora do padrão (campos desconhecidos são ignorados) | Confira a tabela de campos |
+
+### Exercícios
+
+- **Básico:** chame o subagente `professor` com uma dúvida do módulo 2 e diga, em duas frases, por que ele não consegue alterar nenhum arquivo.
+- **Intermediário:** crie `explicador-de-erros` (somente `Read` e `Grep`, `model: haiku`) que recebe uma mensagem de erro e responde com causa e correção. Compare a resposta e o consumo (`/usage`) com o mesmo pedido feito no `sonnet`.
+- **Desafio:** escreva a tabela de menor privilégio para três subagentes seus (revisor de dados, gerador de testes, atualizador de links), decidindo `tools` e `model` de cada um, e justifique cada escolha com a conta de custo do exemplo numérico.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Subagente | Claude com contexto próprio, que devolve só um resumo |
+| Arquivo | `.claude\agents\nome.md` (projeto) ou `%USERPROFILE%\.claude\agents\` (todos) |
+| Obrigatórios | `name` e `description` |
+| Menor privilégio | Liste `tools`; leitura para quem só pensa |
+| Modelo | `haiku` para tarefa mecânica; omita para herdar |
+| Chamar | `@agent-nome`, linguagem natural ou `claude --agent nome` |
+| Cuidado | Edições de subagente fogem do `/rewind`; commit antes |
+| No curso | `professor`, `corretor` e `atualizador` são exemplos reais |
+
+### Para ir além
+
+- [Subagentes (documentação oficial)](https://code.claude.com/docs/en/sub-agents): campos do cabeçalho, locais, modelos, execução em primeiro e segundo plano.
+- [Checkpointing (documentação oficial)](https://code.claude.com/docs/en/checkpointing): por que edições de subagentes não são restauradas.
+- [Gerenciar custos (documentação oficial)](https://code.claude.com/docs/en/costs): como subagentes aliviam o contexto e como escolher o modelo de cada um.
