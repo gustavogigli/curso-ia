@@ -1,0 +1,726 @@
+{
+  "modulo": 1,
+  "titulo": "Terminal",
+  "capitulos": {
+    "1.1": [
+      {
+        "pergunta": "No comando `Get-ChildItem ~\\Downloads -Filter *.csv -Recurse`, o que é `-Recurse`?",
+        "opcoes": [
+          "Um parâmetro que recebe o valor `*.csv`",
+          "Um argumento posicional que indica a pasta",
+          "Um switch: um parâmetro sem valor que liga a busca nas subpastas",
+          "Um alias de `Get-ChildItem`"
+        ],
+        "correta": 2,
+        "explicacao": "`-Recurse` é um switch: só de aparecer, liga a opção de descer nas subpastas. A alternativa tentadora é dizer que ele recebe `*.csv`, mas quem recebe `*.csv` é o `-Filter`, que vem antes dele."
+      },
+      {
+        "pergunta": "Você copiou `ls -la` de um tutorial de Linux e o PowerShell respondeu com erro. Por quê?",
+        "opcoes": [
+          "O comando `ls` não existe no PowerShell",
+          "`ls` é alias de `Get-ChildItem`, que não tem parâmetro `-la`",
+          "É preciso abrir o PowerShell como administrador para usar `-la`",
+          "O PowerShell exige maiúsculas: deveria ser `LS -LA`"
+        ],
+        "correta": 1,
+        "explicacao": "O alias empresta só o nome: os parâmetros continuam sendo os de `Get-ChildItem`, que não tem `-la` (o equivalente é `-Force`). Dizer que `ls` não existe é o erro tentador, mas `ls` funciona no PowerShell do Windows; o que falha é o parâmetro."
+      },
+      {
+        "pergunta": "Pelo padrão Verbo-Substantivo, qual destes nomes provavelmente é o cmdlet que move um arquivo?",
+        "opcoes": [
+          "`Move-Item`",
+          "`Item-Move`",
+          "`Get-Move`",
+          "`Set-ItemPlace`"
+        ],
+        "correta": 0,
+        "explicacao": "Cmdlets são Verbo-Substantivo, com o verbo primeiro e o substantivo no singular: `Move-Item`, como `Copy-Item` e `Remove-Item`. `Item-Move` inverte a ordem, por isso não segue o padrão."
+      },
+      {
+        "pergunta": "Qual a diferença entre rodar `get-childitem` e `Get-ChildItem`?",
+        "opcoes": [
+          "O primeiro dá erro, porque cmdlets exigem iniciais maiúsculas",
+          "O primeiro é um alias do segundo",
+          "Só são iguais no PowerShell 7",
+          "Nenhuma: o PowerShell não diferencia maiúsculas de minúsculas nos nomes de comando"
+        ],
+        "correta": 3,
+        "explicacao": "O PowerShell ignora maiúsculas nos nomes de comandos, nas duas versões. Iniciais maiúsculas são só convenção de legibilidade; não são exigência, então a alternativa do erro está errada."
+      },
+      {
+        "pergunta": "Você quer descobrir todos os cmdlets cujo substantivo é `Location`. Qual comando faz isso?",
+        "opcoes": [
+          "`Get-Help Location`",
+          "`Get-Command -Noun Location`",
+          "`Get-Alias Location`",
+          "`Get-Location -All`"
+        ],
+        "correta": 1,
+        "explicacao": "`Get-Command -Noun Location` lista os comandos com aquele substantivo (como `Get-Location` e `Set-Location`). `Get-Help` explica um comando que você já conhece; não é a ferramenta para listar comandos por substantivo."
+      },
+      {
+        "pergunta": "Em `ls ~\\Downloads *.pdf`, qual o papel de `*.pdf`?",
+        "opcoes": [
+          "É um argumento posicional que ocupa o lugar do parâmetro `-Filter`",
+          "É um switch que liga a exibição de PDFs",
+          "É o nome de uma pasta dentro de Downloads",
+          "É um parâmetro chamado `-pdf`"
+        ],
+        "correta": 0,
+        "explicacao": "Argumentos sem nome são reconhecidos pela posição: o primeiro vai para `-Path` e o segundo para `-Filter`. Não é switch, porque switches começam com `-` e não carregam valor."
+      },
+      {
+        "pergunta": "Por que `git --version` usa dois traços, se os cmdlets usam um só (`-Recurse`)?",
+        "opcoes": [
+          "Dois traços é um erro que o PowerShell corrige sozinho",
+          "O PowerShell exige dois traços para opções de versão",
+          "`git` é um programa externo, com suas próprias regras de opções",
+          "`--version` é um alias de `-Recurse`"
+        ],
+        "correta": 2,
+        "explicacao": "O PowerShell só encontra e executa o `git`; quem interpreta `--version` é o próprio Git, que usa o estilo de dois traços. Não há correção automática: cada programa externo define suas opções."
+      },
+      {
+        "pergunta": "Qual comando mostra se você está no Windows PowerShell 5.1 ou no PowerShell 7?",
+        "opcoes": [
+          "`Get-Version`",
+          "`git --version`",
+          "`Get-Help -Version`",
+          "`$PSVersionTable.PSVersion`"
+        ],
+        "correta": 3,
+        "explicacao": "`$PSVersionTable.PSVersion` mostra a versão; o número em `Major` é 5 ou 7. `git --version` é tentador por ter 'version' no nome, mas mostra a versão do Git, não a do PowerShell."
+      }
+    ],
+    "1.2": [
+      {
+        "pergunta": "Você está em `C:\\Users\\gustavo\\Documents` e digita `cd Downloads`. O que acontece?",
+        "opcoes": [
+          "Vai para `C:\\Users\\gustavo\\Downloads`",
+          "Erro: caminho relativo procura `Documents\\Downloads`, que não existe",
+          "Vai para `C:\\Downloads`",
+          "Cria a pasta `Downloads` dentro de `Documents`"
+        ],
+        "correta": 1,
+        "explicacao": "Um caminho relativo parte da pasta atual, então o PowerShell procura `Documents\\Downloads`. A alternativa tentadora supõe que ele 'adivinha' a pasta da home, mas para isso seria preciso um caminho absoluto, como `~\\Downloads`."
+      },
+      {
+        "pergunta": "Qual destes caminhos funciona de qualquer pasta em que você esteja?",
+        "opcoes": [
+          "`..\\Downloads`",
+          "`Downloads`",
+          "`.\\Downloads`",
+          "`~\\Downloads`"
+        ],
+        "correta": 3,
+        "explicacao": "`~` é a sua home, então `~\\Downloads` é absoluto. `..\\Downloads` parece seguro, mas depende de onde você está: só funciona se a pasta de cima tiver um `Downloads`."
+      },
+      {
+        "pergunta": "`cd C:\\Program Files` responde \"Não é possível localizar um parâmetro posicional que aceite o argumento 'Files'\". Qual a causa?",
+        "opcoes": [
+          "O espaço separa argumentos; o caminho precisa de aspas",
+          "A pasta `Program Files` é protegida e exige administrador",
+          "Falta uma barra no final do caminho",
+          "A pasta `Program Files` não existe no Windows 11"
+        ],
+        "correta": 0,
+        "explicacao": "Sem aspas, o `cd` recebe dois argumentos, `C:\\Program` e `Files`, e não sabe o que fazer com o segundo. Administrador é a explicação tentadora, mas entrar nessa pasta não exige; a mensagem fala de parâmetro, não de acesso."
+      },
+      {
+        "pergunta": "Um arquivo aparece no Explorador, mas não aparece no `ls`. Qual a explicação mais provável?",
+        "opcoes": [
+          "`ls` só mostra pastas",
+          "`ls` mostra no máximo 10 itens",
+          "O arquivo tem o atributo Oculto; `ls -Force` mostra",
+          "É preciso abrir o terminal como administrador"
+        ],
+        "correta": 2,
+        "explicacao": "Itens ocultos ficam fora do `ls` comum; o switch `-Force` os inclui (o Explorador pode estar configurado para mostrar ocultos). Administrador não muda o que o `ls` lista na sua própria pasta."
+      },
+      {
+        "pergunta": "Partindo de `C:\\Users\\gustavo\\cursos\\curso-ia\\site`, para onde vai `cd ..\\..`?",
+        "opcoes": [
+          "`C:\\Users\\gustavo`",
+          "`C:\\Users\\gustavo\\cursos\\curso-ia`",
+          "`C:\\Users\\gustavo\\cursos`",
+          "`C:\\`"
+        ],
+        "correta": 2,
+        "explicacao": "Cada `..` sobe um nível: `site` para `curso-ia` (1) e `curso-ia` para `cursos` (2). `C:\\Users\\gustavo\\cursos\\curso-ia` seria o resultado de um `..` só."
+      },
+      {
+        "pergunta": "Além de economizar digitação, qual a vantagem do Tab?",
+        "opcoes": [
+          "Se ele não completa, o nome não existe ali; e ele põe aspas em nomes com espaço",
+          "Ele deixa o computador mais rápido",
+          "Ele mostra os arquivos ocultos",
+          "Ele transforma qualquer caminho relativo em absoluto"
+        ],
+        "correta": 0,
+        "explicacao": "O Tab só completa o que existe na pasta, então funciona como verificação de grafia, e adiciona as aspas quando precisa. Ele não mostra ocultos: isso é papel do `-Force`."
+      },
+      {
+        "pergunta": "O Explorador mostra a pasta \"Documentos\", mas `cd ~\\Documentos` falha. Por quê?",
+        "opcoes": [
+          "O PowerShell não aceita acentos nem cedilha em caminhos",
+          "É preciso usar `cd -Force` para pastas do sistema",
+          "A pasta Documentos é oculta",
+          "O nome real costuma ser `Documents` (ou a pasta está no OneDrive); o Explorador traduz"
+        ],
+        "correta": 3,
+        "explicacao": "O Explorador exibe nomes traduzidos; a pasta real na home costuma ser `Documents`, ou ela fica em `~\\OneDrive`. O PowerShell aceita acentos normalmente, então essa alternativa não explica o erro."
+      },
+      {
+        "pergunta": "`cd \"$HOME\\cursos\"` funciona. O que acontece com `cd '$HOME\\cursos'`?",
+        "opcoes": [
+          "Funciona igual, aspas simples e duplas são equivalentes",
+          "Falha: aspas simples não substituem `$HOME`, o PowerShell procura uma pasta chamada literalmente `$HOME`",
+          "Aspas simples são proibidas no `cd`",
+          "Vai para a raiz do disco"
+        ],
+        "correta": 1,
+        "explicacao": "Aspas duplas substituem variáveis; aspas simples tratam o texto ao pé da letra. A ideia de que as duas são equivalentes é tentadora porque elas se comportam igual em nomes sem `$`."
+      }
+    ],
+    "1.3": [
+      {
+        "pergunta": "Você rodou `rm relatorio.xlsx` por engano. Onde está o arquivo?",
+        "opcoes": [
+          "Na Lixeira, como quando você apaga pelo Explorador",
+          "Numa pasta temporária, por 30 dias",
+          "Sempre no OneDrive",
+          "Foi apagado sem passar pela Lixeira"
+        ],
+        "correta": 3,
+        "explicacao": "`Remove-Item` apaga direto, sem Lixeira. A Lixeira é a resposta tentadora porque é o que acontece no Explorador, mas o terminal não usa esse mecanismo. Só sobra recuperar de outra cópia, como o Git ou um backup."
+      },
+      {
+        "pergunta": "A pasta `dados` tem 5 arquivos. O que faz `Copy-Item dados copia-dados`, sem `-Recurse`?",
+        "opcoes": [
+          "Cria `copia-dados` vazia, sem avisar",
+          "Copia a pasta com os 5 arquivos",
+          "Dá erro pedindo `-Recurse`",
+          "Move a pasta em vez de copiar"
+        ],
+        "correta": 0,
+        "explicacao": "Sem `-Recurse`, o `Copy-Item` copia só a pasta, não o conteúdo, e não reclama. Esperar uma mensagem de erro é natural, mas ela não vem; por isso vale conferir com `ls` depois de copiar."
+      },
+      {
+        "pergunta": "A pasta `dados` já existe. O que faz `mv selic.csv dados`?",
+        "opcoes": [
+          "Renomeia `selic.csv` para `dados`",
+          "Coloca o arquivo dentro da pasta: `dados\\selic.csv`",
+          "Dá erro porque `dados` já existe",
+          "Apaga a pasta `dados` e põe o arquivo no lugar"
+        ],
+        "correta": 1,
+        "explicacao": "Quando o destino é uma pasta que existe, `Move-Item` põe o item dentro dela. Renomear só acontece quando o destino não existe."
+      },
+      {
+        "pergunta": "Qual é o hábito mais seguro antes de rodar `rm *.tmp`?",
+        "opcoes": [
+          "Abrir o terminal como administrador",
+          "Acrescentar `-Recurse` para garantir",
+          "Rodar `ls *.tmp` (ou `rm *.tmp -WhatIf`) para ver o que o padrão pega",
+          "Fechar todos os outros programas"
+        ],
+        "correta": 2,
+        "explicacao": "Listar com o mesmo padrão, ou simular com `-WhatIf`, mostra exatamente o que seria apagado. `-Recurse` é o oposto de cuidado: amplia o alcance para as subpastas."
+      },
+      {
+        "pergunta": "Por que o curso foi movido com `Move-Item` em vez de copiado e depois apagado?",
+        "opcoes": [
+          "No mesmo disco, mover só muda o endereço da pasta: é instantâneo e não deixa duas cópias",
+          "`Copy-Item` não consegue copiar a pasta `.git`",
+          "Mover comprime os arquivos e economiza espaço",
+          "Copiar pastas exige administrador"
+        ],
+        "correta": 0,
+        "explicacao": "Mover no mesmo disco não regrava os dados, e evita ficar com duas versões do curso. `Copy-Item -Recurse` copiaria a `.git` sem problema; a desvantagem é tempo, espaço e confusão, não impossibilidade."
+      },
+      {
+        "pergunta": "O que o padrão `notas*.txt` pega na pasta de treino?",
+        "opcoes": [
+          "Só os arquivos sem espaço no nome",
+          "Só `notas.txt`",
+          "Nenhum, porque `*` não funciona no meio do nome",
+          "As 4 notas, inclusive `notas de aula micro.txt`"
+        ],
+        "correta": 3,
+        "explicacao": "`*` casa qualquer sequência de caracteres, inclusive espaços, então `notas de aula micro.txt` entra. Espaço no nome exige aspas quando você digita o nome, mas não impede o curinga de casar."
+      },
+      {
+        "pergunta": "`touch notas.txt` deu \"não é reconhecido\". Qual o equivalente no PowerShell?",
+        "opcoes": [
+          "`mkdir notas.txt`",
+          "`Get-Content notas.txt`",
+          "`New-Item -ItemType File notas.txt`",
+          "`Rename-Item notas.txt`"
+        ],
+        "correta": 2,
+        "explicacao": "`New-Item -ItemType File` cria um arquivo vazio. `mkdir notas.txt` é tentador por também 'criar', mas cria uma **pasta** chamada `notas.txt`."
+      },
+      {
+        "pergunta": "No Windows PowerShell 5.1, você gravou `Reunião do Copom` com `Set-Content` e o VS Code mostra `Reuni�o`. Como evitar?",
+        "opcoes": [
+          "Abrir o PowerShell como administrador",
+          "Acrescentar `-Encoding UTF8` ao `Set-Content`",
+          "Usar `Add-Content` em vez de `Set-Content`",
+          "Salvar com extensão `.csv`"
+        ],
+        "correta": 1,
+        "explicacao": "No 5.1, `Set-Content` e `Add-Content` usam por padrão uma codificação antiga do Windows; `-Encoding UTF8` grava no formato que o VS Code espera. Trocar por `Add-Content` não adianta: ele tem o mesmo padrão."
+      }
+    ],
+    "1.4": [
+      {
+        "pergunta": "Qual comando mostra as 5 últimas linhas de `log.txt`?",
+        "opcoes": [
+          "`Get-Content log.txt -Tail 5`",
+          "`Get-Content log.txt -Head 5`",
+          "`Select-String log.txt 5`",
+          "`Measure-Object log.txt -Line 5`"
+        ],
+        "correta": 0,
+        "explicacao": "`-Tail` pega o fim do arquivo, onde ficam os eventos mais recentes de um log. `-Head` é o oposto: pega o começo."
+      },
+      {
+        "pergunta": "Você procurou `-Pattern '15.00'` e o `Select-String` também achou a linha com `15500`. Por quê?",
+        "opcoes": [
+          "O `Select-String` ignora maiúsculas",
+          "É um bug do Windows PowerShell 5.1",
+          "O padrão é uma expressão regular, e o ponto significa qualquer caractere; use `-SimpleMatch`",
+          "Ele procura em todos os arquivos da pasta"
+        ],
+        "correta": 2,
+        "explicacao": "Em regex, `.` casa qualquer caractere, então `15.00` casa `15500`. Ignorar maiúsculas é verdade, mas não tem relação com números; `-SimpleMatch` faz o ponto ser só um ponto."
+      },
+      {
+        "pergunta": "`Get-Content selic.csv | Measure-Object -Line` respondeu 17. O arquivo tem cabeçalho. Quantas linhas de dados ele tem?",
+        "opcoes": [
+          "17",
+          "18",
+          "Não dá para saber",
+          "16"
+        ],
+        "correta": 3,
+        "explicacao": "`Measure-Object -Line` conta todas as linhas, inclusive o cabeçalho: 17 − 1 = 16 linhas de dados (16 reuniões do Copom). Responder 17 é esquecer o cabeçalho."
+      },
+      {
+        "pergunta": "O que faz `code .`?",
+        "opcoes": [
+          "Abre um arquivo chamado `.`",
+          "Abre o VS Code com a pasta atual inteira",
+          "Abre o Explorador de Arquivos",
+          "Compila o código da pasta"
+        ],
+        "correta": 1,
+        "explicacao": "O `.` é a pasta atual, então `code .` abre o VS Code nela, com a árvore de arquivos à esquerda. Quem abre o Explorador é `ii .`."
+      },
+      {
+        "pergunta": "Qual a diferença entre `ii .` e `code .`?",
+        "opcoes": [
+          "Nenhuma, os dois abrem o VS Code",
+          "`ii .` instala a pasta como programa",
+          "`ii .` apaga a pasta",
+          "`ii .` abre a pasta no Explorador; `code .` abre no VS Code"
+        ],
+        "correta": 3,
+        "explicacao": "`ii` é `Invoke-Item`, o equivalente a um duplo clique; numa pasta, isso abre o Explorador. `code` é o comando do VS Code."
+      },
+      {
+        "pergunta": "Por que os CSV do Banco Central e do IBGE costumam usar `;` como separador?",
+        "opcoes": [
+          "Porque `;` é mais rápido de processar",
+          "Porque no Brasil a vírgula é o separador decimal",
+          "Porque o Excel só lê `;`",
+          "Porque é um padrão internacional obrigatório"
+        ],
+        "correta": 1,
+        "explicacao": "Se as colunas fossem separadas por vírgula, `10,50` viraria duas colunas. O Excel lê vários separadores; ele aceita `;` num Windows em português justamente por causa do decimal com vírgula."
+      },
+      {
+        "pergunta": "`Select-String -Path aulas\\*.txt -Pattern selic` acha linhas com `Selic`?",
+        "opcoes": [
+          "Sim: por padrão ele ignora maiúsculas e minúsculas",
+          "Não: precisa de `-CaseSensitive`",
+          "Só no PowerShell 7",
+          "Só se o arquivo for `.csv`"
+        ],
+        "correta": 0,
+        "explicacao": "A busca ignora maiúsculas por padrão. `-CaseSensitive` faz o contrário: passa a diferenciar, e aí `selic` não acharia `Selic`."
+      },
+      {
+        "pergunta": "Um tutorial manda usar `grep` e o PowerShell diz que não reconhece. Qual o equivalente?",
+        "opcoes": [
+          "`Get-Grep`",
+          "`Find-Item`",
+          "`Select-String`",
+          "`Search-Content`"
+        ],
+        "correta": 2,
+        "explicacao": "`Select-String` (alias `sls`) é o 'grep do PowerShell'. Os outros nomes seguem o padrão Verbo-Substantivo, mas não existem."
+      }
+    ],
+    "1.5": [
+      {
+        "pergunta": "Você instalou o Node com o terminal aberto e agora `node` \"não é reconhecido\". Qual a causa mais provável?",
+        "opcoes": [
+          "O Node precisa ser executado como administrador",
+          "A instalação falhou e é preciso reinstalar",
+          "O terminal tem uma cópia antiga das variáveis de ambiente; feche e abra de novo",
+          "O PATH não aceita programas JavaScript"
+        ],
+        "correta": 2,
+        "explicacao": "Cada programa recebe uma cópia das variáveis ao abrir; o terminal antigo não vê a pasta nova no PATH. Reinstalar é o reflexo tentador, mas quase sempre basta abrir um terminal novo."
+      },
+      {
+        "pergunta": "No seu PATH, o Python oficial está na posição 7 e o do Anaconda na posição 12. Qual roda quando você digita `python`?",
+        "opcoes": [
+          "O oficial, porque aparece primeiro na lista",
+          "O do Anaconda, porque é a instalação mais completa",
+          "O de versão mais nova",
+          "O Windows pergunta qual você quer"
+        ],
+        "correta": 0,
+        "explicacao": "O Windows percorre o PATH em ordem e para no primeiro que encontra. Tamanho e versão não importam, só a posição."
+      },
+      {
+        "pergunta": "`where python` não mostra nada, mas `python` funciona. Por quê?",
+        "opcoes": [
+          "O Python não está instalado",
+          "É preciso abrir como administrador",
+          "`where` só existe no PowerShell 7",
+          "No PowerShell, `where` é alias de `Where-Object`; o certo é `where.exe python`"
+        ],
+        "correta": 3,
+        "explicacao": "O alias `where` aponta para um cmdlet que filtra listas, não para a ferramenta do Windows. Se `python` funciona, ele está instalado; o problema é o nome do comando de busca."
+      },
+      {
+        "pergunta": "Você rodou `$env:MINHA_VAR = 'Copom'` e abriu outra janela do terminal. O que acontece com a variável lá?",
+        "opcoes": [
+          "Existe, com o mesmo valor",
+          "Não existe: variáveis criadas com `$env:` valem só na sessão",
+          "Existe só depois de reiniciar o computador",
+          "Existe só se a outra janela for o PowerShell 7"
+        ],
+        "correta": 1,
+        "explicacao": "`$env:` muda só a cópia do terminal atual. Para tornar permanente, use a tela de variáveis ou `SetEnvironmentVariable(..., 'User')`; nem reiniciar o computador faria a variável de sessão aparecer."
+      },
+      {
+        "pergunta": "Qual comando cria uma variável de ambiente permanente para a sua conta, sem administrador?",
+        "opcoes": [
+          "`$env:X = 'valor'`",
+          "`[Environment]::SetEnvironmentVariable('X', 'valor', 'User')`",
+          "`[Environment]::SetEnvironmentVariable('X', 'valor', 'Machine')`",
+          "`Set-Variable X 'valor'`"
+        ],
+        "correta": 1,
+        "explicacao": "O escopo `'User'` grava nas variáveis da sua conta. `'Machine'` também é permanente, mas vale para todo o computador e exige administrador."
+      },
+      {
+        "pergunta": "Por que não se deve gravar `$env:Path` inteiro no PATH do usuário com `SetEnvironmentVariable`?",
+        "opcoes": [
+          "Porque o Windows proíbe mudar o PATH",
+          "Porque isso apaga o PATH do sistema",
+          "Porque só funciona como administrador",
+          "Porque `$env:Path` é a soma do PATH do sistema com o do usuário, e as pastas do sistema ficariam duplicadas"
+        ],
+        "correta": 3,
+        "explicacao": "O `$env:Path` da sessão junta as duas listas; gravá-lo como PATH do usuário repete todas as pastas do sistema. Ele não apaga o PATH do sistema, só bagunça o do usuário."
+      },
+      {
+        "pergunta": "O script `meu.ps1` está na pasta atual, mas digitar `meu.ps1` dá \"não é reconhecido\". Como rodar?",
+        "opcoes": [
+          "`.\\meu.ps1`, porque a pasta atual não está no PATH",
+          "Renomear para `meu.exe`",
+          "Rodar `Get-Command meu.ps1` antes",
+          "Não tem como: scripts nunca rodam no PowerShell"
+        ],
+        "correta": 0,
+        "explicacao": "Por segurança, o PowerShell não procura comandos na pasta atual; o `.\\` diz exatamente onde o arquivo está. Scripts rodam, desde que a política de execução permita (capítulo 1.6)."
+      },
+      {
+        "pergunta": "No módulo 6, onde a chave de API do Claude deve ficar?",
+        "opcoes": [
+          "Escrita no código Python, para não esquecer",
+          "No perfil do PowerShell, em texto",
+          "Numa variável de ambiente da sua conta, nunca no código",
+          "Num arquivo dentro do repositório do curso"
+        ],
+        "correta": 2,
+        "explicacao": "A variável de ambiente deixa a chave fora do código e do Git. O perfil é tentador por ser 'automático', mas é um arquivo de texto que pode ser copiado ou compartilhado sem querer."
+      }
+    ],
+    "1.6": [
+      {
+        "pergunta": "Qual é a política de execução padrão do Windows PowerShell 5.1 num Windows 11 de uso pessoal?",
+        "opcoes": [
+          "`RemoteSigned`",
+          "`Restricted`",
+          "`Bypass`",
+          "`AllSigned`"
+        ],
+        "correta": 1,
+        "explicacao": "No 5.1, em computadores cliente, o padrão é `Restricted`: comandos sim, scripts não. `RemoteSigned` é o padrão do PowerShell 7 e do Windows Server, por isso é a alternativa tentadora."
+      },
+      {
+        "pergunta": "Com `RemoteSigned`, qual destes scripts NÃO roda?",
+        "opcoes": [
+          "Um script que você escreveu no VS Code",
+          "O `Activate.ps1` criado pelo `python -m venv`",
+          "Um `.ps1` recebido por e-mail, sem assinatura",
+          "O seu perfil do PowerShell"
+        ],
+        "correta": 2,
+        "explicacao": "`RemoteSigned` barra scripts com a marca de internet que não têm assinatura. O `Activate.ps1` do venv é tentador, mas ele é criado no seu computador, sem marca da web, então roda."
+      },
+      {
+        "pergunta": "Qual é a configuração recomendada pelo curso (e pela documentação do Python)?",
+        "opcoes": [
+          "`Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`",
+          "`Set-ExecutionPolicy -ExecutionPolicy Unrestricted -Scope LocalMachine`",
+          "`Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope CurrentUser`",
+          "`Unblock-File *`"
+        ],
+        "correta": 0,
+        "explicacao": "`RemoteSigned` em `CurrentUser` libera seus scripts, continua barrando `.ps1` baixado sem assinatura e não exige administrador. `Bypass` permanente remove a proteção inteira."
+      },
+      {
+        "pergunta": "`Get-ExecutionPolicy -List` mostra `Process = Undefined`, `CurrentUser = RemoteSigned` e `LocalMachine = AllSigned`. Qual é a política efetiva?",
+        "opcoes": [
+          "`AllSigned`",
+          "`Undefined`",
+          "`Restricted`",
+          "`RemoteSigned`"
+        ],
+        "correta": 3,
+        "explicacao": "Vale o primeiro escopo definido, lendo de cima para baixo; `CurrentUser` vem antes de `LocalMachine`. `AllSigned` é tentador por ser 'mais rígido', mas rigidez não entra na conta, só a ordem."
+      },
+      {
+        "pergunta": "Você configurou `RemoteSigned` no PowerShell 7, mas o `Activate.ps1` continua bloqueado no Windows PowerShell 5.1. Por quê?",
+        "opcoes": [
+          "As duas versões guardam a política em lugares diferentes",
+          "É preciso reiniciar o computador",
+          "O 5.1 não suporta `RemoteSigned`",
+          "O `Activate.ps1` só roda no PowerShell 7"
+        ],
+        "correta": 0,
+        "explicacao": "O 5.1 guarda no Registro e o 7 num arquivo de configuração próprio; é preciso configurar em cada um. O 5.1 suporta `RemoteSigned` normalmente."
+      },
+      {
+        "pergunta": "O instalador do Claude Code usa `irm https://claude.ai/install.ps1 | iex`. Como isso se relaciona com a política de execução?",
+        "opcoes": [
+          "Ele é bloqueado pela política `Restricted`",
+          "Ele exige `Unblock-File` antes",
+          "O script é executado direto na memória, sem passar pela política; por isso a confiança na fonte é o que protege",
+          "Ele só funciona com `AllSigned`"
+        ],
+        "correta": 2,
+        "explicacao": "A política vale para arquivos de script, não para código passado direto ao `iex`. Por isso ele roda mesmo com `Restricted`, e a proteção real é baixar só de fontes oficiais."
+      },
+      {
+        "pergunta": "O que é a \"marca da web\" (Mark of the Web)?",
+        "opcoes": [
+          "A assinatura digital do autor do script",
+          "Um tipo de vírus que vem da internet",
+          "Uma permissão de administrador",
+          "Uma marca que o Windows grava em arquivos baixados, usada pelo `RemoteSigned` para barrar scripts sem assinatura"
+        ],
+        "correta": 3,
+        "explicacao": "A marca fica num fluxo escondido chamado `Zone.Identifier` e indica origem na internet; `Unblock-File` a remove. Ela não é assinatura: um arquivo pode ter a marca e não ter assinatura, que é justamente o caso barrado."
+      },
+      {
+        "pergunta": "Segundo a Microsoft, a política de execução é:",
+        "opcoes": [
+          "Um antivírus embutido no PowerShell",
+          "Uma proteção contra execução acidental, não um limite de segurança",
+          "Um firewall para scripts",
+          "Uma forma de criptografar scripts"
+        ],
+        "correta": 1,
+        "explicacao": "A documentação diz que ela é defesa em profundidade: impede acidentes, mas qualquer um a contorna colando o conteúdo do script. Ela não analisa o conteúdo como um antivírus faria."
+      }
+    ],
+    "1.7": [
+      {
+        "pergunta": "Qual parte de um erro do PowerShell é melhor para pesquisar na internet, independentemente do idioma do Windows?",
+        "opcoes": [
+          "A linha `No linha:1 caractere:1`",
+          "A primeira palavra da mensagem",
+          "A cor do texto",
+          "O `FullyQualifiedErrorId`"
+        ],
+        "correta": 3,
+        "explicacao": "O `FullyQualifiedErrorId` (como `PathNotFound`) é igual em qualquer idioma. A mensagem principal muda com o idioma, então pesquisar por ela em português acha bem menos resultados."
+      },
+      {
+        "pergunta": "Num erro do Python (traceback), onde está a informação principal?",
+        "opcoes": [
+          "Na primeira linha",
+          "Na última linha",
+          "Na linha do meio",
+          "Em nenhuma: só importa a cor"
+        ],
+        "correta": 1,
+        "explicacao": "O Python lista as chamadas da mais antiga para a mais recente ('most recent call last'), e a última linha diz o tipo e a causa do erro. No PowerShell é o contrário: a mensagem vem primeiro."
+      },
+      {
+        "pergunta": "O erro rolou para fora da tela. Como vê-lo de novo?",
+        "opcoes": [
+          "`Get-History`",
+          "`cls`",
+          "`$Error[0]`",
+          "`$Error[-1]`"
+        ],
+        "correta": 2,
+        "explicacao": "`$Error[0]` é sempre o erro mais recente. `$Error[-1]` é o último item da lista, ou seja, o erro **mais antigo** guardado."
+      },
+      {
+        "pergunta": "No 5.1, você roda `cd ~\\cursos\\curso-ia && git status`. O `cd` chegou a rodar?",
+        "opcoes": [
+          "Não: é um erro de sintaxe (`ParserError`), e nada da linha roda",
+          "Sim; só o `git status` falhou",
+          "Sim, e o `git status` também",
+          "Depende da pasta em que você estava"
+        ],
+        "correta": 0,
+        "explicacao": "Com erro de sintaxe, o PowerShell recusa a linha inteira antes de executar qualquer parte. A alternativa tentadora supõe execução em ordem, que só acontece quando a linha é válida."
+      },
+      {
+        "pergunta": "Qual pedido ao Claude tem mais chance de resolver o problema na primeira resposta?",
+        "opcoes": [
+          "\"Deu erro no terminal, me ajuda\"",
+          "Uma foto da tela com o erro",
+          "Objetivo, comando exato, erro completo colado como texto e contexto (versão, pasta, o que já tentou)",
+          "Só a primeira linha do erro, para não poluir"
+        ],
+        "correta": 2,
+        "explicacao": "Com objetivo, comando, erro inteiro e contexto, não sobra pergunta a fazer. Cortar o erro parece 'limpar', mas joga fora o `CategoryInfo` e o `FullyQualifiedErrorId`, que costumam ser a pista principal."
+      },
+      {
+        "pergunta": "Você digitou `ls -la` e o erro cita `Get-ChildItem`, não `ls`. Por quê?",
+        "opcoes": [
+          "Porque `ls` é alias de `Get-ChildItem`, e quem reclamou foi o cmdlet de verdade",
+          "Porque houve um bug na tradução da mensagem",
+          "Porque o erro aconteceu em outro comando",
+          "Porque o Linux traduziu o comando"
+        ],
+        "correta": 0,
+        "explicacao": "O alias só redireciona: quem executa, e reclama, é o `Get-ChildItem`. Não há outro comando envolvido."
+      },
+      {
+        "pergunta": "Numa sessão aconteceram 300 erros. O que é `$Error[0]`?",
+        "opcoes": [
+          "O 1º erro da sessão",
+          "O 300º erro, o mais recente",
+          "O 45º erro",
+          "O 256º erro"
+        ],
+        "correta": 1,
+        "explicacao": "`$Error` guarda até 256 erros e o índice 0 é sempre o mais recente. Os 44 mais antigos foram descartados; o 45º é o mais antigo que sobrou, e está em `$Error[255]`."
+      },
+      {
+        "pergunta": "Antes de colar uma mensagem de erro num chat, o que você deve conferir?",
+        "opcoes": [
+          "Se a mensagem está em inglês",
+          "Se o texto está vermelho",
+          "Se o erro tem menos de 5 linhas",
+          "Se o texto contém senha, chave de API ou token"
+        ],
+        "correta": 3,
+        "explicacao": "Alguns erros mostram variáveis de ambiente ou URLs com segredos; substitua por `[REMOVIDO]`. Encurtar o erro para menos de 5 linhas é o contrário do recomendado: mande o erro inteiro."
+      }
+    ],
+    "1.8": [
+      {
+        "pergunta": "O que faz Ctrl+R no PowerShell (com PSReadLine)?",
+        "opcoes": [
+          "Busca para trás no histórico pelo texto que você digitar",
+          "Recarrega o perfil",
+          "Repete o último comando",
+          "Limpa a tela"
+        ],
+        "correta": 0,
+        "explicacao": "Ctrl+R abre a busca reversa (`bck-i-search`). Repetir o último comando é com ↑ e Enter; limpar a tela é Ctrl+L."
+      },
+      {
+        "pergunta": "Qual a diferença entre `;` e `&&`?",
+        "opcoes": [
+          "Nenhuma: são sinônimos",
+          "`&&` roda o segundo sempre; `;` só se o primeiro deu certo",
+          "`;` só existe no PowerShell 7",
+          "`;` roda o segundo sempre; `&&` só se o primeiro deu certo, e só existe no PowerShell 7"
+        ],
+        "correta": 3,
+        "explicacao": "`;` apenas separa comandos; `&&` condiciona o segundo ao sucesso do primeiro. A confusão comum é achar que são iguais, mas com `;` um `cd` que falhou deixa o comando seguinte rodar na pasta errada."
+      },
+      {
+        "pergunta": "Por que `ls | Sort-Object Length` consegue ordenar por tamanho?",
+        "opcoes": [
+          "O `ls` devolve texto e o `Sort-Object` lê a coluna da tela",
+          "O pipe passa objetos, e cada arquivo tem a propriedade `Length`",
+          "O `Sort-Object` adivinha a coluna pela posição",
+          "`Length` é um alias de `Sort-Object`"
+        ],
+        "correta": 1,
+        "explicacao": "No PowerShell, o pipe carrega objetos com propriedades nomeadas. Ler colunas de texto é como funciona no Bash do Linux, e é a resposta tentadora para quem vem de lá."
+      },
+      {
+        "pergunta": "Você salvou a função `curso` no perfil, mas no terminal aberto ela \"não é reconhecida\". O que fazer?",
+        "opcoes": [
+          "Trocar a função por um alias",
+          "Abrir o PowerShell como administrador",
+          "Recarregar com `. $PROFILE` ou abrir um terminal novo",
+          "Reinstalar o PowerShell"
+        ],
+        "correta": 2,
+        "explicacao": "O perfil roda ao abrir o terminal; para aplicar agora, use o dot-sourcing `. $PROFILE`. Trocar por alias não resolve, porque o problema é o perfil não ter sido lido de novo."
+      },
+      {
+        "pergunta": "Por que o atalho `curso` foi feito como função, e não como alias?",
+        "opcoes": [
+          "Aliases não existem no PowerShell",
+          "Funções rodam mais rápido",
+          "Aliases exigem administrador",
+          "Alias é só um nome novo para um comando, sem argumentos; a função junta vários comandos"
+        ],
+        "correta": 3,
+        "explicacao": "`curso` precisa entrar numa pasta e abrir um arquivo: dois comandos com argumentos. Aliases existem (`ls`, `np`), mas apontam para um único comando sem argumentos."
+      },
+      {
+        "pergunta": "Por que não digitar a chave de API direto no terminal?",
+        "opcoes": [
+          "Porque o terminal não aceita colar textos longos",
+          "Porque o PSReadLine grava o que você digita num arquivo de texto de histórico",
+          "Porque o histórico é apagado ao fechar o terminal",
+          "Porque o histórico é criptografado e a chave seria corrompida"
+        ],
+        "correta": 1,
+        "explicacao": "O histórico do PSReadLine é um arquivo de texto que dura entre sessões; o filtro de palavras sensíveis ajuda, mas não é garantia. Achar que ele some ao fechar é o engano comum: isso vale só para o `Get-History`."
+      },
+      {
+        "pergunta": "No Windows Terminal, o que faz Ctrl+C quando há texto selecionado?",
+        "opcoes": [
+          "Interrompe o comando em execução",
+          "Cola o texto",
+          "Copia o texto selecionado",
+          "Fecha a aba"
+        ],
+        "correta": 2,
+        "explicacao": "Com seleção, Ctrl+C copia; sem seleção, interrompe ou cancela a linha. Por isso o mesmo atalho parece fazer duas coisas."
+      },
+      {
+        "pergunta": "A pasta `atas` tem 3 arquivos de 199 bytes. Quanto mostra `ls atas | Measure-Object -Property Length -Sum` na linha `Sum`?",
+        "opcoes": [
+          "597",
+          "199",
+          "3",
+          "600"
+        ],
+        "correta": 0,
+        "explicacao": "`Sum` soma a propriedade `Length` dos três arquivos: 3 × 199 = 597. O número 3 aparece na linha `Count`, não em `Sum`."
+      }
+    ]
+  }
+}
