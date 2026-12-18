@@ -3061,3 +3061,338 @@ Faça o quiz do capítulo 1.4 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Select-String (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.utility/select-string): `-SimpleMatch`, `-CaseSensitive` e exemplos de busca em vários arquivos.
 - [Command Line Interface (VS Code, em inglês)](https://code.visualstudio.com/docs/configure/command-line): o comando `code`, o `code .` e a pasta que o instalador coloca no PATH do Windows.
 
+
+## 1.5 Variáveis de ambiente e PATH
+
+### Por que isso importa
+
+O erro mais comum depois de instalar qualquer programa é "O termo 'x' não é reconhecido". A causa quase sempre está no PATH. E no módulo 6 a sua chave de API vai morar numa variável de ambiente. Entender as duas coisas agora poupa horas de frustração depois.
+
+### Analogia
+
+> [!TIP]
+> Imagine que você pede à recepção do Insper: "chame o Python". A recepcionista não conhece todo mundo. Ela tem uma **lista de salas** e procura na ordem: sala 1, sala 2, sala 3... Na primeira sala onde encontrar alguém chamado Python, ela chama essa pessoa e para de procurar. Se houver dois Pythons, em salas diferentes, vem sempre o da sala que aparece primeiro na lista. Se ninguém tiver esse nome, ela responde: "não reconheço esse nome". Essa lista de salas é o **PATH**.
+
+### Conceito
+
+**Variáveis de ambiente.** São pares `NOME = valor` que o Windows entrega a todo programa quando ele começa a rodar. Funcionam como um quadro de avisos: cada programa lê o quadro ao chegar. No PowerShell, você lê uma variável de ambiente com o prefixo `$env:`:
+
+| Variável | Exemplo de valor | Para que serve |
+| --- | --- | --- |
+| `$env:USERPROFILE` | `C:\Users\gusta` | Sua pasta de usuário (o mesmo que `$HOME` e `~`) |
+| `$env:USERNAME` | `gustavo` | Seu nome de usuário |
+| `$env:LOCALAPPDATA` | `C:\Users\gusta\AppData\Local` | Onde muitos programas se instalam "só para você" |
+| `$env:TEMP` | `C:\Users\gusta\AppData\Local\Temp` | Pasta de arquivos temporários |
+| `$env:Path` | `C:\WINDOWS\system32;C:\Program Files\Git\cmd;...` | A lista de pastas onde procurar programas |
+
+Para ver todas: `ls env:` (o PowerShell trata as variáveis de ambiente como se fossem uma "pasta" chamada `env:`).
+
+**Cada programa recebe uma cópia.** O terminal copia o quadro de avisos **no momento em que abre**. Se você instala um programa depois, o terminal que já estava aberto continua com a cópia velha. É por isso que a regra de ouro depois de instalar qualquer coisa é: **feche o terminal e abra de novo**. No Windows Terminal, feche a janela inteira, não só a aba.
+
+**O PATH.** É uma variável de ambiente com uma lista de pastas separadas por `;`. Lida assim, inteira, fica ilegível. O truque é quebrar pelo `;` com `$env:Path -split ';'`, que mostra uma pasta por linha (você vai rodar isso na Mão na massa).
+
+O PATH que você vê é a junção de duas listas, nesta ordem:
+
+1. O PATH **do sistema** (vale para todos os usuários do computador; mudar exige administrador).
+2. O PATH **do usuário** (só seu; você muda sem pedir permissão).
+
+A pasta `C:\Users\<usuário>\AppData\Local\Microsoft\WindowsApps` vem de fábrica no PATH do usuário, depois das pastas que já existiam ali. Instaladores que acrescentam pastas **no começo** da lista passam na frente dela; os que acrescentam **no fim** ficam atrás. Isso vai importar no caso do Python.
+
+**Como o PowerShell encontra um comando.** Quando você digita `python`, o PowerShell procura nesta ordem:
+
+| Ordem | Onde procura | Exemplo |
+| --- | --- | --- |
+| 1 | Aliases | `ls` |
+| 2 | Funções | `mkdir` |
+| 3 | Cmdlets | `Get-ChildItem` |
+| 4 | Programas nas pastas do PATH, **na ordem da lista** | `python.exe`, `git.exe` |
+
+Dentro de cada pasta, o Windows testa o nome com as extensões de programa da variável `$env:PATHEXT` (`.COM`, `.EXE`, `.BAT`, `.CMD` e outras). Por isso você digita `git` e ele acha `git.exe`.
+
+Um detalhe de segurança: a **pasta atual não está no PATH**. Para rodar um programa ou script que está na pasta onde você está, escreva `.\` na frente: `.\meu-script.ps1`.
+
+**O erro "não é reconhecido".** Se nada for encontrado nas quatro etapas, você vê:
+
+```text
+xyz : O termo 'xyz' não é reconhecido como nome de cmdlet, função, arquivo de script ou programa
+operável. Verifique a grafia do nome ou, se um caminho tiver sido incluído, veja se o caminho está
+correto e tente novamente.
+```
+
+Tem quatro causas possíveis, sempre nesta ordem de probabilidade:
+
+1. Erro de digitação.
+2. O terminal foi aberto antes da instalação (cópia velha do PATH).
+3. O programa não está instalado.
+4. O programa está instalado, mas a pasta dele não está no PATH.
+
+**Investigando: `Get-Command` e `where.exe`.**
+
+| Comando | Responde |
+| --- | --- |
+| `Get-Command git` | Qual `git` vai rodar (o primeiro encontrado) |
+| `Get-Command python -All` | **Todos** os `python` encontrados, na ordem de prioridade |
+| `where.exe python` | Os programas `python` nas pastas do PATH, na ordem (ferramenta antiga do Windows) |
+
+Escreva `where.exe`, com `.exe`. Só `where`, no PowerShell, é alias de outro cmdlet (`Where-Object`, que filtra listas) e não faz o que você quer.
+
+**O caso Python: Anaconda, winget e a Microsoft Store.** No seu computador podem existir três "pessoas chamadas Python":
+
+| Python | Pasta típica | Como chegou lá |
+| --- | --- | --- |
+| Oficial (winget ou python.org) | `C:\Users\gusta\AppData\Local\Programs\Python\Python314\` | Instalado no módulo 0 |
+| Anaconda | `C:\Users\gusta\anaconda3\` | Já estava no computador |
+| Atalho da Microsoft Store | `C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\` | Vem com o Windows; não é Python de verdade, só abre a loja |
+
+Quem roda quando você digita `python` é o que aparece **primeiro** no PATH. Três cenários:
+
+| Cenário | Primeiro da lista | O que acontece |
+| --- | --- | --- |
+| Só o atalho da Store no PATH | `WindowsApps\python.exe` | Abre a Microsoft Store ou mostra uma mensagem dizendo que o Python não foi encontrado |
+| Python oficial antes do Anaconda | `Python314\python.exe` | Roda o Python 3.14 oficial (o que o curso usa) |
+| Anaconda antes do oficial | `anaconda3\python.exe` | Roda o Python do Anaconda, com outra versão e outras bibliotecas |
+
+O instalador do Anaconda, por padrão, **não** coloca o Anaconda no PATH (a opção vem desmarcada e o próprio instalador desaconselha). Se alguém marcou essa opção, o terceiro cenário pode acontecer. O sintoma é sutil: você instala uma biblioteca com `pip` num Python e roda o código com o outro, e aparece "módulo não encontrado".
+
+As saídas seguras:
+
+1. **Use o lançador `py`.** O instalador oficial traz o comando `py`, que escolhe o Python oficial instalado sem depender da ordem do PATH. `py --version` mostra qual é.
+2. **Confira antes de instalar bibliotecas.** `Get-Command python -All` mostra quem está na frente.
+3. **Desative o atalho da Store**, se ele estiver atrapalhando: tecla Windows, procure "Aliases de execução de aplicativo" e desligue os itens do Python.
+
+No módulo 3 você vai criar ambientes virtuais (`.venv`), que resolvem isso de vez para cada projeto.
+
+**Mudar uma variável: na sessão ou para sempre.**
+
+| Jeito | Comando ou caminho | Dura | Quem enxerga |
+| --- | --- | --- | --- |
+| Só na sessão | `$env:MINHA_VAR = 'valor'` | Até fechar este terminal | Este terminal e os programas abertos a partir dele |
+| Permanente, pela tela | Tecla Windows, procure "variáveis de ambiente", abra **Editar as variáveis de ambiente para sua conta** | Para sempre | Terminais e programas abertos **depois** |
+| Permanente, por comando | `[Environment]::SetEnvironmentVariable('MINHA_VAR', 'valor', 'User')` | Para sempre | Terminais e programas abertos **depois** |
+
+No comando permanente, o terceiro argumento `'User'` grava nas variáveis da sua conta (sem precisar de administrador). Para apagar, grave um texto vazio: `[Environment]::SetEnvironmentVariable('MINHA_VAR', '', 'User')`.
+
+> [!WARNING]
+> Não "conserte" o PATH com `[Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\pasta', 'User')`. O `$env:Path` da sessão é a soma do PATH do sistema com o do usuário; gravar isso como PATH do usuário duplica todas as pastas do sistema. Para editar o PATH, use a tela **Editar as variáveis de ambiente para sua conta**, selecione `Path` em "Variáveis de usuário", clique em **Editar...** e adicione ou mova uma linha por vez.
+
+**Por que isso vai importar no módulo 6.** Para usar a API do Claude, você vai receber uma **chave de API** (uma senha que identifica você e cobra o uso no seu cartão). Os programas leem essa chave de uma variável de ambiente chamada `ANTHROPIC_API_KEY`. Ela precisa ser permanente (para não colar toda vez) e **nunca** pode aparecer em código, em arquivo dentro do repositório ou em print. O jeito que o curso vai usar é a tela de variáveis de ambiente, porque o que você digita no terminal fica guardado no histórico (capítulo 1.8). Por enquanto, guarde a ideia: chave em variável de ambiente do usuário, nunca no código.
+
+### Exemplo numérico
+
+Suponha um PATH com 25 pastas, em que existem três `python.exe`:
+
+| Posição no PATH | Pasta |
+| --- | --- |
+| 1 a 6 | Pastas do Windows, Git, Node |
+| 7 | `C:\Users\gusta\AppData\Local\Programs\Python\Python314\` |
+| 8 a 11 | Outras pastas |
+| 12 | `C:\Users\gusta\anaconda3\` |
+| 13 a 24 | Outras pastas |
+| 25 | `C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\` |
+
+O Windows testa as pastas 1, 2, 3... e para na **7**. O Anaconda (12) e o atalho da Store (25) nunca são consultados. Quantos testes ele faz até achar? Dentro de cada pasta, ele tenta cada extensão do `PATHEXT`. Com:
+
+- $`p = 7`$: posição da primeira pasta que tem o programa;
+- $`E = 12`$: número de extensões no `PATHEXT` (confira o seu com `($env:PATHEXT -split ';').Count`);
+- $`k = 2`$: posição de `.EXE` na lista de extensões (vem depois de `.COM`);
+
+o número de testes é:
+
+$$
+T = (p - 1) \times E + k = (7 - 1) \times 12 + 2 = 74
+$$
+
+São 74 consultas ao disco, que levam milissegundos. Agora troque a ordem: se o Anaconda estivesse na posição 3, seria $`T = (3 - 1) \times 12 + 2 = 26`$ testes e o Python do Anaconda venceria. Mesmo comando, mesmo computador, outro Python. A ordem é tudo.
+
+### Mão na massa
+
+1. Leia algumas variáveis de ambiente:
+
+```powershell
+$env:USERPROFILE
+$env:USERNAME
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$env:`: prefixo que significa "variável de ambiente".
+> - `USERPROFILE` e `USERNAME`: os nomes das variáveis. Maiúsculas não importam.
+
+**O que você deve ver:**
+
+```text
+C:\Users\gusta
+gustavo
+```
+
+2. Veja o PATH quebrado em linhas e conte as pastas:
+
+```powershell
+$env:Path -split ';'
+($env:Path -split ';').Count
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-split ';'`: operador que quebra um texto em pedaços a cada `;`.
+> - `( ... ).Count`: conta os pedaços.
+
+**O que você deve ver:** uma pasta por linha, parecido com isto (a sua lista será diferente), e depois um número:
+
+```text
+C:\WINDOWS\system32
+C:\WINDOWS
+C:\WINDOWS\System32\Wbem
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\
+C:\WINDOWS\System32\OpenSSH\
+C:\Program Files\Git\cmd
+C:\Program Files\nodejs\
+C:\Program Files\GitHub CLI\
+C:\Users\gusta\AppData\Local\Programs\Python\Python314\Scripts\
+C:\Users\gusta\AppData\Local\Programs\Python\Python314\
+C:\Users\gusta\AppData\Local\Microsoft\WindowsApps
+C:\Users\gusta\AppData\Local\Programs\Microsoft VS Code\bin
+C:\Users\gusta\.local\bin
+13
+```
+
+Se a lista terminar com uma linha vazia, é só um `;` sobrando no fim; não faz mal.
+
+3. Pergunte quem responde por `git` e por `code`:
+
+```powershell
+Get-Command git
+Get-Command code
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Command nome`: mostra o primeiro comando encontrado com esse nome e de onde ele vem.
+
+**O que você deve ver:**
+
+```text
+CommandType     Name          Version    Source
+-----------     ----          -------    ------
+Application     git.exe       2.52.0.1   C:\Program Files\Git\cmd\git.exe
+Application     code.cmd      0.0.0.0    C:\Users\gusta\AppData\Local\Programs\Microsoft VS Code\bin\code.cmd
+```
+
+`code` é um `.cmd` (um pequeno script do CMD) e não um `.exe`. Funciona porque `.CMD` está no `PATHEXT`.
+
+4. Investigue os Pythons do seu computador:
+
+```powershell
+Get-Command python -All
+where.exe python
+py --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Command python -All`: todos os `python` que o PowerShell encontraria, na ordem.
+> - `where.exe python`: a mesma investigação, feita pela ferramenta clássica do Windows.
+> - `py --version`: a versão que o lançador `py` escolhe.
+
+**O que você deve ver:** algo parecido com isto (a ordem e os caminhos dependem da sua instalação):
+
+```text
+CommandType     Name          Version     Source
+-----------     ----          -------     ------
+Application     python.exe    3.14.2150.… C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+Application     python.exe    0.0.0.0     C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\python.exe
+
+C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\python.exe
+Python 3.14.2
+```
+
+O que importa é a **primeira linha**: ela diz qual Python roda quando você digita `python`. Se a primeira for `anaconda3`, anote: você está no terceiro cenário e deve usar `py` até o módulo 3.
+
+5. Crie uma variável só nesta sessão e confira que ela some ao abrir outro terminal:
+
+```powershell
+$env:CURSO_TESTE = 'Copom'
+$env:CURSO_TESTE
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$env:CURSO_TESTE = 'Copom'`: cria (ou troca) a variável `CURSO_TESTE` com o valor `Copom`, só neste terminal.
+> - Linha 2: lê o valor de volta.
+
+**O que você deve ver:**
+
+```text
+Copom
+```
+
+Agora abra uma aba nova (Ctrl+Shift+T no Windows Terminal) e rode `$env:CURSO_TESTE`. A resposta é uma linha vazia: a variável só existia na outra aba.
+
+6. Crie a mesma variável de forma permanente, confira num terminal novo e apague:
+
+```powershell
+[Environment]::SetEnvironmentVariable('CURSO_TESTE', 'Copom permanente', 'User')
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `[Environment]::SetEnvironmentVariable`: chama uma função do .NET (a base sobre a qual o PowerShell roda) que grava variáveis no Windows.
+> - `'CURSO_TESTE'`, `'Copom permanente'`: nome e valor.
+> - `'User'`: grava nas variáveis da sua conta, sem administrador.
+
+**O que você deve ver:** nada no terminal atual. Feche o Windows Terminal inteiro, abra de novo e rode `$env:CURSO_TESTE`:
+
+```text
+Copom permanente
+```
+
+Para limpar, rode `[Environment]::SetEnvironmentVariable('CURSO_TESTE', '', 'User')` e abra um terminal novo.
+
+7. Veja a mesma variável na tela do Windows. Tecla Windows, digite `variáveis de ambiente` e abra **Editar as variáveis de ambiente para sua conta**. Na parte de cima ("Variáveis de usuário"), localize `Path` e clique em **Editar...** para ver a lista de pastas do usuário, uma por linha. Clique em **Cancelar**: hoje é só para conhecer.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `O termo 'python' não é reconhecido...` logo após instalar | Terminal aberto antes da instalação | Feche o Windows Terminal inteiro e abra de novo |
+| `python` abre a Microsoft Store | Só o atalho da Store está no PATH, ou vem antes do Python real | Use `py`; ou desative o atalho em "Aliases de execução de aplicativo" |
+| `pip install` funciona, mas o código diz "No module named ..." | `pip` e `python` são de instalações diferentes (Anaconda e oficial) | `Get-Command python -All`; use `py -m pip install ...` |
+| `where python` não mostra nada | `where` é alias de `Where-Object` | Escreva `where.exe python` |
+| A variável some ao abrir outro terminal | Foi criada com `$env:` (só na sessão) | Use a tela de variáveis ou `SetEnvironmentVariable(..., 'User')` |
+| Variável permanente não aparece | Terminal aberto antes da mudança | Feche e abra o Windows Terminal |
+| PATH cheio de pastas repetidas | Alguém gravou `$env:Path` inteiro no PATH do usuário | Na tela de variáveis, apague as linhas repetidas do Path do usuário |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Descubra em que posição do seu PATH está a pasta do Git. Dica: `$env:Path -split ';'` e conte, ou procure `Git` com `Select-String`.
+2. **Intermediário.** Para cada um destes comandos, diga de onde ele vem (alias, função, cmdlet ou programa do PATH) usando `Get-Command`: `ls`, `mkdir`, `Get-Date`, `node`, `claude`.
+3. **Desafio.** Crie a variável `SELIC_META` com o valor `15,00` só na sessão e mostre a frase `A meta Selic é 15,00% ao ano` usando a variável dentro de aspas duplas. Depois explique, em uma frase, por que um script Python aberto em **outra** janela de terminal não enxergaria essa variável.
+
+### Quiz
+
+Faça o quiz do capítulo 1.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Variável de ambiente | Par nome-valor que todo programa recebe ao abrir | `$env:USERPROFILE` |
+| Cópia na abertura | Terminal aberto antes de uma mudança não a enxerga | Feche e abra |
+| PATH | Lista de pastas onde procurar programas, separadas por `;` | `$env:Path -split ';'` |
+| Ordem | O primeiro encontrado vence | Python oficial antes do Anaconda |
+| Pasta atual | Não está no PATH | `.\script.ps1` |
+| Investigar | Quem roda e quem está na fila | `Get-Command python -All`, `where.exe python` |
+| Lançador `py` | Escolhe o Python oficial sem depender do PATH | `py --version` |
+| Variável de sessão | Some ao fechar o terminal | `$env:X = 'valor'` |
+| Variável permanente | Fica na sua conta | Tela de variáveis ou `SetEnvironmentVariable(..., 'User')` |
+| Chave de API (módulo 6) | Mora numa variável de ambiente, nunca no código | `ANTHROPIC_API_KEY` |
+
+### Para ir além
+
+- [about_Environment_Variables (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_environment_variables): como ler, criar e tornar permanentes variáveis de ambiente, e o formato do PATH no Windows.
+- [about_Command_Precedence (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_command_precedence): a ordem alias, função, cmdlet e programa externo, e por que a pasta atual exige `.\`.
+- [Using Python on Windows (docs.python.org, em inglês)](https://docs.python.org/3/using/windows.html): o comando `py`, os "Aliases de execução de aplicativo" e a seção de solução de problemas quando `python` abre a Microsoft Store.
+
