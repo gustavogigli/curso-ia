@@ -16507,3 +16507,258 @@ Faça o quiz do capítulo 6.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Prompt caching (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
 - [Preços, com a tabela de cache](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Contagem de tokens](https://platform.claude.com/docs/en/build-with-claude/token-counting)
+
+
+## 6.10 Batch API, com 50% de desconto
+
+### Por que isso importa
+
+Nem toda tarefa precisa de resposta na hora. Classificar o sentimento de 5.000 manchetes de jornal, extrair dados de 300 releases, resumir um ano de atas: você pode deixar o computador pedindo "me devolva isso até amanhã". A **API de lotes** (Message Batches) aceita esse acordo e, em troca da espera, cobra **metade do preço**. Para trabalho de pesquisa em Economia, com muitos documentos e nenhuma pressa, é a opção mais barata do módulo.
+
+### Analogia
+
+> [!TIP]
+> Existem dois balcões na lavanderia. No **balcão expresso**, você espera a roupa ficar pronta na hora, e paga o preço cheio. No **balcão de encomenda**, você deixa uma sacola enorme com 200 peças, recebe um número de pedido e volta no dia seguinte (quase sempre em poucas horas): o preço é metade. Você não pode exigir que fique pronta em 5 minutos, mas também não precisa ficar na fila.
+
+### Conceito
+
+**O fluxo em três passos.**
+
+1. **Criar** o lote: uma lista de pedidos, cada um com um `custom_id` (um rótulo seu) e os mesmos `params` de um `messages.create(...)`.
+2. **Esperar**: o lote tem `processing_status`; você consulta de tempos em tempos.
+3. **Ler os resultados**: quando o status for `ended`, você percorre os resultados, e **liga cada um ao seu pedido pelo `custom_id`**, porque a ordem de chegada **não** segue a ordem de envio.
+
+**Regras e limites (documentação oficial, 18/12/2026).**
+
+| Item | Valor |
+| --- | --- |
+| Desconto | 50% na entrada e na saída |
+| Tamanho máximo | 100.000 pedidos ou 256 MB, o que vier primeiro |
+| Prazo | A maioria termina em até 1 hora; o teto é 24 horas. Se não terminar, os pedidos restantes viram `expired` |
+| Retenção dos resultados | 29 dias a partir da criação |
+| Status do lote | `in_progress`, `canceling`, `ended` |
+| Contagens | `request_counts`: `processing`, `succeeded`, `errored`, `canceled`, `expired` |
+| Tipos de resultado de cada pedido | `succeeded`, `errored`, `canceled`, `expired` |
+| Cobrança | Só pedidos `succeeded`. `errored`, `canceled` e `expired` não são cobrados |
+| Escopo | Lotes pertencem a um workspace |
+
+**Preços do Haiku 5.5 em lote** (por milhão de tokens): entrada US$ 0,05 e saída US$ 0,25 (até 100 mil tokens por prompt). Acima de 100 mil tokens, US$ 0,25 e US$ 1,25. Sonnet 5.5: US$ 1 e US$ 5. Opus 5.5: US$ 2 e US$ 10.
+
+**Quando usar.**
+
+| Use lote | Não use lote |
+| --- | --- |
+| Classificar, extrair ou resumir muitos documentos | Chatbot, qualquer coisa com pessoa esperando |
+| Avaliações (evals) de prompts (módulo 9) | Agentes com ferramentas em tempo real |
+| Processamento noturno ou semanal | Resposta que precisa estar pronta em minutos |
+
+**Cada pedido é independente.** Um erro num pedido não derruba os outros. Pedidos com `errored` de tipo `invalid_request_error` precisam ter o corpo corrigido antes de reenviar; erros de servidor podem ser reenviados tal como estão.
+
+**Recusas.** Em lote, uma recusa de segurança aparece como um resultado `succeeded` cujo `stop_reason` é `"refusal"`. Verifique o `stop_reason` de cada mensagem, como faria numa chamada normal.
+
+**Outros métodos úteis.** `client.messages.batches.cancel(id)` cancela um lote em andamento; `client.messages.batches.list()` lista os seus lotes.
+
+### Exemplo numérico
+
+Classificação de 1.000 manchetes. Cada pedido tem cerca de 60 tokens de entrada (instrução mais manchete) e 300 de saída, contando o raciocínio. Em preço normal:
+
+$$
+C_{normal} = \frac{1.000 \times (60 \times 0{,}10 + 300 \times 0{,}50)}{1.000.000} = \frac{1.000 \times 156}{1.000.000} = 0{,}156
+$$
+
+Em lote:
+
+$$
+C_{lote} = \frac{1.000 \times (60 \times 0{,}05 + 300 \times 0{,}25)}{1.000.000} = \frac{1.000 \times 78}{1.000.000} = 0{,}078
+$$
+
+US$ 0,078 contra US$ 0,156: metade. Para 100.000 manchetes, seriam US$ 7,80 contra US$ 15,60. Esse segundo caso já pesa no seu orçamento, e a economia de US$ 7,80 é do tamanho de uma pizza. Combinar com `thinking={"type": "disabled"}` ou `output_config={"effort": "low"}` (capítulo 6.4) em tarefas simples de classificação reduz mais ainda a saída.
+
+### Mão na massa
+
+Custo estimado: 6 manchetes, cerca de 60 tokens de entrada e 300 de saída cada, no preço de lote: $`6 \times (60 \times 0{,}05 + 300 \times 0{,}25)/1.000.000 = 0{,}000468`$, ou menos de US$ 0,0005.
+
+1. Na pasta `~\cursos\api-claude` (ambiente ativado), crie `criar_lote.py` (também em `exercicios/m06/6.10/`). As manchetes são **fictícias**:
+
+```python
+import anthropic
+from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
+from anthropic.types.messages.batch_create_params import Request
+
+# Manchetes FICTÍCIAS, escritas para o curso.
+MANCHETES = [
+    "Copom mantém Selic e sinaliza cautela com a inflação de serviços",
+    "IPCA de novembro vem abaixo do esperado e reforça aposta em cortes de juros",
+    "Petrobras anuncia aumento de dividendos após lucro recorde no trimestre",
+    "Varejista da B3 pede recuperação extrajudicial com dívida de R$ 3 bilhões",
+    "Dólar sobe 2% com tensão fiscal e Ibovespa fecha em queda",
+    "Banco reporta lucro 10% menor e eleva provisão para calotes",
+]
+
+PROMPT = (
+    "Classifique o sentimento da manchete para um investidor brasileiro de ações. "
+    "Responda com UMA palavra: positivo, negativo ou neutro.\n\nManchete: "
+)
+
+client = anthropic.Anthropic()
+
+pedidos = [
+    Request(
+        custom_id=f"manchete-{i}",
+        params=MessageCreateParamsNonStreaming(
+            model="claude-haiku-5-5",
+            max_tokens=1024,
+            messages=[{"role": "user", "content": PROMPT + texto}],
+        ),
+    )
+    for i, texto in enumerate(MANCHETES)
+]
+
+lote = client.messages.batches.create(requests=pedidos)
+print("lote criado:", lote.id)
+print("status:", lote.processing_status)
+
+with open("lote_id.txt", "w", encoding="utf-8") as arquivo:
+    arquivo.write(lote.id)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from anthropic.types... import ...`: traz duas "fôrmas" de dados que a biblioteca oferece para montar pedidos de lote com os campos certos.
+> - `MANCHETES = [ ... ]`: uma lista de textos.
+> - `[ Request(...) for i, texto in enumerate(MANCHETES) ]`: uma **compreensão de lista**: cria uma lista nova com um `Request` para cada manchete. `enumerate` entrega o número `i` (começando em 0) e o `texto`.
+> - `custom_id=f"manchete-{i}"`: o rótulo do pedido (`manchete-0`, `manchete-1`...). É por ele que você identifica cada resultado.
+> - `params=MessageCreateParamsNonStreaming(...)`: os mesmos argumentos de um `create`, sem streaming.
+> - `client.messages.batches.create(requests=pedidos)`: envia o lote.
+> - `open("lote_id.txt", "w", encoding="utf-8")`: abre um arquivo para **escrita** (`"w"`), em UTF-8, e `arquivo.write(...)` grava o id do lote, para o outro script achar.
+
+2. Rode:
+
+```powershell
+python criar_lote.py
+```
+
+**O que você deve ver:**
+
+```text
+lote criado: msgbatch_01...
+status: in_progress
+```
+
+3. Crie `ler_lote.py` (em `exercicios/m06/6.10/`):
+
+```python
+import anthropic
+
+# Haiku 5.5 no lote: metade do preço normal. US$ por milhão de tokens.
+P_ENTRADA_LOTE = 0.05
+P_SAIDA_LOTE = 0.25
+
+with open("lote_id.txt", encoding="utf-8") as arquivo:
+    lote_id = arquivo.read().strip()
+
+client = anthropic.Anthropic()
+lote = client.messages.batches.retrieve(lote_id)
+print("status:", lote.processing_status)
+print("contagens:", lote.request_counts)
+
+if lote.processing_status != "ended":
+    raise SystemExit("Ainda processando. Rode de novo daqui a alguns minutos.")
+
+custo_total = 0.0
+for item in client.messages.batches.results(lote_id):
+    resultado = item.result
+    if resultado.type == "succeeded":
+        mensagem = resultado.message
+        texto = "".join(b.text for b in mensagem.content if b.type == "text").strip()
+        uso = mensagem.usage
+        custo_total += (uso.input_tokens * P_ENTRADA_LOTE + uso.output_tokens * P_SAIDA_LOTE) / 1_000_000
+        print(f"{item.custom_id}: {texto}")
+    else:
+        print(f"{item.custom_id}: não deu certo ({resultado.type})")
+
+print(f"\ncusto total do lote: US$ {custo_total:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `open("lote_id.txt", encoding="utf-8")`: sem o `"w"`, abre para **leitura**. `arquivo.read().strip()` lê o texto e tira espaços e quebras de linha.
+> - `client.messages.batches.retrieve(lote_id)`: pergunta ao servidor o estado do lote.
+> - `lote.processing_status != "ended"`: se ainda não terminou, o programa avisa e para.
+> - `for item in client.messages.batches.results(lote_id):`: percorre os resultados um a um, sem carregar tudo na memória.
+> - `item.result.type`: `succeeded`, `errored`, `canceled` ou `expired`. Só no primeiro caso existe `resultado.message`.
+> - `item.custom_id`: o rótulo que você criou; a ordem dos resultados pode ser outra.
+> - Os preços são os de lote (metade), já aplicados nas constantes.
+
+4. Rode, e repita a cada minuto até terminar (a maioria dos lotes pequenos acaba em minutos):
+
+```powershell
+python ler_lote.py
+```
+
+**O que você deve ver** enquanto processa, e depois de terminar (os rótulos podem sair fora de ordem):
+
+```text
+status: in_progress
+contagens: MessageBatchRequestCounts(canceled=0, errored=0, expired=0, processing=6, succeeded=0)
+Ainda processando. Rode de novo daqui a alguns minutos.
+```
+
+```text
+status: ended
+contagens: MessageBatchRequestCounts(canceled=0, errored=0, expired=0, processing=0, succeeded=6)
+manchete-1: positivo
+manchete-0: neutro
+manchete-2: positivo
+manchete-3: negativo
+manchete-4: negativo
+manchete-5: negativo
+
+custo total do lote: US$ 0.000460
+```
+
+5. Confira no Console, **Usage**: o lote aparece com o preço reduzido.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `FileNotFoundError: lote_id.txt` | Você rodou `ler_lote.py` em outra pasta, ou antes de criar | Rode os dois na mesma pasta |
+| Status fica `in_progress` por muito tempo | Fila do serviço | Espere; o prazo máximo é 24 horas |
+| Resultados fora de ordem | É assim mesmo | Use `custom_id` para ligar resultado e pedido |
+| `errored` com `invalid_request_error` | Parâmetro inválido num pedido (por exemplo `temperature`) | Corrija o `params` e reenvie só esse pedido |
+| `expired` | O pedido não rodou dentro de 24 horas | Reenvie; não foi cobrado |
+| `400` ao criar o lote | Estrutura do `requests` errada, ou excedeu 100.000 pedidos / 256 MB | Divida em vários lotes |
+| `AttributeError: ... object has no attribute 'message'` | Leu `resultado.message` num pedido que não deu `succeeded` | Teste `resultado.type` antes |
+| Resultado `succeeded` com `stop_reason: "refusal"` | Recusa de segurança | Verifique `mensagem.stop_reason` e trate à parte |
+
+### Exercícios
+
+1. **Básico.** Calcule o custo de 20.000 manchetes (60 tokens de entrada, 300 de saída) no Haiku 5.5, em preço normal e em lote. Qual a economia em dólares?
+2. **Intermediário.** Acrescente ao `ler_lote.py` uma contagem (um dicionário) de quantas manchetes foram classificadas como positivo, negativo e neutro. Imprima as proporções em %.
+3. **Desafio.** Altere `criar_lote.py` para ler as manchetes de um arquivo `manchetes.txt` (uma por linha) e inclua um pedido propositalmente inválido (por exemplo, `max_tokens=0`). Rode e observe como o `ler_lote.py` mostra um `errored` sem derrubar os outros. Depois reenvie só o pedido corrigido.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| Batch API | Pedidos assíncronos, 50% mais barato |
+| Fluxo | `create` com `custom_id`, `retrieve` até `ended`, `results` |
+| Prazo | Quase sempre menos de 1 hora; teto de 24 horas |
+| Limites | 100.000 pedidos ou 256 MB por lote |
+| Resultado fora de ordem | Ligue pelo `custom_id` |
+| Cobrança | Só `succeeded`; `errored`, `canceled` e `expired` não cobram |
+| Haiku 5.5 em lote | US$ 0,05 de entrada e US$ 0,25 de saída por milhão |
+| Quando | Muitos documentos, sem pressa; nunca com gente esperando |
+
+### Para ir além
+
+- [Processamento em lote (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/batch-processing)
+- [Preços, com a tabela de lote](https://platform.claude.com/docs/en/about-claude/pricing)
+- [Referência da API de lotes](https://platform.claude.com/docs/en/api/messages)
