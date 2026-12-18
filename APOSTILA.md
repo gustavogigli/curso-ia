@@ -21470,3 +21470,231 @@ Faça o quiz do capítulo 7.15 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Claude Code com Chrome](https://code.claude.com/docs/en/chrome), requisitos, permissões e solução de problemas.
 - [Browser Use no GitHub](https://github.com/browser-use/browser-use), código, `README.md` e `MIGRATING.md` (as diferenças entre as versões 0.x e 1.0).
 - [browser-use no PyPI](https://pypi.org/project/browser-use/), versão e licença.
+
+
+## 7.16 Protocolos entre agentes (A2A) e o ecossistema
+
+### Por que isso importa
+
+Até aqui, todos os agentes do módulo eram programas isolados. Na prática, empresas terão agentes de times e fornecedores diferentes, escritos em frameworks diferentes, e vão querer que um peça ajuda ao outro sem expor memória, prompts nem ferramentas. O A2A (Agent2Agent) é o protocolo aberto que tenta resolver isso, e ele convive com o MCP que você usou nos capítulos 7.9 e 7.10. Este é um capítulo de **visão geral e entendimento**: você lê o protocolo em ação num exemplo de 100 linhas, sem framework, e sai sabendo quais siglas do ecossistema importam e quais são ruído.
+
+### Analogia
+
+> [!TIP]
+> Pense numa corretora e numa casa de pesquisa independente. A corretora tem ferramentas internas (planilhas, terminal de preços): isso é o MCP, o jeito de **um agente usar suas ferramentas**. Quando a corretora precisa de uma opinião da casa de pesquisa, não pede acesso às planilhas dela: liga, vê no cartão de visitas o que ela faz, manda um pedido por escrito e acompanha o andamento. Esse "cartão de visitas mais protocolo de pedido" é o A2A: **um agente conversando com outro agente**, como colegas de empresas diferentes e sem ver o interior um do outro.
+
+### Conceito
+
+**MCP e A2A resolvem problemas diferentes.**
+
+| | MCP (capítulos 7.9 e 7.10) | A2A |
+| --- | --- | --- |
+| Conecta | Um agente a **ferramentas e dados** | Um agente a **outro agente** |
+| Direção, segundo a documentação do A2A | "Vertical": dá profundidade a um agente | "Horizontal": dá alcance ao sistema |
+| O outro lado é | Uma função previsível (entra parâmetro, sai resultado) | Um agente opaco, que raciocina e pode levar minutos |
+| Exemplo | Servidor MCP com séries do Banco Central | Agente "analista de juros" de outro time, que você consulta |
+| Quem expõe | Servidor MCP | Servidor A2A com um Agent Card |
+
+A documentação do A2A diz que os dois são complementares: "MCP dá profundidade a cada agente, e A2A dá alcance ao sistema". Um agente de pesquisa pode usar MCP para ler dados e A2A para consultar o agente de crédito de outra área.
+
+**As quatro ideias do A2A.**
+
+| Ideia | O que é | No exemplo do capítulo |
+| --- | --- | --- |
+| Agent Card | JSON público em `/.well-known/agent-card.json` com nome, descrição, habilidades (`skills`), formas de contato (`supportedInterfaces`) e capacidades (streaming, notificações) | "Analista de juros", habilidade `selic` |
+| Mensagem | Uma fala com `role` e `parts` (texto, arquivo ou dados estruturados) | "Qual era a meta da Selic em 31/01/2025?" |
+| Task (tarefa) | O trabalho tem identificador e **estado**; pode demorar e ser acompanhado | `TASK_STATE_COMPLETED` |
+| Artifact (artefato) | O resultado da tarefa, em partes | A resposta em texto |
+
+Os estados de uma tarefa na especificação são nove: `SUBMITTED`, `WORKING`, `RUNNING`, `INPUT_REQUIRED` (o agente pede mais informação), `AUTH_REQUIRED`, `COMPLETED`, `FAILED`, `CANCELED` e `REJECTED`, todos com o prefixo `TASK_STATE_`. O estado `INPUT_REQUIRED` é o que permite conversas de várias voltas, e o `AUTH_REQUIRED` mostra que o protocolo foi pensado para uso corporativo.
+
+**"Opaco" é o ponto central.** O README do A2A destaca: agentes colaboram "sem expor estado interno, memória ou ferramentas". Quem chama não sabe se o outro lado usa LangGraph, o Agent SDK ou código à mão. Isso protege propriedade intelectual e permite trocar a implementação sem avisar os clientes.
+
+**Estado do projeto, conferido em 18/12/2026.**
+
+| Item | Dado |
+| --- | --- |
+| Governança | Projeto aberto da Linux Foundation, contribuído originalmente pelo Google; o README o apresenta como parte da Agentic AI Foundation (aaif.io) |
+| Licença | Apache-2.0 |
+| Versão da especificação | v1.0.0 e v1.0.1 publicadas; o roteiro (atualizado em 15/09/2026) lista a v1.1, streaming bidirecional, uma CLI e fluxos de várias voltas com humano |
+| Transporte | JSON-RPC 2.0 sobre HTTP(S); a especificação também descreve vínculos gRPC e HTTP+JSON/REST |
+| SDK Python | `a2a-sdk` 1.4.1 (Apache-2.0, publicado por Google LLC); há SDKs de Go, JavaScript, Java, .NET e Rust |
+| Compatibilidade | Frameworks como Google ADK, LangGraph e outros expõem agentes como servidores A2A; o Hermes Agent (capítulo 7.20) traz um plugin A2A v1.0 escrito só com a biblioteca padrão, em `plugins/platforms/a2a/` |
+
+**O resto do ecossistema, sem confundir sigla com padrão.**
+
+| Sigla | O que é | Onde aparece neste curso |
+| --- | --- | --- |
+| MCP | Agente e ferramentas/dados | 7.9, 7.10 |
+| A2A | Agente e agente | Este capítulo |
+| ACP (Agent Client Protocol) | Editor de código e agente de programação; o Hermes Agent tem um `acp_adapter` para isso | Citado no 7.20 |
+| `AGENTS.md` | Arquivo de instruções para agentes de código num repositório; os três repositórios do 7.20 têm um, e Mem0 e Browser Use têm também um `CLAUDE.md` | 7.20 |
+| Skills (`SKILL.md`) | Pasta com instruções e arquivos que o agente carrega sob demanda | 7.11, 7.20 |
+| Managed Agents | Serviço de agentes hospedados, **não** é protocolo | 7.12 |
+
+**Quando usar A2A, honestamente.** Hoje, a maior parte dos agentes que você vai construir ou ler nunca falará A2A: eles são **um** agente com ferramentas (MCP) ou um workflow interno. A2A passa a fazer sentido quando: (1) o outro agente pertence a **outra equipe ou empresa** e você não controla o código; (2) o trabalho dura e precisa de acompanhamento de estado; (3) você quer descoberta padronizada ("quais agentes existem e o que sabem fazer?"). Dentro de um mesmo programa seu, chamar uma função ou um subagente (7.11, 7.14) é mais simples e mais barato.
+
+> [!WARNING]
+> Um agente remoto é **conteúdo não confiável** do ponto de vista de segurança (capítulo 7.18). A resposta dele pode conter instruções disfarçadas de dados. Valide o Agent Card (quem o publicou?), autentique as chamadas e nunca repasse ao agente remoto dados que a tarefa não exige.
+
+### Exemplo numérico
+
+Custo de uma consulta A2A, na ótica de quem **chama**. A chamada ao agente remoto é uma requisição HTTP: o seu agente local gasta tokens só para decidir chamá-lo e para ler a resposta. Suponha um agente local (Haiku 5.5) que faz 2 chamadas ao modelo, uma com 900 tokens de entrada e 80 de saída (decide delegar) e outra com 1.100 de entrada e 120 de saída (lê a resposta e conclui):
+
+$$
+C_{\text{local}} = \frac{(900 + 1.100) \times 0{,}10 + (80 + 120) \times 0{,}50}{1.000.000} = \frac{200 + 100}{1.000.000} = 0{,}0003
+$$
+
+Cerca de US$ 0,0003 do lado local. O custo do lado remoto **não aparece na sua conta**: é problema (e preço) de quem opera o agente remoto. Isso muda o cálculo de custo do 7.19: um agente que delega por A2A pode ter custo de tokens baixo e custo contratual alto. O Agent Card não traz preço no protocolo, então combine isso fora dele.
+
+O formato da mensagem em si é pequeno. O exemplo do capítulo troca 3 JSONs: o Agent Card (605 bytes), a requisição `SendMessage` (215 bytes) e a resposta com a Task (430 bytes): protocolo barato; o que custa é o raciocínio do agente remoto.
+
+### Mão na massa
+
+Este exercício **não chama a API do Claude**: o "agente" do servidor devolve uma resposta fixa, para você ver o protocolo sem custo (US$ 0,00). Para trocar o cérebro por um modelo, veja o desafio.
+
+1. Entre na pasta e rode o exemplo mínimo, só com a biblioteca padrão do Python:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.16
+python a2a_minimo.py
+```
+
+**O que você deve ver:**
+
+```text
+agente descoberto: Analista de juros | habilidades: ['selic']
+estado da tarefa: TASK_STATE_COMPLETED
+resultado: (resposta de exemplo) Recebi: 'Qual era a meta da Selic em 31/01/2025?'. Em 31/01/2025 a meta da Selic era 13,25% ao ano.
+```
+
+2. Leia o Agent Card e o servidor. O cartão é só um dicionário:
+
+```python
+AGENT_CARD = {
+    "name": "Analista de juros",
+    "description": "Responde perguntas sobre a taxa Selic usando dados do Banco Central.",
+    "supportedInterfaces": [
+        {"url": f"http://127.0.0.1:{PORTA}/a2a", "protocolBinding": "JSONRPC", "protocolVersion": "1.0"}
+    ],
+    "version": "1.0.0",
+    "capabilities": {"streaming": False, "pushNotifications": False},
+    "defaultInputModes": ["text/plain"],
+    "defaultOutputModes": ["text/plain"],
+    "skills": [{"id": "selic", "name": "Meta da Selic", "description": "Informa a meta da Selic numa data.",
+                "tags": ["selic", "juros", "banco-central"], "examples": ["Qual era a meta da Selic em 31/01/2025?"]}],
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `supportedInterfaces`: lista de "portas" por onde o agente atende: endereço, tipo de vínculo (`JSONRPC`) e versão do protocolo.
+> - `capabilities`: o que o servidor suporta além do básico. Aqui, nada: sem streaming e sem notificações.
+> - `defaultInputModes` e `defaultOutputModes`: tipos de conteúdo aceitos e devolvidos (`text/plain`).
+> - `skills`: habilidades anunciadas. O cliente lê isso para decidir **se vale a pena** chamar esse agente. `examples` ajuda um modelo (ou uma pessoa) a escrever o pedido certo.
+> - O cartão é servido em `/.well-known/agent-card.json`: um endereço padrão, para qualquer cliente achar o cartão sabendo só o domínio.
+
+3. Veja como o servidor responde ao `SendMessage`:
+
+```python
+def do_POST(self):
+    requisicao = json.loads(self.rfile.read(int(self.headers["content-length"])))
+    if requisicao.get("method") != "SendMessage":
+        return self._enviar(200, {"jsonrpc": "2.0", "id": requisicao.get("id"),
+                                  "error": {"code": -32601, "message": "método não suportado"}})
+    partes = requisicao["params"]["message"]["parts"]
+    pergunta = " ".join(p.get("text", "") for p in partes)
+    resposta = agente(pergunta)
+    tarefa = {
+        "id": str(uuid.uuid4()),
+        "contextId": str(uuid.uuid4()),
+        "status": {"state": "TASK_STATE_COMPLETED"},
+        "artifacts": [{"artifactId": str(uuid.uuid4()), "name": "resposta", "parts": [{"text": resposta}]}],
+    }
+    self._enviar(200, {"jsonrpc": "2.0", "id": requisicao["id"], "result": {"task": tarefa}})
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `do_POST`: o método que o `http.server` chama quando chega um POST. O módulo 10 explica classes; por ora, leia como "a função que atende pedidos".
+> - `"jsonrpc": "2.0"` e `"id"`: envelope do **JSON-RPC 2.0**: a resposta repete o `id` do pedido para casar uma com a outra. `-32601` é o código padrão de "método não encontrado".
+> - `requisicao["params"]["message"]["parts"]`: o texto do usuário vem em `parts`; a mensagem pode ter várias partes (texto, arquivo, dados).
+> - `agente(pergunta)`: o "cérebro". Aqui é uma função fixa; no mundo real seria o agente do 7.3 ou do 7.12.
+> - `contextId`: agrupa tarefas de uma mesma conversa. `id`: identifica esta tarefa. Em tarefas longas, o cliente consultaria o estado pelo `id`.
+> - `artifacts`: o resultado, separado do estado. Um agente poderia devolver vários artefatos (um relatório e uma tabela).
+
+4. Rode o teste, que também valida o seu Agent Card contra o tipo **oficial** do SDK `a2a-sdk` (se instalado). Para instalá-lo: `pip install a2a-sdk` (Apache-2.0, publicado pelo Google; puxa várias dependências):
+
+```powershell
+python teste_a2a.py
+```
+
+**O que você deve ver:**
+
+```text
+ok: descoberta e SendMessage
+ok: o Agent Card é aceito pelo tipo AgentCard do a2a-sdk: Analista de juros
+```
+
+(Sem o `a2a-sdk` instalado, a segunda linha vira `(a2a-sdk não instalado: pulei a validação do Agent Card)`.)
+
+5. Desenhe, no papel ou num arquivo `diagrama.md`, o diagrama do seu sistema ideal de agentes de pesquisa de empresas (7.21): quais ligações são MCP e quais seriam A2A? Um modelo de partida:
+
+```text
+Você (terminal)
+      |
+[Agente de pesquisa]  --MCP-->  servidor BCB (séries)
+      |                 --MCP-->  servidor de arquivos
+      |
+      +----A2A----> [Agente de crédito de outro time]
+                         |-- MCP --> base interna de ratings
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O desenho é texto puro, sem código: serve para você separar **ferramentas** (setas MCP) de **colegas** (setas A2A).
+> - Pergunta-guia: "Posso trocar o que está do outro lado da seta sem mexer no meu agente?" Se sim, a seta é um protocolo. Se o outro lado é uma função minha, nem precisava de seta.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `404` ao buscar o Agent Card | Caminho errado | O padrão é `/.well-known/agent-card.json` |
+| `-32601 método não suportado` | O servidor mínimo só entende `SendMessage` | É esperado; um servidor real implementa mais métodos (consultar tarefa, cancelar) |
+| `[WinError 10048]` ao rodar duas vezes | A porta 8780 já está em uso | Feche o outro terminal ou mude `PORTA` |
+| Erro de campo desconhecido ao validar o cartão com o SDK | Campo com nome da versão antiga da especificação | Confira os nomes na especificação v1.x (`supportedInterfaces`, não `url` solto) |
+| Confundir A2A com MCP | Ambos "conectam agentes a coisas" | MCP: ferramenta e dado. A2A: outro agente que raciocina |
+| Tutorial que usa `agent.json` ou nomes diferentes | O protocolo mudou entre a v0.3 e a v1.0 | Cheque a versão do tutorial contra a especificação atual |
+
+### Exercícios
+
+- **Básico.** Rode `a2a_minimo.py` e `teste_a2a.py`. Escreva em 5 linhas a diferença entre MCP e A2A usando o exemplo do Banco Central.
+- **Intermediário.** Acrescente uma segunda habilidade ao Agent Card (`ipca`, "variação mensal do IPCA") e faça o servidor responder diferente conforme a palavra "IPCA" ou "Selic" na pergunta. Mostre que o cartão atualizado passa no `teste_a2a.py`.
+- **Desafio.** Troque a função `agente_padrao` pelo agente do 7.3 (`rodar_agente`, Haiku 5.5, custo de cerca de US$ 0,0005 por pergunta) e responda de verdade a perguntas sobre a Selic. Depois responda: o que o cliente sabe sobre o seu agente? (nome, habilidades) E o que **não** sabe? (prompt, ferramentas, modelo). Qual a vantagem de esconder isso?
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.16 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| MCP | Um agente usa ferramentas e dados |
+| A2A | Um agente consulta outro agente, que continua opaco |
+| Agent Card | JSON público em `/.well-known/agent-card.json` com habilidades e formas de contato |
+| Task | Trabalho com id e estado (`SUBMITTED`, `WORKING`, `COMPLETED`, `INPUT_REQUIRED`...) |
+| Artifact | O resultado da tarefa, separado do estado |
+| Estado do protocolo | Linux Foundation, Apache-2.0, especificação v1.0.x, SDK Python `a2a-sdk` 1.4.1 |
+| Custo | O lado remoto cobra por fora; o seu custo local é só ler e decidir |
+| Quando usar | Agente de outra equipe ou empresa, trabalho longo, descoberta padronizada |
+| Segurança | O agente remoto é conteúdo não confiável (7.18) |
+
+### Para ir além
+
+- [Repositório do protocolo A2A](https://github.com/a2aproject/A2A), com a especificação (`docs/specification.md`), o roteiro e a governança.
+- [Documentação do A2A](https://a2a-protocol.org/latest/), tutoriais e comparação detalhada com o MCP (`topics/a2a-and-mcp`).
+- [SDK Python `a2a-sdk` no PyPI](https://pypi.org/project/a2a-sdk/), versão e licença.
+- [Model Context Protocol](https://modelcontextprotocol.io/), o outro lado: ferramentas e dados.
