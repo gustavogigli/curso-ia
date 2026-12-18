@@ -6904,3 +6904,291 @@ Faça o quiz do capítulo 2.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [git merge, seção "How conflicts are presented" (git-scm.com)](https://git-scm.com/docs/git-merge): os marcadores e o estilo `diff3`.
 - [Pro Git em português, capítulo 3 (Ramificação no Git)](https://git-scm.com/book/pt-br/v2): a seção de conflitos básicos de merge.
 
+
+## 2.8 Boas mensagens de commit
+
+### Por que isso importa
+
+O histórico é lido muito mais vezes do que é escrito: por você daqui a seis meses, por colegas, por recrutadores que abrem o seu GitHub e pelo Claude Code quando você pedir "o que mudou nesta semana?". Uma mensagem como `atualizações` não diz nada. Um padrão simples resolve isso.
+
+### Analogia
+
+Pense nas atas do Copom. Cada uma começa com a decisão em uma frase ("o Comitê decidiu elevar a taxa Selic para X%"), depois explica o porquê (inflação, expectativas, cenário externo). Ninguém escreve "reunião de hoje" como título de ata. Quem lê anos depois entende a decisão pela primeira frase e o raciocínio pelo resto.
+
+Uma mensagem de commit tem a mesma estrutura: um **assunto** curto que diz o que foi feito e um **corpo** opcional que diz por quê.
+
+### Conceito
+
+**Conventional Commits** (commits convencionais) é uma especificação aberta para padronizar o assunto do commit. O formato é:
+
+```text
+<tipo>[escopo opcional]: <descrição>
+
+[corpo opcional]
+
+[rodapé opcional]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `<tipo>`: a natureza da mudança (tabela abaixo).
+> - `[escopo opcional]`: a parte do projeto afetada, entre parênteses, como `(m01)` ou `(dados)`.
+> - `<descrição>`: o que foi feito, curto.
+> - Linha em branco, depois o corpo (o porquê) e o rodapé (referências, como `Closes #3`).
+
+**Os tipos mais usados:**
+
+| Tipo | Quando usar | Exemplo |
+| --- | --- | --- |
+| `feat` | Funcionalidade ou conteúdo novo | `feat(site): adiciona modo escuro` |
+| `fix` | Correção de erro | `fix(dados): corrige IPCA de julho de 2024` |
+| `docs` | Só documentação ou texto | `docs(m02): capítulo 2.8 mensagens de commit` |
+| `chore` | Manutenção que não muda o produto (configuração, `.gitignore`) | `chore: ignora a pasta .venv` |
+| `refactor` | Reorganiza código sem mudar o comportamento | `refactor(build): separa leitura e escrita` |
+| `test` | Cria ou ajusta testes | `test(build): verifica se o site é gerado` |
+| `style`, `perf`, `ci`, `build` | Formatação, desempenho, integração contínua, empacotamento | `ci: roda build.py em pull requests` |
+
+A especificação liga os tipos ao **versionamento semântico** (SemVer, `MAIOR.MENOR.CORREÇÃO`): `fix` corresponde a uma versão de correção, `feat` a uma versão menor, e uma mudança que quebra compatibilidade (marcada com `!`, como `feat!:`, ou com o rodapé `BREAKING CHANGE:`) a uma versão maior. Você vai usar isso nas tags do capítulo 2.11.
+
+**Regras do assunto (primeira linha):**
+
+1. **Curto.** Até cerca de 50 caracteres é o ideal; passe de 72 só se não tiver jeito. Ferramentas e o próprio `git log --oneline` cortam ou quebram linhas longas.
+2. **Diz a ação, no presente.** Em inglês o padrão é o imperativo: `fix: correct IPCA total`. Em português, este curso usa o presente na terceira pessoa, que completa a frase "Este commit...": `corrige`, `adiciona`, `remove`. Evite o passado (`corrigido`, `adicionei`) e o vago (`ajustes`).
+3. **Sem ponto final.**
+4. **Específico.** `corrige IPCA de julho` é melhor que `corrige dados`.
+
+**Regras do corpo:**
+
+1. Separado do assunto por uma linha em branco. É assim que o Git sabe onde termina o assunto.
+2. Explica **por que**, não **como**. O "como" está no diff; o motivo só existe na sua cabeça.
+3. Quebre as linhas em torno de 72 caracteres.
+
+**Commits pequenos.** Um commit deve conter **uma mudança lógica**. Corrigiu um número e reescreveu a introdução? São dois commits. Vantagens: dá para desfazer uma mudança sem desfazer a outra (capítulo 2.10), a revisão fica fácil (capítulo 2.9) e o histórico conta uma história legível. O staging do capítulo 2.1 existe exatamente para isso: você adiciona só os arquivos de uma mudança, faz o commit, e depois cuida da outra.
+
+**Exemplos bons e ruins:**
+
+| Ruim | Problema | Bom |
+| --- | --- | --- |
+| `atualizações` | Não diz o quê | `docs(relatorio): adiciona IPCA de maio` |
+| `corrigi o erro` | Passado, vago | `fix(dados): corrige IPCA de julho de 2024` |
+| `mudanças finais AGORA VAI` | Sem informação, sem tipo | `feat(site): publica relatório no GitHub Pages` |
+| `docs: Adicionado README.` | Passado e ponto final | `docs: adiciona README do relatório` |
+| `feat: adiciona gráfico, corrige tabela, muda título e apaga notas` | Quatro mudanças num commit | Quatro commits, um para cada |
+| `fix` | Só o tipo | `fix(build): cria a pasta site quando não existe` |
+
+**Como escrever o corpo no PowerShell.** Duas formas:
+
+| Forma | Comando | Quando usar |
+| --- | --- | --- |
+| Dois `-m` | `git commit -m "assunto" -m "corpo"` | Corpo de um parágrafo |
+| Editor | `git commit` (sem `-m`) | Corpo longo; abre o VS Code |
+
+Cada `-m` vira um parágrafo, separado por linha em branco. No editor, a primeira linha é o assunto, a segunda fica em branco, e o corpo começa na terceira. Linhas que começam com `#` são comentários e não entram na mensagem.
+
+### Exemplo numérico
+
+**Medindo o assunto.** Conte os caracteres de alguns assuntos:
+
+| Assunto | Caracteres | Veredito |
+| --- | --- | --- |
+| `docs(m01): capítulo 1.2 navegar entre pastas` | 44 | Bom: abaixo de 50 |
+| `fix(dados): corrige IPCA de fevereiro de 2024` | 45 | Bom |
+| `atualizações` | 12 | Curto, mas vazio |
+| `feat(relatorio): adiciona gráfico do IPCA mensal de 2024 com linha da meta e do teto da meta de inflação` | 104 | Longo demais: o detalhe vai para o corpo |
+
+No PowerShell, `"docs(m01): capítulo 1.2 navegar entre pastas".Length` devolve `44`.
+
+**O valor de commits pequenos.** Você trabalhou uma tarde e fez 20 mudanças independentes. Uma delas introduziu um erro.
+
+- Num único commit gigante, desfazer o erro com `git revert` (capítulo 2.10) desfaz as 20 mudanças. Você perde $`20/20 = 100\%`$ do trabalho e precisa refazer 19 à mão.
+- Em 20 commits pequenos, você desfaz só o commit com erro. Perde $`1/20 = 5\%`$ e mantém $`95\%`$.
+
+A revisão também escala: revisar 20 diffs de 10 linhas, cada um com um assunto claro, é bem mais rápido que um diff de 200 linhas sem explicação.
+
+### Mão na massa
+
+1. No projeto de treino, acrescente julho com um erro de digitação proposital (dígitos trocados: o certo é 0,38):
+
+```powershell
+Set-Location $HOME\treino-git\relatorio-ipca
+Add-Content -Path dados-ipca.csv -Value '2024-07,0.83'
+git commit -am "feat(dados): inclui IPCA de julho de 2024"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content`: acrescenta a linha de julho, com o valor errado.
+> - `feat(dados):`: conteúdo novo, no escopo dos dados.
+
+**O que você deve ver:**
+
+```text
+[main 3c5d1a0] feat(dados): inclui IPCA de julho de 2024
+ 1 file changed, 1 insertion(+)
+```
+
+2. Corrija o valor: abra o CSV com `code dados-ipca.csv`, troque `2024-07,0.83` por `2024-07,0.38` e salve. Faça o commit com assunto e corpo:
+
+```powershell
+git commit -am "fix(dados): corrige IPCA de julho de 2024" -m "Os dígitos estavam trocados (0,83 em vez de 0,38). Valor conferido na tabela 1737 do SIDRA, do IBGE."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Primeiro `-m`: o assunto, com 41 caracteres.
+> - Segundo `-m`: o corpo, explicando o motivo e a fonte da correção.
+
+**O que você deve ver:**
+
+```text
+[main 8e21f4b] fix(dados): corrige IPCA de julho de 2024
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+3. Veja a mensagem completa:
+
+```powershell
+git log -1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-1`: só o último commit, na forma completa (com o corpo).
+
+**O que você deve ver:**
+
+```text
+commit 8e21f4b9c0d7a3e5f1b2c4d6e8f0a1b3c5d7e9f1
+Author: Gustavo Silva <12345678+seu-usuario@users.noreply.github.com>
+Date:   Fri Dec 18 11:40:02 2026 -0300
+
+    fix(dados): corrige IPCA de julho de 2024
+
+    Os dígitos estavam trocados (0,83 em vez de 0,38). Valor conferido na tabela 1737 do SIDRA, do IBGE.
+```
+
+O `git log --oneline` mostra só o assunto; o corpo fica guardado para quem quiser o porquê.
+
+4. Escreva uma mensagem pelo editor. Acrescente agosto (IPCA de -0,02%, deflação) e rode `git commit` sem `-m`:
+
+```powershell
+Add-Content -Path dados-ipca.csv -Value '2024-08,-0.02'
+git commit -a
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-0.02`: variação negativa, isto é, deflação no mês.
+> - `commit -a` sem `-m`: o Git abre o VS Code para você escrever a mensagem.
+
+**O que você deve ver:** uma aba `COMMIT_EDITMSG` no VS Code, com linhas de comentário começando por `#`. Na primeira linha, escreva:
+
+```text
+feat(dados): inclui IPCA de agosto de 2024
+
+Primeira variação negativa do ano (deflação). Mantido o
+sinal negativo no CSV para não quebrar o cálculo do
+acumulado.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: assunto.
+> - Linha 2: em branco, obrigatória.
+> - Linhas 3 a 5: corpo, quebrado em linhas curtas.
+
+Salve e feche a aba. No PowerShell aparece `[main ...] feat(dados): inclui IPCA de agosto de 2024` e `1 file changed, 1 insertion(+)`.
+
+5. Agora observe os commits do curso, que seguem o mesmo padrão:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+git log --oneline -10
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `log --oneline -10`: os 10 commits mais recentes do curso, um por linha.
+
+**O que você deve ver:** 10 linhas no formato `hash tipo(escopo): descrição`, por exemplo `docs(m01): capítulo 1.2 navegar entre pastas`. O escopo `m01` indica o módulo; a descrição diz o capítulo. Há um commit por capítulo, como pede a regra do curso.
+
+6. Conte quantos commits de cada tipo o curso tem:
+
+```powershell
+git log --format=%s | ForEach-Object { ($_ -split '[(:]')[0] } | Group-Object | Sort-Object Count -Descending | Select-Object Count, Name
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git log --format=%s`: imprime só o assunto (`%s`, de subject) de cada commit.
+> - `ForEach-Object { ($_ -split '[(:]')[0] }`: para cada assunto, corta no primeiro `(` ou `:` e fica com o pedaço antes, que é o tipo.
+> - `Group-Object`: agrupa os tipos iguais e conta.
+> - `Sort-Object Count -Descending`: do mais frequente ao menos.
+> - `Select-Object Count, Name`: mostra só as duas colunas.
+
+**O que você deve ver:** uma tabela parecida com esta (os números serão outros):
+
+```text
+Count Name
+----- ----
+   45 docs
+    6 feat
+    4 chore
+    2 fix
+```
+
+`docs` domina porque o curso é, acima de tudo, texto.
+
+7. Procure só os commits de um módulo:
+
+```powershell
+git log --oneline --grep "(m02)"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--grep "(m02)"`: filtra os commits cuja mensagem contém o texto `(m02)`.
+
+**O que você deve ver:** os commits dos capítulos deste módulo, um por linha.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Aborting commit due to empty commit message.` | Você fechou o editor sem escrever, ou só escreveu linhas com `#` | Rode o commit de novo e escreva na primeira linha |
+| O corpo apareceu grudado no assunto, em uma linha só | Faltou a linha em branco no editor | Corrija com `git commit --amend` (capítulo 2.10), se ainda não enviou |
+| Mensagem errada no último commit | Digitação | `git commit --amend -m "nova mensagem"`, só antes do push |
+| `error: pathspec 'adiciona' did not match any file(s) known to git` | Aspas faltando: o PowerShell separou a mensagem em várias palavras | Coloque a mensagem inteira entre aspas |
+| Commit com duas mudanças misturadas | `git add .` pegou tudo | Da próxima vez, `git add` arquivo por arquivo; `git status` antes do commit |
+| Acentos estranhos na mensagem do `git log` | Codificação do console | Veja o capítulo 2.3, Erros comuns |
+
+### Exercícios
+
+1. **Básico.** Reescreva no padrão Conventional Commits: (a) `arrumei o readme`, (b) `novo gráfico`, (c) `tirei arquivos inúteis`, (d) `bug no cálculo do acumulado`.
+2. **Intermediário.** Faça no projeto de treino duas mudanças ao mesmo tempo (setembro no CSV, com `2024-09,0.44`, e uma frase nova no relatório) e grave-as em dois commits com tipos diferentes. Um deles deve ter corpo.
+3. **Desafio.** No repositório do curso, descubra qual capítulo teve mais commits e qual foi o primeiro commit do módulo 1. Dicas: `git log --reverse --oneline --grep "(m01)"` e `Select-Object -First 1`.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Regra | Exemplo |
+| --- | --- |
+| Formato `tipo(escopo): descrição` | `docs(m02): capítulo 2.8 mensagens de commit` |
+| Tipos principais | `feat`, `fix`, `docs`, `chore`, `refactor`, `test` |
+| Assunto curto | Até cerca de 50 caracteres, sem ponto final |
+| Ação no presente | `adiciona`, `corrige`, não `adicionado` |
+| Corpo explica o porquê | Separado por linha em branco |
+| Um commit, uma mudança | Facilita revert e revisão |
+| Dois `-m` | Assunto e corpo pelo PowerShell |
+| `git log --grep` | Filtra commits pela mensagem |
+
+### Para ir além
+
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): a especificação completa, curta e com exemplos.
+- [Pro Git em português, capítulo 5 (Git Distribuído)](https://git-scm.com/book/pt-br/v2): a seção sobre contribuir com projetos traz diretrizes de mensagens de commit.
+
