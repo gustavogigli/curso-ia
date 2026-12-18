@@ -16762,3 +16762,331 @@ Faça o quiz do capítulo 6.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Processamento em lote (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/batch-processing)
 - [Preços, com a tabela de lote](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Referência da API de lotes](https://platform.claude.com/docs/en/api/messages)
+
+
+## 6.11 Contagem de tokens e uma calculadora de custo
+
+### Por que isso importa
+
+Até aqui você estimou custos na mão, com tamanhos de texto "mais ou menos". Para trabalhar com segurança, o programa precisa saber o custo **antes** de gastar. A API oferece uma contagem oficial de tokens, grátis. Com ela e com os preços, você vai montar uma calculadora de custo reutilizável: seu seguro contra surpresas e uma boa peça de portfólio.
+
+### Analogia
+
+> [!TIP]
+> Antes de uma reforma, o arquiteto faz o **orçamento**: mede os cômodos (tokens), multiplica pelo preço do metro quadrado (preço por milhão de tokens) e soma a mão de obra (saída). A calculadora é esse orçamento automático. Existem dois orçamentos: o de **estimativa** (olhômetro, antes de contratar) e a **nota final** (o `usage` da resposta, depois de rodar). Um bom engenheiro compara os dois para melhorar a próxima estimativa.
+
+### Conceito
+
+**Três formas de conhecer o tamanho em tokens.**
+
+| Forma | Quando | Precisão | Custo |
+| --- | --- | --- | --- |
+| Estimativa por caracteres | Sem chave, para ordem de grandeza | Baixa (cerca de 1 token a cada 3 caracteres em português, só um palpite) | Zero |
+| `count_tokens` (oficial) | **Antes** de enviar | Alta (a documentação chama de estimativa: pode diferir um pouco) | **Grátis** |
+| `usage` da resposta | **Depois** de enviar | Exata (é o que será cobrado) | Já foi pago |
+
+**`count_tokens`.** Aceita os mesmos argumentos do `create` (`model`, `system`, `messages`, `tools`), inclusive imagens e PDFs em base64, e devolve só `input_tokens`:
+
+```python
+resposta = client.messages.count_tokens(
+    model="claude-haiku-5-5",
+    messages=[{"role": "user", "content": "Resuma a ata do Copom."}],
+)
+print(resposta.input_tokens)
+```
+
+Ela é gratuita, mas tem limite de requisições por minuto, separado do limite das mensagens (5.000 por minuto no nível Start). Duas ressalvas da documentação: o número é uma estimativa (pode diferir um pouco do cobrado) e **modelos da geração 4.7 em diante usam um tokenizador que gera cerca de 30% mais tokens para o mesmo texto**. Por isso, conte sempre **com o modelo que vai usar**, e não reaproveite um número obtido com outro modelo.
+
+**O que a contagem não sabe.** Ela mede só a **entrada**. A saída (inclusive o raciocínio) só se conhece depois, e é aí que o orçamento mais erra. Receita: rode 5 a 10 chamadas reais, tire a média de `usage.output_tokens` e use esse número na calculadora.
+
+**A conta completa.** Para uma chamada, com $`t_e`$ tokens de entrada comuns, $`t_{ce}`$ de escrita no cache, $`t_{cl}`$ de leitura de cache e $`t_s`$ de saída, e preços $`p_e`$ e $`p_s`$ por milhão:
+
+$$
+C = \frac{t_e \cdot p_e + t_{ce} \cdot 1{,}25\,p_e + t_{cl} \cdot 0{,}10\,p_e + t_s \cdot p_s}{1.000.000}
+$$
+
+No lote, multiplique tudo por 0,5. No Haiku 5.5, se $`t_e + t_{ce} + t_{cl} > 100.000`$, multiplique $`p_e`$ e $`p_s`$ por 5 antes de tudo.
+
+**Preços usados pela calculadora (18/12/2026, por milhão de tokens).**
+
+| Modelo | ID | Entrada | Saída |
+| --- | --- | --- | --- |
+| Haiku 5.5 | `claude-haiku-5-5` | US$ 0,10 (US$ 0,50 acima de 100 mil) | US$ 0,50 (US$ 2,50 acima de 100 mil) |
+| Sonnet 5.5 | `claude-sonnet-5-5` | US$ 2 | US$ 10 |
+| Opus 5.5 | `claude-opus-5-5` | US$ 4 | US$ 20 |
+
+**Preços mudam.** Por isso a tabela fica num único lugar do programa (um dicionário `PRECOS`), com a data e a fonte no comentário. Quando a página de preços mudar, você corrige uma linha.
+
+### Exemplo numérico
+
+Uma tarefa recorrente: ler 1.000 releases por mês, cada um com um prompt de 8.000 tokens, e gerar 500 tokens de saída (com raciocínio). Veja o que a calculadora diz:
+
+| Cenário | Conta | Custo mensal |
+| --- | --- | --- |
+| Haiku 5.5, normal | $`1.000 \times (8.000 \times 0{,}10 + 500 \times 0{,}50)/10^6`$ | US$ 1,05 |
+| Haiku 5.5, em lote | metade | US$ 0,525 |
+| Haiku 5.5, com cache do prompt (prompt repetido) | $`(8.000 \times 0{,}125 + 999 \times 8.000 \times 0{,}01 + 1.000 \times 250)/10^6`$ | US$ 0,33 |
+| Sonnet 5.5, normal | $`1.000 \times (8.000 \times 2 + 500 \times 10)/10^6`$ | US$ 21,00 |
+
+Repare: o mesmo trabalho vai de US$ 0,33 a US$ 21, e o último estouraria o seu teto de US$ 20. A calculadora existe para você ver isso **antes**. (No cenário com cache, a premissa é que o mesmo prompt de 8.000 tokens se repete em todas as chamadas dentro da validade de 5 minutos; releases diferentes teriam prefixos diferentes.)
+
+### Mão na massa
+
+Custo estimado: a calculadora usa a contagem oficial, que é grátis. Nenhum token é cobrado ao contar. Rodar com `--offline` nem usa a chave.
+
+1. Crie a pasta e entre nela (dentro do projeto):
+
+```powershell
+cd ~\cursos\api-claude
+mkdir calculadora
+cd calculadora
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\api-claude`: volta à pasta do projeto. `mkdir calculadora` cria uma subpasta e `cd calculadora` entra nela. O ambiente virtual continua ativo (ele vale para o terminal, não para a pasta).
+
+2. Salve o arquivo de exemplo `prompt_exemplo.txt` (está em `exercicios/m06/6.11/`: copie para esta pasta). É um prompt de análise de release com um trecho fictício, de uns 960 caracteres.
+
+3. Crie `calculadora_custo.py` (também em `exercicios/m06/6.11/`):
+
+```python
+import argparse
+
+# US$ por milhão de tokens (platform.claude.com/docs/en/about-claude/pricing, 18/12/2026).
+# "limite" é o tamanho do prompt a partir do qual o Haiku 5.5 cobra 5 vezes mais.
+PRECOS = {
+    "haiku": {"id": "claude-haiku-5-5", "entrada": 0.10, "saida": 0.50, "limite": 100_000},
+    "sonnet": {"id": "claude-sonnet-5-5", "entrada": 2.00, "saida": 10.00, "limite": None},
+    "opus": {"id": "claude-opus-5-5", "entrada": 4.00, "saida": 20.00, "limite": None},
+}
+
+MULT_ESCRITA_CACHE = 1.25  # escrita no cache de 5 minutos
+MULT_LEITURA_CACHE = 0.10  # leitura do cache
+DESCONTO_LOTE = 0.5        # Message Batches: 50%
+
+
+def custo_chamada(modelo, entrada, saida, cache_escrita=0, cache_leitura=0, lote=False):
+    """Custo em US$ de UMA chamada."""
+    p = PRECOS[modelo]
+    fator = 1.0
+    prompt_total = entrada + cache_escrita + cache_leitura
+    if p["limite"] is not None and prompt_total > p["limite"]:
+        fator = 5.0  # o Haiku 5.5 cobra 5x tudo quando o prompt passa de 100 mil tokens
+    if lote:
+        fator *= DESCONTO_LOTE
+
+    preco_entrada = p["entrada"] * fator
+    preco_saida = p["saida"] * fator
+    total = (
+        entrada * preco_entrada
+        + cache_escrita * preco_entrada * MULT_ESCRITA_CACHE
+        + cache_leitura * preco_entrada * MULT_LEITURA_CACHE
+        + saida * preco_saida
+    )
+    return total / 1_000_000
+
+
+def custo_em_lote_de_chamadas(modelo, entrada, saida, chamadas, usa_cache=False, lote=False):
+    """Custo de N chamadas com o mesmo prompt. Com cache: 1 escrita e N-1 leituras."""
+    if not usa_cache:
+        return chamadas * custo_chamada(modelo, entrada, saida, lote=lote)
+    primeira = custo_chamada(modelo, 0, saida, cache_escrita=entrada, lote=lote)
+    demais = custo_chamada(modelo, 0, saida, cache_leitura=entrada, lote=lote)
+    return primeira + (chamadas - 1) * demais
+
+
+def contar_tokens_oficial(modelo, texto):
+    """Pergunta à API quantos tokens o texto tem (grátis, mas precisa de chave)."""
+    import anthropic
+
+    client = anthropic.Anthropic()
+    resposta = client.messages.count_tokens(
+        model=PRECOS[modelo]["id"],
+        messages=[{"role": "user", "content": texto}],
+    )
+    return resposta.input_tokens
+
+
+def estimar_tokens_offline(texto):
+    """Estimativa grosseira sem chave: cerca de 1 token a cada 3 caracteres em português."""
+    return round(len(texto) / 3)
+
+
+def principal():
+    parser = argparse.ArgumentParser(description="Calculadora de custo da API do Claude")
+    parser.add_argument("--arquivo", help="arquivo de texto com o prompt (UTF-8)")
+    parser.add_argument("--tokens", type=int, help="tokens de entrada, se você já sabe")
+    parser.add_argument("--saida", type=int, default=500, help="tokens de saída por chamada")
+    parser.add_argument("--chamadas", type=int, default=1, help="quantas chamadas")
+    parser.add_argument("--modelo", choices=list(PRECOS), default="haiku")
+    parser.add_argument("--lote", action="store_true", help="usar a Batch API (50%% de desconto)")
+    parser.add_argument("--cache", action="store_true", help="prompt idêntico em cache")
+    parser.add_argument("--offline", action="store_true", help="estimar sem chamar a API")
+    args = parser.parse_args()
+
+    if args.tokens is not None:
+        entrada = args.tokens
+        origem = "informado por você"
+    elif args.arquivo:
+        with open(args.arquivo, encoding="utf-8") as arquivo:
+            texto = arquivo.read()
+        if args.offline:
+            entrada = estimar_tokens_offline(texto)
+            origem = "estimativa de 1 token a cada 3 caracteres"
+        else:
+            entrada = contar_tokens_oficial(args.modelo, texto)
+            origem = "contagem oficial da API"
+    else:
+        parser.error("informe --arquivo ou --tokens")
+
+    por_chamada = custo_chamada(args.modelo, entrada, args.saida, lote=args.lote)
+    total = custo_em_lote_de_chamadas(
+        args.modelo, entrada, args.saida, args.chamadas, usa_cache=args.cache, lote=args.lote
+    )
+    sem_otimizar = custo_em_lote_de_chamadas(args.modelo, entrada, args.saida, args.chamadas)
+
+    print(f"modelo: {PRECOS[args.modelo]['id']}")
+    print(f"tokens de entrada: {entrada} ({origem})")
+    print(f"tokens de saída por chamada: {args.saida} (inclua o raciocínio do modelo)")
+    print(f"custo de uma chamada sem otimizar: US$ {custo_chamada(args.modelo, entrada, args.saida):.6f}")
+    if args.lote:
+        print(f"custo de uma chamada em lote: US$ {por_chamada:.6f}")
+    print(f"{args.chamadas} chamadas, sem otimizar: US$ {sem_otimizar:.4f}")
+    print(f"{args.chamadas} chamadas, com as opções escolhidas: US$ {total:.4f}")
+    if args.lote and args.cache:
+        print("aviso: --lote e --cache juntos assumem que os descontos se acumulam; "
+              "confirme na página de preços antes de contar com isso.")
+    if sem_otimizar > 0:
+        print(f"economia: {100 * (1 - total / sem_otimizar):.1f}%")
+
+
+if __name__ == "__main__":
+    principal()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import argparse`: biblioteca padrão do Python que lê as opções digitadas na linha de comando (`--saida 500`).
+> - `PRECOS = { "haiku": {...}, ... }`: um dicionário de dicionários. `PRECOS["haiku"]["entrada"]` dá `0.10`. É a **única** fonte de preços do programa.
+> - `None`: "sem valor". Aqui, o Sonnet e o Opus não têm o limite de 100 mil.
+> - `def custo_chamada(modelo, entrada, saida, cache_escrita=0, ...):`: define uma **função**, um bloco com nome que recebe valores e devolve um resultado com `return`. Os parâmetros com `=0` são opcionais e têm valor padrão. O módulo 10 explica funções a fundo.
+> - `"""Custo em US$ ..."""`: texto de documentação da função (docstring).
+> - `if p["limite"] is not None and prompt_total > p["limite"]:`: só aplica o fator 5 se existir limite **e** o prompt passou dele.
+> - `fator *= DESCONTO_LOTE`: o mesmo que `fator = fator * 0.5`.
+> - `custo_em_lote_de_chamadas(...)`: com cache, a primeira chamada **escreve** e as `chamadas - 1` seguintes **leem**.
+> - `def contar_tokens_oficial(...)`: chama `client.messages.count_tokens`. O `import anthropic` fica dentro da função para o modo `--offline` não exigir a biblioteca nem a chave.
+> - `round(len(texto) / 3)`: `len` conta caracteres; divide por 3 e arredonda.
+> - `argparse.ArgumentParser(...)` e `parser.add_argument(...)`: declara as opções. `type=int` converte para inteiro, `default=` é o valor se você não digitar nada, `choices=` restringe os valores aceitos, `action="store_true"` cria uma opção que vale `True` quando aparece e `False` quando não.
+> - `args = parser.parse_args()`: lê o que você digitou; depois `args.saida`, `args.lote` etc.
+> - `with open(args.arquivo, encoding="utf-8") as arquivo:`: abre o arquivo de texto em UTF-8.
+> - `if __name__ == "__main__": principal()`: "só execute `principal()` se este arquivo foi rodado diretamente" (e não importado por outro programa, como o arquivo de testes).
+
+4. Rode primeiro **sem chave**, só com a estimativa:
+
+```powershell
+python calculadora_custo.py --arquivo prompt_exemplo.txt --offline --saida 500 --chamadas 1000
+```
+
+**O que você deve ver:**
+
+```text
+modelo: claude-haiku-5-5
+tokens de entrada: 321 (estimativa de 1 token a cada 3 caracteres)
+tokens de saída por chamada: 500 (inclua o raciocínio do modelo)
+custo de uma chamada sem otimizar: US$ 0.000282
+1000 chamadas, sem otimizar: US$ 0.2821
+1000 chamadas, com as opções escolhidas: US$ 0.2821
+economia: 0.0%
+```
+
+Confira à mão: $`(321 \times 0{,}10 + 500 \times 0{,}50)/10^6 = 282{,}1/10^6`$. Bate.
+
+5. Agora com a **contagem oficial** (grátis, usa a chave):
+
+```powershell
+python calculadora_custo.py --arquivo prompt_exemplo.txt --saida 500 --chamadas 1000
+```
+
+**O que você deve ver:** a mesma estrutura, com `tokens de entrada: ... (contagem oficial da API)`. O número oficial costuma ser maior que a estimativa de 321 (português gasta mais tokens, capítulo 3.2, e o tokenizador dos modelos novos gera mais tokens). Anote a diferença: ela calibra a sua régua de 3 caracteres por token.
+
+6. Compare cenários (o ponto da calculadora):
+
+```powershell
+python calculadora_custo.py --tokens 8000 --saida 500 --chamadas 1000
+python calculadora_custo.py --tokens 8000 --saida 500 --chamadas 1000 --lote
+python calculadora_custo.py --tokens 8000 --saida 500 --chamadas 1000 --cache
+python calculadora_custo.py --tokens 8000 --saida 500 --chamadas 1000 --modelo sonnet
+```
+
+**O que você deve ver** (a linha `com as opções escolhidas` de cada comando):
+
+```text
+1000 chamadas, com as opções escolhidas: US$ 1.0500
+1000 chamadas, com as opções escolhidas: US$ 0.5250
+1000 chamadas, com as opções escolhidas: US$ 0.3309
+1000 chamadas, com as opções escolhidas: US$ 21.0000
+```
+
+7. Rode os testes da calculadora (não usam a API) para ter certeza de que a matemática está certa. O arquivo `testes_calculadora.py` está em `exercicios/m06/6.11/`:
+
+```powershell
+python testes_calculadora.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O arquivo importa `custo_chamada` e `custo_em_lote_de_chamadas` do seu programa e usa `assert`: "afirme que isto é verdade; se não for, pare com erro".
+> - `quase(a, b)` compara números decimais com tolerância, porque somas de decimais no computador nunca são perfeitamente exatas.
+> - Cada `assert` é uma conta que você fez à mão neste capítulo: 2.000 + 500 tokens no Haiku dá 0,00045; o dobro de preço no Sonnet; metade em lote; 5x acima de 100 mil; e o caso do cache.
+
+**O que você deve ver:**
+
+```text
+todos os testes passaram
+```
+
+8. **Calibre a saída.** Use `primeira_chamada.py` (6.4) ou o seu chat (6.5) com 5 perguntas típicas do seu trabalho, anote `output_tokens` de cada uma e use a média no `--saida`. Essa é a parte que a contagem oficial não sabe.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `error: informe --arquivo ou --tokens` | Faltou a fonte do tamanho | Passe `--arquivo texto.txt` ou `--tokens 8000` |
+| `TypeError: Could not resolve authentication method` na contagem oficial | Sem `ANTHROPIC_API_KEY` | Configure a variável (6.2) ou use `--offline` |
+| `FileNotFoundError` com `--arquivo` | Caminho errado | Rode da pasta onde está o arquivo; use `ls` |
+| `UnicodeDecodeError` ao ler o arquivo | Arquivo salvo em outra codificação | Salve como UTF-8 no VS Code (barra de status, "Select Encoding") |
+| O custo real é maior que o calculado | Saída subestimada (raciocínio) ou prompt acima de 100 mil tokens | Meça `output_tokens` reais; confira o `usage` |
+| `ModuleNotFoundError: No module named 'calculadora_custo'` ao rodar os testes | Terminal não está na mesma pasta dos dois arquivos | `cd` para a pasta que tem os dois |
+| `AssertionError` nos testes | Um preço ou uma fórmula foi alterado | Compare com a tabela de preços; refaça a conta à mão |
+
+### Exercícios
+
+1. **Básico.** Estime com `--offline` o custo de 200 chamadas com 3.000 tokens de entrada e 400 de saída no Haiku, no Sonnet e no Opus. Em que modelos o total passa de US$ 1?
+2. **Intermediário.** Escreva mais um `assert` em `testes_calculadora.py` para o Opus (4.000 tokens de entrada e 1.000 de saída: $`(4.000 \times 4 + 1.000 \times 20)/10^6 = 0{,}036`$) e rode.
+3. **Desafio.** Estenda a calculadora com a opção `--meta-mensal 10` que avisa se o custo total passa do valor (em dólares) e diz qual é o número máximo de chamadas que cabe no orçamento. Teste com o prompt de 8.000 tokens no Sonnet e no Haiku.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| `count_tokens` | Conta a entrada antes de enviar, de graça, com o modelo que vai usar |
+| `usage` | Tokens reais depois da resposta (o que é cobrado) |
+| Tokenizadores | Modelos 4.7 em diante geram cerca de 30% mais tokens que os anteriores |
+| Saída | A contagem não a prevê; meça a média com chamadas reais |
+| Fórmula | Entrada, escrita e leitura de cache e saída, cada uma no seu preço |
+| Lote | Multiplica por 0,5 |
+| Acima de 100 mil tokens | Haiku 5.5 cobra 5x |
+| Preços | Num só dicionário, com data e fonte |
+
+### Para ir além
+
+- [Contagem de tokens (documentação oficial)](https://platform.claude.com/docs/en/build-with-claude/token-counting)
+- [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
+- [Biblioteca padrão do Python: argparse](https://docs.python.org/3/library/argparse.html)
