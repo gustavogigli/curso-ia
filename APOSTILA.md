@@ -27661,3 +27661,195 @@ Faça o quiz do capítulo 10.2 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - [Tutorial oficial: uma introdução informal ao Python](https://docs.python.org/3/tutorial/introduction.html), com números, textos e listas.
 - [Módulo `decimal`](https://docs.python.org/3/library/decimal.html): aritmética decimal exata.
+
+
+## 10.3 Strings e f-strings
+
+### Por que isso importa
+
+Quase tudo que um agente ou uma análise recebe é texto: o JSON da API, a ata do Copom, o código de uma série, a data `"19/06/2025"`. Saber cortar, limpar, converter e formatar texto é o que separa um script que funciona de um que quebra na primeira vírgula decimal brasileira. O f-string, que você usou nas caixas do 6.4, é a ferramenta central.
+
+### Analogia
+
+> [!TIP]
+> Um texto (string) é um **colar de contas**: cada letra é uma conta numerada, e você pode olhar uma conta, cortar um trecho do colar ou trocar as contas de um trecho, mas não pode mudar uma conta no lugar (o colar é imutável; você sempre monta um colar novo). O f-string é um **molde de carimbo** com buracos: você escreve a frase e deixa `{ }` onde os valores entram.
+
+### Conceito
+
+**Criar.** Aspas simples ou duplas, tanto faz: `"Selic"` e `'Selic'`. Três aspas abrem um texto de várias linhas. O Python 3 usa Unicode: `"ação"` tem 4 caracteres, e `.encode("utf-8")` mostra os bytes (o `ç` e o `ã` ocupam 2 cada).
+
+**Índices e fatias.** A primeira letra é a posição 0. `texto[0]` é uma letra; `texto[:12]` são as 12 primeiras; `texto[-24:]` são as 24 últimas; `texto[2:5]` vai da posição 2 até a 4 (o fim **não entra**, igual ao `range` do 10.5).
+
+**Métodos principais** (cada um devolve um texto novo):
+
+| Método | Faz | Exemplo |
+| --- | --- | --- |
+| `.strip()` | Tira espaços das pontas | `"  Selic ".strip()` é `"Selic"` |
+| `.lower()` / `.upper()` | Minúsculas / maiúsculas | `"ação".upper()` é `"AÇÃO"` |
+| `.replace(a, b)` | Troca `a` por `b` | `"13,75".replace(",", ".")` |
+| `.split()` | Quebra em lista de palavras | `"a b c".split()` é `["a", "b", "c"]` |
+| `.join(lista)` | Une uma lista com o separador | `"-".join(["2025", "06"])` |
+| `.startswith()` / `.endswith()` | Testa o início/fim | |
+| `.find()` / `.count()` | Posição / quantas vezes | `.find` dá -1 se não achar |
+
+**f-strings.** Um texto com `f` antes das aspas calcula o que está entre `{ }`. Depois de `:` vai a **especificação de formato**:
+
+| Formato | Exemplo com `38.4` | Resultado |
+| --- | --- | --- |
+| `:.2f` | `f"{38.4:.2f}"` | `38.40` |
+| `:,.2f` | `f"{1234567.891:,.2f}"` | `1,234,567.89` |
+| `:.1%` | `f"{0.0345:.1%}"` | `3.5%` (multiplica por 100 e põe `%`) |
+| `:>8` / `:<8` / `:^8` | alinha à direita / esquerda / centro em 8 colunas | |
+| `:08.2f` | zeros à esquerda | `00038.40` |
+| `=` depois do nome | `f"{preco=}"` | `preco=38.4` (ótimo para depurar) |
+
+**Formato brasileiro.** O Python formata sempre com ponto decimal e vírgula de milhar (padrão americano). Para `1.234.567,89`, troque os símbolos: vírgula vira um marcador temporário, ponto vira vírgula, o marcador vira ponto. A biblioteca `locale` faz isso, mas depende de configurações do Windows; a troca manual é mais previsível.
+
+**Datas em texto.** O Banco Central entrega `"19/06/2025"`. O módulo `datetime` converte com `strptime` (texto para data) e `strftime` (data para texto), usando códigos: `%d` dia, `%m` mês, `%Y` ano de 4 dígitos.
+
+### Exemplo numérico
+
+Uma frase de ata: "elevar a taxa Selic em 0,25 ponto percentual". Para usar o 0,25 numa conta: `float("0,25".replace(",", "."))` dá `0.25`. Se a Selic estava em 14,75 e subiu isso, a nova meta é $`14{,}75 + 0{,}25 = 15{,}00`$. E o lucro de R$ 1.234.567,89 impresso com `{lucro:,.2f}` aparece `1,234,567.89`, que o `brl()` do script converte para o formato brasileiro.
+
+### Mão na massa
+
+1. Rode o script do capítulo:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.3
+python textos.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.3`: entra na pasta do capítulo.
+> - `python textos.py`: roda o script abaixo, que você lê em seguida.
+
+2. Formatação com f-strings e a função `brl`:
+
+```python
+empresa = "Petrobras"
+ticker = "PETR4"
+preco = 38.4
+lucro = 1234567.891
+
+print(f"{empresa} ({ticker}) fechou a R$ {preco:.2f}")
+print(f"Lucro: {lucro:,.2f}")
+print(f"Alta de {0.0345:.1%}")
+print(f"[{ticker:>8}] [{ticker:<8}] [{ticker:^8}]")
+print(f"{preco=}")
+
+
+def brl(valor: float) -> str:
+    """Formata como o Brasil escreve: 1.234.567,89."""
+    texto = f"{valor:,.2f}"                       # 1,234,567.89
+    return texto.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+print("R$", brl(lucro))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `f"{empresa} ({ticker}) ..."`: cada `{ }` é substituído pelo valor da variável. Os parênteses fora das chaves são texto comum.
+> - `{preco:.2f}`: o `:.2f` formata com 2 casas. Sem ele, `38.4` apareceria como `38.4`.
+> - `{0.0345:.1%}`: `%` multiplica por 100 e acrescenta o símbolo.
+> - `{ticker:>8}`: alinha o texto à direita numa coluna de 8 caracteres.
+> - `def brl(valor: float) -> str:`: define uma função (capítulo 10.6). `: float` e `-> str` são dicas de tipo (capítulo 10.11); o Python as ignora ao rodar.
+> - `.replace(",", "X").replace(".", ",").replace("X", ".")`: três trocas em sequência. O `X` evita que a segunda troca desfaça a primeira.
+
+3. Cortar e limpar texto:
+
+```python
+ata = "  O Comitê decidiu, por unanimidade, elevar a taxa Selic em 0,25 ponto percentual.  "
+limpo = ata.strip()
+print(limpo[:12], "|", limpo[-24:])
+print(limpo.lower().count("selic"), limpo.find("Selic"), limpo.startswith("O Comitê"))
+palavras = limpo.rstrip(".").split()
+print(len(palavras), palavras[:3])
+print("-".join(["2025", "06", "19"]))
+print(float("13,75".replace(",", ".")))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ata.strip()`: remove os espaços das pontas e devolve um texto novo; `ata` não muda.
+> - `limpo[:12]` e `limpo[-24:]`: as 12 primeiras e as 24 últimas letras.
+> - `limpo.lower().count("selic")`: encadeia métodos; conta quantas vezes a palavra aparece, sem diferenciar maiúsculas.
+> - `limpo.find("Selic")`: posição da primeira ocorrência (49 aqui).
+> - `.rstrip(".")`: tira o ponto final; `.split()` quebra nas palavras. `palavras[:3]` são as três primeiras.
+> - `"-".join([...])`: une os itens com `-`.
+
+4. Datas e acentos:
+
+```python
+from datetime import datetime
+
+data = datetime.strptime("19/06/2025", "%d/%m/%Y")
+print(data.year, data.month, data.strftime("%Y-%m-%d"))
+
+print(len("ação"), "ação".upper(), "ação".encode("utf-8"))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `datetime.strptime(texto, formato)`: lê o texto segundo o formato `dia/mês/ano` e devolve um objeto de data.
+> - `data.year`, `data.month`: partes da data. `strftime("%Y-%m-%d")` escreve no padrão ISO (ano-mês-dia).
+> - `"ação".encode("utf-8")`: os bytes do texto. O `b'a\xc3\xa7\xc3\xa3o'` mostra que `ç` e `ã` usam 2 bytes cada, o motivo de abrir arquivos com `encoding="utf-8"` (capítulo 10.8).
+
+**O que você deve ver** (a saída completa do `textos.py`):
+
+```text
+Petrobras (PETR4) fechou a R$ 38.40
+Lucro: 1,234,567.89
+Alta de 3.5%
+[   PETR4] [PETR4   ] [ PETR4  ]
+preco=38.4
+R$ 1.234.567,89
+O Comitê dec | m 0,25 ponto percentual.
+1 49 True
+13 ['O', 'Comitê', 'decidiu,']
+2025-06-19
+13.75
+2025 6 2025-06-19
+4 AÇÃO b'a\xc3\xa7\xc3\xa3o'
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: time data '2025-06-19' does not match format '%d/%m/%Y'` | O formato do `strptime` não bate com o texto | Escreva o formato igual ao texto: `"%Y-%m-%d"` para ISO |
+| `TypeError: 'str' object does not support item assignment` | Tentou mudar uma letra: `texto[0] = "X"` | Monte um texto novo: `"X" + texto[1:]` |
+| `SyntaxError: f-string: expecting '}'` | Aspas iguais dentro e fora do f-string em versões antigas, ou chave sem fechar | No 3.14 aspas iguais funcionam; confira se cada `{` tem `}`. Para uma chave literal, escreva `{{` |
+| `"R$ 1.234,56"` virou `1,234.56` | O Python usa o padrão americano | Troque os símbolos como na função `brl` |
+| Acentos viram `Ã§` ou `�` ao ler arquivo | Codificação errada | Abra com `encoding="utf-8"` (capítulo 10.8) |
+| `float("1.234,56")` falha | Ponto de milhar e vírgula decimal juntos | Tire o ponto de milhar primeiro: `.replace(".", "").replace(",", ".")` |
+
+### Exercícios
+
+1. **Básico.** `formatar_brl(1234567.891)` devolve `"R$ 1.234.567,89"`.
+2. **Intermediário.** `data_iso("19/06/2025")` devolve `"2025-06-19"`; `primeiro_numero("elevar a Selic em 0,25 ponto percentual")` devolve `0.25` (ou `None` se não houver número).
+3. **Desafio.** `tabela([("PETR4", 38.42), ("VALE3", 62.1)])` devolve um texto de duas linhas com o ticker alinhado à esquerda (6 colunas) e o preço à direita (8 colunas, 2 casas).
+
+Arquivos em `exercicios/m10/10.3/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Texto é imutável | Métodos devolvem um texto novo |
+| Fatia | `t[:12]`, `t[-24:]`; o fim não entra |
+| `.strip() .split() .replace() .join()` | O quarteto da limpeza de texto |
+| f-string | `f"{valor:.2f}"`; `:,` milhar, `:%` percentual, `=` depura |
+| Formato brasileiro | Troque `,` e `.` com um marcador temporário |
+| `strptime` / `strftime` | Texto para data / data para texto |
+
+### Para ir além
+
+- [Mini-linguagem de formatação](https://docs.python.org/3/library/string.html#format-specification-mini-language): todas as opções depois do `:`.
+- [Tutorial oficial: introdução](https://docs.python.org/3/tutorial/introduction.html), seção sobre texto.
