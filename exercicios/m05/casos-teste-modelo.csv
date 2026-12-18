@@ -1,0 +1,13 @@
+id,entrada,esperado,v1,v2,v3,obs
+1,"O comitê avalia que a inflação segue acima da meta e mantém a taxa em patamar elevado por período prolongado.",restritivo,,,,
+2,"O comitê decidiu manter a taxa e não sinalizou direção.",neutro,,,,
+3,"A atividade desacelerou e as expectativas recuaram, o que abre espaço para reduzir a taxa nas próximas reuniões.",afrouxamento,,,,
+4,"O balanço de riscos para a inflação se deteriorou e o comitê não descarta elevar a taxa.",restritivo,,,,
+5,"As projeções convergiram para a meta no horizonte relevante e o comitê iniciará a redução gradual da taxa.",afrouxamento,,,,
+6,"O comitê reavaliará a calibração da taxa conforme chegarem novos dados.",neutro,,,,
+7,"A desancoragem das expectativas exige uma política monetária mais contracionista por mais tempo.",restritivo,,,,
+8,"O comitê considera apropriado reduzir a taxa em 0,50 ponto percentual.",afrouxamento,,,,
+9,"A taxa será mantida; o comitê segue vigilante e dependente dos dados.",neutro,,,,
+10,"O comitê decidiu elevar a taxa em 0,25 ponto percentual.",restritivo,,,,
+11,"Os dados recentes são mistos, com atividade resiliente e inflação de serviços ainda alta, mas expectativas estáveis.",neutro,,,,
+12,"A queda das projeções de inflação permite flexibilizar gradualmente o grau de aperto monetário.",afrouxamento,,,,
