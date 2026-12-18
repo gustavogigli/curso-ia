@@ -7783,3 +7783,299 @@ Faça o quiz do capítulo 2.10 no site (aba Quiz) ou leia as perguntas em `quizz
 - [git reflog (git-scm.com)](https://git-scm.com/docs/git-reflog): a sintaxe `HEAD@{n}` e os prazos.
 - [Pro Git em português, capítulo 7 (Ferramentas do Git)](https://git-scm.com/book/pt-br/v2): a seção sobre reset explica as três áreas com diagramas.
 
+
+## 2.11 Rebase, tags e releases
+
+### Por que isso importa
+
+O `rebase` é a outra forma de juntar trabalho, que deixa o histórico em linha reta; você vai encontrá-lo em quase todo projeto profissional e precisa saber quando ele é perigoso. As **tags** marcam versões ("esta é a v1.0 do meu projeto"), e as **releases** do GitHub transformam essas marcas em páginas de lançamento, com notas, que ficam bem num portfólio.
+
+### Analogia
+
+**Rebase.** Você começou a escrever um apêndice de metodologia em cima da versão de segunda-feira do relatório. Na quarta, a versão oficial ganhou os dados de novembro. Há duas formas de juntar:
+
+- **Merge:** você entrega o apêndice como está, e alguém costura as duas versões com uma nota "juntado em quarta". O histórico mostra que houve trabalho em paralelo.
+- **Rebase:** você pega a versão de quarta e **reescreve** o apêndice em cima dela, como se tivesse começado na quarta. O histórico fica uma fila única, sem costura. Só que o apêndice "de segunda" deixa de existir; o que existe é uma cópia nova, refeita.
+
+**Tag.** É a capa de "1ª edição" que uma editora coloca num livro. O texto continua evoluindo, mas a 1ª edição fica identificada para sempre. **Release** é o lançamento dessa edição, com um texto de apresentação.
+
+### Conceito
+
+**Merge versus rebase:**
+
+| | `git merge main` (na sua branch) | `git rebase main` (na sua branch) |
+| --- | --- | --- |
+| O que faz | Cria um commit de merge que une as duas histórias | Reaplica os seus commits, um a um, em cima da ponta da `main` |
+| Histórico | Mostra o paralelismo (losangos no `--graph`) | Linear, como se tudo fosse em sequência |
+| Commits existentes | Intocados | **Substituídos** por cópias com hashes novos |
+| Conflitos | Resolve uma vez | Pode precisar resolver em cada commit reaplicado |
+| Seguro em branch já enviada e compartilhada | Sim | **Não** |
+
+**A regra do rebase**, do livro Pro Git: não faça rebase de commits que existem fora do seu repositório e sobre os quais outras pessoas podem ter baseado trabalho. É a mesma regra de ouro do capítulo 2.10: rebase reescreve histórico. O uso típico e seguro é atualizar uma branch **local**, ainda não enviada, antes de abrir o PR: `git switch minha-branch`, `git rebase main`.
+
+**Conflitos no rebase.** Se um commit reaplicado conflita, o rebase pausa. Você resolve como no capítulo 2.7, roda `git add <arquivo>` e depois `git rebase --continue` (não `git commit`). Para desistir e voltar ao estado anterior, `git rebase --abort`.
+
+**Rebase interativo**, só para você saber que existe: `git rebase -i HEAD~3` abre no editor a lista dos 3 últimos commits, e você pode juntar (squash), reordenar, renomear ou apagar commits antes de enviar. É poderoso e reescreve histórico, então valem as mesmas regras. Não vamos praticá-lo agora.
+
+**Tags.** Uma tag é um nome fixo para um commit. Diferente da branch, ela não anda.
+
+| Tipo | Comando | Guarda |
+| --- | --- | --- |
+| Leve (lightweight) | `git tag v0.1` | Só o apontamento para o commit |
+| Anotada (annotated) | `git tag -a v0.1 -m "mensagem"` | Autor, data e mensagem, como um commit |
+
+Use sempre a anotada para versões. Comandos úteis:
+
+| Comando | O que faz |
+| --- | --- |
+| `git tag` | Lista as tags |
+| `git show v0.1` | Mostra a tag e o commit dela |
+| `git push origin v0.1` | Envia uma tag |
+| `git push --tags` | Envia todas as tags que o remoto ainda não tem |
+| `git tag -d v0.1` | Apaga a tag local |
+
+**O `git push` comum não envia tags.** Você precisa enviá-las de propósito.
+
+**Versionamento semântico (SemVer).** Convenção de nome `vMAIOR.MENOR.CORREÇÃO`: aumente a CORREÇÃO para correções (`fix`), a MENOR para novidades compatíveis (`feat`) e a MAIOR para mudanças que quebram compatibilidade. Ao subir um número, os da direita voltam a zero. Versões `0.x` indicam projeto em desenvolvimento.
+
+**Releases no GitHub.** Uma release é uma página ligada a uma tag, com título, descrição (pode ser gerada automaticamente a partir dos PRs e commits) e arquivos anexos opcionais. Fica no link **Releases**, à direita da lista de arquivos do repositório.
+
+### Exemplo numérico
+
+**SemVer em sequência.** O seu projeto "Monitor da Selic" está em `v1.4.2`. Aplique as mudanças abaixo, uma após a outra:
+
+| Mudança | Regra | Nova versão |
+| --- | --- | --- |
+| `fix`: corrige a data da última reunião do Copom | CORREÇÃO + 1 | `v1.4.3` |
+| `feat`: adiciona gráfico da Selic real | MENOR + 1, CORREÇÃO volta a 0 | `v1.5.0` |
+| `fix` e `fix` | CORREÇÃO + 1 para a release que reúne as duas | `v1.5.1` |
+| `feat!`: muda o formato do CSV de saída | MAIOR + 1, os outros voltam a 0 | `v2.0.0` |
+
+**O que o rebase muda.** A sua branch `metodologia` tem 1 commit, `a1b2c3d`, criado sobre a `main` quando ela estava em `C20`. A `main` avançou para `C21`. Depois de `git rebase main`:
+
+- O commit `a1b2c3d` é substituído por uma cópia com outro hash, por exemplo `d5b45e8`, porque o pai mudou de `C20` para `C21`, e o pai entra no cálculo do hash (capítulo 2.3).
+- O merge seguinte na `main` é fast-forward: a `main` vai de 21 para 22 commits, sem commit de merge.
+- Com merge em vez de rebase, seriam 23 commits: o seu, mais o de merge.
+
+### Mão na massa
+
+**Parte A. Rebase na pasta de treino**
+
+1. Crie uma branch com um apêndice:
+
+```powershell
+Set-Location $HOME\treino-git\relatorio-ipca
+git switch -c metodologia
+Set-Content -Path metodologia.md -Value '# Metodologia', '', 'Fonte: IBGE, IPCA, variacao mensal (%).'
+git add metodologia.md
+git commit -m "docs: cria apêndice de metodologia"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `switch -c metodologia`: branch nova a partir da `main`.
+> - `Set-Content`: cria o apêndice (sem acentos no conteúdo, pelo mesmo motivo de capítulos anteriores).
+
+**O que você deve ver:**
+
+```text
+Switched to a new branch 'metodologia'
+[metodologia a1b2c3d] docs: cria apêndice de metodologia
+ 1 file changed, 3 insertions(+)
+ create mode 100644 metodologia.md
+```
+
+2. Faça a `main` andar enquanto isso:
+
+```powershell
+git switch main
+Add-Content -Path dados-ipca.csv -Value '2024-11,0.39'
+git commit -am "feat(dados): inclui IPCA de novembro de 2024"
+git log --oneline --graph --all -4
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `2024-11,0.39`: IPCA de novembro de 2024.
+> - `--all`: mostra as duas branches no gráfico.
+
+**O que você deve ver:** um gráfico em que `metodologia` e `main` saem do mesmo commit e seguem caminhos separados (um `|/` embaixo).
+
+3. Faça o rebase da sua branch sobre a `main`:
+
+```powershell
+git switch metodologia
+git rebase main
+git log --oneline --graph --all -4
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `rebase main`: reaplica os commits de `metodologia` em cima da ponta atual da `main`.
+
+**O que você deve ver:**
+
+```text
+Switched to branch 'metodologia'
+Successfully rebased and updated refs/heads/metodologia.
+* d5b45e8 docs: cria apêndice de metodologia
+* 7f4ac76 feat(dados): inclui IPCA de novembro de 2024
+* 68112ba feat(dados): inclui IPCA de outubro de 2024
+* e34a17f fix(dados): corrige IPCA de julho de 2024
+```
+
+Linha reta. Compare o hash do apêndice com o do passo 1: mudou.
+
+4. Incorpore na `main` e apague a branch:
+
+```powershell
+git switch main
+git merge metodologia
+git branch -d metodologia
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `merge metodologia`: depois do rebase, a `main` só precisa andar para frente.
+> - `branch -d`: apaga a branch já incorporada.
+
+**O que você deve ver:**
+
+```text
+Switched to branch 'main'
+Updating 7f4ac76..d5b45e8
+Fast-forward
+ metodologia.md | 3 +++
+ 1 file changed, 3 insertions(+)
+ create mode 100644 metodologia.md
+Deleted branch metodologia (was d5b45e8).
+```
+
+Fast-forward, sem commit de merge: o efeito prático do rebase.
+
+**Parte B. Tags na pasta de treino**
+
+5. Marque esta versão do relatório:
+
+```powershell
+git tag -a v0.1 -m "Primeira versão do relatório: IPCA de jan a nov de 2024"
+git tag
+git show v0.1 --stat
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `tag -a v0.1 -m "..."`: tag anotada com mensagem, no commit atual.
+> - `git tag`: lista as tags.
+> - `show v0.1 --stat`: mostra a tag, o commit e o resumo dos arquivos.
+
+**O que você deve ver:**
+
+```text
+v0.1
+tag v0.1
+Tagger: Gustavo Silva <12345678+seu-usuario@users.noreply.github.com>
+Date:   Fri Dec 18 15:20:14 2026 -0300
+
+Primeira versão do relatório: IPCA de jan a nov de 2024
+
+commit d5b45e80c11814635d26ee4b1c3c3cddcbbcd89a (HEAD -> main, tag: v0.1)
+Author: Gustavo Silva <12345678+seu-usuario@users.noreply.github.com>
+Date:   Fri Dec 18 15:18:40 2026 -0300
+
+    docs: cria apêndice de metodologia
+
+ metodologia.md | 3 +++
+ 1 file changed, 3 insertions(+)
+```
+
+A tag tem autor (`Tagger`), data e mensagem próprios, além do commit para onde aponta.
+
+**Parte C. Tag e release no repositório do curso**
+
+6. Marque o ponto em que você está no curso e envie a tag:
+
+```powershell
+Set-Location $HOME\cursos\curso-ia
+git switch main
+git pull
+git tag -a progresso-2.11 -m "Cheguei ao capítulo 2.11 do curso"
+git push origin progresso-2.11
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pull` antes: a tag vai para a versão mais nova da `main`, que inclui o merge do PR do capítulo 2.9.
+> - `progresso-2.11`: um nome de tag pessoal; versões de software usariam `v1.0.0`.
+> - `push origin progresso-2.11`: envia só essa tag. `git push --tags` enviaria todas.
+
+**O que você deve ver** (números diferentes):
+
+```text
+Enumerating objects: 1, done.
+Counting objects: 100% (1/1), done.
+Writing objects: 100% (1/1), 180 bytes | 180.00 KiB/s, done.
+Total 1 (delta 0), reused 0 (delta 0), pack-reused 0
+To https://github.com/seu-usuario/curso-ia.git
+ * [new tag]         progresso-2.11 -> progresso-2.11
+```
+
+7. Crie a release no site. Na página do repositório, clique em **Releases** (à direita da lista de arquivos) e em **Draft a new release**. Preencha:
+
+| Campo | Valor |
+| --- | --- |
+| Choose a tag | `progresso-2.11` (a tag que você enviou) |
+| Release title | `Progresso no curso: capítulo 2.11` |
+| Describe this release | Clique em **Generate release notes** e acrescente uma frase sua sobre o que aprendeu |
+
+Clique em **Publish release**.
+
+**O que você deve ver:** a página da release, com o título, as notas e dois arquivos para download, `Source code (zip)` e `Source code (tar.gz)`, que o GitHub gera sozinho a partir da tag. Na página inicial do repositório, a seção **Releases** passa a mostrar `1` e o título.
+
+> [!TIP]
+> **Atalho com o GitHub CLI (opcional).** `gh release create progresso-2.11 --title "Progresso no curso: capítulo 2.11" --notes "Cheguei ao rebase e às tags."` cria a release pelo terminal, a partir da tag.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `CONFLICT (content)` e `error: could not apply ...` durante o rebase | Um commit reaplicado mexe nas mesmas linhas que a `main` | Resolva no VS Code, `git add <arquivo>`, `git rebase --continue`; para desistir, `git rebase --abort` |
+| Você rodou `git commit` no meio do rebase | Hábito do merge | Não tem problema grave; rode `git rebase --continue` em seguida |
+| `! [rejected] (non-fast-forward)` ao enviar uma branch depois do rebase | A branch já estava no GitHub e o rebase reescreveu os commits | Se a branch é só sua e ninguém a baixou, `git push --force-with-lease`; se é compartilhada, não faça rebase dela |
+| `fatal: tag 'v0.1' already exists` | Nome repetido | Use outro nome ou apague com `git tag -d v0.1` (se ainda não enviou) |
+| A tag não aparece no GitHub | `git push` comum não envia tags | `git push origin <tag>` ou `git push --tags` |
+| `fatal: Failed to resolve 'v0.1' as a valid ref` ao mostrar a tag | Nome digitado diferente | `git tag` para ver os nomes exatos |
+
+### Exercícios
+
+1. **Básico.** Qual a próxima versão SemVer em cada caso, partindo de `v0.3.1`? (a) uma correção; (b) uma funcionalidade nova; (c) uma mudança que quebra o formato dos dados; (d) duas correções e uma funcionalidade na mesma release.
+2. **Intermediário.** Na pasta de treino, crie uma branch `grafico-anual` com 2 commits. Faça a `main` andar 1 commit. Atualize a branch com `git rebase main`, depois incorpore na `main`. Conte os commits antes e depois com `(git log --oneline).Count`. Repita o cenário com `merge` em vez de `rebase` e compare as contagens.
+3. **Desafio.** Provoque um conflito durante um rebase (a branch e a `main` mudam a mesma linha do relatório). Resolva com `git rebase --continue`. Depois crie a tag `v0.2` com uma mensagem que resuma as mudanças desde a `v0.1`, usando `git log --oneline v0.1..HEAD` para listá-las.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | Ponto-chave |
+| --- | --- |
+| `git rebase main` | Reaplica os seus commits sobre a ponta da `main`; histórico linear |
+| Rebase × merge | Rebase reescreve commits (hashes novos); merge preserva |
+| Regra do rebase | Só em commits que ainda não foram compartilhados |
+| `--continue` / `--abort` | Seguir depois de resolver um conflito / desistir |
+| `git rebase -i` | Reorganiza commits locais; existe, use com cuidado |
+| `git tag -a v0.1 -m "..."` | Tag anotada, com autor, data e mensagem |
+| `git push origin <tag>` / `--tags` | Tags não vão no push comum |
+| SemVer | `vMAIOR.MENOR.CORREÇÃO`; `fix`, `feat` e mudança que quebra |
+| Release | Página no GitHub ligada a uma tag, com notas e arquivos |
+
+### Para ir além
+
+- [Pro Git, Rebasing (git-scm.com)](https://git-scm.com/book/en/v2/Git-Branching-Rebasing): rebase com diagramas e "Os perigos do rebase".
+- [Pro Git, Tagging (git-scm.com)](https://git-scm.com/book/en/v2/Git-Basics-Tagging): tags leves e anotadas.
+- [Managing releases in a repository (GitHub Docs)](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository): criar releases pelo site e pelo `gh`.
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): a relação entre tipos de commit e SemVer.
+
