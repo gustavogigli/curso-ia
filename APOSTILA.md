@@ -3700,3 +3700,307 @@ Faça o quiz do capítulo 1.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Unblock-File (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.utility/unblock-file): como encontrar e desbloquear arquivos baixados.
 - [venv (docs.python.org, em inglês)](https://docs.python.org/3/library/venv.html): a documentação do Python que recomenda exatamente `RemoteSigned` com `-Scope CurrentUser` para ativar ambientes no PowerShell.
 
+
+## 1.7 Lendo mensagens de erro
+
+### Por que isso importa
+
+Texto vermelho assusta, mas uma mensagem de erro é o computador dizendo exatamente o que deu errado e onde. Quem lê erros com calma resolve sozinho a maioria dos problemas, e quando precisa pedir ajuda ao Claude, pede de um jeito que gera a resposta certa na primeira tentativa.
+
+### Analogia
+
+> [!TIP]
+> Pense na mensagem do banco quando um pagamento no cartão é recusado. Ela tem uma **frase principal** ("transação não autorizada"), o **local** (qual loja, que horas), uma **categoria** (problema de saldo, de senha ou de bloqueio) e um **código** que o atendente do banco consulta numa tabela. Um erro do PowerShell tem exatamente essas quatro partes. E, como no banco, ligar dizendo só "meu cartão não funciona" rende uma conversa longa; ler o código para o atendente resolve em um minuto.
+
+### Conceito
+
+**Anatomia de um erro do Windows PowerShell 5.1.** Na pasta de treino, `Get-Content selic-2026.csv` (um arquivo que não existe) produz:
+
+```text
+Get-Content : Não é possível localizar o caminho 'C:\Users\gusta\treino-terminal\selic-2026.csv'
+porque ele não existe.
+No linha:1 caractere:1
++ Get-Content selic-2026.csv
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\gusta...\selic-2026.csv:String) [Get-Content], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+```
+
+| Parte | No exemplo | O que diz | Na analogia |
+| --- | --- | --- | --- |
+| 1. Comando e mensagem | `Get-Content : Não é possível localizar o caminho...` | Quem reclamou e o problema, em português | Frase principal |
+| 2. Posição | `No linha:1 caractere:1` | Linha e coluna onde está o problema (linha 1 quando você digitou só um comando) | Local |
+| 3. Trecho sublinhado | `+ Get-Content selic-2026.csv` e os `~~~` | O pedaço exato que causou o erro | Local, com lupa |
+| 4. `CategoryInfo` | `ObjectNotFound: (...) [Get-Content], ItemNotFoundException` | A categoria (objeto não encontrado), o alvo (o caminho), o cmdlet e o tipo técnico do erro | Categoria |
+| 5. `FullyQualifiedErrorId` | `PathNotFound,Microsoft.PowerShell...GetContentCommand` | Um identificador único, igual em qualquer idioma | Código para o atendente |
+
+O alvo dentro do `CategoryInfo` pode vir abreviado com `...` quando o caminho é longo. A parte 5 é a mais útil para pesquisar: a mensagem muda conforme o idioma do Windows, mas `PathNotFound` é o mesmo no mundo inteiro.
+
+**No PowerShell 7 o erro é mais curto.** O padrão lá é a visão concisa (ConciseView), em geral em inglês:
+
+```text
+Get-Content: Cannot find path 'C:\Users\gusta\treino-terminal\selic-2026.csv' because it does not exist.
+```
+
+Para ver todas as partes no 7, rode `Get-Error` logo depois do erro.
+
+**Erros de sintaxe são diferentes.** Se o PowerShell nem consegue entender a frase (falta uma chave, sobra um símbolo), ele reclama **antes** de rodar qualquer coisa. Esse tipo é um `ParserError` e aparece com a posição **antes** da mensagem:
+
+```text
+No linha:1 caractere:22
++ cd ~\cursos\curso-ia && git status
++                      ~~
+O token '&&' não é um separador de instruções válido nesta versão.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : InvalidEndOfLine
+```
+
+O `~~` aponta o caractere 22, exatamente o `&&`, que não existe no 5.1 (capítulo 1.8).
+
+**Ler de cima para baixo ou de baixo para cima?** Depende de quem gerou o erro:
+
+| Quem gerou | Onde está a informação principal | Leia |
+| --- | --- | --- |
+| PowerShell | Primeira linha (mensagem) e última (`FullyQualifiedErrorId`) | De cima para baixo |
+| Python (módulo 3 em diante) | **Última** linha. As de cima mostram o caminho até ela ("Traceback (most recent call last)", a chamada mais recente por último) | De baixo para cima |
+| Git | Linhas que começam com `fatal:` ou `error:`; as `hint:` são dicas | Procure `fatal:` |
+
+Veja um erro do Python que você vai encontrar logo:
+
+```text
+Traceback (most recent call last):
+  File "C:\Users\gusta\treino-terminal\ler_selic.py", line 3, in <module>
+    arquivo = open("selic-2026.csv")
+              ^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'selic-2026.csv'
+```
+
+A última linha diz tudo: arquivo não encontrado. A linha `line 3` diz onde, no seu código. O mesmo problema do exemplo do PowerShell, com outra cara.
+
+**`$Error`: a memória de erros da sessão.** O PowerShell guarda os erros da sessão numa lista chamada `$Error`. O mais recente é sempre `$Error[0]`. Você pode puxar partes dele:
+
+| Comando | Devolve |
+| --- | --- |
+| `$Error[0]` | O último erro inteiro, de novo |
+| `$Error[0].Exception.Message` | Só a mensagem, sem o resto |
+| `$Error[0].FullyQualifiedErrorId` | Só o identificador |
+| `$Error.Count` | Quantos erros estão guardados |
+| `$Error.Clear()` | Esvazia a lista |
+
+Isso salva você quando o erro rolou para fora da tela, ou quando quer copiar só a mensagem.
+
+**Os 10 erros mais comuns de iniciante.** Mensagens do Windows PowerShell 5.1 em português:
+
+| # | Mensagem (início) | `FullyQualifiedErrorId` | Significa | Primeira coisa a tentar |
+| --- | --- | --- | --- | --- |
+| 1 | `O termo 'x' não é reconhecido como nome de cmdlet...` | `CommandNotFoundException` | Comando digitado errado, não instalado ou fora do PATH | Confira a grafia; feche e abra o terminal; capítulo 1.5 |
+| 2 | `Não é possível localizar o caminho '...' porque ele não existe.` | `PathNotFound` | Arquivo ou pasta não está onde você disse | `pwd` e `ls`; use Tab |
+| 3 | `O acesso ao caminho '...' foi negado.` | `UnauthorizedAccess` (varia) | Sem permissão (pasta do sistema, arquivo somente leitura) | Trabalhe dentro da sua home, não em `C:\Program Files` |
+| 4 | `O processo não pode acessar o arquivo '...' porque ele está sendo usado por outro processo.` | `IOException` (varia) | Outro programa está com o arquivo aberto | Feche Excel, VS Code ou navegador |
+| 5 | `...não pode ser carregado porque a execução de scripts foi desabilitada neste sistema.` | `UnauthorizedAccess` | Política de execução `Restricted` | Capítulo 1.6 |
+| 6 | O prompt vira `>>` e nada acontece | (não há erro) | Aspas, parênteses ou chaves abertas sem fechar | Ctrl+C e digite de novo |
+| 7 | `O token '&&' não é um separador de instruções válido nesta versão.` | `InvalidEndOfLine` | `&&` não existe no 5.1 | Use `;` ou passe para o PowerShell 7 (capítulo 1.8) |
+| 8 | `Não é possível localizar um parâmetro que coincida com o nome de parâmetro 'la'.` | `NamedParameterNotFound` | Parâmetro inexistente (muitas vezes, hábito de Linux) | `Get-Help comando` |
+| 9 | `Não é possível localizar um parâmetro posicional que aceite o argumento '...'.` | `PositionalParameterNotFound` | Espaço no nome sem aspas: sobrou argumento | Ponha o caminho entre aspas |
+| 10 | `Já existe um item com o nome especificado ...` | `DirectoryExist` ou `ItemExists` (varia) | Você tentou criar algo que já existe | Outro nome, ou `-Force` no `mkdir` |
+
+**Como pedir ajuda bem ao Claude.** O Claude (no chat ou no Claude Code) resolve muito mais rápido quando recebe quatro coisas:
+
+1. **O objetivo:** o que você queria que acontecesse.
+2. **O comando exato** que você digitou.
+3. **O erro inteiro**, copiado como texto (não como foto), do começo até o `FullyQualifiedErrorId`.
+4. **O contexto:** versão do PowerShell (`$PSVersionTable.PSVersion`), pasta atual (`pwd`) e o que você já tentou.
+
+Compare:
+
+| Pedido fraco | Pedido bom |
+| --- | --- |
+| "O cd não funciona, me ajuda" | "Quero entrar na pasta do curso. Estou no Windows PowerShell 5.1, em `C:\Users\gusta`. Rodei `cd ~\cursos\curso ia` e apareceu o erro abaixo. Já conferi com `ls ~\cursos` que a pasta existe. [erro completo colado]" |
+
+O pedido bom já contém a pista da solução (a pasta se chama `curso-ia`, com hífen, e o comando foi digitado com espaço). Muitas vezes, ao escrever o pedido bom, você mesmo descobre o problema.
+
+> [!CAUTION]
+> Antes de colar qualquer coisa num chat, confira se não há senha, chave de API ou token no texto. Erros que mostram variáveis de ambiente ou URLs de conexão às vezes incluem segredos. Se houver, substitua pelo texto `[REMOVIDO]`.
+
+### Exemplo numérico
+
+**Quanto você precisa ler.** O erro do `Get-Content` tem 6 linhas, mas 2 bastam para diagnosticar: a primeira (mensagem) e a última (`PathNotFound`). Já um erro do Python com uma cadeia de 3 funções chamando umas às outras tem umas 9 linhas; a resposta está na 9ª. Ler de baixo para cima encontra a causa em 1 linha em vez de 9.
+
+**Quantos erros o `$Error` guarda.** O limite padrão é 256 erros, no 5.1 e no 7 (no 5.1 ele aparece na variável `$MaximumErrorCount`). Se você provocar 300 erros numa sessão:
+
+$$
+\text{guardados} = \min(300,\ 256) = 256 \qquad \text{descartados} = 300 - 256 = 44
+$$
+
+Os 44 descartados são os **mais antigos**. `$Error[0]` é o 300º erro (o último) e `$Error[255]` é o 45º. Na prática, isso significa que `$Error[0]` sempre tem o que você precisa: o erro que acabou de acontecer.
+
+### Mão na massa
+
+1. Provoque um erro de arquivo inexistente e localize as cinco partes:
+
+```powershell
+cd ~\treino-terminal
+Get-Content selic-2026.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Content selic-2026.csv`: tenta ler um arquivo que não existe (a pasta só tem dados até 2025).
+
+**O que você deve ver:** o erro mostrado no Conceito. Confira a última linha:
+
+```text
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+```
+
+No PowerShell 7, uma linha só, começando com `Get-Content:`.
+
+2. Recupere o erro em pedaços:
+
+```powershell
+$Error[0].Exception.Message
+$Error[0].FullyQualifiedErrorId
+$Error.Count
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$Error[0]`: o erro mais recente. O `[0]` pega o primeiro item da lista.
+> - `.Exception.Message`: só o texto da mensagem.
+> - `.FullyQualifiedErrorId`: só o identificador.
+> - `$Error.Count`: quantos erros já aconteceram nesta sessão.
+
+**O que você deve ver:**
+
+```text
+Não é possível localizar o caminho 'C:\Users\gusta\treino-terminal\selic-2026.csv' porque ele não existe.
+PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+1
+```
+
+O número da última linha será maior se você já errou algo antes nesta janela.
+
+3. Provoque um erro de digitação num programa externo:
+
+```powershell
+pyton --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pyton`: `python` com uma letra faltando, de propósito.
+
+**O que você deve ver:**
+
+```text
+pyton : O termo 'pyton' não é reconhecido como nome de cmdlet, função, arquivo de script ou programa
+operável. Verifique a grafia do nome ou, se um caminho tiver sido incluído, veja se o caminho está
+correto e tente novamente.
+No linha:1 caractere:1
++ pyton --version
++ ~~~~~
+    + CategoryInfo          : ObjectNotFound: (pyton:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+```
+
+Repare que o sublinhado `~~~~~` cobre só `pyton`: o problema é o nome, não o `--version`.
+
+4. Provoque um erro de parâmetro com hábito de Linux:
+
+```powershell
+ls -la
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls -la`: em Linux, lista tudo com detalhes. No PowerShell, `-la` não é parâmetro de `Get-ChildItem`.
+
+**O que você deve ver:**
+
+```text
+Get-ChildItem : Não é possível localizar um parâmetro que coincida com o nome de parâmetro 'la'.
+No linha:1 caractere:4
++ ls -la
++    ~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-ChildItem], ParameterBindingException
+    + FullyQualifiedErrorId : NamedParameterNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+```
+
+O erro fala em `Get-ChildItem`, não em `ls`: a prova de que `ls` é só um apelido.
+
+5. Provoque um erro de sintaxe (só no 5.1):
+
+```powershell
+cd ~\cursos\curso-ia && git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `&&`: "rode o segundo se o primeiro der certo". Existe no PowerShell 7, não no 5.1.
+
+**O que você deve ver:** no 5.1, o `ParserError` mostrado no Conceito, com o `~~` embaixo do `&&`. Repare que o `cd` **não** rodou: com erro de sintaxe, nada da linha roda. Confira com `pwd`, que continua mostrando a pasta de antes:
+
+```text
+Path
+----
+C:\Users\gusta\treino-terminal
+```
+
+No PowerShell 7, os dois comandos funcionam.
+
+6. Monte um pedido de ajuda completo. Copie o modelo abaixo para um arquivo de anotações e preencha com o erro do passo 4:
+
+```text
+Objetivo: listar todos os arquivos da pasta, inclusive ocultos.
+Ambiente: Windows PowerShell 5.1 (Major 5, Minor 1), pasta C:\Users\gusta\treino-terminal.
+Comando: ls -la
+Erro completo:
+[cole aqui todo o texto vermelho]
+O que já tentei: conferi que estou na pasta certa com pwd.
+```
+
+**O que você deve ver:** um pedido que qualquer pessoa (ou o Claude) entende sem fazer pergunta de volta. Se quiser, cole no Claude e compare a resposta com a do capítulo 1.2 (`ls -Force`).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O erro sumiu da tela antes de você ler | Muitas linhas de saída depois dele | `$Error[0]` mostra de novo |
+| `$Error[0]` está vazio | Janela nova: cada sessão tem a sua lista | Reproduza o erro na janela atual |
+| Você copiou só a primeira linha do erro para o Claude | O resto parecia "lixo técnico" | Copie tudo, até o `FullyQualifiedErrorId` |
+| Você mandou uma foto da tela | Texto em imagem não dá para buscar nem copiar | Selecione o texto no terminal e cole (capítulo 1.8) |
+| Pesquisa na internet não acha nada com a mensagem em português | A maioria das respostas está em inglês | Pesquise pelo `FullyQualifiedErrorId` (`PathNotFound`, `CommandNotFoundException`) |
+| O erro do Python parece enorme | Traceback com várias chamadas | Leia a última linha primeiro, depois suba até achar um arquivo seu |
+| No PowerShell 7 falta o `CategoryInfo` | A visão concisa esconde os detalhes | `Get-Error` |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Rode `cd ~\treino-terminal\dados\bacen` (a pasta não existe) e identifique no erro: o cmdlet que reclamou, a categoria e o `FullyQualifiedErrorId`.
+2. **Intermediário.** Provoque três erros diferentes em sequência (por exemplo: um comando inexistente, um arquivo inexistente e um parâmetro inexistente). Depois, usando só `$Error`, mostre a mensagem do **primeiro** dos três, sem rolar a tela. Dica: o mais recente é o `[0]`.
+3. **Desafio.** Rode `New-Item -ItemType Directory atas` dentro de `~\treino-terminal` (a pasta já existe desde o capítulo 1.3). Escreva o pedido de ajuda completo, no formato do passo 6, como se fosse mandar para o Claude. Depois resolva você mesmo, de duas formas diferentes.
+
+### Quiz
+
+Faça o quiz do capítulo 1.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Mensagem | Primeira linha: quem reclamou e o quê | `Get-Content : Não é possível localizar...` |
+| Posição | Linha e caractere do problema, com `~~~` | `No linha:1 caractere:4` |
+| `CategoryInfo` | Categoria, alvo, cmdlet e tipo técnico | `ObjectNotFound`, `ItemNotFoundException` |
+| `FullyQualifiedErrorId` | Código único, bom para pesquisar | `PathNotFound` |
+| `ParserError` | Erro de sintaxe; nada da linha roda | `&&` no 5.1 |
+| Direção de leitura | PowerShell de cima; Python de baixo | Traceback: última linha |
+| `$Error[0]` | O último erro de novo, ou em partes | `$Error[0].Exception.Message` |
+| PowerShell 7 | Erro conciso; detalhes com `Get-Error` | `Get-Error` |
+| Pedir ajuda | Objetivo, comando, erro inteiro, contexto | Sem segredos no texto |
+
+### Para ir além
+
+- [about_Automatic_Variables (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_automatic_variables): a definição de `$Error` e de outras variáveis que o PowerShell cria sozinho.
+- [about_Preference_Variables (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_preference_variables): a variável `$ErrorView`, as visões de erro do PowerShell 7 e o `Get-Error`.
+
