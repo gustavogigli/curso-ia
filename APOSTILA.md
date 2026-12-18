@@ -36890,3 +36890,212 @@ Faça o quiz do capítulo 12.12 no site (aba Quiz) ou leia as perguntas em `quiz
 - [Let's build GPT: from scratch, in code, spelled out, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=kCc8FmEb1nY)
 - [nanoGPT, de Andrej Karpathy (código aberto, licença MIT; o autor avisa que está desatualizado em favor do nanochat)](https://github.com/karpathy/nanoGPT)
 - [Google Colab](https://colab.research.google.com)
+
+
+## 12.13 Escala: leis de escala, GPUs e o que muda num modelo de verdade
+
+### Por que isso importa
+
+O seu mini-GPT e o Llama 3 de 405 bilhões de parâmetros usam arquiteturas da mesma família. O que muda é a escala: cerca de 486 mil vezes mais parâmetros e $`3{,}8\times10^{25}`$ operações de treino. Entender a escala explica por que só poucas empresas treinam modelos de ponta, quanto isso custa, por que as GPUs viraram um ativo estratégico e por que o preço por token que você paga na API é o que é. É também uma boa notícia para um economista: as leis de escala são funções de produção.
+
+### Analogia
+
+> [!TIP]
+> Treinar um modelo é uma fábrica com três insumos: o **tamanho da fábrica** (parâmetros, $`N`$), a **matéria-prima** (tokens de texto, $`D`$) e as **horas de máquina** (computação, $`C`$). Como numa função de produção, cada insumo tem retornos decrescentes, e dado um orçamento fixo existe uma combinação ótima de fábrica e matéria-prima. Uma fábrica gigante com pouca matéria-prima (o GPT-3, como se descobriu depois) desperdiça dinheiro; uma fábrica pequena com matéria-prima de sobra também.
+
+### Conceito
+
+**1. Leis de escala de Kaplan et al. (2020).** Pesquisadores da OpenAI mediram a perda de modelos de linguagem em teste e viram que ela cai como uma **lei de potência** em cada insumo, com os outros não limitando:
+
+$$
+L(N)=\left(\frac{N_c}{N}\right)^{\alpha_N},\qquad
+L(D)=\left(\frac{D_c}{D}\right)^{\alpha_D},\qquad
+L(C_{\min})=\left(\frac{C_c}{C_{\min}}\right)^{\alpha_C}
+$$
+
+Valores reportados: $`\alpha_N\approx0{,}076`$ (com $`N_c\approx8{,}8\times10^{13}`$ parâmetros, sem contar embeddings), $`\alpha_D\approx0{,}095`$ ($`D_c\approx5{,}4\times10^{13}`$ tokens) e $`\alpha_C\approx0{,}050`$ (computação medida em PF-dias, 1 PF-dia = $`8{,}64\times10^{19}`$ FLOPs). Os autores observam que os $`N_c`$ e $`D_c`$ dependem do tokenizador e do vocabulário, então não têm significado fundamental; o que importa são os **expoentes**. Em log-log, as curvas são retas. Leitura prática: multiplicar $`N`$ por 10 multiplica a perda por $`10^{-0{,}076}=0{,}84`$, uma queda de 16%. Dobrar, só 5,1%. Retornos decrescentes, mas previsíveis.
+
+**2. Chinchilla (Hoffmann et al., 2022).** A DeepMind refez a conta e propôs uma forma com um piso e dois termos que decaem:
+
+$$
+L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}},\qquad E=1{,}69,\ A=406{,}4,\ B=410{,}7,\ \alpha=0{,}34,\ \beta=0{,}28
+$$
+
+$`E`$ é a perda irredutível (a entropia do próprio texto: nem um modelo infinito prevê o que é imprevisível). O termo em $`N`$ mede o erro por modelo pequeno; o em $`D`$, o erro por dados escassos. A constante de computação, para o treino com $`N`$ parâmetros e $`D`$ tokens, é:
+
+$$
+C\approx 6\,N\,D\ \text{FLOPs}
+$$
+
+**De onde vem o 6.** Em cada token, o forward faz uma multiplicação e uma soma por parâmetro: cerca de $`2N`$ operações. O backward calcula dois gradientes por parâmetro (o dos pesos e o das ativações): cerca de $`4N`$. Total: $`6N`$ por token, vezes $`D`$ tokens. A fórmula ignora a atenção ($`T^2`$), boa aproximação quando $`d`$ é grande.
+
+**A alocação ótima.** Minimizar $`L(N,D)`$ sujeito a $`6ND=C`$ é um problema de otimização com restrição, igual ao do consumidor, e dá $`N_{\text{ótimo}}\propto C^{a}`$, $`D_{\text{ótimo}}\propto C^{b}`$. Hoffmann et al. estimaram, por três métodos, $`a`$ entre 0,46 e 0,50 e $`b`$ entre 0,50 e 0,54: parâmetros e dados devem crescer **na mesma proporção**. Kaplan havia obtido $`a=0{,}73`$ e $`b=0{,}27`$ (mais fábrica, menos matéria-prima). Na prática, Chinchilla resulta em cerca de **20 tokens por parâmetro**. Com $`D=20N`$, $`C=120N^2`$, e então $`N=\sqrt{C/120}`$.
+
+A prova: o **Chinchilla** (70 bilhões de parâmetros, 1,4 trilhão de tokens) foi treinado com o mesmo orçamento do **Gopher** (280 bilhões de parâmetros, 300 bilhões de tokens) e o superou em muitas tarefas, incluindo 67,5% de acerto médio no MMLU, mais de 7 pontos percentuais acima do Gopher.
+
+**3. O que a prática fez com isso.** Os modelos recentes treinam **bem além** de 20 tokens por parâmetro, porque o treino acontece uma vez e a inferência acontece bilhões de vezes: um modelo menor treinado por mais tempo custa menos a cada resposta. O Llama 3 de 405 bilhões usou cerca de 38 tokens por parâmetro.
+
+**4. Hardware.** Uma GPU de datacenter, a NVIDIA H100 SXM, tem 80 GB de memória HBM3, largura de banda de memória de 3,35 TB/s, interconexão NVLink de 900 GB/s e, em BF16, 1.979 teraFLOPS **com esparsidade** (a página da NVIDIA informa só esse valor); sem esparsidade, metade: cerca de 990 teraFLOPS, que é o número que usamos. Nenhum treino chega ao pico: a fração que se aproveita se chama **MFU** (Model FLOPs Utilization). O treino do Llama 3 405B reportou 38% a 43%.
+
+**5. Memória.** Cada parâmetro ocupa bytes: 4 em `float32`, 2 em BF16, cerca de 0,5 em int4 (quantização, 13.4). **Treinar** custa muito mais do que **usar**: com precisão mista e o otimizador Adam, guarda-se, por parâmetro, os pesos (2 bytes), os gradientes (2) e os estados do otimizador mais uma cópia dos pesos em `float32` (12), cerca de **16 bytes por parâmetro** (conta do artigo ZeRO, de Rajbhandari et al.). Para 405 bilhões, são 6,5 terabytes, 81 vezes a memória de uma H100. Daí o **paralelismo**: dividir o modelo e os dados entre milhares de placas (paralelismo de dados, de tensores e de pipeline, e técnicas como o ZeRO, que reparte os estados do otimizador).
+
+**6. O que muda num modelo de verdade, em relação ao mini-GPT.**
+
+| Aspecto | Mini-GPT (este módulo) | GPT-2 small | Llama 3 405B |
+| --- | --- | --- | --- |
+| Parâmetros | 0,83 M | 124 M | 405 bilhões |
+| Blocos / dimensão $`d`$ | 4 / 128 | 12 / 768 | 126 / 16.384 |
+| Cabeças | 4 | 12 | 128 de consulta e 8 de chave/valor |
+| Vocabulário | 89 caracteres | 50.257 (BPE) | 128 mil (BPE) |
+| Contexto | 128 | 1.024 | 8 mil, depois estendido a 128 mil |
+| Tokens de treino | 4 milhões | n/d | 15,6 trilhões |
+| Computação | $`2\times10^{13}`$ FLOPs | n/d | $`3{,}8\times10^{25}`$ FLOPs |
+| Hardware | 2 a 4 núcleos de CPU | n/d | até 16 mil H100 |
+| Precisão | `float32` | n/d | BF16 |
+
+Além da escala, os modelos de ponta mudam o processo: dados filtrados e deduplicados com muito cuidado; variações de arquitetura (a de grupos de consulta, que reduz a memória do KV cache; outras posições e normalizações); e, sobretudo, as etapas **depois do pré-treino**: ajuste fino com instruções e feedback humano (capítulos 3.5 e 13.7), que é o que transforma um modelo que completa texto num assistente. O que você treinou no 12.12 é só o **pré-treino**, em miniatura.
+
+**7. Mistura de especialistas (MoE).** Uma forma de ter um modelo enorme sem pagar tudo em cada token: o DeepSeek-V3 tem 671 bilhões de parâmetros totais, mas ativa só 37 bilhões por token. O custo de computação depende dos parâmetros **ativos**; a memória, dos **totais**. Ao ler "modelo de X bilhões", pergunte qual dos dois.
+
+**8. Inferência.** Gerar texto é limitado pela **memória** (ler os pesos e o KV cache a cada token), não pelas operações. Por isso a quantização, o cache e o processamento em lotes importam tanto para o preço por token (3.8).
+
+### Exemplo numérico
+
+**Computação de alguns modelos**, com $`C=6ND`$ (a coluna do meio é o número de tokens por parâmetro):
+
+| Modelo | $`N`$ | $`D`$ | $`D/N`$ | $`C=6ND`$ |
+| --- | --- | --- | --- | --- |
+| GPT-3 | 175 bi | 300 bi | 1,7 | $`3{,}15\times10^{23}`$ |
+| Gopher | 280 bi | 300 bi | 1,1 | $`5{,}04\times10^{23}`$ |
+| Chinchilla | 70 bi | 1,4 tri | 20 | $`5{,}88\times10^{23}`$ |
+| Llama 3 405B | 405 bi | 15,6 tri | 38,5 | $`3{,}79\times10^{25}`$ |
+
+O resultado do Llama 3 405B ($`3{,}79\times10^{25}`$) bate com os $`3{,}8\times10^{25}`$ que o artigo reporta, o que mostra que a regra $`6ND`$ funciona.
+
+**Quanto tempo de GPU?** Para o Llama 3 405B, supondo MFU de 40% numa H100 (989 teraFLOPS):
+
+1. FLOPs úteis por segundo por GPU: $`989\times10^{12}\times0{,}40=3{,}96\times10^{14}`$.
+2. Segundos de GPU: $`3{,}79\times10^{25}/3{,}96\times10^{14}=9{,}58\times10^{10}`$ s, ou $`26{,}6`$ milhões de horas-GPU.
+3. Com 16.000 GPUs: $`26{,}6\text{ M}/16.000=1.664`$ horas, ou 69 dias.
+4. A US$ 2 por hora-GPU (uma **hipótese**, não um dado do artigo): cerca de US$ 53 milhões, só pela computação da execução final.
+
+**Um contraponto real.** O DeepSeek-V3 (14,8 trilhões de tokens, 37 bilhões de parâmetros ativos) reporta, para o treino completo, 2,788 milhões de horas de GPU H800, que ao preço assumido pelo próprio artigo, US$ 2 por hora, dá US$ 5,576 milhões. O artigo ressalta que o valor cobre só o treino final oficial, sem pesquisa, ablações e dados anteriores.
+
+**Previsão pela fórmula de Chinchilla**, com $`E=1{,}69`$ e os $`A,B,\alpha,\beta`$ acima, para modelos de interesse:
+
+| Modelo | Perda prevista |
+| --- | --- |
+| GPT-3 (175 bi, 300 bi tokens) | 2,002 |
+| Chinchilla (70 bi, 1,4 tri) | 1,937 |
+| Llama 3 405B (405 bi, 15,6 tri) | 1,819 |
+| Piso $`E`$ | 1,69 |
+
+São previsões da fórmula ajustada pela DeepMind em outro corpus e tokenizador, não perdas medidas nos modelos. O que vale é o padrão: o Llama 3 está bem mais perto do piso e cada novo ganho custa mais. Para o orçamento do Chinchilla ($`C=5{,}76\times10^{23}`$), $`N=\sqrt{C/120}=6{,}93\times10^{10}`$ (69 bilhões), $`D=1{,}39`$ trilhão: quase exatamente o modelo real de 70 bilhões. A perda prevista com esse $`N`$ (a regra dos 20 tokens por parâmetro) é 1,937, e a com um modelo de 280 bilhões e o mesmo orçamento (o "Gopher") é 1,984: pior.
+
+**O mini-GPT nessa régua.** $`2{,}05\times10^{13}`$ FLOPs contra $`3{,}79\times10^{25}`$: o Llama 3 405B usou cerca de 1,8 trilhão de vezes mais computação.
+
+**Memória do Llama 3 405B**, só os pesos: 810 GB em BF16 (mais de 10 H100 só para guardar os pesos) e 202,5 GB em int4. Para treinar, 6.480 GB.
+
+### Mão na massa
+
+1. Rode o programa de contas (só Python puro, sem instalar nada além do que já tem):
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.13\calculo_escala.py .
+python calculo_escala.py
+```
+
+**O que você deve ver:**
+
+```text
+modelo                   N         D  tokens/param  C = 6ND (FLOPs)
+GPT-3 175B        1.75e+11  3.00e+11           1.7         3.15e+23
+Gopher 280B       2.80e+11  3.00e+11           1.1         5.04e+23
+Chinchilla 70B    7.00e+10  1.40e+12          20.0         5.88e+23
+Llama 3 405B      4.05e+11  1.56e+13          38.5         3.79e+25
+
+Llama 3 405B com MFU 40%: 26,617,796 horas-GPU de H100
+  com 16.000 GPUs: 69 dias
+  a US$ 2 por hora-GPU (hipotese): US$ 53 milhoes
+
+mini-GPT (0,83 M)  pesos: fp32     0.003 GB | bf16     0.002 GB | int4     0.000 GB | treino com Adam (~16 B/param)       0.01 GB
+GPT-2 small        pesos: fp32     0.496 GB | bf16     0.248 GB | int4     0.062 GB | treino com Adam (~16 B/param)       1.98 GB
+Llama 3 8B         pesos: fp32    32.000 GB | bf16    16.000 GB | int4     4.000 GB | treino com Adam (~16 B/param)     128.00 GB
+Llama 3 405B       pesos: fp32  1620.000 GB | bf16   810.000 GB | int4   202.500 GB | treino com Adam (~16 B/param)    6480.00 GB
+
+L(N, D) = 1.69 + 406.4/N^0.34 + 410.7/D^0.28
+  GPT-3 175B       perda prevista = 2.002
+  Gopher 280B      perda prevista = 1.993
+  Chinchilla 70B   perda prevista = 1.937
+  Llama 3 405B     perda prevista = 1.819
+  piso (N, D -> infinito) = 1.69
+
+Budget C = 5.76e+23 FLOPs -> N otimo = 6.93e+10, D = 1.39e+12
+  perda com N otimo: 1.937 | com 280B e D = C/(6N): 1.984
+
+Kaplan: dobrar N multiplica L por 2^(-0.076) = 0.9487 (queda de 5.1%)
+        multiplicar N por 10 multiplica L por 0.8395 (queda de 16.1%)
+```
+
+Compare com as contas à mão. As unidades traiçoeiras: `1.75e+11` é $`1{,}75\times10^{11}`$ (a notação científica do Python). Uma hora-GPU é uma GPU por uma hora.
+
+```python
+print(f"{nome:16s} {N:9.2e} {D:9.2e} {D/N:13.1f} {6*N*D:16.2e}")
+...
+gb = lambda bytes_por_param: N * bytes_por_param / 1e9
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `{N:9.2e}`: formata `N` em notação científica com 2 casas decimais, ocupando 9 caracteres; `{nome:16s}` alinha o texto em 16 caracteres; `{D/N:13.1f}` um decimal. O número depois dos dois-pontos é a largura da coluna.
+> - `lambda bytes_por_param: ...`: uma função de uma linha, sem nome. Aqui, transforma bytes por parâmetro em gigabytes (`1e9` bytes = 1 GB).
+> - `math.sqrt(C / 120)`: a fórmula $`N=\sqrt{C/120}`$, do Chinchilla com 20 tokens por parâmetro.
+
+2. Troque os números pelos seus. Qual o orçamento ótimo para um modelo que caiba em **US$ 100 de GPU**? Com a H100 a US$ 2/h, são 50 horas: $`C=50\times3600\times989\times10^{12}\times0{,}4=7{,}1\times10^{19}`$ FLOPs, $`N=\sqrt{C/120}\approx770`$ milhões de parâmetros e $`D\approx15`$ bilhões de tokens. Isso supõe 40% de MFU e dados suficientes, e ignora o custo de pesquisa e de tentativas fracassadas.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Tratar a lei de escala como lei da natureza | É um ajuste empírico, válido na faixa medida, com tokenizador e dados específicos | Use para planejar, não para prometer; confira os expoentes de cada artigo |
+| Comparar FLOP com FLOP/s | Confundir total de operações com velocidade | FLOP é quantidade; FLOP/s é taxa. O tempo é FLOP dividido por FLOP/s |
+| Usar o pico da GPU como velocidade real | Ignorar o MFU | Multiplique o pico por 0,3 a 0,5 |
+| Dizer que "405B é maior que 671B" sem olhar os ativos | Misturar parâmetros ativos e totais num MoE | Pergunte quantos parâmetros são ativos por token |
+| Estimar a memória de treino igual à de inferência | Esquecer gradientes e estados do otimizador | Use cerca de 16 bytes por parâmetro no treino contra 2 em BF16 na inferência |
+| Esperar custo de uma API a partir do custo de treino | O preço por token embute inferência, margem e demanda | Para custos, use as tabelas de preço (capítulo 3.8) |
+
+### Exercícios
+
+1. **Básico.** Calcule $`C=6ND`$ e as horas-GPU (H100, MFU 40%) para um modelo de 7 bilhões de parâmetros treinado com 2 trilhões de tokens. Quantos tokens por parâmetro?
+2. **Intermediário.** Pela lei de Kaplan, por que fator a perda cai se você multiplicar $`N`$ por 100? Se a perda de um modelo for 3,0, qual seria a de um 100 vezes maior?
+3. **Desafio.** Escreva uma função que, dado um orçamento $`C`$, **minimize** $`L(N,D)`$ de Chinchilla sob $`6ND=C`$ (varra $`N`$ em escala logarítmica) e compare o $`N`$ e o $`D`$ ótimos com os da regra dos 20 tokens por parâmetro, para $`C=10^{21}`$, $`10^{23}`$ e $`10^{25}`$.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Leis de escala | a perda cai como lei de potência em $`N`$, $`D`$ e $`C`$ (Kaplan: $`\alpha_N\approx0{,}076`$) |
+| Chinchilla | $`L=E+A/N^{0{,}34}+B/D^{0{,}28}`$; $`N`$ e $`D`$ crescem juntos, cerca de 20 tokens por parâmetro |
+| Computação | $`C\approx6ND`$ FLOPs |
+| MFU | fração do pico da GPU realmente aproveitada: 38% a 43% no Llama 3 |
+| Memória | 2 bytes por parâmetro para usar, cerca de 16 para treinar |
+| Paralelismo | modelos grandes não cabem numa GPU: dividem-se entre milhares |
+| MoE | parâmetros totais pagam memória; os ativos pagam computação |
+| O que você treinou | o pré-treino em miniatura, sem as etapas de alinhamento |
+
+### Para ir além
+
+- [Scaling Laws for Neural Language Models, Kaplan et al., 2020](https://arxiv.org/abs/2001.08361)
+- [Training Compute-Optimal Large Language Models (Chinchilla), Hoffmann et al., 2022](https://arxiv.org/abs/2203.15556)
+- [The Llama 3 Herd of Models, Meta, 2024 (seções de pré-treino e infraestrutura)](https://arxiv.org/abs/2407.21783)
+- [DeepSeek-V3 Technical Report, 2024](https://arxiv.org/abs/2412.19437)
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models, Rajbhandari et al.](https://arxiv.org/abs/1910.02054)
+- [NVIDIA H100 (especificações oficiais)](https://www.nvidia.com/en-us/data-center/h100/)
