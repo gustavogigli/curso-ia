@@ -18850,3 +18850,248 @@ Faça o quiz do capítulo 7.5 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Reflexion: Language Agents with Verbal Reinforcement Learning (Shinn et al., 2023)](https://arxiv.org/abs/2303.11366): a reflexão em texto como memória entre tentativas.
 - [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o avaliador e otimizador do 7.4 é a reflexão com outro nome.
 - [Documentação de effort](https://platform.claude.com/docs/en/build-with-claude/effort): aumentar o esforço é outra forma de "pensar mais" antes de agir, sem escrever plano.
+
+
+## 7.6 Como desenhar boas ferramentas
+
+### Por que isso importa
+
+No 7.3, o agente acertou porque as três ferramentas eram claras. Na prática, quando um agente erra, a causa mais comum não é o modelo: é uma ferramenta com nome genérico, descrição vaga, parâmetros ambíguos ou uma mensagem de erro que não ajuda. O modelo só enxerga o que você escreveu no schema e o que a ferramenta devolve. Neste capítulo você pega um conjunto ruim e um bom para a mesma base de dados e mede a diferença em acerto, passos e tokens.
+
+### Analogia
+
+> [!TIP]
+> Imagine dar a um estagiário novo dois sistemas internos. No primeiro, há um menu `buscar` e outro `pegar_dados`, sem manual, e o erro ao errar é `KeyError 0`. No segundo, há `listar_empresas` e `consultar_indicador(ticker, indicador, periodo)`, com a lista de indicadores válidos escrita na tela e erros como "o ticker XPTO3 não existe; os válidos são MODL3, EXEM4, TESTE3". O estagiário (e o modelo) é o mesmo. Só o segundo sistema permite que ele aprenda sozinho a se corrigir.
+
+### Conceito
+
+O artigo da Anthropic "Writing tools for agents" resume anos de experiência em princípios que você pode aplicar como checklist. Resumo, com um exemplo financeiro de cada:
+
+| Princípio | O que fazer | Exemplo |
+| --- | --- | --- |
+| Poucas ferramentas boas | Não embrulhe cada endpoint da API. Crie ferramentas para tarefas reais e junte passos que sempre andam juntos | `consultar_indicador(ticker, indicador, periodo)` em vez de `listar_balancos`, `abrir_balanco`, `ler_linha` |
+| Nomes claros e com prefixo | Verbo e objeto; prefixo do serviço quando há muitas ferramentas | `bcb_serie`, `b3_cotacao` |
+| Descrição como mini-prompt | O que faz, quando usar, quando **não** usar, formato dos valores, exemplo | "Devolve UM indicador de UMA empresa em UM trimestre, em R$ milhões" |
+| Parâmetros sem ambiguidade | Nomes específicos (`ticker`, não `x`); `enum` para listas fechadas; descrição de formato | `periodo` com `enum ["3T25", "3T26"]`; `data_inicial` "dd/mm/aaaa" |
+| Retorno útil e enxuto | Texto legível com unidade; sem IDs internos e sem despejar tudo; corte e resuma | `MODL3 lucro_liquido 3T26: R$ 612 milhões` em vez da base inteira em JSON |
+| Erro que ensina | Diga o que houve **e como corrigir** | "o ticker 'XPTO3' não existe. Tickers válidos: MODL3, EXEM4, TESTE3" |
+| Teste com tarefas reais | Rode perguntas de verdade, leia as trajetórias, ajuste | O que você fará neste capítulo |
+
+**Por que o `enum` ajuda tanto.** Um `enum` transforma "o modelo adivinha a grafia" em "o modelo escolhe entre opções". Menos tokens, menos tentativas. O mesmo vale para `required`: o modelo sabe o que não pode esquecer.
+
+**Mensagens de erro são parte do prompt.** O resultado de uma ferramenta volta como `tool_result` e o modelo lê como instrução. `Erro: KeyError 0` não diz nada. `Erro: o ticker 'XPTO3' não existe na base. Tickers válidos: ...` dá o próximo passo. Isso é tão importante que, no 7.3, todo erro vira texto `Erro: ...` com `is_error`.
+
+**O custo das definições.** Todas as definições de ferramentas entram na entrada de **toda** chamada. Ferramentas melhores costumam ser um pouco mais longas, mas o custo é baixo: 400 tokens de definição custam $`400 \times 0{,}10 / 1.000.000 = \text{US\$ } 0{,}00004`$ por chamada no Haiku 5.5. O que sai caro é o modelo errar e gastar passos extras. Com dezenas de ferramentas, porém, a conta muda (e o modelo escolhe pior); por isso "poucas e boas". O MCP, no 7.9, é onde isso mais acontece.
+
+**Idempotência e segurança.** Ferramentas de **leitura** são seguras de repetir; ferramentas que **escrevem** (enviar e-mail, fazer ordem de compra) precisam de confirmação humana, limites e registro. Separe-as em ferramentas distintas e deixe claro na descrição. O 7.18 trata disso em profundidade.
+
+### Exemplo numérico
+
+A base do exercício tem três empresas **fictícias** e quatro indicadores em dois trimestres (R$ milhões):
+
+| Empresa | Indicador | 3T25 | 3T26 |
+| --- | --- | --- | --- |
+| MODL3 | Lucro líquido | 540 | 612 |
+| EXEM4 | Lucro líquido | 150 | 129 |
+| TESTE3 | Lucro líquido | 60 | 110 |
+| TESTE3 | Dívida líquida / EBITDA | | 350 / 260 = 1,35 |
+
+Pergunta: "Qual empresa teve o maior crescimento percentual do lucro líquido do 3T25 para o 3T26?" O agente precisa de 6 consultas (3 empresas x 2 trimestres) e de 3 contas:
+
+$$
+\text{crescimento} = \frac{L_{3T26}}{L_{3T25}} - 1
+$$
+
+onde $`L`$ é o lucro líquido do trimestre. MODL3: $`612/540 - 1 = 13{,}3\%`$. EXEM4: $`129/150 - 1 = -14{,}0\%`$. TESTE3: $`110/60 - 1 = 83{,}3\%`$. A resposta é TESTE3.
+
+Com as ferramentas **boas**, cada consulta devolve uma linha curta; o modelo pede as 6 em paralelo, depois as 3 contas, e termina em 3 passos. Com as **ruins**, `buscar` devolve a base inteira (uns 570 caracteres, pouco aqui, mas na vida real seriam milhares) ou um erro mudo: o modelo tenta `buscar("MODL3")`, depois `pegar_dados("MODL3")`, erra o formato do `q` e vai adivinhando. O custo de cada passo extra cresce porque o histórico acumula: como visto no 7.3, a entrada do passo $`k`$ inclui tudo o que veio antes.
+
+### Mão na massa
+
+1. Entre na pasta e rode o teste sem API:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.6
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\7.6`: entra na pasta do capítulo. `python teste_sem_api.py` confere, sem API, o que cada conjunto de ferramentas devolve (inclusive as mensagens de erro) e compara o tamanho das definições em caracteres (`len(json.dumps(...))`).
+
+**O que você deve ver:**
+
+```text
+conjunto bom: ok
+conjunto ruim: ok
+tamanho das definições: ruim=852 caracteres, bom=1405 caracteres
+ok
+```
+
+Note: as definições boas são mais longas (1.405 contra 852 caracteres, ou uns 400 contra 250 tokens). Cada chamada paga esses tokens a mais, mas veja o resultado do experimento.
+
+2. Leia os dois conjuntos. Primeiro o ruim:
+
+```python
+FERRAMENTAS_RUINS = [
+    {
+        "name": "buscar",
+        "description": "Busca dados.",
+        "input_schema": {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]},
+    },
+    {
+        "name": "pegar_dados",
+        "description": "Pega dados da base.",
+        "input_schema": {"type": "object", "properties": {"x": {"type": "string"}}, "required": ["x"]},
+    },
+    agente.FERRAMENTAS[0],  # calculadora
+]
+
+
+def executar_ruim(nome, entrada):
+    if nome == "calculadora":
+        return agente.executar_ferramenta(nome, entrada)
+    chave = entrada.get("q") or entrada.get("x") or ""
+    if chave in BASE:
+        return json.dumps(BASE[chave])
+    if nome == "buscar":
+        return json.dumps(BASE)  # na dúvida, devolve a base inteira
+    return "Erro: KeyError 0"  # mensagem que não ajuda ninguém
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"description": "Busca dados."`: uma descrição que não diz o que busca, onde, em que formato, nem quando preferir `pegar_dados`. As duas ferramentas são praticamente a mesma coisa com nomes diferentes: o modelo não tem como escolher bem.
+> - Parâmetros `q` e `x`: nomes sem significado e sem descrição.
+> - `json.dumps(BASE[chave])`: devolve o JSON bruto da empresa inteira (todos os indicadores, todos os trimestres) mesmo que a pergunta seja sobre um só número. Isso enche o contexto.
+> - `entrada.get("q") or entrada.get("x") or ""`: aceita qualquer um dos dois nomes de parâmetro (porque o código ruim não distingue as ferramentas).
+> - `agente.FERRAMENTAS[0]` é a calculadora do 7.3, reaproveitada igual nos dois conjuntos, para que a diferença venha só das ferramentas de dados.
+
+3. Agora o conjunto bom:
+
+```python
+FERRAMENTAS_BOAS = [
+    {
+        "name": "listar_empresas",
+        "description": "Lista os tickers das empresas que existem na base de resultados trimestrais. Use antes de consultar, se não tiver certeza do ticker.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "consultar_indicador",
+        "description": (
+            "Devolve UM indicador de UMA empresa em UM trimestre, em R$ milhões. "
+            "Para comparar empresas ou períodos, chame uma vez por combinação."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "ticker": {"type": "string", "description": "Ticker da empresa, por exemplo 'MODL3'."},
+                "indicador": {"type": "string", "enum": INDICADORES, "description": "Qual indicador."},
+                "periodo": {"type": "string", "enum": ["3T25", "3T26"], "description": "Trimestre."},
+            },
+            "required": ["ticker", "indicador", "periodo"],
+        },
+    },
+    agente.FERRAMENTAS[0],
+]
+
+
+def executar_boa(nome, entrada):
+    if nome == "calculadora":
+        return agente.executar_ferramenta(nome, entrada)
+    if nome == "listar_empresas":
+        return "Tickers: " + ", ".join(BASE)
+    ticker = entrada["ticker"].upper()
+    if ticker not in BASE:
+        return f"Erro: o ticker '{ticker}' não existe na base. Tickers válidos: {', '.join(BASE)}."
+    valor = BASE[ticker][entrada["indicador"]][entrada["periodo"]]
+    return f"{ticker} {entrada['indicador']} {entrada['periodo']}: R$ {valor} milhões"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"type": "object", "properties": {}`: uma ferramenta **sem parâmetros** ainda precisa de um schema de objeto vazio.
+> - `"enum": INDICADORES`: a lista fechada de indicadores válidos (`receita_liquida`, `lucro_liquido`, `divida_liquida`, `ebitda`). O modelo não consegue pedir `lucro` ou `Lucro Liquido`: o schema só deixa os valores certos.
+> - A descrição diz "UM indicador de UMA empresa em UM trimestre" e como comparar ("chame uma vez por combinação"): ela **ensina o uso**.
+> - `entrada["ticker"].upper()`: tolera `modl3` minúsculo. Ser generoso na entrada é parte do bom desenho.
+> - `", ".join(BASE)`: junta as chaves do dicionário (`MODL3, EXEM4, TESTE3`) numa frase. É a lista que volta no erro para o modelo se corrigir.
+> - O retorno `MODL3 lucro_liquido 3T26: R$ 612 milhões` já traz **unidade** e o contexto do número.
+
+4. Rode o experimento. São 6 perguntas x 2 repetições x 2 conjuntos = 24 execuções. Custo estimado: cerca de US$ 0,016 (24 execuções, cerca de 3 chamadas cada, 1.000 tokens de entrada e 250 de saída por chamada: `(1.000 x 0,10 + 250 x 0,50) / 1.000.000 = US$ 0,000225` por chamada).
+
+```powershell
+python ferramentas_ruins_e_boas.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O script usa o `rodar_agente` do 7.3 com os parâmetros `ferramentas=`, `executor=` e `sistema=`, que servem justamente para trocar essas peças. É por isso que o 7.3 deixou esses parâmetros opcionais.
+> - `PERGUNTAS` guarda pares `(pergunta, textos esperados)`. A última pergunta ("EBITDA da XPTO3") pede uma empresa que **não existe**: a resposta certa contém "não". Mede se o agente admite que não sabe em vez de inventar.
+> - `agente.ULTIMO["passos"]` e `["por_passo"]`: contadores do 7.3 que o script soma para comparar passos e tokens de entrada.
+
+**O que você deve ver** (valores ilustrativos; os seus variam):
+
+```text
+=== RESULTADO ===
+ruim  acertos 9/12   passos 47  tokens de entrada 52000  custo US$ 0.0062
+bom   acertos 12/12  passos 33  tokens de entrada 31000  custo US$ 0.0040
+```
+
+O padrão esperado: o conjunto bom acerta igual ou mais, usa menos passos e menos tokens de entrada, **mesmo com definições maiores**. Se o conjunto ruim acertar tudo, o Haiku 5.5 se virou bem: olhe os passos e o custo, que costumam trazer a diferença.
+
+5. Leia a trajetória de uma pergunta do conjunto ruim para ver **onde** o modelo se perdeu. Escolha a pergunta da soma da receita e rode só ela:
+
+```powershell
+python -c "import ferramentas_ruins_e_boas as f; a=f.agente; print(a.rodar_agente('Qual a soma da receita líquida das três empresas da base no 3T26?', ferramentas=f.FERRAMENTAS_RUINS, executor=f.executar_ruim, sistema='Use as ferramentas; responda em português, curto.'))"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import ferramentas_ruins_e_boas as f`: dá um apelido curto ao módulo; `f.agente` é o módulo do 7.3 que ele importou.
+> - O restante repete a chamada do script, com um conjunto só e uma pergunta só, para você ler cada linha `ferramenta ...(...) -> ...` do log.
+
+**O que você deve ver:** várias linhas `ferramenta buscar(...)` ou `ferramenta pegar_dados(...)`, talvez uma com o resultado `'Erro: KeyError 0'`, e depois a resposta `8.380` (4.820 + 2.310 + 1.250, em R$ milhões). Conte as chamadas.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O modelo chama a ferramenta errada | Nomes e descrições parecidos entre si | Funda ferramentas redundantes ou diferencie as descrições ("use X quando..., use Y quando...") |
+| O modelo inventa valores de parâmetro (`periodo="T3-2026"`) | Parâmetro livre sem formato | Use `enum` ou descreva o formato com exemplo |
+| O agente repete a mesma chamada que falha | Mensagem de erro sem orientação | Devolva o que está errado e as opções válidas |
+| Contexto enche e o custo dispara | A ferramenta devolve dados demais | Resuma, pagine, limite (`MAX_PONTOS`, `[:8000]`), ofereça filtro |
+| `anthropic.BadRequestError` com `input_schema` | Schema inválido (ex.: `required` com nome que não está em `properties`) | Valide o JSON contra o [JSON Schema](https://json-schema.org/understanding-json-schema/) e releia a mensagem |
+| O modelo "admite" que não sabe, mas a resposta esperada exige 'não' e o script marca erro | A correção automática procura a palavra "não" e o modelo escreveu "inexistente" | Ajuste os `esperados` para aceitar variações, ou use um juiz (7.17) |
+
+### Exercícios
+
+**Básico.** Rode `teste_sem_api.py` e `ferramentas_ruins_e_boas.py`. Preencha a tabela: acertos, passos, tokens de entrada, custo, para os dois conjuntos. O conjunto bom foi mais caro ou mais barato? Por quê, se as definições dele são maiores?
+
+**Intermediário.** Acrescente ao conjunto **ruim** uma única melhoria por vez e meça de novo: (a) só nomes e descrições melhores; (b) só `enum` nos parâmetros; (c) só mensagens de erro que dizem os tickers válidos. Qual melhoria sozinha mais reduz passos? (Use `REPETICOES = 3` para ter menos ruído; custo de cada rodada: cerca de US$ 0,01.)
+
+**Desafio.** Crie uma ferramenta `comparar_empresas(indicador, periodo)` que devolve o valor do indicador para **todas** as empresas numa tabela de texto. Adicione-a ao conjunto bom e refaça a pergunta "qual a soma da receita líquida das três empresas". Meça passos e custo. Depois discuta: ao juntar consultas numa ferramenta, o que se ganha (menos passos) e o que se perde (menos flexibilidade, retorno maior)? Em que ponto "ferramenta que faz tudo" vira um problema?
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Princípio | Em uma linha |
+| --- | --- |
+| Poucas e boas | Ferramentas por tarefa, não por endpoint |
+| Nomes e descrições | A descrição é um mini-prompt: faz o quê, quando usar, formato, exemplo |
+| Parâmetros | Nomes específicos, `enum` para listas fechadas, `required` correto |
+| Retorno | Legível, com unidade, curto, sem despejar a base |
+| Erros | Dizem o que houve e como corrigir |
+| Custo | Definições melhores custam centésimos de centavo; passos extras custam mais |
+| Método | Teste com tarefas reais e leia as trajetórias |
+
+### Para ir além
+
+- [Writing tools for agents (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): a base deste capítulo; inclui o processo de avaliar ferramentas com tarefas reais.
+- [Definir ferramentas (documentação da Anthropic)](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools): `input_schema`, `input_examples`, `strict` e boas práticas oficiais.
+- [JSON Schema: guia introdutório](https://json-schema.org/understanding-json-schema/): o formato do `input_schema`, com `enum` e `required`.
+- [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o apêndice sobre a engenharia de prompt de ferramentas.
