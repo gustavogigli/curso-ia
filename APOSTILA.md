@@ -17803,3 +17803,273 @@ Faça o quiz do capítulo 7.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): o artigo-base do módulo; leia agora a introdução e a seção sobre agentes.
 - [Visão geral de tool use (documentação da Anthropic)](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview): o mecanismo que o capítulo 7.2 abre por dentro.
 - [AI Agents for Beginners (Microsoft)](https://github.com/microsoft/ai-agents-for-beginners): 18 lições, material gratuito e em vários idiomas.
+
+
+## 7.2 Tool use (function calling) na mão
+
+### Por que isso importa
+
+O loop do capítulo 7.1 só funciona porque existe um protocolo preciso entre o seu código e o modelo: como descrever uma ferramenta, como o modelo pede para usá-la e como você devolve o resultado. Esse protocolo se chama tool use (uso de ferramentas), também conhecido como function calling (chamada de função). Neste capítulo você faz **uma** chamada com uma ferramenta e lê o JSON de ida e volta, linha por linha. Quem entende isso entende o que todo framework de agentes faz por baixo.
+
+### Analogia
+
+> [!TIP]
+> Pense num garçom e na cozinha. O cardápio é a lista de ferramentas: cada prato tem nome, descrição e o que o cliente precisa informar (ponto da carne, acompanhamento). O modelo é o cliente: ele **não entra na cozinha**; ele preenche a comanda ("prato: calculadora, expressão: 13.25 - 12.25"). Você é a cozinha: lê a comanda, cozinha de verdade e devolve o prato com o número da comanda (`tool_use_id`) para a bandeja ir à mesa certa. O cliente então come (lê o resultado) e decide se pede mais alguma coisa ou fecha a conta.
+
+### Conceito
+
+**Os quatro movimentos.**
+
+1. Você envia a pergunta e a lista de ferramentas (`tools`).
+2. O modelo responde com `stop_reason: "tool_use"` e um ou mais blocos `tool_use` dentro de `content`.
+3. Você executa e responde com uma mensagem `user` contendo blocos `tool_result`.
+4. O modelo lê, e ou pede outra ferramenta (volta ao movimento 2) ou responde com `stop_reason: "end_turn"`.
+
+**1. A definição de uma ferramenta.** Três campos obrigatórios:
+
+```json
+{
+  "name": "calculadora",
+  "description": "Calcula uma expressão aritmética com + - * / e parênteses. Use ponto como separador decimal.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "expressao": {"type": "string", "description": "A expressão a calcular."}
+    },
+    "required": ["expressao"]
+  }
+}
+```
+
+| Campo | O que é |
+| --- | --- |
+| `name` | Nome único da ferramenta (letras, números, `_` e `-`) |
+| `description` | Texto que o modelo lê para decidir **quando** usar. É o campo mais importante (capítulo 7.6) |
+| `input_schema` | Um JSON Schema (formato que descreve a forma de um JSON) com os argumentos: tipos, descrições, quais são obrigatórios |
+
+Há campos opcionais: `strict: true` garante que os argumentos que o modelo gera sigam exatamente o schema; `input_examples` mostra exemplos de entradas válidas. Eles aumentam a confiabilidade ao custo de alguns tokens a mais.
+
+**2. O pedido do modelo.** A resposta traz `content` com blocos. Para ferramentas que **você** executa (as "client tools"), o bloco é:
+
+```json
+{"type": "tool_use", "id": "toolu_01A...", "name": "calculadora", "input": {"expressao": "(13.25 - 12.25) / 12.25 * 100"}}
+```
+
+`id` identifica este pedido; `name` diz qual ferramenta; `input` são os argumentos já como dicionário (o SDK converte o JSON para você). O `stop_reason` da resposta é `"tool_use"`. Antes do `tool_use` pode haver um bloco `text` ("Vou calcular...") e, nos modelos 5.5, um bloco `thinking`.
+
+**3. O resultado.** Você responde com uma mensagem de `role: "user"` cujo `content` é uma **lista** de blocos `tool_result`:
+
+```json
+{"type": "tool_result", "tool_use_id": "toolu_01A...", "content": "8.16326530612245"}
+```
+
+Regras que a API cobra:
+
+| Regra | Por quê |
+| --- | --- |
+| Cada `tool_use` precisa ter um `tool_result` com o mesmo `tool_use_id`, na mensagem imediatamente seguinte | Sem isso, a API devolve erro 400 |
+| Os blocos `tool_result` vêm **antes** de qualquer texto na mesma mensagem | Formato exigido pela API |
+| A resposta inteira do modelo (todos os blocos, inclusive `thinking`) volta para o histórico como mensagem `assistant` | O raciocínio e os ids precisam estar lá para a conversa continuar coerente |
+| O histórico enviado começa com uma mensagem `user` | Regra geral da Messages API, descoberta no módulo 6 |
+
+**Erros da ferramenta.** Se a execução falhar, devolva o erro **como resultado**, com `"is_error": true`, em vez de quebrar o seu programa: `{"type": "tool_result", "tool_use_id": "...", "content": "Erro: divisão por zero", "is_error": true}`. O modelo lê a mensagem e tenta de outro jeito. Um erro bem escrito vira instrução (capítulo 7.6).
+
+**Chamadas em paralelo.** O modelo pode pedir várias ferramentas **na mesma resposta** (por exemplo, a série de 2024 e a de 2025 ao mesmo tempo). Aí `content` tem vários blocos `tool_use`, e você devolve vários `tool_result` na **mesma** mensagem `user`. Para impedir, use `disable_parallel_tool_use` dentro de `tool_choice`.
+
+**`tool_choice`: quem decide se usa ferramenta.**
+
+| Valor | Efeito |
+| --- | --- |
+| `{"type": "auto"}` | Padrão: o modelo decide se usa e qual |
+| `{"type": "none"}` | Proíbe ferramentas nesta chamada (útil numa etapa de revisão) |
+| `{"type": "any"}` | Obriga a usar alguma ferramenta |
+| `{"type": "tool", "name": "..."}` | Obriga a usar aquela ferramenta |
+
+Atenção ao que mudou nos modelos 5.5: segundo a documentação (conferida em 18/12/2026), os valores forçados `any` e `tool` são **recusados com erro 400** no Sonnet 5.5 e no Opus 5.5, e continuam aceitos no Haiku 5.5. Como os exercícios do curso usam o Haiku, você poderá forçar. Mas, se quiser que o código funcione em qualquer modelo, deixe em `auto` (que funciona em todos) e use `strict: true` para garantir o formato dos argumentos. Quando você força uma ferramenta, o modelo pula o raciocínio e a resposta já começa pelo bloco `tool_use`.
+
+**Quanto custa ter ferramentas.** As definições (nome, descrição, schema) entram no prompt a cada chamada, mais um texto fixo de sistema que a API acrescenta quando há ferramentas: cerca de 286 tokens nos modelos 5.5 com `tool_choice` automático. Cinco ferramentas bem descritas somam facilmente 800 a 1.500 tokens **por chamada**. Isso é a origem de boa parte do custo de um agente e o motivo de "poucas ferramentas boas" (7.6).
+
+**Ferramentas do servidor.** Além das suas, a Anthropic oferece ferramentas executadas **por ela** (por exemplo, busca na web, com `type` versionado como `web_search_20260209`). Nesse caso você não escreve o `tool_result`: o resultado já volta dentro da resposta. Aqui usamos só ferramentas suas, para você ver o mecanismo inteiro.
+
+### Exemplo numérico
+
+A pergunta: "A meta da Selic foi de 12,25% para 13,25% a.a. em jan/2025. Qual foi a alta percentual relativa?" A conta que o modelo vai pedir:
+
+$$
+\text{alta relativa} = \frac{13{,}25 - 12{,}25}{12{,}25} \times 100 = \frac{1{,}00}{12{,}25} \times 100 \approx 8{,}16\%
+$$
+
+onde $`13{,}25`$ é a taxa nova, $`12{,}25`$ é a taxa antiga e a divisão pela taxa antiga dá a variação relativa. (São 1,00 ponto percentual de alta absoluta e 8,16% de alta relativa: coisas diferentes, e os modelos às vezes as confundem; por isso vale a calculadora.)
+
+Custo das duas chamadas do exercício, com os números típicos: chamada 1 com 500 tokens de entrada (pergunta, definição da ferramenta, texto fixo do sistema) e 90 de saída (o `tool_use`); chamada 2 com 650 de entrada (tudo isso mais o pedido e o resultado) e 60 de saída (a resposta final):
+
+$$
+C = \frac{(500 + 650) \times 0{,}10 + (90 + 60) \times 0{,}50}{1.000.000} = \frac{115 + 75}{1.000.000} = 0{,}00019
+$$
+
+Cerca de US$ 0,00019: dois centésimos de centavo de dólar. Se o raciocínio adaptativo gastar mais, o número sobe um pouco; a ordem de grandeza se mantém.
+
+### Mão na massa
+
+1. Entre na pasta do capítulo, com o ambiente do 7.1 ativado:
+
+```powershell
+cd ~\cursos\agentes
+.\.venv\Scripts\Activate.ps1
+cd ~\cursos\curso-ia\exercicios\m07\7.2
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As duas primeiras linhas voltam ao ambiente do módulo e o ativam (se o prompt já mostra `(.venv)`, pule-as).
+> - A terceira entra na pasta dos arquivos deste capítulo.
+
+2. **Teste sem custo.** O arquivo `servidor_falso.py` é um servidor HTTP minúsculo que imita a Messages API, devolvendo um `tool_use` e depois a resposta final. Serve para testar o seu código sem chave. Abra **dois** terminais PowerShell. No primeiro:
+
+```powershell
+python servidor_falso.py
+```
+
+No segundo, ative o ambiente, entre na mesma pasta e aponte o SDK para o servidor falso:
+
+```powershell
+$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:8765"
+$env:ANTHROPIC_API_KEY = "chave-de-mentira"
+python tool_use_na_mao.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python servidor_falso.py`: sobe um servidor local na porta 8765 e fica esperando (use `Ctrl+C` para parar).
+> - `$env:NOME = "valor"`: cria uma variável de ambiente **só nesta janela** do PowerShell. O SDK lê `ANTHROPIC_BASE_URL` e passa a enviar os pedidos para o endereço local em vez de `api.anthropic.com`, e lê `ANTHROPIC_API_KEY` como chave. Nada vai para a internet.
+> - Fechar a janela apaga as duas variáveis. Em outra janela, valem de novo a sua chave e o endereço verdadeiros.
+
+**O que você deve ver** no segundo terminal (o primeiro mostra `chamada 1: 1 mensagem(ns) recebida(s)` e `chamada 2: 3 mensagem(ns) recebida(s)`):
+
+```text
+--- resposta 1: stop_reason = tool_use
+[
+  {
+    "text": "Vou calcular.",
+    "type": "text"
+  },
+  {
+    "id": "toolu_falso_1",
+    "input": {
+      "expressao": "(13.25 - 12.25) / 12.25 * 100"
+    },
+    "name": "calculadora",
+    "type": "tool_use"
+  }
+]
+--- enviado de volta:
+[
+  {
+    "type": "tool_result",
+    "tool_use_id": "toolu_falso_1",
+    "content": "8.16326530612245"
+  }
+]
+--- resposta 2: stop_reason = end_turn
+[
+  {
+    "text": "A alta relativa foi de cerca de 8,16%.",
+    "type": "text"
+  }
+]
+
+custo real: US$ 0.000212
+```
+
+Repare que na chamada 2 o servidor recebeu **3 mensagens**: sua pergunta, a resposta do modelo (com o `tool_use`) e o seu `tool_result`. É o histórico crescendo.
+
+3. Feche o servidor falso (`Ctrl+C` no primeiro terminal), feche o segundo terminal e abra um novo (para as variáveis de mentira sumirem). Agora a versão real, com o Haiku 5.5. Custo estimado: US$ 0,0002 (a conta do exemplo).
+
+```powershell
+python tool_use_na_mao.py
+```
+
+**O que você deve ver:** a mesma estrutura, com `id` real (começa com `toolu_`), o texto do modelo em português e um `custo real` na casa de US$ 0,0002 a 0,0005. Pode aparecer também um bloco `"type": "thinking"` antes do `tool_use`, com o texto do raciocínio vazio.
+
+4. Abra `tool_use_na_mao.py` e leia as partes novas:
+
+```python
+for chamada in (1, 2):
+    resposta = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=2048,
+        tools=FERRAMENTAS,
+        messages=mensagens,
+    )
+    ...
+    mensagens.append({"role": "assistant", "content": resposta.content})
+    if resposta.stop_reason != "tool_use":
+        break
+
+    resultados = []
+    for bloco in resposta.content:
+        if bloco.type == "tool_use":
+            saida = calculadora(**bloco.input)
+            resultados.append({"type": "tool_result", "tool_use_id": bloco.id, "content": saida})
+    mensagens.append({"role": "user", "content": resultados})
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `for chamada in (1, 2):`: repete duas vezes; `(1, 2)` é uma **tupla**, uma lista que não muda. Duas rodadas bastam para uma ferramenta só; o 7.3 troca isso por um laço de verdade.
+> - `tools=FERRAMENTAS`: a lista de definições entra na chamada. Só isso transforma uma chamada comum em uma chamada com ferramentas.
+> - `mensagens.append({"role": "assistant", "content": resposta.content})`: guarda a resposta **inteira** do modelo no histórico, blocos `thinking` e `tool_use` incluídos.
+> - `if resposta.stop_reason != "tool_use": break`: se o modelo não pediu ferramenta, terminou; `break` sai do laço.
+> - `for bloco in resposta.content: if bloco.type == "tool_use":`: percorre os blocos e só trata os pedidos de ferramenta.
+> - `calculadora(**bloco.input)`: `bloco.input` é um dicionário (`{"expressao": "..."}`); os dois asteriscos o "abrem" em argumentos nomeados, como se você escrevesse `calculadora(expressao="...")`.
+> - `{"type": "tool_result", "tool_use_id": bloco.id, ...}`: o resultado carrega o `id` do pedido, para o modelo saber a que ele responde.
+> - `mensagens.append({"role": "user", "content": resultados})`: o resultado volta como mensagem `user`, com uma **lista** de blocos.
+> - O módulo 10 explica tuplas, `break` e a sintaxe `**`.
+
+5. Provoque um erro de propósito: no arquivo, apague a linha que acrescenta `{"role": "user", "content": resultados}` e rode (use o servidor falso para não gastar nada, repetindo o passo 2).
+
+**O que você deve ver:** o programa termina sem a resposta final, porque a segunda chamada não aconteceu. Na API real, enviar um histórico com `tool_use` sem o `tool_result` correspondente dá erro 400 (algo como `tool_use ids were found without tool_result blocks`). Desfaça a mudança.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `400` falando de `tool_use` sem `tool_result` | Você não devolveu o resultado de todos os `tool_use` da resposta, ou não na mensagem seguinte | Para cada bloco `tool_use`, um `tool_result` com o mesmo `id`, tudo na mesma mensagem `user` |
+| `400` falando de `tool_choice` no Sonnet 5.5 ou Opus 5.5 | `tool_choice` forçado (`any` ou `tool`) não é aceito nesses modelos | Use `auto`; ou o Haiku 5.5 se precisar forçar |
+| `TypeError: ... got an unexpected keyword argument 'temperature'` | Em 2.22.0 o SDK não aceita mais `temperature` | Remova o argumento |
+| `Connection error` ao usar o servidor falso | O primeiro terminal não está rodando o `servidor_falso.py` | Rode `python servidor_falso.py` e deixe aberto |
+| Resposta final vazia ou só `thinking` | O texto está em outro bloco do `content` | Percorra todos os blocos e junte os de `type == "text"` |
+| `AuthenticationError` ou `401` | Chave ausente ou variáveis de mentira ainda ativas na janela | Abra um terminal novo; confira `echo $env:ANTHROPIC_API_KEY.Length` (mostra só o tamanho, não a chave) |
+| O modelo "inventa" argumentos | Descrição vaga ou schema frouxo | Detalhe a descrição; use `enum`, `required` e `strict: true` |
+
+### Exercícios
+
+**Básico.** Rode `tool_use_na_mao.py` com a pergunta trocada por uma que **não** precisa de ferramenta ("O que é o Copom?"). Qual o `stop_reason` da primeira resposta? Quantas chamadas o programa fez? O que isso diz sobre quem decide usar a ferramenta?
+
+**Intermediário.** Faça uma pergunta que exija **duas contas independentes** ("Calcule 13,25 menos 12,25 e também 4.820 dividido por 4.310 menos 1"). Imprima quantos blocos `tool_use` vieram em **uma só** resposta. Adapte o laço (troque `(1, 2)` por `range(1, 6)`) para tratar os dois resultados na mesma mensagem `user`.
+
+**Desafio.** Adicione `tool_choice={"type": "tool", "name": "calculadora"}` à chamada com o Haiku 5.5 e compare: o bloco `thinking` some? O que acontece com a resposta quando a pergunta nada tem a ver com contas? Depois troque o modelo para `claude-sonnet-5-5` (custo uns 20 vezes maior; faça uma vez só, uns US$ 0,004) e registre o erro que a API devolve. Escreva três linhas sobre quando forçar uma ferramenta vale a pena (por exemplo, extrair dados num formato fixo).
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Conceito | Ideia central |
+| --- | --- |
+| Definição | `name`, `description`, `input_schema` (e opcionalmente `strict`, `input_examples`) |
+| Pedido do modelo | Bloco `tool_use` com `id`, `name`, `input`; `stop_reason = "tool_use"` |
+| Resposta do código | Mensagem `user` com blocos `tool_result` (`tool_use_id`, `content`, `is_error`) |
+| Histórico | Guarde a resposta inteira do modelo e o resultado; o histórico começa em `user` |
+| Paralelo | Vários `tool_use` numa resposta pedem vários `tool_result` numa mensagem |
+| `tool_choice` | `auto`, `none`, `any`, `tool`; forçado é recusado no Sonnet 5.5 e no Opus 5.5 |
+| Custo | Definições e texto fixo (cerca de 286 tokens) entram a cada chamada |
+
+### Para ir além
+
+- [Visão geral de tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview): fluxo, `tool_choice` e custo em tokens.
+- [Definir ferramentas](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools): descrições, `input_examples`, `strict` e a lista de modelos que recusam `tool_choice` forçado.
+- [JSON Schema: guia introdutório](https://json-schema.org/understanding-json-schema/): o formato do `input_schema`, para quem quiser ir fundo.
