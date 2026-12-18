@@ -125,7 +125,16 @@ def main():
     html = padrao.sub(lambda m: pecas[m.group(0)], html)
     saida = SITE / "index.html"
     saida.write_text(html, encoding="utf-8", newline="\n")
-    n_caps = len(re.findall(r"^## \d+\.\d+ ", dados["apostila"], flags=re.M))
+    n_caps, cerca = 0, None
+    for linha in dados["apostila"].split("\n"):
+        f = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", linha)
+        if f:
+            if not cerca:
+                cerca = f.group(1)
+            elif f.group(1)[0] == cerca[0] and len(f.group(1)) >= len(cerca) and not f.group(2).strip():
+                cerca = None
+        elif not cerca and re.match(r"^## \d+\.\d+ ", linha):
+            n_caps += 1
     n_quiz = sum(len(v) for q in dados["quizzes"] for v in q.get("capitulos", {}).values())
     print(f"OK: {saida.relative_to(RAIZ)} gerado ({saida.stat().st_size // 1024} KB)")
     print(f"    {n_caps} capítulos, {n_quiz} perguntas de quiz, {len(dados['glossario'])} termos, {len(dados['provas'])} prova(s)")

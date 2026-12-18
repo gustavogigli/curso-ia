@@ -27,13 +27,15 @@ Depois do módulo 2, o site também fica publicado no GitHub Pages.
 
 ## Currículo
 
+São 15 módulos e 169 capítulos, com 1.201 perguntas de quiz, 6 provas (uma por bloco e a final) e 10 projetos de portfólio. Os capítulos ensinam a rodar tudo no Windows; os pontos que ainda precisam ser conferidos no seu computador estão em [notas/verificar-no-windows.md](notas/verificar-no-windows.md).
+
 | Bloco | Módulos | Situação |
 | --- | --- | --- |
 | A. Fundação | 0. Preparando o computador · 1. Terminal · 2. Git e GitHub | Publicado |
-| B. Entendendo a IA | 3. Como um LLM funciona · 4. Programar com IA · 5. Prompt engineering e engenharia de contexto · 6. APIs de modelos | Próximo |
-| C. Agentes | 7. Agentes de IA · 8. RAG e embeddings · 9. Qualidade, segurança e produção | Planejado |
-| D. Fundamentos técnicos | 10. Python · 11. Machine learning clássico · 12. Deep learning e transformers | Planejado |
-| E. Avançado | 13. Tópicos avançados · 14. Fronteira e carreira | Planejado |
+| B. Entendendo a IA | 3. Como um LLM funciona · 4. Programar com IA · 5. Prompt engineering e engenharia de contexto · 6. APIs de modelos | Publicado |
+| C. Agentes | 7. Agentes de IA · 8. RAG e embeddings · 9. Qualidade, segurança e produção | Publicado |
+| D. Fundamentos técnicos | 10. Python · 11. Machine learning clássico · 12. Deep learning e transformers | Publicado |
+| E. Avançado | 13. Tópicos avançados · 14. Fronteira e carreira | Publicado |
 
 ## Usando os subagentes
 

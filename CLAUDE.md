@@ -147,4 +147,5 @@ Cada questão informa o `capitulo`, para o corretor e o site indicarem o que rev
 
 1. Plano aprovado em 18/12/2026.
 2. Repositório, site e módulos 0 a 2, com prova do bloco A.
-3. Em diante: um bloco por vez (B, C, D, E), sempre com quiz, exercícios e prova do bloco, e o site atualizado.
+3. Blocos B a E e prova final escritos em 18/12/2026, a pedido do aluno (tudo de uma vez, em vez de um bloco por vez).
+4. Em diante: conferir no Windows os itens de `notas/verificar-no-windows.md`, atualizar com o subagente atualizador e o projeto final.

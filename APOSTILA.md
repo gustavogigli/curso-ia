@@ -11711,7 +11711,7 @@ A documentação lista mais de 30 eventos (`SubagentStop`, `PreCompact`, `FileCh
 
 | Campo | Significado |
 | --- | --- |
-| `matcher` | Nome da ferramenta, com `|` para várias: `"Bash|PowerShell"`; `""` vale para tudo |
+| `matcher` | Nome da ferramenta, com `\|` para várias: `"Bash\|PowerShell"`; `""` vale para tudo |
 | `type` | `"command"` (roda um comando) |
 | `command` | O comando a executar |
 | `shell` | `"bash"` ou `"powershell"` (como a forma de texto é executada) |
@@ -11940,7 +11940,7 @@ Measure-Command { '{"tool_input":{"command":"ls"}}' | powershell -NoProfile -Fil
 | Mensagem ou sintoma | Causa | Como resolver |
 | --- | --- | --- |
 | `Settings Error` ao abrir | JSON inválido (vírgula sobrando, comentário `//`) | Valide como no passo 5; corrija |
-| Hook "não faz nada" | `matcher` não casa com a ferramenta (ex.: só `Bash`, mas a ferramenta é `PowerShell`) | Use `"Bash|PowerShell"` |
+| Hook "não faz nada" | `matcher` não casa com a ferramenta (ex.: só `Bash`, mas a ferramenta é `PowerShell`) | Use `"Bash\|PowerShell"` |
 | `blocking because Git Bash wasn't found` | O hook de forma-texto falhou sem Git Bash | Use `"shell": "powershell"` ou a forma com `args`; instale o Git for Windows |
 | PowerShell imprime o texto do comando em vez de rodar | Comando só com aspas, sem `&` | Em hooks de texto com caminho entre aspas, use `"shell": "powershell"` e `&` antes do caminho |
 | Bloqueia comandos inofensivos | Padrão amplo demais (`rm` casa com `form`) | Torne o padrão mais específico (`rm -rf`) |
@@ -28031,7 +28031,7 @@ Faça o quiz do capítulo 10.4 no site (aba Quiz) ou leia as perguntas em `quizz
 | Lista | Ordenada e mutável; `[]`, fatias, `append`, compreensão |
 | Dicionário | Chave para valor; `.get()`, `.items()`; o JSON inteiro é isso |
 | Tupla | Fixa; desempacota em variáveis |
-| Conjunto | Sem repetição; `&`, `|`, `-` |
+| Conjunto | Sem repetição; `&`, `\|`, `-` |
 | Compreensão | `[f(x) for x in dados if cond]` |
 | Cópia | `b = a` compartilha; `.copy()` copia (rasa) |
 
@@ -37434,7 +37434,7 @@ Faça o quiz do capítulo 13.2 no site (aba Quiz) ou leia as perguntas em `quizz
 | Parâmetros | $`r(d+k)`$ em vez de $`d\cdot k`$ |
 | Inicialização | $`\mathbf{B}=0`$: o modelo começa igual ao original |
 | Merge | soma $`\mathbf{B}\mathbf{A}`$ em $`\mathbf{W}`$; sem custo extra na inferência |
-| Quantização | $`s=\max|\mathbf{w}|/(2^{b-1}-1)`$, $`q=\text{round}(w/s)`$ |
+| Quantização | $`s=\max_i \lvert w_i \rvert/(2^{b-1}-1)`$, $`q=\text{round}(w/s)`$ |
 | QLoRA | base em 4 bits (NF4, dupla quantização) + adaptadores LoRA em 16 bits |
 | Memória | 7B: 112 GB completo, 14 GB em bf16, cerca de 4 GB de pesos e estados em QLoRA, mais ativações |
 

@@ -34,9 +34,15 @@
   function dividirApostila(md) {
     const linhas = md.replace(/\r\n/g, "\n").split("\n");
     const modulos = [];
-    let mod = null, cap = null, cerca = false, intro = [];
+    let mod = null, cap = null, cerca = null, intro = [];
     for (const l of linhas) {
-      if (/^\s*(```|~~~)/.test(l)) cerca = !cerca;
+      // Cerca de código (CommonMark): abre com 3+ crases ou tis; fecha só com o mesmo caractere,
+      // pelo menos o mesmo tamanho e nada além de espaços depois.
+      const f = l.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (f) {
+        if (!cerca) cerca = f[1];
+        else if (f[1][0] === cerca[0] && f[1].length >= cerca.length && !f[2].trim()) cerca = null;
+      }
       if (!cerca && /^# /.test(l)) {
         const titulo = l.slice(2).trim();
         const m = titulo.match(/^Módulo\s+(\d+)\.?\s*(.*)$/i);
