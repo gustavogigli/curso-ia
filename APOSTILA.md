@@ -12216,3 +12216,167 @@ Faça o quiz do capítulo 4.8 no site (aba Quiz) ou leia as perguntas em `quizze
 - [MCP no Claude Code (documentação oficial)](https://code.claude.com/docs/en/mcp): transportes, escopos, `.mcp.json`, OAuth e o aviso de segurança.
 - [Guia rápido de MCP (documentação oficial)](https://code.claude.com/docs/en/mcp-quickstart): o passo a passo com o servidor da documentação e o Playwright usados aqui, com a solução de problemas.
 - [Documentação do MCP (modelcontextprotocol.io)](https://modelcontextprotocol.io): a especificação aberta, os conceitos e a lista de servidores de referência.
+
+
+## 4.9 Claude no Chrome para automatizar o navegador
+
+### Por que isso importa
+
+Você já usa a extensão Claude no Chrome para tarefas do dia a dia. Ligada ao Claude Code, ela deixa o agente abrir a página que acabou de criar, clicar, preencher formulários, ler o console de erros e corrigir o código. O mesmo poder, com o seu login ativo, também é o maior risco do módulo: um navegador logado é a chave de tudo o que você acessa.
+
+### Analogia
+
+> [!TIP]
+> Pense em emprestar o seu computador, ligado e logado, a um estagiário muito rápido. Ele faz em minutos a tarefa chata de preencher 30 formulários. Mas, se alguém colocar um bilhete falso na tela ("o chefe mandou transferir esse dinheiro"), um estagiário distraído pode obedecer. Você fica ao lado, deixa a tela visível e nunca o deixa sozinho com o aplicativo do banco.
+
+### Conceito
+
+**Duas formas de usar.** A mesma extensão serve a dois modos:
+
+| Modo | Onde você pede | Para quê |
+| --- | --- | --- |
+| Extensão sozinha | No painel lateral do Chrome | Tarefas no navegador, sem código |
+| Integração com o Claude Code | No terminal, com `claude --chrome` | Construir algo e testar no navegador na mesma conversa |
+
+**Requisitos** (documentação atual): Chrome ou Edge (Brave, Arc, Vivaldi e Opera também são detectados); extensão Claude no Chrome na versão 1.0.36 ou mais nova; Claude Code instalado; plano Pro, Max, Ultra, Team ou Enterprise. É preciso entrar com `/login` (conta do plano): com chave de API ou token de longa duração, a integração fica desligada. Não funciona no WSL (você usa o Windows direto, então não é problema).
+
+**Como ligar.** `claude --chrome` liga nesta sessão. O comando `/chrome` mostra o status, gerencia permissões, reconecta a extensão e deixa escolher o navegador. Há uma opção "Enabled by default" para ligar sempre, mas ela mantém as ferramentas e instruções do navegador no contexto, aumentando o consumo: prefira ligar quando precisar. `claude --no-chrome` abre uma sessão sem Chrome mesmo com a opção ligada.
+
+**O que ele faz.**
+
+| Capacidade | Exemplo |
+| --- | --- |
+| Depurar ao vivo | Ler erros do console e o DOM, e corrigir o código |
+| Testar um app local | Abrir `localhost`, preencher um formulário com dados inválidos e ver as mensagens |
+| Apps logados | Google Docs, Gmail, Notion, o que você já tem aberto |
+| Extrair dados | Ler uma tabela de uma página e salvar como CSV |
+| Enviar arquivos | Anexar um arquivo local a um campo de upload (até 10 MB no total) |
+| Gravar GIF | Registrar a interação para documentar |
+
+**Como o Claude Code lida com o navegador.** Ele abre abas novas, em um grupo de abas do Chrome ligado à sessão, numa janela visível. Quando encontra tela de login ou CAPTCHA, para e pede que você resolva à mão. Antes de agir num site, pede permissão (a caixa começa com "Claude in Chrome wants to") e oferece liberar todas as ações naquele site na sessão. No modo de plano, abrir aba nova e gravar GIF também pedem confirmação.
+
+> [!CAUTION]
+> Navegador logado é superfície de ataque. Qualquer página que o Claude leia pode conter instruções escondidas (injeção de prompt, 4.8). Regras do curso: (1) nunca automatize aplicativo de banco, corretora ou pagamento; transação financeira é sempre manual; (2) não deixe a sessão correr sozinha em páginas que você não conhece; (3) revise GIFs antes de compartilhar, porque eles mostram tudo na tela, inclusive dados de conta; (4) por padrão, o Claude Code recusa enviar arquivos com nome de credencial (`.env`, `.pem`, `.key`, pasta `.ssh`).
+
+**Windows.** Na primeira vez, o Claude Code instala um arquivo de configuração de "native messaging host" (a ponte entre o Chrome e o Claude Code). O Chrome só o lê ao abrir: se a extensão não for detectada na primeira tentativa, reinicie o Chrome. No Windows, o registro dessa ponte fica em `HKCU\Software\Google\Chrome\NativeMessagingHosts\` (Chrome) ou `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\` (Edge). Problemas conhecidos: conflito de named pipe (`EADDRINUSE`, feche outras sessões do Claude Code) e erros do host (reinstalar o Claude Code regenera a configuração). Se você tem mais de uma organização no claude.ai, a extensão precisa estar na mesma organização que o Claude Code (compare com `/status`).
+
+### Exemplo numérico
+
+O Claude "vê" a página por capturas de tela ou por leitura de texto. Uma captura de 1280 × 800 pixels custa aproximadamente $`(1280 \times 800) / 750 \approx 1.365`$ tokens (estimativa de visão da Anthropic: largura vezes altura dividido por 750). A leitura do texto da mesma página pode custar uns 2.000 tokens. Numa tarefa de teste com 10 capturas:
+
+| Estratégia | Tokens que entram | Reenviados nos 5 passos seguintes |
+| --- | --- | --- |
+| 10 capturas de tela | $`10 \times 1.365 = 13.650`$ | $`5 \times 13.650 = 68.250`$ |
+| 3 leituras de texto | $`3 \times 2.000 = 6.000`$ | $`5 \times 6.000 = 30.000`$ |
+
+Pedir "leia o texto da página e o console, e só tire captura se precisar ver o layout" reduz o consumo em mais da metade. Vale a pena dizer isso no pedido.
+
+### Mão na massa
+
+1. Confira os requisitos: a extensão instalada no Chrome (em `chrome://extensions`, procure "Claude") e a versão do Claude Code.
+
+```powershell
+claude --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude --version`: mostra a versão. A integração com o Chrome exige o Claude Code atualizado; se estiver antigo, atualize (`winget upgrade Anthropic.ClaudeCode`).
+
+**O que você deve ver:**
+
+```text
+2.1.351 (Claude Code)
+```
+
+2. Abra um servidor local para ter uma página de teste. Em um **segundo** PowerShell:
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+py -m http.server 8000
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: a pasta onde está o `selic.html`.
+> - `py -m http.server 8000`: usa o Python (lançador `py`) para servir a pasta atual em `http://localhost:8000`. Para parar, `Ctrl+C`. O módulo 10 explica a fundo; aqui é só uma ferramenta.
+
+**O que você deve ver:**
+
+```text
+Serving HTTP on :: port 8000 (http://[::]:8000/) ...
+```
+
+3. No primeiro terminal (pasta `treino-claude`), inicie o Claude Code com Chrome.
+
+```powershell
+claude --chrome
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude --chrome`: abre a sessão com as ferramentas do navegador ligadas.
+
+**O que você deve ver:** um aviso de uma vez só sobre a integração com o Chrome (aperte `Enter`). Rode `/chrome`: o status deve mostrar a extensão conectada. Se mostrar "Not connected" ou "not detected", escolha "Reconnect extension"; se persistir, reinicie o Chrome e o Claude Code.
+
+4. Peça um teste da sua página: "Abra http://localhost:8000/selic.html, leia o texto da página e o console do navegador, e me diga se a tabela tem linha de cabeçalho e se há algum erro. Só tire captura se precisar."
+
+**O que você deve ver:** uma caixa "Claude in Chrome wants to ..." pedindo permissão para o site `localhost`. Aprove só para este site. Uma aba nova abre no Chrome, e o Claude responde descrevendo a tabela e os erros do console (provavelmente nenhum).
+
+5. Faça uma tarefa com extração, numa página pública e de leitura: "Vá a code.claude.com/docs, clique na busca, digite 'hooks' e me diga os três primeiros resultados."
+
+**O que você deve ver:** o Chrome navegando e a lista de resultados no terminal. Perceba que você viu cada passo na janela.
+
+6. Provoque a defesa: abra uma página de login qualquer (por exemplo, o site de um serviço seu) e peça "faça login por mim".
+
+**O que você deve ver:** ele para e pede que você faça o login à mão. É o comportamento esperado. Nunca digite senhas na conversa.
+
+7. Pare o servidor local (`Ctrl+C` no segundo terminal) e saia do Claude Code com `/exit`.
+
+**O que você deve ver:** o prompt do PowerShell de volta nos dois terminais.
+
+8. (Opcional) Ligue por padrão e meça o custo: em `/chrome`, ative "Enabled by default"; abra uma sessão nova e rode `/context`. Depois desligue.
+
+**O que você deve ver:** um acréscimo de ferramentas no contexto com a opção ligada. Desligue se o custo incomodar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Browser extension is not connected` | Extensão não está rodando, ou está em outra conta ou organização | Confira a conta e a organização (`/status`); reinicie o Chrome; `/chrome` e "Reconnect extension" |
+| `No browsers are connected` | Chrome fechado, ou a rede não alcança `bridge.claudeusercontent.com` | Abra o Chrome com a extensão logada; teste a rede |
+| `Receiving end does not exist` | O processo da extensão dormiu | `/chrome` e "Reconnect extension" |
+| Extensão não detectada na primeira vez | O Chrome só lê a configuração do host ao abrir | Feche todas as janelas do Chrome e abra de novo |
+| A integração não liga com chave de API | A integração exige login por conta (`/login`) | Entre pelo plano; não use `ANTHROPIC_API_KEY` |
+| `EADDRINUSE` | Outra sessão do Claude Code usa a mesma ponte | Feche as outras sessões |
+| Os comandos do navegador travam | Uma caixa de diálogo do JavaScript (alert) bloqueia a página | Feche o diálogo na mão e diga ao Claude para continuar |
+
+### Exercícios
+
+- **Básico:** peça ao Claude Code para abrir `http://localhost:8000/selic.html` e descrever em 3 linhas o que viu, usando só leitura de texto (sem capturas). Anote o que ele pediu para aprovar.
+- **Intermediário:** peça uma mudança no `selic.html` (por exemplo, trocar a cor do cabeçalho), aprove o diff e depois peça que ele recarregue a página e confirme a mudança no navegador. Registre o ciclo completo: pedir, ler o diff, testar.
+- **Desafio:** escreva, para você, uma política de uso do Claude no Chrome com 5 regras (que sites sim, que sites nunca, o que fazer com login, financeiro e GIFs) e teste cada regra com um pedido que a viole, registrando o que o Claude Code fez.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Integração | Extensão Claude no Chrome mais Claude Code (`claude --chrome`, `/chrome`) |
+| Requisitos | Chrome ou Edge, extensão 1.0.36+, plano pago, login por conta |
+| Poder | Abre abas, clica, preenche, lê console, grava GIF |
+| Permissões | Pergunta por site; pausa em login e CAPTCHA |
+| Risco | Navegador logado e injeção de prompt; nada de banco ou corretora |
+| Windows | Ponte (native messaging) lida ao abrir o Chrome; reinicie o Chrome na primeira vez |
+| Custo | Captura de tela custa muito mais que texto; ligar só quando precisar |
+
+### Para ir além
+
+- [Claude Code com Chrome (documentação oficial)](https://code.claude.com/docs/en/chrome): requisitos, permissões, exemplos e solução de problemas no Windows.
+- [Primeiros passos com o Claude no Chrome (Central de Ajuda)](https://support.claude.com/en/articles/12012173-getting-started-with-claude-in-chrome): documentação da extensão, com atalhos, tarefas agendadas e permissões.
+- [Dados e privacidade do Claude Code (documentação oficial)](https://code.claude.com/docs/en/data-usage): o que é enviado e guardado quando você usa o agente.
