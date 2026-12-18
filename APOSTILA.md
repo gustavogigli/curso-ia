@@ -28951,3 +28951,335 @@ Faça o quiz do capítulo 10.8 no site (aba Quiz) ou leia as perguntas em `quizz
 ### Para ir além
 
 - [Módulo `json`](https://docs.python.org/3/library/json.html), [módulo `csv`](https://docs.python.org/3/library/csv.html) e [módulo `pathlib`](https://docs.python.org/3/library/pathlib.html), na documentação oficial.
+
+
+## 10.9 Módulos, pip, ambientes virtuais e uv
+
+### Por que isso importa
+
+Todo programa que você rodou desde o 6.4 começa com `import`, e cada `import anthropic` só funcionou porque você criou um `.venv` e rodou `pip install`. Agora você entende o mecanismo inteiro: o que é um módulo, de onde vêm os pacotes, por que cada projeto precisa do seu ambiente e como o `uv`, ferramenta mais nova e bem mais rápida, faz o mesmo trabalho com um arquivo que descreve o projeto todo.
+
+### Analogia
+
+> [!TIP]
+> Um **módulo** é um livro de receitas na estante: você não reescreve a receita de bolo, só diz "pegue o livro de bolos". O **pacote** é uma coleção de livros num volume. O **PyPI** (Python Package Index) é a livraria onde você os compra, e o `pip` é o entregador. O **ambiente virtual** é a estante particular de um projeto, e o **`uv`** é um entregador que, além de entregar, mantém uma lista de compras (o `pyproject.toml`) e uma nota fiscal com versões exatas (o `uv.lock`).
+
+### Conceito
+
+**Módulo.** Qualquer arquivo `.py`. `import calculos` carrega o arquivo `calculos.py` da mesma pasta e dá acesso a tudo que ele define, como `calculos.juro_real(...)`. Formas de importar:
+
+| Forma | Efeito |
+| --- | --- |
+| `import math` | Usa `math.sqrt(...)` |
+| `import numpy as np` | Dá um apelido: `np.array(...)` |
+| `from decimal import Decimal` | Traz só um nome: `Decimal(...)` |
+| `from calculos import valor_futuro as vf` | Traz e renomeia |
+
+Evite `from modulo import *`: despeja nomes desconhecidos no seu arquivo.
+
+**De onde vêm os módulos.** O Python procura, em ordem: a pasta do script, a **biblioteca padrão** (já vem com o Python: `json`, `csv`, `pathlib`, `datetime`, `asyncio`...) e os pacotes instalados no ambiente ativo (`site-packages`). Se não acha, `ModuleNotFoundError`.
+
+**`if __name__ == "__main__":`.** Quando você roda `python calculos.py`, o Python define `__name__` como `"__main__"`. Quando outro arquivo faz `import calculos`, `__name__` vale `"calculos"`. O bloco `if __name__ == "__main__":` roda só no primeiro caso: é onde ficam testes rápidos ou o ponto de entrada. É o que fecha o `servidor_bcb.py` do 7.10: `mcp.run(...)` só roda quando você executa o arquivo, não quando o teste o importa.
+
+**`pip`, `venv` e `requirements.txt`.** O que você já sabe, agora nomeado:
+
+| Comando | Faz |
+| --- | --- |
+| `py -3.14 -m venv .venv` | Cria o ambiente (pasta `.venv`) |
+| `.\.venv\Scripts\Activate.ps1` | Ativa no PowerShell; `deactivate` desativa |
+| `pip install pandas` | Instala do PyPI no ambiente ativo |
+| `pip freeze > requirements.txt` | Grava as versões instaladas |
+| `pip install -r requirements.txt` | Recria o ambiente em outra máquina |
+
+Dois cuidados. Um: **o `.venv` não é versionado** (vai no `.gitignore`, como no 6.4); quem o recria é o `requirements.txt`. Dois: `pip` instala também as **dependências** do pacote, então `pip freeze` lista mais itens do que você pediu.
+
+**Quem mantém o quê.** Antes de instalar algo de terceiros, o hábito do curso: ler o que é. `numpy`, `pandas` e `matplotlib` são projetos grandes, abertos e patrocinados por comunidades e empresas, e são seguros para instalar. Para pacotes pequenos, olhe o repositório, os autores, a licença e se o nome está escrito certo (pacotes com nome parecido, o *typosquatting*, existem no PyPI).
+
+**uv.** O `uv` (versão 0.14.0 em 18/12/2026, da Astral, a mesma empresa do `ruff`) é um gerenciador de projetos Python escrito em Rust. Ele faz o papel de `pip`, `venv`, `pip-tools` e de um instalador de versões do Python, com um arquivo que descreve o projeto:
+
+| Comando | Faz |
+| --- | --- |
+| `uv init projeto` | Cria a pasta com `pyproject.toml`, `main.py`, `.python-version`, `README.md`, `.gitignore` (e um repositório Git) |
+| `uv add pandas` | Instala **e** registra em `pyproject.toml`; cria `.venv` e `uv.lock` se for a primeira vez |
+| `uv remove pandas` | Desinstala e remove do registro |
+| `uv run main.py` | Roda dentro do ambiente do projeto, sincronizando antes, sem ativar nada |
+| `uv sync` | Recria o ambiente exatamente como o `uv.lock` manda |
+| `uv add --dev ruff` | Dependência só de desenvolvimento (ferramentas) |
+| `uv run --with numpy python` | Roda com um pacote **temporário**, sem tocar no projeto |
+| `uv pip install ...` | Interface compatível com o `pip`, em qualquer ambiente |
+| `uv python install 3.14` | Baixa uma versão do Python (existe também o `uv python list`) |
+
+**Os dois arquivos do `uv`.** `pyproject.toml` é a lista de compras: nome, versão do Python exigida e as dependências **que você pediu**, com um piso de versão (`pandas>=3.1.2`). `uv.lock` é a nota fiscal: as versões **exatas** de tudo, inclusive dependências das dependências, com hashes. Você versiona os dois no Git; quem clonar o projeto roda `uv sync` e obtém exatamente o mesmo ambiente.
+
+**Quando usar o quê.**
+
+| Situação | Use |
+| --- | --- |
+| Estudar, rodar um script solto, seguir um tutorial com `pip install` | `venv` e `pip` (o que você já faz) |
+| Projeto novo que você vai manter, publicar ou compartilhar | `uv init`, `uv add`, `uv run` |
+| Repositório que já traz `requirements.txt` | `uv pip install -r requirements.txt` num `uv venv`, ou `pip` |
+| Um teste rápido com um pacote que você não quer instalar | `uv run --with pacote python` |
+| Repositório que já traz `uv.lock` | `uv sync` |
+
+Regra do curso: **um ambiente, uma ferramenta.** Não alterne `pip` e `uv add` dentro do mesmo projeto.
+
+### Exemplo numérico
+
+Velocidade e reprodutibilidade, em números: instalar o `pandas` traz 4 pacotes (`numpy`, `pandas`, `python-dateutil`, `tzdata`) e o `uv` faz em poucas centenas de milissegundos num cache quente (na máquina de teste do curso, `Resolved 5 packages in 329ms` e `Installed 4 packages in 100ms`). O ganho real, porém, é outro: no `uv.lock` aparecem as **48 linhas** com a árvore exata, então daqui a seis meses, quando o `pandas` tiver outra versão, o `uv sync` ainda instala a 3.1.2 que você testou.
+
+### Mão na massa
+
+1. Rode um módulo próprio. Na pasta do capítulo estão `calculos.py` e `usar_calculos.py`:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.9
+python calculos.py
+python usar_calculos.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.9`: entra na pasta do capítulo (ambiente `venv-m10` ainda ativo).
+> - `python calculos.py`: roda o módulo como programa. `__name__` vale `"__main__"` e o bloco final executa.
+> - `python usar_calculos.py`: importa o `calculos`. O `print` do topo do módulo roda, mas o bloco `if __name__ == "__main__":` não.
+
+```python
+# calculos.py
+def juro_real(selic: float, inflacao: float) -> float:
+    return ((1 + selic / 100) / (1 + inflacao / 100) - 1) * 100
+
+
+def valor_futuro(principal: float, taxa: float, periodos: int) -> float:
+    return principal * (1 + taxa) ** periodos
+
+
+print("calculos.py foi carregado; __name__ =", __name__)
+
+if __name__ == "__main__":
+    print("Teste rápido:", round(juro_real(15.0, 5.35), 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def juro_real(...)` e `def valor_futuro(...)`: duas funções do módulo `calculos`.
+> - `print(...)` no topo do módulo: roda **sempre** que o arquivo é carregado, por `python calculos.py` ou por `import calculos`.
+> - `if __name__ == "__main__":`: o bloco abaixo só roda quando o arquivo é executado diretamente.
+
+```python
+# usar_calculos.py
+import json
+import math
+
+import calculos
+from calculos import valor_futuro as vf
+
+print(round(calculos.juro_real(15.0, 5.35), 2))
+print(round(vf(1000, 0.01, 12), 2))
+print(math.sqrt(144), json.dumps({"ok": True}))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `__name__`: uma variável que o Python cria sozinho em todo módulo.
+> - `import json` e `import math`: módulos da biblioteca padrão, sem instalar nada. Por convenção ficam no topo, antes dos módulos seus.
+> - `import calculos`: carrega o arquivo `calculos.py` da mesma pasta. Use `calculos.juro_real(...)`.
+> - `from calculos import valor_futuro as vf`: traz uma função só, com apelido.
+> - `json.dumps({"ok": True})`: converte o dicionário em texto JSON; note o `true` minúsculo.
+
+**O que você deve ver:**
+
+```text
+calculos.py foi carregado; __name__ = __main__
+Teste rápido: 9.16
+calculos.py foi carregado; __name__ = calculos
+9.16
+1126.83
+12.0 {"ok": true}
+```
+
+2. Veja o `ModuleNotFoundError` que acontece quando falta instalar:
+
+```powershell
+python -c "import pandas_inexistente"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python -c "..."`: roda um trecho de código escrito na própria linha, sem arquivo.
+
+**O que você deve ver:** a última linha é `ModuleNotFoundError: No module named 'pandas_inexistente'`.
+
+3. Instale o `uv`. Opção do curso, pelo `winget` (como o resto das ferramentas):
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `winget install --id=astral-sh.uv -e`: instala o pacote de ID `astral-sh.uv`; `-e` exige o ID exato (comando da página oficial de instalação do `uv`).
+> - Alternativa oficial: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Quem instala por este instalador atualiza com `uv self update`; quem instala pelo `winget` atualiza com `winget upgrade astral-sh.uv`.
+
+Feche e abra o PowerShell, e confira:
+
+```powershell
+uv --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `uv --version`: imprime a versão instalada.
+
+**O que você deve ver:** `uv 0.14.0` (ou mais novo).
+
+4. Crie um projeto, adicione o `pandas` e rode:
+
+```powershell
+cd ~\cursos
+uv init analise-selic --python 3.14
+cd analise-selic
+uv add pandas
+uv run main.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `uv init analise-selic --python 3.14`: cria a pasta `analise-selic` já como projeto, fixando o Python 3.14.
+> - `uv add pandas`: instala o `pandas` no `.venv` do projeto (criado agora) e registra a dependência no `pyproject.toml`.
+> - `uv run main.py`: executa o `main.py` usando o ambiente do projeto, sem `Activate.ps1`.
+
+**O que você deve ver** (os tempos variam; o número de pacotes e as versões devem bater):
+
+```text
+Initialized project `analise-selic` at `C:\Users\gusta\cursos\analise-selic`
+Using CPython 3.14.2
+Creating virtual environment at: .venv
+Resolved 5 packages in 329ms
+Installed 4 packages in 100ms
+ + numpy==2.5.5
+ + pandas==3.1.2
+ + python-dateutil==4.0.0
+ + tzdata==2026.6
+Hello from analise-selic!
+```
+
+5. Leia os arquivos que o `uv` criou:
+
+```powershell
+ls -Force
+Get-Content pyproject.toml
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls -Force`: lista também os itens ocultos (`.venv`, `.git`, `.python-version`).
+> - `Get-Content pyproject.toml`: mostra o arquivo de projeto.
+
+**O que você deve ver:** `.git`, `.gitignore`, `.python-version`, `.venv`, `README.md`, `main.py`, `pyproject.toml` e `uv.lock`; e o `pyproject.toml`:
+
+```text
+[project]
+name = "analise-selic"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.2",
+]
+```
+
+6. Adicione uma ferramenta só de desenvolvimento e veja a árvore:
+
+```powershell
+uv add --dev ruff
+uv tree
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `uv add --dev ruff`: o `ruff` (capítulo 10.11) entra num grupo `dev` do `pyproject.toml`, separado das dependências do programa.
+> - `uv tree`: desenha a árvore de dependências: quem precisa de quem.
+
+**O que você deve ver:**
+
+```text
+analise-selic v0.1.0
+├── pandas v3.1.2
+│   ├── numpy v2.5.5
+│   └── python-dateutil v4.0.0
+│       └── tzdata v2026.6
+└── ruff v0.17.8 (group: dev)
+```
+
+7. Experimente o pacote temporário e a recriação do ambiente:
+
+```powershell
+uv run --with matplotlib python -c "import matplotlib; print(matplotlib.__version__)"
+Remove-Item -Recurse -Force .venv
+uv sync
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `uv run --with matplotlib python -c "..."`: roda o Python com o `matplotlib` disponível só nesta execução; o `pyproject.toml` não muda.
+> - `Remove-Item -Recurse -Force .venv`: apaga o ambiente (é só uma pasta, e **apague só esta**).
+> - `uv sync`: recria o `.venv` a partir do `uv.lock`, com as mesmas versões.
+
+**O que você deve ver:** `3.11.2` na primeira linha; depois do `uv sync`, a mensagem `Creating virtual environment at: .venv` e a lista `+ pandas==3.1.2 ...`.
+
+8. Instale as bibliotecas dos próximos capítulos no ambiente de estudo `venv-m10`, com `pip`. Volte à pasta do curso e ative o ambiente do capítulo 10.1 se ele não estiver ativo:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.9
+~\cursos\venv-m10\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip freeze
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install -r requirements.txt`: instala tudo que o arquivo lista (`numpy==2.5.5`, `pandas==3.1.2`, `matplotlib==3.11.2`, uma por linha, com `==` para a versão exata).
+> - `pip freeze`: lista todos os pacotes instalados com as versões, no formato do `requirements.txt`.
+
+**O que você deve ver:** várias linhas de download e `Successfully installed ... numpy-2.5.5 ... pandas-3.1.2 ...`; o `pip freeze` lista pelo menos `matplotlib==3.11.2`, `numpy==2.5.5` e `pandas==3.1.2`, mais as dependências.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'pandas'` | O pacote não está no ambiente **ativo** | Confira `(venv-m10)` no prompt e rode `pip install pandas`; com `uv`, use `uv add` e `uv run` |
+| O pacote está instalado, mas o VS Code mostra o erro | O VS Code usa outro interpretador | `Ctrl+Shift+P`, **Python: Select Interpreter** |
+| `uv : O termo 'uv' não é reconhecido` | O PATH só atualiza em terminais novos | Feche e abra o PowerShell; confira com `where.exe uv` |
+| `ImportError: cannot import name 'x' from 'calculos'` | O nome não existe no módulo, ou há um arquivo seu com o mesmo nome de uma biblioteca (`json.py`, `random.py`) | Renomeie o seu arquivo; apague a pasta `__pycache__` |
+| `No solution found when resolving dependencies` | Duas bibliotecas pedem versões incompatíveis, ou a biblioteca ainda não suporta o seu Python | Leia a mensagem; afrouxe uma versão, ou fixe `--python 3.13` |
+| `pip` instalou no Anaconda ou no Python do sistema | Ambiente não ativado | `Get-Command pip` mostra a origem; ative o `.venv` |
+| `.venv` apareceu no `git status` | Faltou o `.gitignore` | Acrescente `.venv/` (o `uv init` já cria) |
+
+### Exercícios
+
+1. **Básico.** Crie `meus_calculos.py` com uma função `retorno(preco_inicial, preco_final)` e um bloco `if __name__ == "__main__":` que a testa. Importe-a de outro arquivo e confirme que o bloco de teste não roda no `import`.
+2. **Intermediário.** No `venv-m10`, rode `pip freeze > requirements-teste.txt`, crie um `venv-teste` novo e instale a partir desse arquivo. Compare `pip freeze` dos dois.
+3. **Desafio.** Crie com `uv init` um projeto `selic-cli` que dependa de `pandas`, tenha `ruff` como dependência de desenvolvimento e rode `main.py` com `uv run`. Apague o `.venv`, rode `uv sync` e explique o que o `uv.lock` garantiu.
+
+Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Módulo | Um arquivo `.py`; `import nome` |
+| `__main__` | O bloco roda só quando o arquivo é executado, não importado |
+| `venv` + `pip` | Ambiente por projeto; `requirements.txt` recria |
+| `pyproject.toml` | O que você pediu; `uv.lock`, as versões exatas |
+| `uv add` / `uv run` / `uv sync` | Instala e registra / roda no ambiente / recria |
+| Regra | Um ambiente, uma ferramenta; versione os arquivos de projeto, não o `.venv` |
+
+### Para ir além
+
+- [Documentação do uv](https://docs.astral.sh/uv/) e a [página de instalação](https://docs.astral.sh/uv/getting-started/installation/), com todos os métodos para Windows.
+- [Tutorial oficial: módulos](https://docs.python.org/3/tutorial/modules.html) e [`venv`](https://docs.python.org/3/library/venv.html).
