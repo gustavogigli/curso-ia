@@ -18378,3 +18378,279 @@ Faça o quiz do capítulo 7.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Documentação da API do SGS e catálogo de séries](https://www3.bcb.gov.br/sgspub/): onde descobrir códigos de séries do Banco Central.
 - [Módulo `ast` da biblioteca padrão do Python](https://docs.python.org/3/library/ast.html): a árvore sintática usada na calculadora.
 - [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): a seção sobre agentes descreve este mesmo loop.
+
+
+## 7.4 Padrões de workflow: encadeamento, roteamento, paralelização, orquestrador e avaliador
+
+### Por que isso importa
+
+Na maioria das tarefas de negócio você não precisa de um agente: precisa de um **workflow** (fluxo de trabalho com caminho fixo no código), que é mais barato, mais rápido e mais previsível. O artigo "Building effective agents", da Anthropic, organiza esses fluxos em cinco padrões. Conhecê-los evita dois erros opostos: usar um agente onde um encadeamento de duas chamadas resolve, e empilhar chamadas sem critério. Neste capítulo você implementa os cinco sobre o mesmo problema (analisar um release de resultados) e compara custo e comportamento.
+
+### Analogia
+
+> [!TIP]
+> Pense numa mesa de análise de um banco. No **workflow**, o gestor desenhou o processo: o estagiário extrai os números, o júnior escreve o resumo, o sênior revisa. Cada pessoa sabe sua etapa e a ordem nunca muda. No **agente**, você entrega o problema a um analista experiente e ele decide sozinho o que fazer e em que ordem. O processo desenhado é previsível e barato; o analista livre é flexível e caro. Os cinco padrões são cinco desenhos de processo que se repetem.
+
+### Conceito
+
+**Workflow versus agente.** O artigo define: workflows são sistemas em que o modelo e as ferramentas são orquestrados por **caminhos de código predefinidos**; agentes são sistemas em que o modelo **dirige o próprio processo** e o uso das ferramentas (é o loop do 7.3). A regra de ouro do artigo: use a solução mais simples que funciona e só acrescente complexidade quando ela melhora o resultado de forma demonstrável. Uma única chamada bem escrita, com exemplos no prompt, resolve mais do que parece.
+
+**Os cinco padrões.**
+
+| Padrão | Ideia | Use quando | Custo típico |
+| --- | --- | --- | --- |
+| Encadeamento (prompt chaining) | A saída de uma chamada é a entrada da próxima; entre elas, um "portão" (gate) em código confere o resultado | A tarefa se divide em passos fixos; você troca latência por precisão | N chamadas, em série |
+| Roteamento (routing) | Uma chamada classifica a entrada e manda para um prompt especializado | Categorias distintas, cada uma tratada melhor por instruções próprias; a classificação é confiável | 2 chamadas (ou 1 com modelo barato para classificar) |
+| Paralelização (parallelization) | Chamadas simultâneas, depois uma junção. Duas variações: **seccionamento** (partes independentes) e **votação** (a mesma tarefa várias vezes) | Velocidade (seccionamento) ou mais confiança (votação) | N chamadas, mas o tempo é o da mais lenta |
+| Orquestrador e trabalhadores (orchestrator-workers) | Um modelo decide as subtarefas na hora; outros as executam; um sintetiza | Não dá para prever as subtarefas de antemão | 1 + N + 1 chamadas |
+| Avaliador e otimizador (evaluator-optimizer) | Um modelo gera, outro critica, o primeiro melhora, em ciclo | Há critério claro de qualidade e a revisão melhora de fato o texto | 1 + 2 por rodada |
+
+**Diferença entre orquestrador e paralelização.** Na paralelização as partes são decididas por você, no código (ângulos fixos: crescimento, dívida, riscos). No orquestrador, quem decide as partes é o modelo, a cada entrada. É um passo na direção do agente, mas ainda com o fluxo geral controlado por você.
+
+**Votação e a matemática da confiança.** Suponha que uma classificação ("este fato relevante é positivo?") acerte com probabilidade $`p`$ em cada tentativa, e que as tentativas sejam independentes. Com três votos e decisão por maioria, o acerto é
+
+$$
+P_{\text{maioria}} = 3p^2(1-p) + p^3
+$$
+
+onde $`p`$ é a chance de acerto de uma tentativa; o primeiro termo é "exatamente 2 de 3 acertam" (3 combinações) e o segundo, "os 3 acertam". Com $`p = 0{,}8`$: $`3 \times 0{,}64 \times 0{,}2 + 0{,}512 = 0{,}384 + 0{,}512 = 0{,}896`$. Você subiu de 80% para 89,6% pagando o triplo. A independência é uma suposição forte: o mesmo modelo com o mesmo prompt tende a errar nos mesmos casos, então o ganho real costuma ser menor. Varie o prompt entre os votos para aproximar da independência.
+
+**Portão (gate).** É código comum entre duas chamadas: "a extração trouxe a palavra Receita? o JSON é válido? o valor está entre 0 e 100?". Se falhar, o fluxo para ou tenta de novo. É o que dá previsibilidade ao encadeamento: erros são pegos antes de contaminar o passo seguinte.
+
+**Esforço baixo.** Nos modelos 5.5, o parâmetro `output_config={"effort": "low"}` pede menos raciocínio e respostas mais enxutas (o padrão do Haiku 5.5 é `medium`). Para passos simples de um workflow, `low` reduz tokens de saída e custo. O capítulo 7.19 volta ao assunto.
+
+**Interface agente-computador.** O artigo insiste que, ao criar ferramentas, você deve gastar tanto esforço quanto gastaria com a interface para humanos. O 7.6 é inteiro sobre isso.
+
+### Exemplo numérico
+
+O arquivo `release.txt` tem 7 linhas e uns 150 tokens; com a instrução de cada passo, cada chamada tem cerca de 600 tokens de entrada e 300 de saída no Haiku 5.5:
+
+$$
+C_{\text{chamada}} = \frac{600 \times 0{,}10 + 300 \times 0{,}50}{1.000.000} = \frac{60 + 150}{1.000.000} = \text{US\$ } 0{,}00021
+$$
+
+| Padrão | Chamadas | Custo aproximado | Tempo (se cada chamada leva 3 s) |
+| --- | --- | --- | --- |
+| Encadeamento | 2 | US$ 0,00042 | 6 s |
+| Roteamento | 2 | US$ 0,00042 | 6 s |
+| Paralelização (3 ângulos) | 3 | US$ 0,00063 | 3 s (as três juntas) |
+| Orquestrador (2 a 4 subtarefas) | 4 a 6 | US$ 0,00084 a 0,00126 | 12 a 18 s |
+| Avaliador (1 a 2 rodadas) | 3 a 6 | US$ 0,00063 a 0,00126 | 9 a 18 s |
+
+Os cinco juntos custam menos de meio centavo de dólar. Compare com o agente do 7.3 na pergunta da margem líquida: ficou perto de US$ 0,0004. Workflows não são mais baratos por natureza: são mais **previsíveis**. O agente pode gastar 2 ou 8 passos; o encadeamento gasta sempre 2.
+
+### Mão na massa
+
+1. Com o ambiente do módulo ativado, entre na pasta do capítulo:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.4
+ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\curso-ia\exercicios\m07\7.4`: entra na pasta do capítulo dentro do repositório do curso (`~` é a sua pasta de usuário). O ambiente do módulo continua ativado.
+> - `ls`: lista os arquivos da pasta.
+
+**O que você deve ver:** `fato_relevante.txt`, `padroes.py`, `release.txt` e `teste_sem_api.py`. Os dois `.txt` são documentos **fictícios** de uma empresa fictícia (`MODL3`): um release de resultados e um fato relevante sobre emissão de debêntures.
+
+2. Rode o teste sem API. Ele troca o cliente da Anthropic por um falso e confere quantas chamadas cada padrão faz:
+
+```powershell
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `padroes.client = NS(messages=falso)`: substitui o cliente real (criado no topo de `padroes.py`) por um objeto que responde conforme o texto do prompt. `NS` é o `SimpleNamespace` do Python, um "objeto de bolso" com atributos.
+> - `assert falso.chamadas == 2`: afirma que o encadeamento fez exatamente 2 chamadas; se fizer outro número, o programa para com erro.
+> - O cliente falso responde `APROVADO` só na segunda crítica, para exercitar o ciclo do avaliador.
+
+**O que você deve ver:**
+
+```text
+encadeamento: ok (2 chamadas)
+roteamento: ok (2 chamadas)
+paralelo: ok (3 chamadas)
+orquestrador: ok (4 chamadas)
+  rodada 1: 'O lucro está errado.'
+  rodada 2: 'APROVADO'
+avaliador: ok (4 chamadas)
+```
+
+3. Leia a função que todos os padrões usam. Ela faz uma chamada e devolve o texto e o custo:
+
+```python
+def chamar(prompt, sistema="Responda em português do Brasil, de forma curta e objetiva."):
+    resposta = client.messages.create(
+        model=MODELO,
+        max_tokens=2048,
+        system=sistema,
+        output_config={"effort": "low"},
+        messages=[{"role": "user", "content": prompt}],
+    )
+    texto = "".join(b.text for b in resposta.content if b.type == "text")
+    uso = resposta.usage
+    custo = (uso.input_tokens * PRECO_ENTRADA + uso.output_tokens * PRECO_SAIDA) / 1_000_000
+    return texto, custo
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `def chamar(prompt, sistema=...)`: define uma função com um parâmetro opcional (`sistema` tem valor padrão). O módulo 10 explica funções a fundo.
+> - `output_config={"effort": "low"}`: pede esforço baixo ao modelo (menos raciocínio, menos tokens).
+> - `"".join(b.text for b in resposta.content if b.type == "text")`: junta só os blocos de texto da resposta (pode haver blocos de raciocínio, que ignoramos aqui).
+> - `return texto, custo`: devolve **dois** valores de uma vez (uma "tupla"); quem chama escreve `texto, c = chamar(...)`.
+> - Não há ferramentas e nem loop: cada chamada é independente. A "inteligência" do fluxo está no código ao redor.
+
+4. Rode o encadeamento. Custo estimado: 2 chamadas, cerca de US$ 0,0004.
+
+```powershell
+python padroes.py encadeamento
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python padroes.py encadeamento`: roda o arquivo `padroes.py` com o Python do `.venv`; a palavra `encadeamento` é o argumento que escolhe o padrão (vem de `sys.argv[1]` no código).
+
+**O que você deve ver** (o texto varia, a forma não):
+
+```text
+===== encadeamento =====
+A Empresa Modelo faturou R$ 4.820 milhões no 3T26, alta de 11,8% sobre o 3T25 ...
+...
+custo: US$ 0.00042
+```
+
+5. Veja como o encadeamento tem um portão e como o roteamento tem um caminho padrão:
+
+```python
+def encadeamento(release):
+    custo = 0.0
+    numeros, c = chamar(
+        f"Extraia do release, em linhas 'indicador: valor atual | valor anterior', só os números:\n\n{release}"
+    )
+    custo += c
+    if "Receita" not in numeros:  # portão (gate): se a extração falhou, não segue
+        return "Extração falhou: sem receita.", custo
+    resumo, c = chamar(f"Com estes números, escreva um resumo de 3 linhas para um investidor:\n\n{numeros}")
+    return resumo, custo + c
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `f"...{release}"`: uma f-string; o que está entre chaves vira o conteúdo da variável.
+> - `custo += c`: soma o custo da chamada ao total. O `+=` é "some e guarde".
+> - `if "Receita" not in numeros`: o portão. É código, não modelo: barato, instantâneo e sem alucinação. Se a extração falhou, o segundo passo nem roda.
+> - O segundo prompt recebe só `numeros`, não o release inteiro: o passo 2 enxerga uma versão **limpa** da informação. Essa é a vantagem do encadeamento: cada chamada faz uma coisa só.
+
+6. Rode o roteamento (sobre o fato relevante) e a paralelização. Custo estimado: US$ 0,0004 e US$ 0,0006.
+
+```powershell
+python padroes.py roteamento
+python padroes.py paralelo
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Duas execuções em sequência: o roteamento usa `fato_relevante.txt` e a paralelização usa `release.txt` (o dicionário `PADROES` do arquivo liga cada nome ao arquivo certo).
+
+**O que você deve ver:** no roteamento, a primeira linha `[rota: fato_relevante]` seguida da análise (impacto da emissão de R$ 1.500 milhões em debêntures, que vencem em 2033 e pagam 100% do CDI mais 1,10% ao ano). Na paralelização, três linhas começando com `* crescimento (receita e lucro):`, `* endividamento e despesa financeira:` e `* riscos e pontos de atenção:`.
+
+7. Leia a paralelização:
+
+```python
+def paralelo(release):
+    def analisar(angulo):
+        return chamar(f"Analise só o ângulo '{angulo}' deste release em 2 frases:\n\n{release}")
+
+    with ThreadPoolExecutor(max_workers=3) as grupo:
+        resultados = list(grupo.map(analisar, ANGULOS))
+    partes = [texto for texto, _ in resultados]
+    custo = sum(c for _, c in resultados)
+    return "\n\n".join(f"* {a}: {p}" for a, p in zip(ANGULOS, partes)), custo
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ThreadPoolExecutor(max_workers=3)`: cria um "grupo de 3 ajudantes" (threads) que fazem chamadas ao mesmo tempo. Como cada chamada passa quase todo o tempo esperando a rede, três esperas simultâneas levam o tempo de uma. Sem `async`: é só a biblioteca padrão.
+> - `grupo.map(analisar, ANGULOS)`: aplica `analisar` a cada ângulo e devolve os resultados na mesma ordem. `list(...)` espera todos terminarem.
+> - `[texto for texto, _ in resultados]`: uma "compreensão de lista"; o `_` descarta o custo, que não queremos nessa lista.
+> - `zip(ANGULOS, partes)`: emparelha cada ângulo com sua resposta.
+> - O limite de taxa (rate limit) da sua conta vale para chamadas simultâneas também; 3 é seguro.
+
+8. Rode o orquestrador e o avaliador. Custo estimado: US$ 0,001 e US$ 0,001.
+
+```powershell
+python padroes.py orquestrador
+python padroes.py avaliador
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Mesmo comando, outros dois padrões. O argumento `todos` (próximo passo) roda os cinco.
+
+**O que você deve ver:** no orquestrador, um parecer de 4 linhas que junta as subtarefas que o modelo escolheu (as subtarefas mudam a cada execução). No avaliador, de uma a duas linhas `rodada N:` mostrando o começo da crítica; a rodada que termina o ciclo começa com `APROVADO`.
+
+> [!NOTE]
+> **Lendo o código**
+> - No orquestrador, o código pede ao modelo uma **lista JSON** de subtarefas, localiza o `[` e o `]` com `index`/`rindex` e converte com `json.loads`. Se o modelo escrever algo fora do formato, cai no `except ValueError` e usa duas subtarefas padrão. Sempre tenha um plano B para a saída do modelo (o 6.7 mostra uma forma mais robusta: saídas estruturadas).
+> - No avaliador, `for rodada in range(1, 3)` limita o ciclo a **2 rodadas**. Sem esse teto, dois modelos "educados" podem criticar um ao outro para sempre.
+> - O critério do avaliador é verificável ("todo número do resumo existe no release?"). Critérios vagos ("melhore o texto") produzem mudanças que não melhoram nada.
+
+9. Rode tudo de uma vez. Custo estimado: US$ 0,004 no total.
+
+```powershell
+python padroes.py todos
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `todos` percorre `PADROES` e soma o custo de cada padrão no `custo total`.
+
+**O que você deve ver:** as cinco seções `===== nome =====`, cada uma com o resultado e a linha `custo: US$ ...`, e no final `custo total: US$ 0.00...`, abaixo de US$ 0,005.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `anthropic.AuthenticationError` / `401` | `ANTHROPIC_API_KEY` ausente nesta janela do terminal | Abra um terminal novo e confira `echo $env:ANTHROPIC_API_KEY.Length` (capítulos 1.5 e 6.3) |
+| `Extração falhou: sem receita.` | O portão barrou: o modelo escreveu "Receita" de outro jeito (ex.: "Faturamento") | Afrouxe o portão (ex.: `"receita" in numeros.lower()`) ou peça o formato exato no prompt |
+| Orquestrador devolve só 2 subtarefas iguais todas as vezes | O modelo não respondeu em JSON e caiu no plano B | Imprima `plano`, veja o que veio e reforce "Responda SÓ com uma lista JSON" |
+| `anthropic.RateLimitError` (429) na paralelização | Muitas chamadas simultâneas na sua faixa de uso | Reduza `max_workers` para 1 ou 2 e tente de novo |
+| O avaliador aprova na primeira rodada sempre | Critério frouxo ou o mesmo modelo "concorda" com o próprio texto | Critério verificável e, se for o caso, outro modelo como avaliador (7.5 e 7.17) |
+| `ModuleNotFoundError: No module named 'anthropic'` | Ambiente virtual desativado | `~\cursos\agentes\.venv\Scripts\Activate.ps1` |
+
+### Exercícios
+
+**Básico.** Rode `python padroes.py encadeamento` e depois mude o portão para exigir também `"Lucro"` em `numeros`. Rode de novo. Depois altere `release.txt` para apagar a linha do lucro e rode: o portão deve barrar. Explique em uma frase por que o portão é código e não outra chamada ao modelo.
+
+**Intermediário.** Implemente a **votação** da paralelização: escreva `votacao(texto)` que faz 3 chamadas ao mesmo texto ("Este fato relevante é positivo, neutro ou negativo para o endividamento? Responda uma palavra.") em paralelo e devolve a resposta mais frequente (use `collections.Counter`). Aplique a `fato_relevante.txt`. Calcule, com a fórmula do capítulo, a chance de acerto da maioria se uma tentativa acerta 75% das vezes, e diga por que o resultado real pode ser pior.
+
+**Desafio.** Escolha uma tarefa que você faria na faculdade: "para cada um destes 3 releases, extrair receita e lucro e calcular a margem". Resolva-a como (a) encadeamento por arquivo, em um laço `for`, e (b) o agente do 7.3 (`agente.rodar_agente`, com arquivos em `7.3/dados`). Compare custo, número de chamadas e variação entre duas execuções. Conclua: para uma tarefa cujos passos você conhece de antemão, qual vale mais a pena e por quê?
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | O que lembrar |
+| --- | --- |
+| Workflow versus agente | Workflow: caminho decidido no código. Agente: o modelo decide o caminho. Comece pelo mais simples |
+| Encadeamento | Passos em série com portão em código entre eles |
+| Roteamento | Classificar e despachar para um prompt especializado; tenha caminho padrão |
+| Paralelização | Seccionamento (partes) ou votação (confiança); tempo = o da chamada mais lenta |
+| Orquestrador e trabalhadores | O modelo decide as subtarefas; aceite que o formato da lista pode falhar |
+| Avaliador e otimizador | Critério verificável e teto de rodadas |
+| Custo | Cada chamada de ~600/300 tokens no Haiku 5.5 custa US$ 0,00021; os cinco padrões somam menos de US$ 0,005 |
+
+### Para ir além
+
+- [Building effective agents (Anthropic)](https://www.anthropic.com/engineering/building-effective-agents): a fonte dos cinco padrões; leia agora as seções de workflows e as de "quando (e quando não) usar agentes".
+- [Escrevendo ferramentas para agentes (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): a continuação natural, base do capítulo 7.6.
+- [Documentação de effort (Anthropic)](https://platform.claude.com/docs/en/build-with-claude/effort): os valores `low` a `max` e os modelos que aceitam.
+- [Documentação do `concurrent.futures`](https://docs.python.org/3/library/concurrent.futures.html): o `ThreadPoolExecutor` usado na paralelização.
