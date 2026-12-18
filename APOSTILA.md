@@ -23899,3 +23899,214 @@ Faça o quiz do capítulo 8.4 no site (aba Quiz) ou leia as perguntas em `quizze
 
 - [Contextual Retrieval, da Anthropic (sobre chunks de poucas centenas de tokens)](https://www.anthropic.com/news/contextual-retrieval)
 - [Documentação do módulo `re` do Python](https://docs.python.org/3/library/re.html)
+
+
+## 8.5 Bancos vetoriais: Chroma, pgvector, LanceDB
+
+### Por que isso importa
+
+Para 270 trechos, você poderia guardar os vetores numa lista do Python e comparar com todos a cada pergunta. Para 10 milhões, isso fica lento e a lista some quando o programa fecha. Um banco vetorial guarda vetores, textos e metadados em disco e acha os vizinhos mais próximos depressa. Aqui você usa o Chroma no projeto (roda local, sem servidor) e conhece as alternativas pgvector e LanceDB para quando o projeto crescer.
+
+### Analogia
+
+> [!TIP]
+> Uma biblioteca com 10 milhões de livros. A **busca exata** é abrir todos os livros e comparar com o seu tema: certeira, mas leva meses. A **busca aproximada** usa um sistema de placas, como as de uma rodovia: você segue "Economia", depois "Política monetária", depois "Copom", e chega à estante certa olhando talvez 1.000 livros. Raramente perde um livro bom, e é milhares de vezes mais rápida. Os bancos vetoriais usam um sistema de placas assim, chamado **índice**.
+
+### Conceito
+
+**O que um banco vetorial faz.**
+
+1. Guarda, para cada chunk: um `id`, o vetor, o texto e metadados (ata, parágrafo, data).
+2. Responde à pergunta "quais são os $`k`$ vetores mais próximos deste?" (busca de vizinhos mais próximos, ou *nearest neighbors*).
+3. Filtra por metadado ("só a ata 283") junto da busca.
+4. Persiste em disco: ao reabrir o programa, os dados continuam lá.
+
+**Busca exata versus aproximada.** A busca exata (força bruta) calcula o cosseno da pergunta com os $`N`$ vetores de $`d`$ dimensões:
+
+$$
+\text{multiplicações por pergunta} \approx N \times d
+$$
+
+| Cenário | N | d | Multiplicações por pergunta |
+| --- | --- | --- | --- |
+| 8 atas | 270 | 384 | 270 × 384 = 103.680 (instantâneo) |
+| Uma empresa | 1.000.000 | 1.024 | 1,02 bilhão (alguns segundos em CPU) |
+| Uma busca na web | 10.000.000 | 1.024 | 10,2 bilhões (lento demais) |
+
+Acima de algumas centenas de milhares de vetores, usa-se **busca aproximada** (ANN, *approximate nearest neighbors*). A família mais usada é a **HNSW** (*Hierarchical Navigable Small World*): um grafo em camadas, em que a camada de cima tem poucos pontos, bem espaçados, e cada camada de baixo é mais densa. A busca começa em cima, pula para o vizinho mais perto da pergunta, desce uma camada e repete. Você troca um pouco de **recall** (pode perder um vizinho verdadeiro) por muita velocidade. Outra família é a **IVF** (*inverted file*): agrupa os vetores em "lotes" e só olha os lotes mais próximos.
+
+**Chroma.** Banco vetorial de código aberto, escrito para rodar na sua máquina, instalado com `pip install chromadb` (versão 1.5.9 em 18/12/2026; mantido pela empresa Chroma). Existe também a versão hospedada, Chroma Cloud, que você não vai usar. Vocabulário:
+
+| Termo | O que é |
+| --- | --- |
+| `PersistentClient(path=...)` | Cliente que guarda tudo numa pasta local (sobrevive ao fechar o programa) |
+| Coleção (*collection*) | Uma "tabela" de chunks com o mesmo modelo de embeddings |
+| `upsert` | Insere, ou atualiza se o `id` já existe: pode rodar o script várias vezes |
+| `query` | Busca os `n_results` vizinhos mais próximos |
+| `where` | Filtro por metadado, por exemplo `{"ata": "283"}` |
+| Distância | Com `space: cosine`, é $`1 - \cos(\theta)`$: menor é melhor |
+
+> [!WARNING]
+> Se você não disser o espaço da distância, o Chroma usa distância euclidiana ao quadrado (L2), não cosseno. Com vetores de norma 1 a ordem é a mesma, mas os números são outros. O curso sempre configura `{"hnsw": {"space": "cosine"}}` para não haver surpresa.
+
+**pgvector.** Uma extensão do **PostgreSQL**, o banco relacional de código aberto. Adiciona o tipo `vector(n)`, operadores de distância (`<=>` cosseno, `<->` euclidiana, `<#>` produto interno negativo) e índices HNSW e IVFFlat. A grande vantagem: os vetores ficam na mesma tabela e no mesmo banco que seus dados de negócio, com SQL, transações e backup. Limite: índice em colunas `vector` até 2.000 dimensões (a página do projeto, lida em 18/12/2026, cita a versão 0.8.7). Exige ter ou subir um Postgres, e no Windows a instalação da extensão é trabalhosa (compilar, ou usar Docker); por isso o curso a apresenta só como visão geral, com o arquivo `pgvector_exemplo.sql` para leitura.
+
+**LanceDB.** Banco embutido, como o Chroma, que guarda os dados em arquivos no formato colunar Lance (versão 0.42.1 do pacote `lancedb` em 18/12/2026). Suporta busca vetorial, por texto completo e híbrida, com filtros, e foi pensado também para dados multimodais (imagens, vídeo). Instalação: `pip install lancedb`. Boa opção quando os dados são grandes e você quer ficar sem servidor.
+
+**Como escolher.**
+
+| Situação | Escolha |
+| --- | --- |
+| Estudo, protótipo, até alguns milhões de chunks, só Python | **Chroma** (é o do curso) |
+| Você já tem Postgres e quer SQL, joins e transações juntos com os vetores | **pgvector** |
+| Muitos dados, formato colunar, busca híbrida embutida, sem servidor | **LanceDB** |
+| Serviço gerenciado, sem manter nada | Serviços na nuvem (existem vários; avalie preço e privacidade) |
+
+**Metadados.** O que você grava junto do vetor decide o que o RAG consegue citar e filtrar. Para as atas: `ata` (283), `secao` (B), `paragrafo` (11), `data`. Nunca grave só o vetor.
+
+### Exemplo numérico
+
+**Conta de memória.** Para 270 chunks do e5-small (384 dimensões, 4 bytes cada): 270 × 384 × 4 = 414.720 bytes, cerca de 0,4 MB. Para 1 milhão de chunks de 1.024 dimensões: 1.000.000 × 1.024 × 4 = 4.096.000.000 bytes, cerca de 4 GB só de vetores. Dá para guardar em disco, mas o índice HNSW ainda soma uma fração a mais. Aqui as dimensões e o tipo do número importam: com `float16` seria metade.
+
+**Distância e similaridade.** Com `space: cosine`, o Chroma devolveu para a pergunta "Por que o Copom subiu os juros?" (embedding falso, capítulo 8.3) distância 0,564 para o primeiro trecho. A similaridade é $`1 - 0{,}564 = 0{,}436`$, igual ao produto interno dos vetores normalizados. Se o vizinho tivesse distância 0,02, a similaridade seria 0,98.
+
+### Mão na massa
+
+Custo zero: o Chroma é local e usamos o embedding falso do 8.3.
+
+1. Instale o Chroma e copie os arquivos (`embedding_falso.py` é do capítulo 8.3):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+pip install chromadb
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.5\*.py .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install chromadb`: instala o Chroma e dependências (inclui `numpy`, `onnxruntime` e outros). Leva um ou dois minutos.
+> - `Copy-Item ...\8.5\*.py .`: copia `chroma_basico.py` e `lance_basico.py`.
+
+**O que você deve ver:** `Successfully installed chromadb-1.5.9` (com várias outras bibliotecas na mesma linha).
+
+Se você ainda não tem `embedding_falso.py` na pasta (capítulo 8.3), copie-o: `Copy-Item ~\cursos\curso-ia\exercicios\m08\8.3\embedding_falso.py .`
+
+2. Rode o primeiro exemplo:
+
+```powershell
+python chroma_basico.py
+```
+
+**O que você deve ver:**
+
+```text
+documentos na coleção: 4
+
+pergunta: Por que o Copom subiu os juros?
+  distância 0.564 | similaridade 0.436 | ata 270 | O Copom elevou a taxa Selic para conter a inflação.
+  distância 0.707 | similaridade 0.293 | glossário | A taxa Selic é a taxa básica de juros da economia.
+
+com filtro fonte = 'ata 270':
+   O Copom elevou a taxa Selic para conter a inflação.
+   A inflação de serviços segue pressionada pelo mercado de trabalho.
+```
+
+Rode de novo: `documentos na coleção: 4` continua 4. O `upsert` atualiza em vez de duplicar, e os dados vieram da pasta `chroma_db` criada ao lado do script.
+
+3. Leia o código:
+
+```python
+client = chromadb.PersistentClient(path="chroma_db")
+colecao = client.get_or_create_collection(
+    name="teste", configuration={"hnsw": {"space": "cosine"}}
+)
+colecao.upsert(
+    ids=IDS,
+    documents=DOCS,
+    embeddings=embed_falso(DOCS).tolist(),
+    metadatas=[{"fonte": f} for f in FONTES],
+)
+res = colecao.query(
+    query_embeddings=embed_falso([pergunta]).tolist(),
+    n_results=2,
+    where={"fonte": "ata 270"},
+)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `chromadb.PersistentClient(path="chroma_db")`: abre (ou cria) o banco na pasta `chroma_db`.
+> - `get_or_create_collection(name=...)`: pega a coleção `teste`, ou a cria se não existir. `configuration={"hnsw": {"space": "cosine"}}` escolhe a distância de cosseno.
+> - `ids=IDS`: lista de identificadores únicos (texto). Se o id já existe, o `upsert` troca o conteúdo.
+> - `documents=DOCS`: os textos originais, guardados para você ler os achados depois.
+> - `embeddings=embed_falso(DOCS).tolist()`: você passa os vetores **já calculados**. `.tolist()` converte o array do NumPy numa lista comum, que o Chroma aceita. Se você omitir `embeddings`, o Chroma usa o modelo padrão dele, o que esconde qual modelo está em uso; o curso sempre passa os seus.
+> - `metadatas=[{"fonte": f} for f in FONTES]`: uma lista de dicionários, um por documento.
+> - `query_embeddings=...`: o vetor da pergunta, também numa lista (pode haver várias perguntas de uma vez).
+> - `n_results=2`: quantos vizinhos devolver. Se você omitir, o Chroma devolve 10.
+> - `where={"fonte": "ata 270"}`: filtra por metadado antes de ordenar.
+> - `res["documents"][0]`: o resultado é uma lista **por pergunta**; como você fez uma só, pegue o índice `[0]`.
+
+4. Agora o LanceDB, para comparar a API:
+
+```powershell
+pip install lancedb
+python lance_basico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `lancedb.connect("lance_db")`: abre (ou cria) o banco na pasta `lance_db`.
+> - `db.create_table("teste", data=linhas, mode="overwrite")`: cria a tabela a partir de uma lista de dicionários; a chave `vector` guarda o embedding. `mode="overwrite"` recria a tabela se ela já existir.
+> - `tabela.search(vetor).metric("cosine").limit(2).to_list()`: encadeia a busca: vetor da pergunta, distância de cosseno, 2 resultados, devolve como lista de dicionários com `_distance`.
+
+**O que você deve ver** (pode aparecer antes uma linha `WARN ... No existing dataset ... it will be created`, que é normal):
+
+```text
+distância 0.564 | O Copom elevou a taxa Selic para conter a inflação.
+distância 0.707 | A taxa Selic é a taxa básica de juros da economia.
+```
+
+Os mesmos números do Chroma: dois bancos, a mesma matemática.
+
+5. Abra `pgvector_exemplo.sql` no VS Code e leia. Ele **não** roda sem um Postgres com a extensão. Note a parecença: `ORDER BY embedding <=> '[...]' LIMIT 5` faz o mesmo que `query(n_results=5)`.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `InvalidArgumentError: Embedding dimension 1024 does not match collection dimensionality 384` (ou parecida) | Você trocou de modelo e reusou a coleção | Use outro `name` por modelo (o 8.11 usa `atas_falso`, `atas_local`) ou apague a pasta `chroma_db` |
+| `ModuleNotFoundError: No module named 'chromadb'` | Ambiente não ativado | Ative o `.venv` e rode `pip install chromadb` |
+| Distâncias grandes (acima de 1) e ordem estranha | Coleção criada sem `space: cosine` (usa L2) | Apague a coleção e recrie com a configuração de cosseno |
+| `IDs are not unique` ou duplicados no `add` | Usou `add` com `id` repetido | Use `upsert` |
+| Resultados vazios com `where` | Valor do metadado diferente (`283` número versus `"283"` texto) | Grave e filtre com o mesmo tipo |
+| `PermissionError` ao apagar `chroma_db` | Outro programa (Python aberto) usa os arquivos | Feche o Python/terminais e tente de novo |
+
+### Exercícios
+
+1. **Básico.** Adicione dois documentos novos a `chroma_basico.py`, rode duas vezes e mostre que `count()` aumentou só uma vez.
+2. **Intermediário.** Faça a pergunta "futebol" com `n_results=4` e imprima distância e documento. Qual a distância do pior resultado? Explique por quê.
+3. **Desafio.** Escreva `buscar(colecao, pergunta, k, ata=None)` que filtre por `ata` só quando o argumento é dado (dica: monte `where` como `None` ou como dicionário). Teste com 6 documentos de duas atas.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Banco vetorial | Guarda vetor + texto + metadados e acha os vizinhos mais próximos |
+| Exata versus aproximada | Força bruta custa N × d; HNSW e IVF trocam um pouco de recall por velocidade |
+| Chroma | Local, `pip install chromadb` (1.5.9), `PersistentClient`, `upsert`, `query`, `where` |
+| Espaço de distância | Configure `cosine`; o padrão é L2 |
+| pgvector | Extensão do Postgres; SQL; indexa até 2.000 dimensões |
+| LanceDB | Embutido, colunar, busca híbrida, multimodal |
+
+### Para ir além
+
+- [Chroma: primeiros passos](https://docs.trychroma.com/docs/overview/getting-started)
+- [pgvector no GitHub](https://github.com/pgvector/pgvector)
+- [Documentação do LanceDB](https://docs.lancedb.com/)
