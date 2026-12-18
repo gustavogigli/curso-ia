@@ -513,60 +513,82 @@
 
   function telaTrilha() {
     const total = SEQ.length, nFeitos = SEQ.filter(feito).length, a = atual();
-    let html = `<section class="heroi"><div><div class="muted small">Curso de IA · do zero ao avançado</div><h1>Sua trilha</h1>
-      <p class="muted">${nFeitos} de ${total} etapas concluídas: ${CAPS.length} capítulos e ${PROVAS.length} provas.</p>
-      <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div></div>`;
+    let html = `<section class="heroi"><div><h1>Sua trilha</h1>
+      <p class="muted">${nFeitos} de ${total} etapas</p>
+      <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div>
+      <p class="dica">Quiz com ${NOTA}% abre o próximo capítulo. A prova abre o próximo bloco.</p></div>`;
     if (a) {
       const q = a.tipo === "cap" ? melhorQuiz(a.id) : melhorProva(a.id);
-      const dica = a.tipo === "cap"
-        ? (q !== null ? `Seu quiz ficou em ${q}%. Revise e refaça para chegar a ${NOTA}%.` : nFeitos ? "Leia o capítulo e faça o quiz no fim." : "Comece por aqui. Leia o capítulo e faça o quiz no fim.")
-        : (q !== null ? `Sua melhor nota foi ${q}%. Revise e tente de novo.` : `Prova do bloco: ${a.prova.questoes.length} questões, ${a.prova.minutos} minutos.`);
-      html += `<a class="proximo" href="${rotaItem(a)}"><div class="muted small">${a.tipo === "cap" ? `Próximo passo · módulo ${a.cap.mod.num}` : "Próximo passo · prova"}</div>
+      const dica = q !== null ? `Última nota: ${q}%. Precisa de ${NOTA}%.` : a.tipo === "cap" ? `Módulo ${a.cap.mod.num}. ${a.cap.mod.titulo}` : `${a.prova.questoes.length} questões · ${a.prova.minutos} min`;
+      html += `<a class="proximo" href="${rotaItem(a)}"><div class="muted small">Próximo passo</div>
         <div class="proximo-titulo">${esc(tituloItem(a))}</div><div class="muted small">${esc(dica)}</div><span class="btn primario">${nFeitos ? "Continuar" : "Começar"} ${IC.seta}</span></a>`;
-    } else html += `<div class="proximo"><div class="proximo-titulo">Curso concluído</div><p class="muted">Você passou por todas as etapas. Agora é o projeto final do portfólio.</p><a class="btn primario" href="#projeto-10">Projeto final</a></div>`;
+    } else html += `<div class="proximo"><div class="proximo-titulo">Curso concluído</div><a class="btn primario" href="#projeto-10">Projeto final</a></div>`;
     html += `</section>`;
 
-    html += `<div class="etapas">${["Leia o capítulo", `Faça o quiz e acerte ${NOTA}%`, "O próximo capítulo abre", "No fim do bloco, a prova abre o bloco seguinte"].map((t, i) => `<div><b>${i + 1}</b><span>${t}</span></div>`).join("")}</div>`;
-
-    html += `<div class="blocos">`;
-    for (const b of [...Object.keys(BLOCOS), "F"]) {
+    const blocos = [...Object.keys(BLOCOS), "F"];
+    for (const b of blocos) {
       const its = SEQ.filter((x) => x.bloco === b);
       if (!its.length) continue;
       const n = its.filter(feito).length, st = n === its.length ? "feito" : its.some(liberado) ? "andando" : "fechado";
-      html += `<a class="bloco-pill ${st}" href="#bloco-${b.toLowerCase()}" data-alvo="b-${b}"><b>${b === "F" ? "Final" : "Bloco " + b}</b><span>${st === "fechado" ? IC.cadeado + " fechado" : pct(n, its.length) + "%"}</span></a>`;
-    }
-    html += `</div>`;
-
-    for (const b of Object.keys(BLOCOS)) {
-      const mods = MODULOS.filter((x) => x.bloco === b);
-      html += `<section class="bloco" id="b-${b}"><h3>Bloco ${b}. ${esc(BLOCOS[b])}</h3><div class="grid">`;
-      for (const m of mods) {
-        const n = m.caps.filter(capFeito).length, aberto = moduloAberto(m.num);
-        const primeiroAberto = m.caps.find((c) => liberado(ITEM_CAP[c.id]) && !capFeito(c)) || m.caps[0];
-        html += `<a class="card mod-card${aberto ? "" : " fechado"}${n === m.caps.length ? " feito" : ""}" href="#cap-${rotaDe(primeiroAberto.id)}">
-          <div class="muted small">${aberto ? "" : IC.cadeado} Módulo ${m.num}</div><div class="mod-titulo">${esc(m.titulo)}</div>
-          <div class="barra"><i style="width:${pct(n, m.caps.length)}%"></i></div><div class="muted small">${n} de ${m.caps.length} capítulos${n === m.caps.length ? " · concluído" : ""}</div></a>`;
+      const chip = st === "fechado" ? `${IC.cadeado} fechado` : st === "feito" ? `${IC.ok} concluído` : `${pct(n, its.length)}%`;
+      let cartoes = "";
+      if (b === "F") cartoes = PROVAS.filter((x) => !BLOCOS[x.bloco]).map(cartaoProva).join("");
+      else {
+        for (const m of MODULOS.filter((x) => x.bloco === b)) cartoes += cartaoModulo(m);
+        const p = PROVAS.find((x) => x.bloco === b);
+        if (p) cartoes += cartaoProva(p);
       }
-      const p = PROVAS.find((x) => x.bloco === b);
-      if (p) html += cartaoProva(p);
-      html += `</div></section>`;
+      html += `<section class="bloco" id="b-${b}"><div class="bloco-cab"><h3>${b === "F" ? "Fim do curso" : `Bloco ${b}. ${esc(BLOCOS[b])}`}</h3><span class="chip ${st}">${chip}</span>${b === "F" ? "" : `<div class="setas"><button type="button" data-dir="-1" aria-label="Voltar">‹</button><button type="button" data-dir="1" aria-label="Avançar">›</button></div>`}</div>
+        <div class="fileira" tabindex="0" aria-label="${b === "F" ? "Prova final" : "Módulos do bloco " + b}">${cartoes}</div></section>`;
     }
-    const finais = PROVAS.filter((x) => !BLOCOS[x.bloco]);
-    if (finais.length) html += `<section class="bloco" id="b-F"><h3>Fim do curso</h3><div class="grid">${finais.map(cartaoProva).join("")}</div></section>`;
-
-    html += `<div class="card salvo"><b>Onde fica seu progresso</b><p class="muted small salvo-txt">${STATUS[nuvem.status]}</p></div>`;
-    const el = tela(html);
-    for (const p of $$(".bloco-pill", el)) p.addEventListener("click", (e) => {
-      e.preventDefault(); const alvo = document.getElementById(p.dataset.alvo);
-      if (alvo) alvo.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    });
+    ligarCartoes(tela(html));
+  }
+  function cartaoModulo(m) {
+    const n = m.caps.filter(capFeito).length, aberto = moduloAberto(m.num), tudo = n === m.caps.length;
+    const alvo = m.caps.find((c) => liberado(ITEM_CAP[c.id]) && !capFeito(c)) || m.caps[0];
+    const perguntas = m.caps.reduce((s, c) => s + (QUIZ[c.id] || []).length, 0);
+    const status = tudo ? "concluído" : !aberto ? "fechado" : n ? "em andamento" : "aberto";
+    return `<a class="card mod-card${aberto ? "" : " fechado"}${tudo ? " feito" : ""}" href="#cap-${rotaDe(alvo.id)}">
+      <div class="rotulo">${aberto ? "" : IC.cadeado}Módulo ${m.num}</div><div class="mod-titulo">${esc(m.titulo)}</div>
+      <div class="barra"><i style="width:${pct(n, m.caps.length)}%"></i></div>
+      <div class="faixa"><span>${m.caps.length} capítulos</span><span>${perguntas} perguntas</span><span>${status}</span></div></a>`;
   }
   function cartaoProva(p) {
     const it = ITEM_PROVA[p.id], f = feito(it), lib = liberado(it), m = melhorProva(p.id);
+    const status = f ? `aprovado, ${m}%` : m !== null ? `melhor: ${m}%` : lib ? "aberta" : "fechada";
     return `<a class="card mod-card prova-card${lib ? "" : " fechado"}${f ? " feito" : ""}" href="#prova-${p.id}">
-      <div class="muted small">${lib ? "" : IC.cadeado} Prova · ${p.minutos} min</div><div class="mod-titulo">${esc(p.titulo)}</div>
-      <div class="muted small">${f ? `Aprovado com ${m}%` : m !== null ? `Melhor nota: ${m}%. Precisa de ${NOTA}%` : lib ? "Liberada" : "Abre quando você terminar os capítulos do bloco"}</div></a>`;
+      <div class="rotulo">${lib ? "" : IC.cadeado}Prova</div><div class="mod-titulo">${esc(p.titulo.replace(/^Prova (do|da) /, "").replace(/^./, (c) => c.toUpperCase()))}</div>
+      <div class="barra"><i style="width:${f ? 100 : m || 0}%"></i></div>
+      <div class="faixa"><span>${p.questoes.length} questões</span><span>${p.minutos} min</span><span>${status}</span></div></a>`;
   }
+  // Fileiras deslizáveis (setas e teclado) e cartões que mostram a faixa ao tocar e segurar
+  function ligarCartoes(el) {
+    for (const f of $$(".fileira", el)) {
+      const rolar = (dir) => f.scrollBy({ left: dir * f.clientWidth * 0.8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      const cab = f.previousElementSibling;
+      if (cab) for (const b of $$(".setas button", cab)) b.addEventListener("click", () => rolar(+b.dataset.dir));
+      f.addEventListener("keydown", (e) => {
+        if (e.target !== f) return;
+        if (e.key === "ArrowRight") { e.preventDefault(); rolar(1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); rolar(-1); }
+      });
+    }
+    for (const c of $$(".mod-card", el)) {
+      let timer = null, segurou = false;
+      const soltar = () => { clearTimeout(timer); timer = null; };
+      c.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") return;
+        segurou = false; soltar();
+        timer = setTimeout(() => { segurou = true; for (const o of $$(".mod-card.segurando")) o.classList.remove("segurando"); c.classList.add("segurando"); }, 450);
+      });
+      for (const ev of ["pointerup", "pointercancel", "pointerleave"]) c.addEventListener(ev, soltar);
+      c.addEventListener("contextmenu", (e) => { if (segurou || timer) e.preventDefault(); });
+      c.addEventListener("click", (e) => { if (segurou) { e.preventDefault(); segurou = false; } });
+    }
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest || !e.target.closest(".mod-card.segurando")) for (const o of $$(".mod-card.segurando")) o.classList.remove("segurando");
+  });
 
   function telaCapitulo(id) {
     const c = CAP[id];
@@ -637,9 +659,9 @@
   let relogio = null;
   function pararRelogio() { if (relogio) { clearInterval(relogio); relogio = null; } }
   function telaProvas() {
-    let html = `<h2>Provas</h2><p class="muted">Uma prova no fim de cada bloco e uma final. A parte objetiva roda aqui, com cronômetro, e precisa de ${NOTA}% para abrir o bloco seguinte. As partes discursiva e prática você faz no computador e o subagente <b>corretor</b> corrige no Claude Code.</p><div class="grid">`;
+    let html = `<h2>Provas</h2><p class="muted">Uma por bloco e uma final. ${NOTA}% na parte objetiva abre o bloco seguinte.</p><div class="grid">`;
     html += PROVAS.map(cartaoProva).join("") + `</div>`;
-    tela(html);
+    ligarCartoes(tela(html));
   }
   function telaProva(id) {
     const p = PROVA[id];
@@ -738,18 +760,18 @@
 
   /* Projetos de portfólio */
   function telaProjetos() {
-    let html = `<h2>Projetos de portfólio</h2><p class="muted">Dez projetos que vão para o seu GitHub. Cada um abre quando você conclui o módulo que ensina o que ele usa.</p><div class="grid">`;
+    let html = `<h2>Projetos</h2><p class="muted">Dez projetos para o seu GitHub. Cada um abre com o módulo que ele usa.</p><div class="grid">`;
     for (const p of PROJETOS) {
-      const ab = projetoAberto(p);
-      html += `<a class="card mod-card${ab ? "" : " fechado"}" href="#projeto-${p.n}"><div class="muted small">${ab ? "" : IC.cadeado} Projeto ${+p.n}</div><div class="mod-titulo">${esc(p.titulo)}</div><div class="muted small">${ab ? "Aberto" : "Abre depois do " + (p.apos.length > 1 ? "módulos " + p.apos.join(" e ") : "módulo " + p.apos[0])}</div></a>`;
+      const ab = projetoAberto(p), apos = (p.apos.length > 1 ? "módulos " + p.apos.join(" e ") : "módulo " + p.apos[0]);
+      html += `<a class="card mod-card${ab ? "" : " fechado"}" href="#projeto-${p.n}"><div class="rotulo">${ab ? "" : IC.cadeado}Projeto ${+p.n}</div><div class="mod-titulo">${esc(p.titulo)}</div><span></span>
+        <div class="faixa"><span>depois do ${apos}</span><span>${ab ? "aberto" : "fechado"}</span></div></a>`;
     }
     html += `</div>`;
     const md = textoArq("portfolio/README.md");
-    if (md) {
-      const resto = md.split(/\n(?=## )/).slice(1).join("\n");
-      html += `<div class="md">${renderMd(resto)}</div>`;
-    }
-    enfeitar(tela(html), "portfolio/README.md");
+    if (md) html += `<div class="md">${renderMd(md.split(/\n(?=## )/).slice(1).join("\n"))}</div>`;
+    const el = tela(html);
+    enfeitar(el, "portfolio/README.md");
+    ligarCartoes(el);
   }
   function telaProjeto(n) {
     const p = n === "perfil" ? { n, arquivo: "portfolio/perfil-github.md", titulo: "Perfil do GitHub", apos: [2] } : PROJETO[n];
@@ -910,15 +932,43 @@
   }
   function escRegex(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
+  /* Tema: sistema, claro ou escuro (a escolha fica neste aparelho) */
+  const TEMAS = { sistema: "Sistema", claro: "Claro", escuro: "Escuro" };
+  const IC_TEMA = {
+    sistema: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+    claro: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    escuro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  };
+  function temaPref() {
+    if (window.__temaEscolhido !== undefined) return window.__temaEscolhido || "sistema";
+    try { return localStorage.getItem("curso-ia-tema") || "sistema"; } catch (e) { return "sistema"; }
+  }
+  function definirTema(t) {
+    window.__temaEscolhido = t === "sistema" ? null : t;
+    try { if (t === "sistema") localStorage.removeItem("curso-ia-tema"); else localStorage.setItem("curso-ia-tema", t); } catch (e) { /* fica só nesta visita */ }
+    if (window.__aplicarTema) window.__aplicarTema();
+    desenharBotaoTema();
+    for (const b of $$(".temas button")) b.setAttribute("aria-pressed", String(b.dataset.tema === t));
+  }
+  function desenharBotaoTema() {
+    const b = $("#tema-btn"), t = temaPref();
+    if (!b) return;
+    b.innerHTML = IC_TEMA[t];
+    b.setAttribute("aria-label", "Tema: " + TEMAS[t] + ". Toque para trocar");
+    b.title = "Tema: " + TEMAS[t];
+  }
+
   /* Ajustes */
   function telaAjustes() {
     const nCaps = CAPS.filter(capFeito).length, nProvas = PROVAS.filter((p) => feito(ITEM_PROVA[p.id])).length;
+    const t = temaPref();
     const el = tela(`<h2>Ajustes</h2>
-      <div class="card"><h3>Modo livre</h3><p class="muted">Desligado, o curso abre uma etapa de cada vez. Ligado, tudo fica aberto para consulta, e o seu progresso continua sendo contado do mesmo jeito.</p>
+      <div class="card"><h3>Tema</h3><div class="temas" role="group" aria-label="Tema">${Object.entries(TEMAS).map(([k, v]) => `<button type="button" data-tema="${k}" aria-pressed="${k === t}">${v}</button>`).join("")}</div></div>
+      <div class="card"><h3>Modo livre</h3><p class="muted">Abre tudo para consulta. O progresso continua contando.</p>
         <button class="interruptor" id="livre" type="button" role="switch" aria-checked="${estado.livre}"><span></span>${estado.livre ? "Modo livre ligado" : "Modo livre desligado"}</button></div>
       <div class="card"><h3>Seu progresso</h3><p>${nCaps} de ${CAPS.length} capítulos concluídos · ${nProvas} de ${PROVAS.length} provas aprovadas.</p><p class="muted small salvo-txt">${STATUS[nuvem.status]}</p></div>
-      <div class="card"><h3>Abrir no celular e no computador</h3><ol><li>No computador, abra este hub pelo link que o Claude mandou. Guarde nos favoritos do navegador.</li><li>No celular, abra o mesmo link no app do Claude ou no navegador, com a mesma conta.</li><li>O progresso aparece igual nos dois, quando a linha acima diz que ele está salvo na sua conta.</li></ol>
-        <p class="muted small">Os exercícios de código rodam no computador. No celular, leia, faça os quizzes e revise os flashcards.</p></div>`);
+      <div class="card"><h3>No celular</h3><p class="muted">Abra o mesmo link, com a mesma conta. O código roda no computador; no celular, leia, faça quizzes e revise.</p></div>`);
+    for (const b of $$(".temas button", el)) b.addEventListener("click", () => definirTema(b.dataset.tema));
     $("#livre", el).addEventListener("click", () => {
       estado.livre = !estado.livre; estado.livreT = Date.now(); salvar();
       montarSidebar(); atualizarAtalhos(); telaAjustes();
@@ -966,6 +1016,8 @@
     montarSidebar();
     atualizarAtalhos();
     mostrarStatus(nuvem.status);
+    desenharBotaoTema();
+    $("#tema-btn").addEventListener("click", () => { const ordem = ["sistema", "claro", "escuro"]; definirTema(ordem[(ordem.indexOf(temaPref()) + 1) % 3]); });
     $("#menu-btn").addEventListener("click", () => document.body.classList.toggle("menu-aberto"));
     $("#bb-menu").addEventListener("click", () => document.body.classList.toggle("menu-aberto"));
     $(".overlay").addEventListener("click", () => document.body.classList.remove("menu-aberto"));

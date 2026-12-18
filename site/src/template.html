@@ -6,6 +6,23 @@
 <title>Curso de IA</title>
 <meta name="claude:search" content="Hub de estudo de um curso de inteligência artificial em português, do zero ao avançado. A pessoa segue uma trilha em que cada capítulo abre o seguinte depois de um quiz, e cada bloco termina com uma prova cronometrada que abre o próximo. Tem apostila, quizzes, provas com gabarito, soluções dos exercícios, arquivos para baixar, projetos de portfólio, glossário e flashcards. Parece uma plataforma de curso online, com barra lateral e progresso salvo.">
 <meta name="description" content="Curso completo de Inteligência Artificial, do zero ao avançado.">
+<script>
+/* Tema antes de desenhar: a escolha salva (claro ou escuro) vale; sem escolha, segue o app ou o sistema. */
+(function () {
+  var d = document.documentElement, m = window.matchMedia("(prefers-color-scheme: dark)");
+  function aplicar() {
+    var p = window.__temaEscolhido;
+    if (p === undefined) { try { p = localStorage.getItem("curso-ia-tema"); } catch (e) { p = null; } }
+    var v = d.getAttribute("data-theme");
+    var escuro = p === "escuro" || (p !== "claro" && (v === "dark" || (v !== "light" && m.matches)));
+    d.setAttribute("data-tema", escuro ? "escuro" : "claro");
+  }
+  aplicar();
+  window.__aplicarTema = aplicar;
+  if (m.addEventListener) m.addEventListener("change", aplicar);
+  new MutationObserver(aplicar).observe(d, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
 <style>
 /*FONTES*/
 /*KATEX_CSS*/
@@ -33,8 +50,10 @@
     <header class="topbar">
       <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Abrir o sumário">☰</button>
       <div class="busca-wrap"><span class="lupa">⌕</span><input id="busca" type="search" placeholder="Buscar no curso" autocomplete="off" aria-label="Buscar no curso"></div>
+      <span class="spacer"></span>
+      <button class="icon-btn tema-btn" id="tema-btn" type="button" aria-label="Trocar o tema"></button>
     </header>
-    <main class="content" id="conteudo"><p class="muted">Carregando o curso…</p></main>
+    <main class="content" id="conteudo"><div class="esqueleto" aria-label="Carregando o curso"><i style="width:30%;height:20px"></i><i style="width:55%;height:44px"></i><i style="width:100%;height:150px"></i><i style="width:100%;height:110px"></i></div></main>
   </div>
   <nav class="barra-baixo" aria-label="Atalhos">
     <a href="#trilha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c3-1 3-5 7-6s4-5 7-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="7" r="2" fill="currentColor"/></svg>Trilha</a>
