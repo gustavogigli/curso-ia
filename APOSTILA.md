@@ -14130,3 +14130,168 @@ Faça o quiz do capítulo 5.9 no site (aba Quiz) ou leia as perguntas em `quizze
 
 - [1] Anthropic, Prompt engineering overview (critérios de sucesso e testes): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview
 - Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+
+## 5.10 Biblioteca de prompts para economia: resumo de ata do Copom, extração de dados de release, comparação de comunicados e leitura do Focus
+
+### Por que isso importa
+
+Você já sabe escrever, estruturar, encadear e testar prompts. Falta juntar tudo em ferramentas reutilizáveis. Uma biblioteca de prompts é o seu "caderno de receitas": cada receita com ingredientes (entradas), modo de preparo (prompt), foto do prato pronto (saída esperada) e prova (casos de teste). Esta é a primeira peça de portfólio do bloco B e será reaproveitada no módulo 6.
+
+### Analogia
+
+> [!TIP]
+> Um chef de cozinha não inventa a receita do molho toda vez. Ele tem uma ficha técnica: ingredientes, quantidades, passo a passo, tempo e como saber que ficou bom. Se outro cozinheiro seguir a ficha, o molho sai igual. Um prompt de biblioteca é a ficha técnica: qualquer pessoa, ou você daqui a seis meses, roda e obtém um resultado verificável.
+
+### Conceito
+
+**Biblioteca de prompts** é uma pasta de arquivos versionados no Git, com o texto de cada prompt, as regras de uso e os testes. Cada ficha segue o mesmo molde, que aplica os capítulos anteriores:
+
+| Seção da ficha | Origem no módulo |
+| --- | --- |
+| Quando usar | Objetivo claro (5.1) |
+| Entradas | Documentos rotulados e campos `{{variaveis}}` (5.4, 5.7) |
+| Prompt | Papel, tags, formato, "não consta" (5.1, 5.2, 5.4) |
+| Saída esperada | Formato verificável (5.4) |
+| Casos de teste | Conjunto e gabarito (5.9) |
+| Critério de acerto | Métrica objetiva (5.9) |
+| Custo estimado | Tokens x preço (3.8) |
+| Riscos | Onde costuma errar |
+
+**Documentos reais, citados em vez de colados.** Os arquivos da biblioteca não repetem os documentos: apontam para eles. Isso mantém a biblioteca leve e evita que você use cópia desatualizada. Os documentos usados (todos abertos em 18/12/2026):
+
+| Documento | Fonte oficial |
+| --- | --- |
+| Ata do Copom 283 (8 e 9/12/2026) | https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf |
+| Ata do Copom 282 (3 e 4/11/2026) | https://www.bcb.gov.br/content/copom/atascopom/Copom282-not20261104282.pdf |
+| Relatório Focus de 11/12/2026 | https://www.bcb.gov.br/content/focus/focus/R20261211.pdf |
+| Releases de resultados | Portais de RI, por exemplo Petrobras e Itaú Unibanco (links nos arquivos) |
+
+**As quatro fichas.**
+
+| Ficha | Tarefa | Cadeia (5.6) | Dificuldade |
+| --- | --- | --- | --- |
+| 01 Resumo de ata do Copom | Tabela de 7 itens com parágrafo, citações e mudanças | 1 etapa | Baixa |
+| 02 Extração de release da B3 | Indicadores em tabela e variações percentuais | Extrair, depois calcular | Média: tabelas confusas |
+| 03 Comparação de comunicados | Tabela de mudanças com pares de trechos e tom | 1 etapa com dois documentos | Média |
+| 04 Leitura do Focus | Medianas, mudanças com a conta e pontos de atenção | 1 etapa | Média: PDF com tabela densa |
+
+**Como evoluir uma ficha.** A ficha tem versão. Ao mudar o prompt, registre no Git (mensagem de commit curta explicando o motivo) e rode os casos de teste. Se a nova versão piorar um caso, volte. É a mesma disciplina de qualquer código.
+
+**Limites honestos.**
+
+- A biblioteca analisa texto; não aconselha investimento. Cada prompt proíbe isso explicitamente.
+- O modelo pode errar números de tabelas em PDF. Daí o critério "acerto exato contra o gabarito" e a coluna de origem.
+- Os valores que você vê nos casos de teste foram lidos por um leitor automático e servem de pista, não de gabarito. O gabarito é o PDF.
+- Informação do Banco Central e de empresas é pública, mas não cole dados confidenciais de clientes ou de empregadores num chat. O módulo 9.6 trata de privacidade.
+
+**Próximos passos.** No módulo 6, você roda estas fichas pela API, mede custo real e usa saída estruturada. No 8, troca "anexar o PDF" por recuperar trechos de várias atas. No 9, transforma os casos de teste em evals automáticos. No 7, uma ficha vira ferramenta de um agente.
+
+### Exemplo numérico
+
+Orçamento mensal de uso da biblioteca no Claude Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada, US$ 0,50 por milhão de saída), com custos por chamada vindos das fichas:
+
+| Ficha | Frequência no mês | Custo por chamada (US$) | Custo mensal (US$) |
+| --- | --- | --- | --- |
+| 01 Ata do Copom | 8 reuniões por ano, 1 por mês em média, 3 execuções cada | 0,000735 | 0,0022 |
+| 02 Release (20 empresas) | 20 | 0,0025 | 0,0500 |
+| 03 Comparação | 1 mês, 3 execuções | 0,001345 | 0,0040 |
+| 04 Focus | 4 semanas, 3 execuções | 0,000415 | 0,0050 |
+| Total | | | 0,0612 |
+
+$$
+\text{custo mensal} = \sum_{f} n_f \times c_f = 3 \times 0{,}000735 + 20 \times 0{,}0025 + 3 \times 0{,}001345 + 12 \times 0{,}000415 \approx \text{US\$ } 0{,}0612
+$$
+
+Variáveis: $`f`$ indexa as fichas; $`n_f`$ é quantas vezes a ficha roda no mês; $`c_f`$ é o custo por chamada. Seis centavos de dólar por mês, bem abaixo do seu teto de US$ 10 (alvo do curso). Se você rodar tudo no Sonnet 5.5, cada chamada custa cerca de 20 vezes mais (2,00 / 0,10 na entrada e 10,00 / 0,50 na saída), ou aproximadamente US$ 1,22 por mês. Você só sobe de modelo quando os testes mostrarem diferença de acerto. Neste capítulo você roda no chat do plano, sem custo por token; a conta vale para o módulo 6.
+
+### Mão na massa
+
+1. Abra a pasta da biblioteca no VS Code, pelo PowerShell:
+
+```powershell
+cd $HOME\cursos\curso-ia\exercicios\m05\biblioteca
+dir
+code .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd $HOME\cursos\curso-ia\exercicios\m05\biblioteca`: entra na pasta da biblioteca.
+> - `dir`: lista os arquivos (alias de `Get-ChildItem`).
+> - `code .`: abre a pasta atual (`.`) no VS Code.
+
+**O que você deve ver:**
+
+```text
+    Directory: C:\Users\gusta\cursos\curso-ia\exercicios\m05\biblioteca
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        18/12/2026     10:00           2400 01-resumo-ata-copom.md
+-a----        18/12/2026     10:00           3100 02-extracao-release-b3.md
+-a----        18/12/2026     10:00           3000 03-comparacao-comunicados.md
+-a----        18/12/2026     10:00           2900 04-leitura-focus.md
+-a----        18/12/2026     10:00           1900 README.md
+```
+
+Os tamanhos e as datas podem ser outros.
+
+2. Rode a ficha 01 no chat: baixe a ata 283 (link no arquivo), anexe, cole o bloco "Prompt" e confira com o PDF.
+3. Rode a ficha 04 com o Focus de 11/12/2026 (ou o mais recente que encontrar, trocando a data no padrão `RAAAAMMDD.pdf`). Recalcule à mão duas subtrações da seção `<mudancas>`.
+4. Rode a ficha 03 com as atas 282 e 283. Compare a tabela com a reportagem do Money Times indicada no arquivo. Divergiu? O PDF vale mais que a reportagem.
+5. Rode a ficha 02 com o release do trimestre mais recente de uma empresa da B3 que você acompanha (Petrobras ou Itaú, links no arquivo, ou outra). Preencha antes o seu gabarito de 5 indicadores. Calcule o acerto.
+6. Escolha uma ficha e melhore: mude uma instrução (uma só!), rode os 4 casos de teste da ficha e registre o resultado em `resultados.md`.
+7. Escreva uma quinta ficha, de um tema seu (por exemplo, "leitura do Relatório Trimestral de Inflação" ou "resumo de comunicado de fato relevante"). Siga o molde. Faça commit no Git.
+
+**O que você deve ver:**
+
+```text
+Ficha 01: tabela de 7 linhas com parágrafos, citações achadas com Ctrl+F.
+Ficha 02: tabela de 5 indicadores com página de origem e variações com a conta.
+Ficha 03: tabela de 8 temas com pares de trechos e 3 frases de tom.
+Ficha 04: tabela 4 x 3 com as medianas e até 4 mudanças com a subtração.
+```
+
+No módulo 6, essas fichas viram scripts Python com custo medido na API; o módulo 9 as transforma em evals.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O chat não consegue ler o PDF | PDF escaneado ou muito grande | Use outro arquivo, divida o PDF ou copie o texto do site |
+| `code` não é reconhecido | VS Code sem o comando no PATH (1.5) | Feche e abra o terminal; confira a instalação no módulo 0 |
+| Os números da ficha 04 não batem | Leitura de tabela densa em PDF | Confira cada célula no PDF; use API do BC no módulo 7 para séries |
+| Ficha melhorou um caso e piorou outro | Mudou mais de uma coisa, ou poucos casos | Mude uma instrução por vez; amplie os casos (5.9) |
+| O modelo dá recomendação de compra | A proibição saiu do prompt | Restaure a linha "Não faça recomendação de investimento" |
+| URL do Focus dá erro 404 | Não houve divulgação na data (feriado) ou formato mudou | Procure o PDF da segunda-feira útil mais próxima |
+
+### Exercícios
+
+1. **Básico.** Rode as fichas 01 e 04 e preencha o resultado do critério de acerto de cada uma.
+2. **Intermediário.** Rode a ficha 03 três vezes. Calcule quantos temas da coluna "mudou" variaram entre execuções e proponha uma mudança de prompt para reduzir a instabilidade.
+3. **Desafio.** Escreva a ficha 05 (tema livre) com 6 casos de teste, gabarito e custo estimado, e publique a biblioteca no seu GitHub. Isso entra no portfólio (14.4).
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Ficha técnica | Quando usar, entradas, prompt, saída, testes, critério, custo, riscos |
+| Cite, não cole | Aponte para o documento oficial |
+| Quatro fichas | Ata, release, comparação, Focus |
+| Gabarito é o PDF | Leitura automática serve de pista |
+| Evolução | Versione no Git, mude uma coisa por vez |
+| Custo | As quatro fichas no Haiku 5.5: cerca de US$ 0,06 por mês |
+
+### Para ir além
+
+- Banco Central, ata do Copom 283: https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf
+- Banco Central, Relatório Focus de 11/12/2026: https://www.bcb.gov.br/content/focus/focus/R20261211.pdf
+- Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- Anthropic, tutorial interativo de prompt engineering (para treinar a base): https://github.com/anthropics/prompt-eng-interactive-tutorial
