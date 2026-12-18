@@ -9165,3 +9165,221 @@ Faça o quiz do capítulo 3.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Janelas de contexto (Claude Platform)](https://platform.claude.com/docs/en/build-with-claude/context-windows): como o contexto cresce, compactação e *context rot*.
 - [Visão geral dos modelos (Claude Platform)](https://platform.claude.com/docs/en/about-claude/models/overview): tamanho da janela e saída máxima de cada modelo.
 - [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/context`, `/compact` e `/clear`.
+
+
+## 3.4 Temperatura e amostragem
+
+### Por que isso importa
+
+No capítulo 3.1 você viu que o modelo produz uma distribuição de probabilidade e **sorteia** o próximo token. A temperatura e seus parentes (top-p, top-k) controlam esse sorteio. Em quase todo tutorial antigo de IA há um `temperature=0.2` no código. Nos modelos atuais da Anthropic, esse controle foi **retirado de você**. Entender a matemática mostra o que foi tirado, e entender o estado atual evita erros 400 quando você chegar à API no módulo 6.
+
+### Analogia
+
+> [!TIP]
+> Imagine um analista que, em cada reunião, escolhe a previsão da Selic entre quatro cenários com probabilidades diferentes. Com temperatura baixa, ele é um burocrata: quase sempre escolhe o cenário mais provável. Com temperatura alta, é um contrarianista: dá chance real aos cenários improváveis. A temperatura não muda o que ele sabe, muda o quanto ele se arrisca.
+
+### Conceito
+
+**Logits e softmax.** Por dentro, o modelo não produz probabilidades direto: produz um número bruto para cada token candidato, o **logit** (a pontuação antes de normalizar). A função **softmax** transforma logits em probabilidades que somam 1. Com $`z_i`$ o logit do token $`i`$ e $`T`$ a temperatura:
+
+$$
+p_i = \frac{e^{z_i / T}}{\sum_{j} e^{z_j / T}}
+$$
+
+Cada variável: $`z_i`$ é o logit do token $`i`$; $`T > 0`$ é a temperatura; o denominador soma $`e^{z_j/T}`$ sobre todos os candidatos $`j`$, o que garante soma 1. Com $`T = 1`$, é o softmax padrão (a mesma forma do logit multinomial que você conhece da econometria).
+
+**O que $`T`$ faz.**
+
+| Temperatura | Efeito nas probabilidades | Comportamento |
+| --- | --- | --- |
+| $`T \to 0`$ | O maior logit leva quase tudo | Previsível, repetitivo; no limite, escolhe sempre o mais provável (guloso) |
+| $`T = 1`$ | Distribuição original do modelo | Padrão |
+| $`T > 1`$ | Achata: improváveis ganham chance | Mais variado, mais erros e incoerência |
+
+**Top-k e top-p (nucleus sampling).** São filtros aplicados antes do sorteio:
+
+- **Top-k:** mantém só os $`k`$ tokens mais prováveis e renormaliza.
+- **Top-p** (amostragem por núcleo): mantém o menor conjunto de tokens cuja probabilidade acumulada chega a $`p`$ e renormaliza. Se o modelo está confiante, o núcleo é pequeno; se está em dúvida, é grande.
+
+**Determinismo.** Temperatura 0 não garante a mesma resposta duas vezes, nem em modelos antigos: cálculos paralelos em GPU somam números de ponto flutuante em ordens diferentes. A própria documentação da Anthropic lembra que `temperature = 0` nunca garantiu saídas idênticas (guia de migração do Opus 5.5, 18/12/2026).
+
+#### O estado atual: a Anthropic tirou os botões
+
+Pesquisado na documentação oficial em 18/12/2026:
+
+| Modelo | `temperature`, `top_p`, `top_k` | Fonte |
+| --- | --- | --- |
+| Claude Sonnet 5.5 (`claude-sonnet-5-5`) | **Retornam erro 400**: "Remove `temperature`, `top_p`, and `top_k`" | Guia de migração do Sonnet 5.5 |
+| Claude Opus 5.5 (`claude-opus-5-5`) | **Omita** os três e guie o comportamento por prompt | Guia de migração do Opus 5.5 |
+| Claude Haiku 5.5 (`claude-haiku-5-5`) | **Omita** os três; as notas de versão dizem que cada um "pode retornar erro 400" | Guia de migração do Haiku 5.5 e notas de versão da API (7/10/2026) |
+| SDK Python 1.0 (20/8/2026) | Removeu esses três parâmetros dos métodos de mensagens | Notas de versão da API |
+
+Para o Claude Fable 5.2 e para outros modelos, **confira a página do modelo** antes de enviar esses parâmetros: este capítulo não verificou um por um.
+
+**Por quê?** A documentação orienta a omitir e a usar prompt, mas **não explica o motivo**. O que dá para dizer com segurança é o que ela diz sobre o que os substituiu: nos modelos 5.5, o comportamento de "pensar mais ou menos" é controlado pelo thinking adaptativo e pelo parâmetro `effort` (capítulos 3.5 e 3.7), e variedade ou rigor se pedem no texto do prompt. Uma leitura plausível (interpretação nossa, não da Anthropic) é que, com raciocínio interno variável, o "grau de aleatoriedade" deixa de ser um botão único e simples de calibrar. Trate isso como hipótese.
+
+**O que fazer na prática.**
+
+| Eu queria... | Em vez de `temperature` |
+| --- | --- |
+| Respostas consistentes (extração de dados, classificação) | Pedir formato fixo, dar exemplos (5.3), saída estruturada em JSON (6.7), e medir com testes repetidos (9.1) |
+| Respostas criativas e variadas | Pedir explicitamente: "Dê 5 versões com tons diferentes" |
+| Reduzir variação entre execuções | Prompt claro e restrito; resposta curta; avaliação em lote com várias repetições |
+| Menos raciocínio e mais velocidade | `effort` baixo (3.7) |
+
+**Em modelos abertos locais** (módulo 13: Ollama, LM Studio), `temperature`, `top_p` e `top_k` continuam existindo e você pode usá-los para ver a matemática deste capítulo ao vivo.
+
+### Exemplo numérico
+
+O Copom vai decidir. O modelo completa "O Copom decidiu ..." e dá estes logits (inventados para o exemplo) aos quatro candidatos:
+
+| Token | Logit $`z`$ |
+| --- | --- |
+| manter | 3,0 |
+| subir | 2,0 |
+| reduzir | 1,0 |
+| adiar | 0,0 |
+
+**T = 1.** Calcule $`e^{z}`$ de cada um: $`e^{3} = 20{,}086`$, $`e^{2} = 7{,}389`$, $`e^{1} = 2{,}718`$, $`e^{0} = 1{,}000`$. A soma é 31,193. As probabilidades:
+
+- manter: 20,086 / 31,193 = 0,6439
+- subir: 7,389 / 31,193 = 0,2369
+- reduzir: 2,718 / 31,193 = 0,0871
+- adiar: 1,000 / 31,193 = 0,0321
+
+**T = 0,5.** Divida cada logit por 0,5 (dobra): 6, 4, 2, 0. Então $`e^{6} = 403{,}429`$, $`e^{4} = 54{,}598`$, $`e^{2} = 7{,}389`$, $`e^{0} = 1`$. A soma é 466,416.
+
+- manter: 403,429 / 466,416 = 0,8650
+- subir: 54,598 / 466,416 = 0,1171
+- reduzir: 7,389 / 466,416 = 0,0158
+- adiar: 1 / 466,416 = 0,0021
+
+**T = 2.** Divida cada logit por 2: 1,5; 1,0; 0,5; 0. Então $`e^{1{,}5} = 4{,}482`$, $`e^{1} = 2{,}718`$, $`e^{0{,}5} = 1{,}649`$, $`e^{0} = 1`$. A soma é 9,849.
+
+- manter: 4,482 / 9,849 = 0,4551
+- subir: 2,718 / 9,849 = 0,2760
+- reduzir: 1,649 / 9,849 = 0,1674
+- adiar: 1 / 9,849 = 0,1015
+
+**Resumo das três temperaturas:**
+
+| Token | T = 0,5 | T = 1 | T = 2 |
+| --- | --- | --- | --- |
+| manter | 0,865 | 0,644 | 0,455 |
+| subir | 0,117 | 0,237 | 0,276 |
+| reduzir | 0,016 | 0,087 | 0,167 |
+| adiar | 0,002 | 0,032 | 0,102 |
+
+A chance de "adiar" foi de 0,2% para 10,2%: com $`T = 2`$ o modelo escolheria uma opção quase absurda 1 vez em 10.
+
+**Entropia** (a medida de incerteza da distribuição, $`H = -\sum p_i \log_2 p_i`$, em bits): 0,66 bit em $`T = 0{,}5`$; 1,37 em $`T = 1`$; 1,80 em $`T = 2`$. O máximo, com 4 opções igualmente prováveis, seria 2 bits. Temperatura sobe, entropia sobe.
+
+**Top-p = 0,9 com T = 1.** Ordene: manter 0,6439; soma 0,6439 (< 0,9); com subir, 0,8808 (< 0,9); com reduzir, 0,9679 (≥ 0,9). O núcleo é {manter, subir, reduzir}. Renormalize dividindo por 0,9679: manter 0,6652; subir 0,2447; reduzir 0,0900; adiar fica com 0.
+
+**Top-k = 2 com T = 1.** Mantém manter e subir (soma 0,8808). Renormalizando: manter 0,7311; subir 0,2689.
+
+### Mão na massa
+
+Você não tem API ainda (ela chega no capítulo 6.2), e os modelos atuais não aceitam o botão de qualquer forma. Então: calcular à mão e observar a variação no chat.
+
+1. **Planilha de softmax.** Abra o arquivo `exercicios/m03/calculadora-m03.xlsx` (aba `softmax`), ou monte você mesmo. Em A2:A5 os tokens, em B2:B5 os logits (3, 2, 1, 0) e na célula E1 a temperatura. Digite estas duas fórmulas (no Excel em português do Brasil):
+
+```text
+C2: =EXP(B2/$E$1)
+D2: =C2/SOMA($C$2:$C$5)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `=EXP(B2/$E$1)`: calcula $`e^{z/T}`$; `B2` é o logit, `$E$1` é a temperatura (o `$` trava a célula ao copiar a fórmula).
+> - `=C2/SOMA($C$2:$C$5)`: divide cada $`e^{z/T}`$ pela soma de todos: a softmax. Em Excel em inglês, `SOMA` vira `SUM`.
+> - Digite só a fórmula, sem o rótulo `C2:` ou `D2:`, e copie cada uma para baixo até a linha 5.
+
+**O que você deve ver:** com `E1 = 1`, a coluna D mostra 0,6439; 0,2369; 0,0871; 0,0321. Mude `E1` para 0,5 e depois 2 e confira os números do exemplo.
+
+2. **Variação no chat.** Em claude.ai, em **cinco conversas novas**, envie o mesmo prompt:
+
+```text
+Escreva uma frase de abertura para um relatório sobre a decisão do
+Copom de dezembro. Apenas a frase.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Apenas a frase`: evita explicações e facilita comparar as cinco saídas.
+> - Conversa nova a cada vez: sem contexto anterior, a diferença vem só do sorteio.
+
+**O que você deve ver:** cinco frases parecidas na ideia e diferentes nas palavras. É a variação do sorteio.
+
+3. **Pedindo variedade pelo prompt.** Numa conversa nova:
+
+```text
+Escreva 5 frases de abertura para um relatório sobre a decisão do Copom
+de dezembro, cada uma com um tom diferente: técnico, didático, cauteloso,
+otimista e crítico.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Em vez de aumentar a temperatura, o prompt pede variedade e define o eixo da variação (o tom).
+
+**O que você deve ver:** cinco frases claramente distintas na mesma resposta.
+
+4. **Pedindo consistência pelo prompt.** Em três conversas novas, use:
+
+```text
+Classifique o parágrafo a seguir como "hawkish" ou "dovish". Responda só
+com uma dessas duas palavras.
+
+Parágrafo: "O Comitê vigilante avaliará a necessidade de novos ajustes,
+dado que a inflação segue acima da meta."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Responda só com uma dessas duas palavras`: limita o espaço de saída, o jeito moderno de reduzir variação.
+> - "hawkish" (duro, favorável a juros altos) e "dovish" (brando, favorável a juros baixos) são termos de política monetária.
+
+**O que você deve ver:** `hawkish` nas três vezes.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Erro 400 citando `temperature`, `top_p` ou `top_k` | Modelo atual não aceita esses parâmetros | Remova-os da requisição e use prompt |
+| Código de tutorial antigo falha no módulo 6 | Tutorial escrito para modelos anteriores | Remova `temperature=...` |
+| Mesmo prompt, respostas diferentes | Sorteio do próximo token e outros efeitos | Normal; restrinja formato e faça testes repetidos |
+| Achei que `temperature=0` dava resposta idêntica | Nunca garantiu | Compare por conteúdo (critério), não por texto exato |
+| A softmax da planilha dá soma diferente de 1 | Faltou travar `$C$2:$C$5` | Use `$` na soma |
+| Erro `#NOME?` na planilha | Função com nome em outro idioma | `EXP` é igual; `SOMA` é `SUM` em inglês |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Calcule a softmax dos logits (2, 1, 0) com $`T = 1`$.
+2. **Intermediário.** Com os mesmos logits (2, 1, 0), calcule com $`T = 0{,}5`$ e $`T = 2`$. Em qual a probabilidade do token de logit 2 é maior? Explique.
+3. **Desafio.** Aplique top-p = 0,8 às probabilidades de $`T = 1`$ do exemplo do capítulo (0,6439; 0,2369; 0,0871; 0,0321) e renormalize. Depois explique em três frases por que não é possível reproduzir esse experimento com `claude-sonnet-5-5` e como obter variedade por prompt.
+
+### Quiz
+
+Faça o quiz do capítulo 3.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Logit | Pontuação bruta de cada token | manter = 3,0 |
+| Softmax com $`T`$ | $`p_i = e^{z_i/T} / \sum_j e^{z_j/T}`$ | T = 1: 0,644 |
+| T baixa | Concentra no mais provável | T = 0,5: 0,865 |
+| T alta | Achata a distribuição | T = 2: 0,455 |
+| Top-k, top-p | Filtros antes do sorteio | top-p 0,9 mantém 3 tokens |
+| Estado atual | Sonnet 5.5 recusa; Opus 5.5 e Haiku 5.5: omitir | Use prompt, `effort` |
+| `temperature = 0` | Nunca garantiu saída idêntica | Compare por critério |
+
+### Para ir além
+
+- [Guia de migração do Sonnet 5.5](https://platform.claude.com/docs/en/models/sonnet-5/migration-guide): os parâmetros que retornam erro 400 e o novo controle de thinking e `effort`.
+- [Guia de migração do Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide): a orientação de omitir `temperature`, `top_p` e `top_k`.
+- [Guia de migração do Opus 5.5](https://platform.claude.com/docs/models/opus-5-5/migration-guide): a nota sobre `temperature = 0` e determinismo.
+- [Notas de versão da API](https://platform.claude.com/docs/en/release-notes/api): as datas das mudanças citadas acima.
