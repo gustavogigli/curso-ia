@@ -2004,3 +2004,322 @@ Faça o quiz do capítulo 1.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Introdução ao PowerShell 101 (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/scripting/learn/ps101/00-introduction): livro curto e gratuito da Microsoft, testado no Windows 11 com o PowerShell 5.1.
 - [Get-ChildItem (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/get-childitem): a página completa do cmdlet que você mais vai usar, com a lista de aliases.
 
+
+## 1.2 Navegar entre pastas
+
+### Por que isso importa
+
+No terminal não existe janela do Explorador mostrando onde você está. Todo comando roda "dentro" de uma pasta, e a maioria dos erros de iniciante ("arquivo não encontrado") vem de estar na pasta errada. Saber onde você está e como chegar aonde quer é a habilidade número um do terminal.
+
+### Analogia
+
+> [!TIP]
+> Pense no seu computador como um prédio de escritórios. O **caminho absoluto** é o endereço completo: "Av. Paulista, 1000, 12º andar, sala 3". Funciona de qualquer lugar da cidade. O **caminho relativo** é a instrução de quem já está dentro do prédio: "desça um andar e entre na segunda porta". É mais curto, mas só funciona a partir de onde você está. No terminal, `..` é "desça um andar" (volte para a pasta de cima) e `~` é "volte para casa" (a sua pasta de usuário).
+
+### Conceito
+
+**A pasta atual.** O PowerShell está sempre "parado" em uma pasta, chamada **pasta atual** ou **diretório de trabalho** (working directory). Ela aparece no prompt: em `PS C:\Users\gusta\Downloads>`, você está em `Downloads`. Os comandos usam essa pasta como ponto de partida para caminhos relativos.
+
+| Ação | Cmdlet | Aliases | Exemplo |
+| --- | --- | --- | --- |
+| Onde estou? | `Get-Location` | `pwd`, `gl` | `pwd` |
+| Ir para outra pasta | `Set-Location` | `cd`, `chdir`, `sl` | `cd Downloads` |
+| O que tem aqui? | `Get-ChildItem` | `ls`, `dir`, `gci` | `ls` |
+
+**Símbolos especiais de caminho.**
+
+| Símbolo | Significa | Exemplo | Resultado partindo de `C:\Users\gusta\Downloads` |
+| --- | --- | --- | --- |
+| `.` | A pasta atual | `ls .` | Lista `Downloads` |
+| `..` | A pasta de cima (pasta-mãe) | `cd ..` | Vai para `C:\Users\gusta` |
+| `~` | Sua pasta de usuário (home) | `cd ~` | Vai para `C:\Users\gusta` |
+| `\` no começo | A raiz do disco | `cd \` | Vai para `C:\` |
+| `C:\...` | Caminho absoluto | `cd C:\Users\gusta\Documents` | Vai direto, de qualquer lugar |
+
+Você pode combinar: `cd ..\..` sobe dois níveis; `cd ~\Downloads\curso-ia` vai da home direto para o curso.
+
+**Absoluto ou relativo?** Um caminho é **absoluto** quando começa pela letra do disco (`C:\`) ou por `~`: ele não depende de onde você está. É **relativo** quando começa por um nome de pasta, por `.` ou por `..`: ele parte da pasta atual.
+
+| Você está em | Comando | Tipo | Aonde vai |
+| --- | --- | --- | --- |
+| `C:\Users\gusta` | `cd Downloads` | Relativo | `C:\Users\gusta\Downloads` |
+| `C:\Users\gusta\Documents` | `cd Downloads` | Relativo | Erro: não existe `Documents\Downloads` |
+| Qualquer lugar | `cd ~\Downloads` | Absoluto | `C:\Users\gusta\Downloads` |
+| Qualquer lugar | `cd C:\Users\gusta\Downloads` | Absoluto | `C:\Users\gusta\Downloads` |
+
+A segunda linha é o erro mais comum do módulo: o mesmo comando funciona ou falha conforme a pasta atual.
+
+**`cd` sozinho.** No PowerShell 7, `cd` sem nada volta para a home. No Windows PowerShell 5.1, `cd` sem nada não faz nada. Use `cd ~`, que funciona nos dois. Ainda no PowerShell 7, `cd -` volta para a pasta anterior (como o botão Voltar do navegador); no 5.1 esse atalho não existe.
+
+**Completar com Tab.** Digite o começo de um nome e aperte **Tab**: o PowerShell completa. Apertando Tab de novo, ele passa para a próxima opção que começa igual; **Shift+Tab** volta. O Tab completa nomes de pastas, arquivos, comandos e até parâmetros (`Get-ChildItem -Fi` + Tab vira `-Filter`). Ele tem três vantagens:
+
+1. Você digita menos.
+2. Você não erra a grafia (se o Tab não completa, o nome não existe ali: é um aviso grátis).
+3. Ele coloca as aspas sozinho quando o nome tem espaço.
+
+**Aspas em nomes com espaço.** O espaço separa as partes de um comando (capítulo 1.1). Então `cd C:\Program Files` são **dois** argumentos para o `cd`: `C:\Program` e `Files`. O PowerShell reclama. A solução é envolver o caminho em aspas: `cd 'C:\Program Files'` ou `cd "C:\Program Files"`. Aspas simples tratam o texto literalmente. Aspas duplas substituem variáveis dentro do texto (`"$HOME\Downloads"` vira `C:\Users\gusta\Downloads`). Para nomes fixos, prefira simples; quando precisar de variável, use duplas.
+
+**Itens ocultos.** `ls` não mostra arquivos e pastas marcados como **ocultos** (hidden). Para ver tudo, use `ls -Force`. Na sua home, isso revela pastas como `AppData` (onde os programas guardam configurações). Detalhe do Windows: um nome começando com ponto (como `.gitconfig`) **não** é oculto por isso. Quem esconde é o atributo "Oculto" do arquivo. Por isso `.gitconfig` aparece num `ls` comum.
+
+**A coluna `Mode`.** Cada letra é um atributo do item:
+
+| Letra | Significa |
+| --- | --- |
+| `d` | Pasta (directory) |
+| `a` | Arquivo (archive) |
+| `r` | Somente leitura (read-only) |
+| `h` | Oculto (hidden) |
+| `s` | Sistema |
+
+Então `d-----` é uma pasta comum, `-a----` é um arquivo comum e `d--h--` é uma pasta oculta.
+
+**Nomes traduzidos.** O Explorador do Windows mostra "Documentos" e "Área de Trabalho", mas os nomes reais das pastas na sua home costumam ser `Documents` e `Desktop`. Se o OneDrive faz backup dessas pastas, elas ficam dentro de `C:\Users\gusta\OneDrive`. Não adivinhe: rode `ls ~` e use o Tab.
+
+### Exemplo numérico
+
+Você está em `C:\Users\gusta\cursos\curso-ia\exercicios\m01` e quer ir para `C:\Users\gusta\treino-terminal` (pastas que você cria no capítulo 1.3). Quantos níveis precisa subir?
+
+| Nível | Pasta | Subidas até aqui |
+| --- | --- | --- |
+| Início | `...\curso-ia\exercicios\m01` | 0 |
+| `..` | `...\curso-ia\exercicios` | 1 |
+| `..\..` | `...\cursos\curso-ia` | 2 |
+| `..\..\..` | `C:\Users\gusta\cursos` | 3 |
+| `..\..\..\..` | `C:\Users\gusta` | 4 |
+
+O caminho relativo é `..\..\..\..\treino-terminal` (27 caracteres). O absoluto com atalho é `~\treino-terminal` (17 caracteres). Regra prática: se precisa subir mais de 2 níveis, use `~` ou o caminho absoluto. Fica mais curto e não depende de onde você está.
+
+Um segundo número para guardar: por tradição, o Windows limita caminhos a **260 caracteres** (o limite MAX_PATH). Muitos programas ainda respeitam esse limite. Compare:
+
+| Caminho | Caracteres |
+| --- | --- |
+| `C:\Users\gusta\cursos\curso-ia` | 32 |
+| `C:\Users\gusta\OneDrive - Insper\Documentos\Faculdade\3o semestre\curso-ia` | 76 |
+
+Um projeto Node ou Python cria pastas dentro de pastas (como `node_modules\pacote\node_modules\...`). Começar com 32 caracteres em vez de 76 deixa 44 caracteres de folga a mais. É um dos motivos para o curso morar em `C:\Users\gusta\cursos`, fora do OneDrive.
+
+### Mão na massa
+
+1. Abra o PowerShell e pergunte onde você está:
+
+```powershell
+pwd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pwd`: alias de `Get-Location` ("print working directory", mostre a pasta atual).
+
+**O que você deve ver:**
+
+```text
+Path
+----
+C:\Users\gusta
+```
+
+Todo terminal novo começa na sua home.
+
+2. Veja o que há na home:
+
+```powershell
+ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls`: alias de `Get-ChildItem`. Sem argumentos, lista a pasta atual.
+
+**O que você deve ver:** uma lista parecida com esta (as suas pastas e datas serão outras):
+
+```text
+    Diretório: C:\Users\gusta
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        10/09/2026     08:15                anaconda3
+d-r---        18/12/2026     09:10                Desktop
+d-r---        18/12/2026     09:30                Documents
+d-r---        18/12/2026     09:12                Downloads
+d-r---        10/09/2026     08:02                Music
+d-----        18/12/2026     09:05                OneDrive
+-a----        17/12/2026     21:40             84 .gitconfig
+```
+
+Repare em `anaconda3` (o Anaconda que já estava instalado) e em `.gitconfig` (criado quando você configurou o Git no módulo 0).
+
+3. Entre em Downloads e depois na pasta do curso usando Tab. Digite `cd Down`, aperte **Tab**, aperte Enter. Depois digite `cd cur`, Tab, Enter:
+
+```powershell
+cd .\Downloads\
+cd .\curso-ia\
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd .\Downloads\`: é assim que o Tab escreve o nome. O `.\` diz "a partir da pasta atual" e a barra final indica que é uma pasta. `cd Downloads` daria no mesmo.
+> - `cd .\curso-ia\`: caminho relativo; parte de `Downloads`, onde você acabou de entrar.
+
+**O que você deve ver:** o prompt muda a cada comando:
+
+```text
+PS C:\Users\gusta> cd .\Downloads\
+PS C:\Users\gusta\Downloads> cd .\curso-ia\
+PS C:\Users\gusta\Downloads\curso-ia>
+```
+
+4. Liste a pasta do curso e suba um nível:
+
+```powershell
+ls
+cd ..
+pwd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls`: lista o conteúdo de `curso-ia` (pastas como `site`, `exercicios`, `quizzes`).
+> - `cd ..`: sobe para a pasta de cima.
+> - `pwd`: confirma onde você chegou.
+
+**O que você deve ver:** a lista com as pastas do curso e, no final:
+
+```text
+Path
+----
+C:\Users\gusta\Downloads
+```
+
+5. Volte para casa e vá direto ao curso com um caminho absoluto:
+
+```powershell
+cd ~
+cd ~\Downloads\curso-ia\site
+pwd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~`: vai para a home, de onde quer que você esteja.
+> - `cd ~\Downloads\curso-ia\site`: caminho absoluto (começa em `~`), funciona de qualquer pasta.
+
+**O que você deve ver:**
+
+```text
+Path
+----
+C:\Users\gusta\Downloads\curso-ia\site
+```
+
+6. Provoque o erro do espaço e depois corrija com aspas:
+
+```powershell
+cd C:\Program Files
+cd 'C:\Program Files'
+pwd
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: sem aspas, o `cd` recebe dois argumentos (`C:\Program` e `Files`) e falha.
+> - Linha 2: com aspas, o caminho inteiro é um argumento só.
+
+**O que você deve ver:** primeiro o erro, depois o sucesso:
+
+```text
+Set-Location : Não é possível localizar um parâmetro posicional que aceite o argumento 'Files'.
+No linha:1 caractere:1
++ cd C:\Program Files
++ ~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Set-Location], ParameterBindingException
+    + FullyQualifiedErrorId : PositionalParameterNotFound,Microsoft.PowerShell.Commands.SetLocationCommand
+
+Path
+----
+C:\Program Files
+```
+
+No PowerShell 7 o erro vem em uma linha só, possivelmente em inglês: `Set-Location: A positional parameter cannot be found that accepts argument 'Files'.` Experimente também digitar `cd C:\Prog` e apertar Tab: ele completa já com as aspas.
+
+7. Mostre os itens ocultos da home:
+
+```powershell
+cd ~
+ls -Force
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls -Force`: o switch `-Force` inclui itens ocultos e de sistema na lista.
+
+**O que você deve ver:** a mesma lista do passo 2, mais itens com `h` na coluna `Mode`, como a pasta `AppData`:
+
+```text
+d--h--        10/09/2026     08:01                AppData
+```
+
+8. Filtre só pastas ou só arquivos:
+
+```powershell
+ls ~ -Directory
+ls ~ -File
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Directory`: switch que mostra só pastas.
+> - `-File`: switch que mostra só arquivos.
+
+**O que você deve ver:** na primeira, só linhas com `d` no começo da coluna `Mode`; na segunda, só arquivos. O fim da segunda lista fica parecido com:
+
+```text
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        17/12/2026     21:40             84 .gitconfig
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Não é possível localizar o caminho 'C:\...\Downloads\Downloads' porque ele não existe.` | Caminho relativo a partir da pasta errada (você já estava em `Downloads`) | Rode `pwd`, confira onde está, ou use caminho absoluto com `~` |
+| `Não é possível localizar um parâmetro posicional que aceite o argumento 'Files'.` | Nome com espaço sem aspas | Use aspas: `cd 'C:\Program Files'`, ou deixe o Tab completar |
+| `cd Documentos` falha, mas o Explorador mostra "Documentos" | O Explorador traduz; o nome real é `Documents` (ou a pasta está no OneDrive) | Rode `ls ~` e use Tab |
+| `cd` sozinho não faz nada | No 5.1, `cd` sem argumento não muda de pasta | Use `cd ~` |
+| O arquivo existe, mas `ls` não mostra | O arquivo tem o atributo Oculto | Use `ls -Force` |
+| O prompt vira `>>` depois de um `cd "...` | Você abriu aspas e não fechou | Ctrl+C e digite de novo |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Partindo da home, entre em `Downloads\curso-ia\quizzes` usando só Tab para completar os nomes. Depois volte para a home com um único comando. Anote os comandos usados.
+2. **Intermediário.** Estando em `~\Downloads\curso-ia\site`, escreva dois comandos diferentes que levam a `~\Documents`: um com caminho relativo (usando `..`) e outro com caminho absoluto. Quantos `..` o relativo precisa?
+3. **Desafio.** Descubra, sem abrir o Explorador, se a sua pasta Documentos está dentro do OneDrive. Dica: compare `ls ~ -Directory` com `ls ~\OneDrive -Directory`, e use `Test-Path` (que responde `True` ou `False`) com os caminhos candidatos.
+
+### Quiz
+
+Faça o quiz do capítulo 1.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Pasta atual | Ponto de partida dos caminhos relativos, aparece no prompt | `pwd` |
+| Mudar de pasta | `Set-Location`, alias `cd` | `cd ~\Downloads` |
+| Listar | `Get-ChildItem`, aliases `ls` e `dir` | `ls -Directory` |
+| `..` | Pasta de cima | `cd ..\..` |
+| `~` | Sua home, `C:\Users\<usuário>` | `cd ~` |
+| Absoluto | Começa em `C:\` ou `~`; funciona de qualquer lugar | `cd C:\Users\gusta\Documents` |
+| Relativo | Parte da pasta atual | `cd curso-ia` |
+| Tab | Completa nomes e põe aspas; Shift+Tab volta | `cd Down` + Tab |
+| Aspas | Obrigatórias em nomes com espaço | `cd 'C:\Program Files'` |
+| Ocultos | Só aparecem com `-Force` | `ls -Force` |
+
+### Para ir além
+
+- [Set-Location (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/set-location): todos os parâmetros do `cd`, incluindo o histórico com `cd -` e `cd +` do PowerShell 7.
+- [Get-ChildItem (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/get-childitem): filtros como `-File`, `-Directory`, `-Force` e `-Recurse`.
+- [about_Quoting_Rules (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_quoting_rules): a diferença entre aspas simples e duplas, com exemplos.
+
