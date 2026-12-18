@@ -1,0 +1,6 @@
+.venv/
+.env
+__pycache__/
+relatorios/
+trajetorias/
+gastos.jsonl
