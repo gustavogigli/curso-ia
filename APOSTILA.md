@@ -37933,3 +37933,225 @@ Faça o quiz do capítulo 13.4 no site (aba Quiz) ou leia as perguntas em `quizz
 - [LM Studio: documentação](https://lmstudio.ai/docs/app)
 - [LM Studio: API compatível com a OpenAI](https://lmstudio.ai/docs/developer/openai-compat)
 - [llama.cpp, o motor por trás do formato GGUF](https://github.com/ggml-org/llama.cpp)
+
+
+## 13.5 Multimodal: imagem e documento
+
+### Por que isso importa
+
+Metade da informação econômica não está em texto limpo: está em gráficos de relatório, tabelas escaneadas, releases de resultados em PDF, fotos de notas fiscais. Modelos multimodais (que aceitam mais de um tipo de entrada, aqui texto e imagem) leem tudo isso. No 6.8 você mandou um PDF; agora você aprende o que acontece por dentro, quanto custa, quando usar visão e quando uma ferramenta barata resolve melhor.
+
+### Analogia
+
+> [!TIP]
+> Dar um PDF ao modelo é como entregar o relatório a um analista que **lê o texto e também olha as páginas como fotografias**. O texto dá os números exatos; a foto dá o contexto visual (o eixo do gráfico, a cor da barra, a nota de rodapé). Se o analista só tivesse o texto, perderia os gráficos; se só tivesse a foto, poderia ler errado um dígito pequeno. A API faz as duas coisas por você, e cobra pelas duas.
+
+### Conceito
+
+**Como a imagem vira tokens.** A imagem é dividida em quadradinhos de 28 × 28 pixels, e cada quadradinho vira um token visual. Segundo a documentação oficial de visão (lida em 18/12/2026):
+
+$$
+\text{tokens}=\left\lceil\frac{\text{largura}}{28}\right\rceil\times\left\lceil\frac{\text{altura}}{28}\right\rceil
+$$
+
+Os modelos mais novos (Claude 4.7 em diante, o que inclui o Haiku 5.5) aceitam imagens de até 2.576 pixels no lado maior e até 4.784 tokens por imagem; imagens maiores são reduzidas. Modelos mais antigos têm teto de 1.568 pixels e 1.568 tokens.
+
+**Limites principais da API** (documentação oficial):
+
+| Item | Limite |
+| --- | --- |
+| Formatos | JPEG, PNG, GIF (só o primeiro quadro) e WebP |
+| Dimensão máxima | 8.000 × 8.000 pixels |
+| Tamanho por imagem | 10 MB (em base64) |
+| Imagens por requisição | 100 (modelos com contexto de 200 mil tokens) ou 600 (os demais) |
+| Tamanho total da requisição | 128 MB |
+| Mais de 20 imagens | vale um limite de dimensão mais estrito: reduza para até 3.000 pixels por lado |
+
+**Três formas de enviar**: `base64` (os bytes dentro do JSON), `url` (endereço público) ou `file_id` (arquivo enviado antes pela Files API). A documentação recomenda **colocar a imagem antes do texto** na mensagem.
+
+**PDF.** Cada página é convertida em imagem **e** o texto extraído da página vai junto. Custo por página: cerca de 1.500 a 3.000 tokens de texto mais até 1.568 tokens de imagem. Limites: 600 páginas por requisição, ou 100 quando a janela de contexto do modelo for menor que 1 milhão de tokens, e 128 MB por requisição. O PDF não pode ter senha nem criptografia. PDFs podem ser enviados por URL, base64 ou `file_id`.
+
+**Files API.** Você envia o arquivo uma vez (`client.files.upload`) e referencia por `file_id` em várias perguntas, sem reenviar os bytes. Limite: 500 MB por arquivo e 1 TB por organização. Cuidado: arquivos são acessíveis a **toda a workspace** e não a um usuário; nunca aceite um `file_id` vindo de um usuário final, porque ele poderia ler arquivo de outro (aviso da documentação).
+
+**O que o modelo faz bem e mal.** Pelas limitações listadas na documentação:
+
+- lê texto, tabelas e gráficos, e descreve cenas;
+- **não** nomeia pessoas por imagem e recusa fazê-lo;
+- pode errar em imagens de baixa qualidade, giradas ou com menos de 200 pixels;
+- coordenadas e localização são aproximadas;
+- contagem de objetos é aproximada;
+- não diz se uma imagem foi gerada por IA;
+- não serve para interpretar exames diagnósticos complexos (tomografia, ressonância).
+
+**Escolha da ferramenta.** Visão é a mais cara e a menos exata em dígitos. A hierarquia econômica:
+
+| Situação | Melhor ferramenta |
+| --- | --- |
+| PDF com camada de texto e tabelas simples | extrair o texto com uma biblioteca (PyMuPDF): grátis e exato; só então usar o modelo |
+| PDF escaneado, gráficos, layout complexo | visão, só nas páginas necessárias |
+| Foto de documento em volume enorme | modelo de visão barato (Haiku 5.5) com saída estruturada (6.7) e verificação |
+| Dados sensíveis que não podem sair | modelo multimodal local (os modelos `qwen3.5` e `gemma4` do Ollama aceitam imagem, 13.4) |
+| Testar de graça | camada grátis do Gemini (6.13): a documentação tem um guia de imagens e outro, separado, de documentos |
+
+**Verifique sempre.** Extração de números por visão pode trocar um 8 por um 6. Duas defesas baratas: pedir os dados em JSON e **conferir identidades contábeis** (soma dos segmentos igual ao total; receita menos custos igual ao lucro), e testar com um conjunto de casos conhecidos (evals, 9.2).
+
+### Exemplo numérico
+
+Preço do Haiku 5.5: US$ 0,10 por milhão de tokens de entrada (até 100 mil tokens por prompt), US$ 0,50 de saída.
+
+**Uma imagem de 1.000 × 1.000 px**: $`\lceil1000/28\rceil=36`$, então $`36\times36=1.296`$ tokens. Custo: $`1.296\times0{,}10/10^6=`$ US$ 0,00013. Mil imagens: US$ 0,13.
+
+**Uma captura de tela Full HD (1.920 × 1.080)**: $`\lceil1920/28\rceil=69`$ e $`\lceil1080/28\rceil=39`$, então $`69\times39=2.691`$ tokens: US$ 0,00027.
+
+**Um release de resultados de 40 páginas, enviado inteiro como PDF.** Entre 1.500+1.568 = 3.068 e 3.000+1.568 = 4.568 tokens por página:
+
+- baixa: $`40\times3.068=122.720`$ tokens;
+- alta: $`40\times4.568=182.720`$ tokens.
+
+Os dois passam de 100 mil tokens, então o Haiku 5.5 cobra a faixa mais cara (US$ 0,50 por milhão de entrada): **US$ 0,061 a US$ 0,091** por pergunta. Se você só precisa das páginas 10 a 30 (21 páginas, no máximo $`21\times4.568=95.928`$ tokens), fica abaixo de 100 mil, na faixa barata: $`95.928\times0{,}10/10^6=`$ **US$ 0,0096**. Recortar o PDF reduziu o custo em quase 10 vezes. E se o PDF tem texto, extrair só o texto (cerca de 1.200 tokens para um documento curto) custa uma fração disso.
+
+Custo do exercício da seção seguinte (um PDF de 21 páginas, saída de 400 tokens): entrada ≈ 95.928 × 0,10 / 10⁶ = US$ 0,0096, saída 400 × 0,50 / 10⁶ = US$ 0,0002, total **cerca de US$ 0,01**.
+
+### Mão na massa
+
+1. Primeiro a triagem de graça: veja se o PDF tem texto e estime o custo antes de gastar. Use um release de resultados de uma empresa da B3 (baixe do site de relações com investidores; qualquer PDF serve).
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.5
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install pymupdf pillow anthropic
+python triagem_pdf.py C:\Users\gusta\Downloads\release.pdf 10 30
+```
+
+**O que você deve ver** (para um PDF de 40 páginas com texto; os seus números mudam):
+
+```text
+40 paginas, 40 com camada de texto
+so texto extraido: ~1,223 tokens, US$ 0.0001
+API, estimativa baixa: ~122,720 tokens, US$ 0.0614
+API, estimativa alta: ~182,720 tokens, US$ 0.0914
+recorte das paginas 10 a 30 gravado em C:\Users\gusta\Downloads\release_recorte.pdf
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pymupdf.open(caminho)`: abre o PDF; `for p in doc` percorre as páginas e `p.get_text()` devolve o texto da página (vazio em páginas escaneadas).
+> - `doc.select(list(range(ini - 1, fim)))`: mantém só as páginas escolhidas (as páginas contam a partir de 0 dentro da biblioteca, por isso o `- 1`); `doc.save(...)` grava o recorte.
+> - `chars / 3.5`: estimativa de tokens (cerca de 3,5 caracteres por token em português); não é exata, para o número real use a contagem de tokens do 6.11.
+
+2. Estime o custo de imagens (não precisa de chave):
+
+```powershell
+python custo_imagem.py
+```
+
+**O que você deve ver:**
+
+```text
+largura x altura -> tokens, custo por imagem, custo de 1.000 imagens
+ 1000 x 1000  ->  1296 tokens, US$ 0.000130, US$ 0.130 por mil
+ 1920 x 1080  ->  2691 tokens, US$ 0.000269, US$ 0.269 por mil
+ 4000 x 3000  ->  4661 tokens, US$ 0.000466, US$ 0.466 por mil
+  800 x 600   ->   638 tokens, US$ 0.000064, US$ 0.064 por mil
+  200 x 200   ->    64 tokens, US$ 0.000006, US$ 0.006 por mil
+```
+
+A linha de 4000 × 3000 é uma estimativa: o script imita a redução de imagens grandes de forma aproximada, e a API pode reduzir de outro jeito. Para o número real, use a resposta (`usage.input_tokens`).
+
+> [!NOTE]
+> **Lendo o código**
+> - `math.ceil(largura / 28)`: arredonda para cima, porque um quadradinho parcial também vira token.
+> - `while tokens > TOKENS_MAX`: repete (reduzindo 1% por vez) até a imagem caber no limite de tokens.
+
+3. Agora a chamada à API. Ela usa **o seu** `ANTHROPIC_API_KEY` (capítulo 6.3) e o Haiku 5.5. Custo: cerca de US$ 0,01 para o recorte de 21 páginas (conta acima); se o seu PDF for menor, custa menos.
+
+```powershell
+python ler_documento.py C:\Users\gusta\Downloads\release_recorte.pdf "Extraia, em JSON, a receita liquida, o lucro liquido e a margem de cada trimestre que aparecer. Use null se nao encontrar."
+```
+
+**O que você deve ver:** um JSON com os trimestres encontrados (o conteúdo depende do seu PDF) e, na última linha, algo como:
+
+```text
+tokens: 61250 entrada, 180 saida, custo US$ 0.006215
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `{"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": ...}}`: o bloco de PDF; para imagem, `"type": "image"` com `media_type` `image/png` etc.
+> - `base64.standard_b64encode(bytes).decode("ascii")`: converte os bytes do arquivo em texto seguro para JSON (base64).
+> - `[bloco, {"type": "text", ...}]`: o arquivo vem **antes** do texto da pergunta, como a documentação recomenda.
+> - `resposta.usage.input_tokens` e `output_tokens`: tokens cobrados; o script converte em dólares com os preços do Haiku 5.5. Não há `temperature` nesta chamada: nos modelos atuais ela não é mais argumento do SDK.
+
+4. **Enviar uma vez e perguntar várias** com a Files API (útil quando você fará muitas perguntas sobre o mesmo PDF):
+
+```python
+import anthropic
+
+cliente = anthropic.Anthropic()
+with open("release_recorte.pdf", "rb") as f:
+    arquivo = cliente.files.upload(file=("release.pdf", f, "application/pdf"))
+
+for pergunta in ["Qual foi a receita liquida do trimestre?", "Houve mudanca de guidance?"]:
+    r = cliente.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=500,
+        messages=[{"role": "user", "content": [
+            {"type": "document", "source": {"type": "file", "file_id": arquivo.id}},
+            {"type": "text", "text": pergunta},
+        ]}],
+    )
+    print(r.content[-1].text)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cliente.files.upload(file=(nome, objeto, tipo))`: envia o arquivo e devolve um objeto com o `id`.
+> - `{"type": "file", "file_id": arquivo.id}`: referencia o arquivo já enviado em vez de reenviar os bytes. Cada pergunta ainda cobra os tokens do documento como entrada (você economiza banda e tempo; para economizar tokens, use prompt caching, 6.9).
+
+5. **Alternativas gratuitas.** (a) PyMuPDF: `pymupdf.open("x.pdf")[0].get_text()` extrai o texto de uma página, de graça e sem erro de dígito, quando o PDF tem camada de texto. (b) Modelo local: `ollama run gemma4:e4b` aceita imagens (a página do modelo lista texto e imagem); no prompt, arraste o arquivo da imagem para o terminal ou informe o caminho. (c) Gemini, que tem camada grátis (6.13); a página de imagens da documentação dele não trata de PDFs, que têm um guia à parte.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `invalid_request_error` por tamanho | imagem acima de 10 MB em base64, ou requisição acima de 128 MB | reduzir a imagem (Pillow) ou usar a Files API |
+| Resposta ignora a segunda metade do PDF | o PDF passou do limite de páginas ou de contexto | recortar o PDF em partes (`doc.select`) |
+| Dígito errado numa tabela | imagem pequena ou de baixa qualidade; leitura visual | enviar em resolução maior, pedir também o texto, conferir identidades contábeis |
+| Custo maior que o previsto | PDF acima de 100 mil tokens cai na faixa mais cara do Haiku 5.5 | recortar páginas; extrair texto antes |
+| `organization_media_urls_disabled` | a organização desligou PDFs por URL | enviar por base64 ou Files API |
+| O modelo se recusa a dizer quem aparece numa foto | regra do modelo: não nomeia pessoas por imagem | descrever a cena sem pedir identificação |
+| `file_id` de outro usuário acessível | arquivos são da workspace inteira | guardar o mapeamento usuário-arquivo no seu servidor e nunca aceitar ids vindos do cliente |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão os tokens e o custo de uma imagem de 1.400 × 900 pixels no Haiku 5.5. Confira com `custo_imagem.py` (adicione o par à lista `exemplos`).
+2. **Intermediário.** Pegue um release de resultados e (a) rode a triagem; (b) extraia o texto da página da demonstração de resultados com PyMuPDF e compare com o que o modelo devolve ao ler a mesma página como PDF; (c) verifique se receita menos custos e despesas fecha com o lucro. Qual método errou mais? Custo da parte com API: cerca de US$ 0,001 para uma página (4.568 tokens de entrada no máximo).
+3. **Desafio.** Escreva uma função `verifica(dados)` que recebe o JSON extraído e checa pelo menos duas identidades contábeis, devolvendo uma lista de avisos. Rode em 3 PDFs e conte quantos avisos aparecem. Isso é o começo de um eval de extração (9.2).
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Tokens de imagem | $`\lceil L/28\rceil\times\lceil A/28\rceil`$, até 4.784 por imagem nos modelos novos |
+| 1.000 × 1.000 px | 1.296 tokens, US$ 0,00013 no Haiku 5.5 |
+| PDF | texto (1.500 a 3.000 tokens por página) mais imagem (até 1.568) |
+| Faixa de preço | Haiku 5.5 sobe para US$ 0,50 por milhão de entrada acima de 100 mil tokens |
+| Ordem | arquivo antes do texto |
+| Files API | enviar uma vez, referenciar por `file_id`; ids são da workspace |
+| Economia | PyMuPDF para texto, visão só onde precisa, recorte de páginas |
+| Confiança | conferir identidades contábeis; a leitura de dígitos pode errar |
+
+### Para ir além
+
+- [Visão (imagens), documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/vision)
+- [Suporte a PDF, documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/pdf-support)
+- [Files API, documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/files)
+- [PyMuPDF: documentação](https://pymupdf.readthedocs.io/)
+- [Gemini: entendimento de imagens](https://ai.google.dev/gemini-api/docs/vision)
