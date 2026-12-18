@@ -38155,3 +38155,212 @@ Faça o quiz do capítulo 13.5 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Files API, documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/files)
 - [PyMuPDF: documentação](https://pymupdf.readthedocs.io/)
 - [Gemini: entendimento de imagens](https://ai.google.dev/gemini-api/docs/vision)
+
+
+## 13.6 Voz: transcrição, síntese e agentes de voz
+
+### Por que isso importa
+
+Muita informação econômica nasce falada: a coletiva de imprensa após a reunião do Copom, a teleconferência de resultados de uma empresa da B3, a entrevista com o diretor do Banco Central. Transformar essa fala em texto pesquisável e resumível é uma das aplicações mais úteis e baratas de IA. E o caminho contrário (texto para voz) e a conversa em tempo real completam o quadro dos agentes de voz.
+
+### Analogia
+
+> [!TIP]
+> Um agente de voz é um **call center de três funcionários em fila**. O primeiro só ouve e anota (transcrição). O segundo só pensa e escreve a resposta (o LLM, os capítulos anteriores). O terceiro só lê a resposta em voz alta (síntese de voz). A conversa fica natural quando os três trabalham rápido e em paralelo; fica robótica quando cada um espera o anterior terminar. Existe também a versão em que um único funcionário ouve e fala direto, sem passar pelo papel: mais rápido, menos controlável.
+
+### Conceito
+
+**Três tarefas diferentes.**
+
+| Tarefa | Entrada | Saída | Sigla |
+| --- | --- | --- | --- |
+| Transcrição | áudio | texto | STT ou ASR (speech-to-text) |
+| Síntese | texto | áudio | TTS (text-to-speech) |
+| Conversa por voz | áudio | áudio | agente de voz |
+
+**Transcrição com Whisper (aberto).** O Whisper é um modelo da OpenAI lançado como código aberto em 2022 (Radford et al., *Robust Speech Recognition via Large-Scale Weak Supervision*), treinado com 680 mil horas de áudio de vários idiomas e tarefas, segundo o artigo. O código e os pesos do repositório têm licença MIT. Vem em tamanhos: do `tiny` (dezenas de milhões de parâmetros) ao `large` (cerca de 1,5 bilhão). Quanto maior, mais preciso e mais lento. O pacote `faster-whisper` (versão 1.2.1 no PyPI em 18/12/2026, licença MIT, mantido por Guillaume Klein, repositório da SYSTRAN) reimplementa o Whisper de forma mais rápida e com quantização int8, e roda em CPU comum. O pacote oficial `openai-whisper` (versão 20250625) também existe.
+
+**Transcrição por API.** Você envia o arquivo e recebe o texto, sem GPU. Preços lidos nas páginas oficiais em 18/12/2026:
+
+| Serviço | Preço | Observação |
+| --- | --- | --- |
+| Whisper local (faster-whisper) | US$ 0 | usa seu computador; sem internet |
+| ElevenLabs Scribe v3 | US$ 0,20 por hora | a página também lista Scribe v3 Live (tempo real) a US$ 0,22 por hora |
+| OpenAI `gpt-transcribe` | US$ 0,0045 por minuto | a página não lista idiomas por extenso |
+| OpenAI `whisper-1` | US$ 0,006 por minuto | marcado como **descontinuado** na página |
+| OpenAI `gpt-4o-mini-transcribe` | US$ 3 por milhão de tokens de áudio de entrada | marcado como **descontinuado** |
+| OpenAI `gpt-live-transcribe` | US$ 0,017 por minuto | transcrição em tempo real (estimativa da página) |
+
+Modelos de áudio mudam de nome e saem de linha em meses: se você for usar uma API, abra a página de preços e confira o modelo atual e se ele está ativo. Para qualidade em português, teste com um trecho seu antes de assumir.
+
+**Marcação de tempo e legendas.** Whisper devolve segmentos com início e fim, e dá para gerar legendas no formato SRT (`HH:MM:SS,mmm --> HH:MM:SS,mmm`). Isso ajuda a achar "em que minuto o diretor falou da Selic".
+
+**Quem fala?** Transcrever não separa vozes. A tarefa de "quem falou quando" se chama diarização e é feita por outras ferramentas. Se precisar disso, procure um serviço que inclua diarização e confira o preço.
+
+**Síntese de voz (TTS).** O texto vira áudio. Preços de referência (ElevenLabs, página de preços da API lida em 18/12/2026): US$ 0,04 por mil caracteres nos modelos Flash e Turbo, US$ 0,08 nos modelos de maior qualidade; há plano gratuito com cota pequena. Há também modelos abertos que rodam localmente (por exemplo, projetos como Piper e Kokoro); confira a licença e a qualidade em português antes de usar. Vozes sintéticas têm regras: **avise** que a voz é de IA, e **nunca** clone a voz de alguém sem autorização (é fraude e, em muitos lugares, crime).
+
+**Agentes de voz: duas arquiteturas.**
+
+| | Pipeline (STT, LLM, TTS) | Fala-para-fala (speech-to-speech) |
+| --- | --- | --- |
+| Como funciona | três modelos em sequência | um modelo recebe áudio e devolve áudio |
+| Controle | alto: você vê e edita o texto no meio | menor: o texto fica menos visível |
+| Latência | soma das três etapas | menor |
+| Escolha do LLM | qualquer um, inclusive o Claude | o modelo de voz do provedor |
+| Preço | soma dos três | por minuto ou por token de áudio |
+
+A Messages API da Anthropic aceita texto, imagens e PDFs (13.5). Para voz com Claude, você monta o **pipeline**: STT, `messages.create`, TTS. Isso dá a você o controle do texto no meio, onde ficam as regras e os filtros.
+
+**Preços de agentes em tempo real (página de preços da OpenAI, lida em 18/12/2026):**
+
+| Modelo | Áudio entrada | Áudio saída |
+| --- | --- | --- |
+| `gpt-realtime-2.1` | US$ 32 por milhão de tokens | US$ 64 por milhão |
+| `gpt-realtime-2.1-mini` | US$ 10 por milhão | US$ 20 por milhão |
+
+Outra opção listada: `gpt-live-1.1`, cobrado por minuto: US$ 0,05 por minuto ativo e US$ 0,02 em espera. A conta por token de áudio depende de quantos tokens um minuto de fala gera, e a página de preços que li não diz; por isso o exemplo abaixo usa uma suposição, claramente marcada.
+
+**Latência é o requisito principal.** Numa conversa, uma pausa de mais de cerca de 1 segundo soa estranha. O pipeline soma: tempo para detectar o fim da fala, transcrição, primeiro token do LLM, primeiro trecho de áudio da síntese. As técnicas: **streaming** em todas as etapas (6.6), detecção de atividade de voz (VAD, que decide quando a pessoa parou de falar) e **interrupção** (barge-in: se o usuário fala por cima, o agente cala). Existem frameworks abertos para montar isso (por exemplo, LiveKit Agents e Pipecat); aplique o hábito do curso e leia o repositório, a licença e as permissões antes de instalar.
+
+**Riscos específicos.** Gravar voz de outras pessoas exige consentimento e é dado pessoal na LGPD (9.6). Instruções faladas também podem ser prompt injection (9.4): um áudio de fundo ou uma voz no viva-voz podem dar comandos ao agente. Para ações com consequência (transferir dinheiro, agendar), peça confirmação.
+
+### Exemplo numérico
+
+**Transcrever as 8 coletivas do Copom em um ano**, cada uma com cerca de 1 hora: 480 minutos.
+
+| Opção | Conta | Total por ano |
+| --- | --- | --- |
+| Whisper local | 0 | US$ 0 |
+| ElevenLabs Scribe v3 | 8 h × US$ 0,20 | US$ 1,60 |
+| OpenAI `gpt-transcribe` | 480 × US$ 0,0045 | US$ 2,16 |
+| OpenAI `whisper-1` | 480 × US$ 0,006 | US$ 2,88 |
+| OpenAI `gpt-live-transcribe` | 480 × US$ 0,017 | US$ 8,16 |
+
+Todas cabem folgadas no seu teto mensal. Depois da transcrição, resumir uma coletiva com o Haiku 5.5: 1 hora de fala tem cerca de 9.000 palavras, ou uns 15.000 tokens em português (suposição de 1,7 token por palavra); entrada de 15.000 tokens custa 15.000 × 0,10 / 10⁶ = US$ 0,0015, e um resumo de 800 tokens custa 800 × 0,50 / 10⁶ = US$ 0,0004. Total por coletiva: menos de US$ 0,002. O custo está na **transcrição**, não no resumo.
+
+**Síntese.** Ler um relatório de 1.500 palavras (cerca de 9.000 caracteres): 9 × US$ 0,04 = US$ 0,36 no modelo mais barato, ou US$ 0,72 no de maior qualidade.
+
+**Agente de voz de 10 minutos** (5 minutos de fala de cada lado). Pelo preço por minuto do `gpt-live-1.1`: 10 × US$ 0,05 = US$ 0,50. Pelo preço por token do `gpt-realtime-2.1-mini`, **supondo** 600 tokens de áudio por minuto de fala: entrada 3.000 × 10 / 10⁶ = US$ 0,03 e saída 3.000 × 20 / 10⁶ = US$ 0,06, total US$ 0,09, sem contar o histórico reenviado a cada turno (que costuma dominar o custo em conversas longas). Mil conversas de 5 minutos custam US$ 250 pelo preço por minuto: voz em tempo real é o item mais caro do capítulo.
+
+### Mão na massa
+
+1. Calcule os custos com o programa (sem API, sem chave):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.6
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python custo_voz.py
+```
+
+**O que você deve ver:**
+
+```text
+Audio por ano: 480 minutos
+  Whisper local (faster-whisper)                   US$   0.00 por ano
+  ElevenLabs Scribe v3 (US$ 0,20/hora)             US$   1.60 por ano
+  OpenAI gpt-transcribe                            US$   2.16 por ano
+  OpenAI whisper-1 (marcado como descontinuado)    US$   2.88 por ano
+  OpenAI gpt-live-transcribe (tempo real)          US$   8.16 por ano
+
+Ler em voz alta um texto de 9,000 caracteres:
+  ElevenLabs v4 Turbo / Flash    US$  0.36
+  ElevenLabs v4                  US$  0.72
+
+Agente de voz, modelo cobrado por minuto ativo (US$ 0.05/min): 10 minutos = US$ 0.50; 1.000 conversas de 5 min = US$ 250.00
+Mesma conversa de 10 min, por token (5 min de cada lado): US$ 0.090 (sem contar o historico reenviado a cada turno)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `TRANSCRICAO = {...}`: um dicionário (capítulo 10.4) de nome para preço por minuto; o `for nome, por_min in TRANSCRICAO.items()` percorre todos.
+> - `f"{nome:48s}"`: reserva 48 caracteres para o texto, alinhando as colunas.
+
+2. Transcreva um áudio seu, de graça, no seu computador. Grave 1 a 2 minutos lendo um trecho de ata (o gravador de voz do Windows serve; salve em `.m4a` ou `.mp3`) e rode:
+
+```powershell
+pip install faster-whisper
+python transcrever_local.py C:\Users\gusta\Downloads\leitura.m4a small
+```
+
+A primeira execução baixa o modelo `small` (algumas centenas de megabytes) do Hugging Face. **O que você deve ver** (os números mudam com o seu áudio e o seu computador):
+
+```text
+idioma: pt, duração: 95 s
+12 trechos salvos em C:\Users\gusta\Downloads\leitura.txt e C:\Users\gusta\Downloads\leitura.srt
+```
+
+Abra o `.txt` e o `.srt` no VS Code. Compare com o que você leu: onde errou? Nomes próprios e siglas ("Copom", "IPCA", "B3") são os erros típicos. Refaça com o modelo `base` (menor) e depois `medium` (maior) e compare qualidade e tempo.
+
+> [!NOTE]
+> **Lendo o código**
+> - `WhisperModel(nome_modelo, device="cpu", compute_type="int8")`: carrega o modelo para CPU com pesos em 8 bits, que é a configuração rápida e leve do `faster-whisper`.
+> - `modelo.transcribe(caminho, language="pt", vad_filter=True)`: transcreve em português e ignora trechos sem fala (o filtro de atividade de voz). Devolve os segmentos (um gerador, ou seja, o trabalho acontece enquanto você os percorre) e informações do áudio.
+> - `tempo_srt(segundos)`: converte segundos em `HH:MM:SS,mmm` com `divmod`, que devolve quociente e resto de uma vez.
+> - `Path(...).with_suffix(".txt")`: troca a extensão do arquivo para gravar o texto ao lado do áudio.
+
+3. Confira a parte de legendas sem baixar modelo nenhum:
+
+```powershell
+python teste_srt.py
+```
+
+**O que você deve ver:**
+
+```text
+1
+00:00:00,000 --> 00:00:02,500
+A Selic foi mantida.
+
+2
+00:00:02,500 --> 00:00:05,000
+O IPCA recuou.
+
+OK
+```
+
+4. Monte o pipeline no papel: desenhe as três caixas (STT, Claude Haiku 5.5, TTS) e escreva, ao lado de cada uma, o custo por minuto de conversa e o que pode dar errado (ruído, sigla mal transcrita, voz sintética que erra o nome de um índice). Não precisa codificar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'faster_whisper'` | pacote não instalado no ambiente ativo | ativar a `.venv` e rodar `pip install faster-whisper` |
+| Erro ao baixar o modelo (conexão) | a primeira execução baixa os pesos do Hugging Face | checar internet e proxy/firewall; tentar de novo |
+| Transcrição lenta | modelo grande em CPU | usar `base` ou `small`; áudios curtos primeiro |
+| Texto em inglês para áudio em português | idioma não informado | passar `language="pt"` |
+| Siglas e nomes errados (`Copon`, `IPC-A`) | o modelo não conhece o vocabulário | revisar à mão ou pós-processar com um LLM com lista de termos no prompt |
+| Texto "inventado" em silêncio | Whisper pode alucinar em trechos sem fala | manter `vad_filter=True` e checar trechos suspeitos |
+| Agente de voz interrompe a si mesmo | eco do alto-falante entrando no microfone | usar fone de ouvido e cancelamento de eco |
+
+### Exercícios
+
+1. **Básico.** Rode `custo_voz.py` e responda: quanto custaria transcrever 100 horas de teleconferências de resultados no `gpt-transcribe`? E no Scribe v3? E localmente?
+2. **Intermediário.** Transcreva o seu áudio com os modelos `base` e `small` do `faster-whisper`. Meça o tempo de cada um (`Measure-Command { python transcrever_local.py ... }` no PowerShell) e conte quantas palavras ficaram diferentes do que você leu. Qual a melhor relação custo-benefício para você?
+3. **Desafio.** Escreva um script que lê o `.txt` de uma transcrição, manda ao Haiku 5.5 e pede um resumo em 5 tópicos com os números citados (Selic, IPCA, projeções). Estime o custo antes com a conta do exemplo (cerca de US$ 0,002 por hora de áudio) e imprima o custo real a partir de `usage`. Alternativa grátis: o mesmo resumo com um modelo local (13.4).
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Whisper | transcrição aberta (MIT); `faster-whisper` roda em CPU com int8 |
+| Preços de transcrição | US$ 0 local; cerca de US$ 0,20 a 0,36 por hora via API (conforme o serviço) |
+| TTS | cerca de US$ 0,04 a 0,08 por mil caracteres (ElevenLabs); avisar que é voz de IA |
+| Agente de voz | pipeline STT, LLM, TTS (controle) ou fala-para-fala (latência) |
+| Tempo real | o item mais caro: US$ 0,05 por minuto ativo no `gpt-live-1.1` |
+| Com Claude | a Messages API aceita texto, imagem e PDF; para voz, monte o pipeline |
+| Cuidados | consentimento, LGPD, injeção por voz, confirmar ações |
+
+### Para ir além
+
+- [Whisper, repositório da OpenAI](https://github.com/openai/whisper)
+- [faster-whisper, repositório da SYSTRAN](https://github.com/SYSTRAN/faster-whisper)
+- [Whisper: Robust Speech Recognition via Large-Scale Weak Supervision (Radford et al., 2022)](https://arxiv.org/abs/2212.04356)
+- [Preços da OpenAI](https://developers.openai.com/api/docs/pricing)
+- [Preços da API da ElevenLabs](https://elevenlabs.io/pricing/api)
