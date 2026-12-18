@@ -25495,3 +25495,10 @@ Faça o quiz do capítulo 8.11 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
 - [Chroma: primeiros passos](https://docs.trychroma.com/docs/overview/getting-started)
 - [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+
+
+# Módulo 9. Qualidade, segurança e produção
+
+<!-- bloco: C -->
+
+Construir um agente ou um RAG que funciona numa demonstração é a metade fácil. Este módulo cobre a outra metade: saber **quanto** o sistema acerta (evals, com a estatística que você já domina), registrar o que ele faz e quanto custa (observabilidade), protegê-lo de textos que tentam dar ordens (prompt injection e defesas), tratar dados pessoais com cuidado (LGPD), manter a conta sob controle e, por fim, colocar um app no ar com a chave guardada em segredo. Ao final, você terá um conjunto de testes versionado, um log de custos, um app público de resumo de ata do Copom e o projeto de portfólio de evals em finanças. Reserve de 14 a 20 horas; quase tudo roda sem chave ou custa centavos.
