@@ -30149,3 +30149,359 @@ Faça o quiz do capítulo 10.12 no site (aba Quiz) ou leia as perguntas em `quiz
 
 - [NumPy: o básico para iniciantes](https://numpy.org/doc/stable/user/absolute_beginners.html), no site oficial.
 - [`numpy.linalg.lstsq`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html).
+
+
+## 10.13 pandas com dados reais do Banco Central e do IBGE
+
+### Por que isso importa
+
+O pandas é o Excel do Python: tabelas com nomes de colunas, datas, filtros, agrupamentos e junções, sobre o NumPy. Para um economista, é a ferramenta do dia a dia: baixar uma série do Banco Central (Selic, IPCA), alinhar com a do IBGE, calcular inflação acumulada e juro real. Os mesmos pontos do SGS que o seu servidor MCP do 7.10 entregava ao modelo como texto, aqui viram uma tabela que você analisa com precisão.
+
+### Analogia
+
+> [!TIP]
+> Um `DataFrame` é uma **planilha do Excel com regras**: cada coluna tem um tipo único (todos números, todas datas), as linhas têm rótulos (o índice, aqui as datas), e as fórmulas valem para a coluna inteira de uma vez, em vez de arrastar a alça de preenchimento. Uma `Series` é uma coluna isolada, com o seu índice.
+
+### Conceito
+
+**Estruturas.** `pd.Series` é uma coluna com índice; `pd.DataFrame` é um conjunto de colunas que partilham o índice. Por convenção, `import pandas as pd`. Cada coluna tem um `dtype`: `float64`, `int64`, `datetime64[us]`, `str`.
+
+**Os dados do Banco Central (SGS).** O SGS (Sistema Gerenciador de Séries Temporais) devolve JSON por uma URL com o código da série. Duas séries do curso:
+
+| Código | Série | Periodicidade | Unidade |
+| --- | --- | --- | --- |
+| 432 | Meta da taxa Selic definida pelo Copom | Diária | % ao ano |
+| 433 | IPCA, variação mensal | Mensal (data no dia 1) | % ao mês |
+
+URL (conferida em 18/12/2026): `https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=01/01/2024&dataFinal=30/06/2025`; para os últimos N pontos, `.../dados/ultimos/3?formato=json`. A resposta é uma lista de objetos com **`data` no formato `dd/mm/aaaa`** e **`valor` como texto**:
+
+```json
+[{"data":"18/06/2025","valor":"14.75"},{"data":"19/06/2025","valor":"15.00"}]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - É JSON, não Python: uma lista (`[ ]`) de objetos (`{ }`) com as chaves `data` e `valor`.
+> - Note as aspas em volta de `"14.75"`: o `valor` vem como **texto**, e a data como `dd/mm/aaaa`.
+
+Dois cuidados do próprio SGS: séries diárias consultadas por período aceitam no máximo 10 anos por pedido (o servidor MCP do 7.10 avisa isso), e a data **não** vem em ISO, então `pd.to_datetime` precisa do `format="%d/%m/%Y"`.
+
+**Os dados do IBGE (API de agregados, SIDRA).** O IBGE publica as tabelas do SIDRA numa API REST. O formato (conferido na documentação oficial) é `https://servicodados.ibge.gov.br/api/v3/agregados/{tabela}/periodos/{periodos}/variaveis/{variavel}?localidades=N1[all]`. Para o IPCA, a tabela **1737**, variável **63** (variação mensal), e `-24` em `periodos` pede os últimos 24 meses. A resposta é uma estrutura **aninhada**: lista de variáveis, cada uma com `resultados`, cada resultado com `series`, e cada série com uma `localidade` e um dicionário `serie` de `"AAAAMM"` para valor (texto):
+
+```json
+[{"id": "63", "variavel": "IPCA - Variação mensal", "unidade": "%",
+  "resultados": [{"classificacoes": [], "series": [{
+    "localidade": {"id": "1", "nome": "Brasil"},
+    "serie": {"202401": "0.42", "202402": "0.83"}}]}]}]
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O caminho até os números é `[0]` (primeira variável), `"resultados"`, `[0]`, `"series"`, `[0]`, `"serie"`: listas e dicionários aninhados (capítulo 10.4).
+> - `"serie"` mapeia `"AAAAMM"` (ano e mês) para o valor, também como texto. `"localidade"` diz que é o Brasil.
+
+> [!WARNING]
+> O Banco Central e o IBGE são os dados oficiais, mas **este ambiente de escrita do curso não alcança esses servidores**. Os arquivos em `exercicios\m10\dados\` são **amostras didáticas** (valores aproximados) no mesmo formato. Os resultados abaixo, como os 9,16% de juro real, valem para a amostra. No seu computador, o `baixar_dados.py` baixa os números oficiais.
+
+**Operações essenciais.**
+
+| Tarefa | pandas |
+| --- | --- |
+| Ler | `pd.DataFrame(lista_de_dicts)`, `pd.read_csv(caminho)`, `pd.read_json` |
+| Converter datas | `pd.to_datetime(coluna, format="%d/%m/%Y")` |
+| Converter números | `pd.to_numeric(coluna)` |
+| Índice de datas | `df.set_index("data")` |
+| Selecionar | `df["col"]`, `df[["a", "b"]]`, `df.loc[linhas, colunas]`, `df.iloc[posições]` |
+| Filtrar | `df[df["x"] > 0.5]` |
+| Nova coluna | `df["nova"] = df["a"] / df["b"]` |
+| Reamostrar no tempo | `serie.resample("MS").last()` (`MS` = início do mês) |
+| Janela móvel | `serie.rolling(12).apply(np.prod, raw=True)` |
+| Agrupar | `df.groupby(df.index.year)["x"].mean()` |
+| Juntar por índice | `pd.concat([a, b], axis=1)`; por coluna: `pd.merge(a, b, on="col")` |
+| Resumo | `df.describe()`, `df.head()`, `df.tail()`, `df.info()` |
+
+**Dados ausentes.** Células vazias viram `NaN` (not a number). `rolling(12)` produz `NaN` nas 11 primeiras linhas, porque não há 12 meses de história. Use `.dropna()` para remover e `.isna()` para testar.
+
+**As contas do capítulo (fórmulas).** Com $`v_t`$ o IPCA mensal em %, a inflação acumulada em 12 meses e o juro real **ex-post** (descontado da inflação já ocorrida) são:
+
+$$
+\pi_{12m,t} = \left[\prod_{s=t-11}^{t}\left(1 + \frac{v_s}{100}\right) - 1\right] \times 100
+\qquad
+r_t = \left[\frac{1 + i_t/100}{1 + \pi_{12m,t}/100} - 1\right] \times 100
+$$
+
+em que $`i_t`$ é a meta da Selic no fim do mês $`t`$.
+
+**O que mudou no pandas 3** (versão 3.1.2; página oficial de novidades da 3.0, lida em 18/12/2026). Se você aprendeu com tutoriais antigos, estas quatro mudanças importam:
+
+| Mudança | Antes | Agora |
+| --- | --- | --- |
+| Copy-on-Write (cópia só na escrita) | Algumas operações devolviam "vistas" que alteravam o original | Todo resultado de indexação ou método **se comporta como cópia**; só se altera um objeto alterando-o diretamente |
+| Atribuição encadeada | `df[df["x"] > 0]["y"] = 0` às vezes funcionava e dava `SettingWithCopyWarning` | **Nunca altera o original**; dá `ChainedAssignmentError`. Use um único `.loc` |
+| Tipo de texto | Colunas de texto eram `object` | Padrão `str`, que só guarda texto ou ausente (`NaN`) |
+| Resolução de datas | `datetime64[ns]` sempre | A resolução é inferida (`datetime64[us]` nos exemplos). Evite `astype("int64")` em datas: os valores mudam de escala |
+
+Na prática: pare de escrever `.copy()` "por segurança" e de decorar o aviso de cópia; escreva `df.loc[condição, "coluna"] = valor`.
+
+### Exemplo numérico
+
+Em junho de 2025 (na amostra), a meta da Selic era 15,00% e o IPCA acumulado em 12 meses, 5,35%. O juro real ex-post:
+
+$$
+r = \left(\frac{1{,}15}{1{,}0535} - 1\right) \times 100 = (1{,}09160 - 1) \times 100 \approx 9{,}16\%
+$$
+
+O IPCA de 12 meses vem do produto dos 12 fatores mensais (de jul/2024 a jun/2025: 1,0038 × 0,9998 × 1,0044 × ... × 1,0024 = 1,0535). Em dez/2024, o primeiro mês com 12 meses de história, o juro real da amostra era 7,08%; em jun/2025, 9,16%.
+
+### Mão na massa
+
+1. Instale o pandas no ambiente de estudo e rode o script:
+
+```powershell
+~\cursos\venv-m10\Scripts\Activate.ps1
+pip install pandas==3.1.2
+cd ~\cursos\curso-ia\exercicios\m10\10.13
+python bcb_ibge.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install pandas==3.1.2`: instala o pandas (e o NumPy, que ele exige) na versão do curso. O pandas é mantido pela comunidade do projeto `pandas-dev`, com patrocínio institucional.
+> - `python bcb_ibge.py`: roda o script, lido nos passos seguintes, sobre a amostra didática.
+
+2. As duas funções que transformam os JSONs em `Series`:
+
+```python
+def serie_sgs(pontos: list[dict], nome: str) -> pd.Series:
+    """Lista [{"data": "dd/mm/aaaa", "valor": "13.75"}, ...] -> Series com índice de datas."""
+    df = pd.DataFrame(pontos)
+    df["data"] = pd.to_datetime(df["data"], format="%d/%m/%Y")
+    df["valor"] = pd.to_numeric(df["valor"])
+    return df.set_index("data")["valor"].rename(nome)
+
+
+def serie_ibge(resposta: list[dict], nome: str) -> pd.Series:
+    """Resposta da API de agregados (primeira variável, primeira localidade) -> Series mensal."""
+    bruto = resposta[0]["resultados"][0]["series"][0]["serie"]       # {"202401": "0.42", ...}
+    s = pd.Series(bruto, dtype="string").astype("float64")
+    s.index = pd.to_datetime(s.index, format="%Y%m")
+    return s.rename(nome)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pd.DataFrame(pontos)`: uma lista de dicionários vira tabela; as chaves viram colunas (`data`, `valor`).
+> - `df["data"] = pd.to_datetime(df["data"], format="%d/%m/%Y")`: substitui a coluna de texto por datas de verdade; o `format` é o mesmo do `strptime` do capítulo 10.3.
+> - `pd.to_numeric(df["valor"])`: o `"13.75"` do Banco Central é texto; vira `float64`.
+> - `.set_index("data")["valor"]`: usa a data como índice e fica só com a coluna `valor`, uma `Series`. `.rename(nome)` dá nome à série, que será o nome da coluna ao juntar.
+> - `resposta[0]["resultados"][0]["series"][0]["serie"]`: desce pela estrutura aninhada do IBGE: o primeiro item de cada lista, até o dicionário `AAAAMM` para valor (capítulo 10.4).
+> - `pd.Series(bruto, dtype="string").astype("float64")`: o dicionário vira `Series` (chaves viram índice) e os textos viram números. `pd.to_datetime(s.index, format="%Y%m")` converte `"202401"` em 01/01/2024.
+
+3. As análises:
+
+```python
+selic_d = serie_sgs(ler_json(dados / "selic_432_amostra.json"), "selic")
+ipca_m = serie_sgs(ler_json(dados / "ipca_433_amostra.json"), "ipca_mensal")
+
+print(selic_d.head(3))
+print(selic_d.dtype, selic_d.index.dtype, len(selic_d))
+print(selic_d.describe().round(2))
+
+selic_m = selic_d.resample("MS").last()
+print(selic_m.tail(4))
+
+df = pd.concat([selic_m, ipca_m], axis=1)
+print(df.shape, df.columns.tolist())
+
+fator = 1 + df["ipca_mensal"] / 100
+df["ipca_12m"] = (fator.rolling(12).apply(np.prod, raw=True) - 1) * 100
+df["juro_real"] = ((1 + df["selic"] / 100) / (1 + df["ipca_12m"] / 100) - 1) * 100
+print(df.tail(3).round(2))
+
+print(df.groupby(df.index.year)[["selic", "ipca_mensal"]].mean().round(2))
+print(df.loc[df["ipca_mensal"] > 0.5, ["ipca_mensal"]].sort_values("ipca_mensal", ascending=False))
+
+ibge = serie_ibge(ler_json(dados / "ibge_1737_63_amostra.json"), "ipca_ibge")
+print(ibge.head(2))
+comum = ibge.index.intersection(ipca_m.index)
+print("IBGE e BC iguais:", np.allclose(ibge[comum].to_numpy(), ipca_m[comum].to_numpy()), f"({len(comum)} meses em comum)")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `selic_d.head(3)`: as 3 primeiras linhas. `.describe()`: contagem, média, desvio, mínimo, quartis e máximo.
+> - `selic_d.resample("MS").last()`: agrupa os dias por mês (`MS`, início do mês) e fica com o **último** valor de cada mês, que é o que vale no fim do mês. O índice vira o dia 1 de cada mês, igual ao do IPCA.
+> - `pd.concat([selic_m, ipca_m], axis=1)`: junta as duas séries lado a lado, alinhando pelo índice (as datas). `axis=1` significa colunas.
+> - `fator.rolling(12).apply(np.prod, raw=True)`: para cada mês, o produto dos 12 últimos fatores; `raw=True` passa um array do NumPy (mais rápido). As 11 primeiras linhas ficam `NaN`.
+> - `df["juro_real"] = ...`: nova coluna, calculada para todas as linhas de uma vez, pela fórmula de Fisher.
+> - `df.tail(3).round(2)`: as 3 últimas linhas, com 2 casas.
+> - `df.groupby(df.index.year)[[...]].mean()`: separa as linhas por ano (`index.year` extrai o ano do índice de datas) e calcula a média de cada coluna.
+> - `df.loc[df["ipca_mensal"] > 0.5, ["ipca_mensal"]]`: o `.loc[filtro, colunas]` seleciona as linhas em que o IPCA passou de 0,5%; `.sort_values(..., ascending=False)` ordena do maior para o menor.
+> - `ibge[comum]` e `np.allclose(...)`: confere que o IPCA do IBGE e o da série 433 do Banco Central (que é o mesmo IPCA, publicado pelo IBGE) coincidem nos meses em comum.
+
+**O que você deve ver:**
+
+```text
+data
+2024-01-01    11.75
+2024-01-02    11.75
+2024-01-03    11.75
+Name: selic, dtype: float64
+float64 datetime64[us] 391
+count    391.00
+mean      11.89
+std        1.51
+min       10.50
+25%       10.75
+50%       11.25
+75%       13.25
+max       15.00
+Name: selic, dtype: float64
+data
+2025-03-01    14.25
+2025-04-01    14.25
+2025-05-01    14.75
+2025-06-01    15.00
+Freq: MS, Name: selic, dtype: float64
+(18, 2) ['selic', 'ipca_mensal']
+            selic  ipca_mensal  ipca_12m  juro_real
+data                                               
+2025-04-01  14.25         0.43      5.53       8.26
+2025-05-01  14.75         0.26      5.32       8.95
+2025-06-01  15.00         0.24      5.35       9.16
+      selic  ipca_mensal
+data                    
+2024  10.96         0.39
+2025  14.12         0.49
+            ipca_mensal
+data                   
+2025-02-01         1.31
+2024-02-01         0.83
+2024-10-01         0.56
+2025-03-01         0.56
+2024-12-01         0.52
+2024-01-01    0.42
+2024-02-01    0.83
+Name: ipca_ibge, dtype: float64
+IBGE e BC iguais: True (18 meses em comum)
+salvo: juro_real.csv
+```
+
+O script ainda salva `juro_real.csv`, que o capítulo 10.14 usa para o gráfico.
+
+4. Veja as mudanças do pandas 3 na prática:
+
+```powershell
+python pandas3.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python pandas3.py`: roda o script lido a seguir.
+
+```python
+s = pd.Series(["PETR4", "VALE3", None])
+print(s.dtype, "| ausente:", s.isna().tolist())
+print(pd.DataFrame({"ticker": ["A", "B"]})["ticker"].dtype)
+
+df = pd.DataFrame({"ticker": ["PETR4", "VALE3"], "preco": [38.0, 62.0]})
+copia = df["preco"]
+copia.iloc[0] = 999.0
+print(df["preco"].tolist())
+
+df[df["preco"] > 50]["preco"] = 0.0
+print(df["preco"].tolist())
+
+df.loc[df["preco"] > 50, "preco"] = 0.0
+print(df["preco"].tolist())
+
+print(pd.to_datetime(["2025-06-19"]).dtype)
+print(pd.to_datetime("19/06/2025", format="%d/%m/%Y"))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pd.Series(["PETR4", "VALE3", None])`: o dtype é `str`, e o `None` vira ausente (`isna()` o detecta). No pandas 2 seria `object`.
+> - `copia = df["preco"]` e `copia.iloc[0] = 999.0`: mudar a "cópia" não altera `df` (Copy-on-Write). A saída `[38.0, 62.0]` prova.
+> - `df[df["preco"] > 50]["preco"] = 0.0`: atribuição **encadeada**: o primeiro `[...]` produz uma cópia, e a atribuição vai para ela, não para `df`. O pandas 3 avisa com `ChainedAssignmentError` e o preço continua `62.0`.
+> - `df.loc[df["preco"] > 50, "preco"] = 0.0`: a forma correta, em **um** passo: seleciona linhas e coluna e atribui no original.
+> - `pd.to_datetime(["2025-06-19"]).dtype`: `datetime64[us]` (microssegundos); no pandas 2 seria `[ns]`.
+
+**O que você deve ver** (o caminho do arquivo no aviso muda no seu computador):
+
+```text
+str | ausente: [False, False, True]
+str
+[38.0, 62.0]
+C:\Users\gusta\cursos\curso-ia\exercicios\m10\10.13\pandas3.py:16: ChainedAssignmentError: A value is being set on a copy of a DataFrame or Series through chained assignment.
+Such chained assignment never works to update the original DataFrame or Series, because the intermediate object on which we are setting values always behaves as a copy (due to Copy-on-Write).
+
+Try using '.loc[row_indexer, col_indexer] = value' instead, to perform the assignment in a single step.
+
+See the documentation for a more detailed explanation: https://pandas.pydata.org/docs/dev/user_guide/migration.html#chained-assignment
+  df[df["preco"] > 50]["preco"] = 0.0
+[38.0, 62.0]
+[38.0, 0.0]
+datetime64[us]
+2025-06-19 00:00:00
+```
+
+5. Baixe os dados **oficiais** (precisa de internet e não precisa de chave) e rode a mesma análise sobre eles:
+
+```powershell
+python baixar_dados.py
+python bcb_ibge.py --real
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python baixar_dados.py`: baixa as séries 432 e 433 desde 01/01/2024 e a tabela 1737 do IBGE, e salva JSONs em `dados_reais\`. Usa `urllib.request` com um `User-Agent`, como o servidor MCP do 7.10, e `json.loads` para ler a resposta (capítulo 10.8).
+> - `python bcb_ibge.py --real`: roda a mesma análise lendo `dados_reais\`. O `--real` é lido de `sys.argv`, a lista de argumentos digitados na linha de comando.
+
+**O que você deve ver:** no primeiro comando, as linhas `salvo: selic_432.json`, a quantidade de pontos e o último ponto de cada série (a Selic e o IPCA mais recentes do Banco Central), e `IBGE: IPCA - Variação mensal | %`. No segundo, as mesmas tabelas do passo 3 com números oficiais, e `salvo: juro_real_real.csv`. Os valores dependem do dia em que você rodar.
+
+> [!CAUTION]
+> Se aparecer um erro de rede (`URLError`, `HTTP 429` ou `HTTP 5xx`), não é culpa do seu código: as APIs públicas têm instabilidade e limites. Espere um minuto e tente de novo, ou continue com a amostra. Nunca coloque o download dentro de um laço sem pausa.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: time data "2025-06-19" doesn't match format "%d/%m/%Y"` | `format` diferente do texto | Escreva o `format` igual ao texto (`%Y-%m-%d` para ISO) |
+| Soma ou média de texto: `TypeError` ou resultado estranho | A coluna é `str`, não número (o `valor` do SGS vem como texto) | `pd.to_numeric(coluna)` |
+| `KeyError: 'valor'` | Nome de coluna errado, ou a coluna virou índice depois do `set_index` | `df.columns`, `df.index.name`; use `df.reset_index()` para voltar |
+| `ChainedAssignmentError` (ou a atribuição "não pega") | Atribuição encadeada, que no pandas 3 nunca altera o original | `df.loc[filtro, "coluna"] = valor` |
+| O resultado de `resample`/`rolling` é todo `NaN` | O índice não é `DatetimeIndex` (as datas são texto) | `pd.to_datetime(...)` e `set_index` antes |
+| `AttributeError: 'Series' object has no attribute 'str'` ao usar `.str` em número | `.str` só existe em colunas de texto | Converta com `.astype("string")` ou trabalhe como número |
+| Código antigo falha com `dtype=object` ou `df.dtypes == object` | No pandas 3 texto é `str` | Teste com `pd.api.types.is_string_dtype(coluna)` |
+| `urllib.error.HTTPError: HTTP Error 400` no BC | Período diário maior que 10 anos, ou data fora do formato `dd/mm/aaaa` | Reduza o período; confira as datas |
+
+### Exercícios
+
+1. **Básico.** `carregar_sgs(caminho)`: lê um JSON do SGS e devolve uma `Series` de `float` com índice de datas.
+2. **Intermediário.** `media_por_ano(serie)` e `acumulado_12m(variacao_mensal_pct)` com `rolling`. O último valor do IPCA da amostra deve dar 5,35.
+3. **Desafio.** `meses_de_juro_real_alto(selic_diaria, ipca_mensal, limite=8.0)`: quantos meses o juro real ex-post ficou acima do limite. Na amostra, o resultado é 5. Depois rode com os dados oficiais (`--real`) e compare com o que você leu nas atas do Copom.
+
+Arquivos em `exercicios/m10/10.13/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `Series` / `DataFrame` | Coluna / tabela, com índice e `dtype` por coluna |
+| SGS | JSON com `data` dd/mm/aaaa e `valor` em texto; converta os dois |
+| IBGE | JSON aninhado: `resultados`, `series`, `serie` de `AAAAMM` para valor |
+| `resample("MS").last()` | Diário para mensal, último valor do mês |
+| `rolling(12)` | Janela móvel; as primeiras linhas ficam `NaN` |
+| `groupby` | Estatística por grupo (ano, categoria) |
+| pandas 3 | Copy-on-Write, `str` por padrão, atribuição encadeada não funciona, datas com resolução inferida |
+
+### Para ir além
+
+- [10 minutos de pandas](https://pandas.pydata.org/docs/user_guide/10min.html), no site oficial.
+- [Novidades do pandas 3.0](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html): copy-on-write, tipo `str` e datas.
+- [API de agregados do IBGE](https://servicodados.ibge.gov.br/api/docs/agregados?versao=3), com o formato das URLs.
