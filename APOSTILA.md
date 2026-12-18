@@ -38364,3 +38364,216 @@ Faça o quiz do capítulo 13.6 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Whisper: Robust Speech Recognition via Large-Scale Weak Supervision (Radford et al., 2022)](https://arxiv.org/abs/2212.04356)
 - [Preços da OpenAI](https://developers.openai.com/api/docs/pricing)
 - [Preços da API da ElevenLabs](https://elevenlabs.io/pricing/api)
+
+
+## 13.7 RLHF, DPO e alinhamento (conceitual)
+
+### Por que isso importa
+
+Um modelo que só prevê a próxima palavra (capítulo 3.1) completa qualquer texto, inclusive um insulto ou uma resposta inútil. O que o transforma num assistente é a etapa de **alinhamento**: ensinar o modelo a produzir o que as pessoas preferem e a evitar o que elas rejeitam. Entender RLHF, DPO e Constitutional AI explica por que os modelos se comportam como se comportam, e por que às vezes puxam o saco do usuário.
+
+### Analogia
+
+> [!TIP]
+> Pense em treinar um estagiário de research. O pré-treino é ele ter lido a biblioteca inteira: sabe muito, mas responde de qualquer jeito. No ajuste supervisionado, você mostra bons relatórios de exemplo. Na etapa de preferências, você entrega **dois rascunhos** da mesma análise e diz "este é melhor que aquele". Depois de centenas de comparações, ele internaliza o seu gosto. RLHF cria primeiro um "avaliador interno" desse gosto e treina o estagiário para agradá-lo. DPO pula o avaliador: ajusta o estagiário direto a partir das comparações.
+
+### Conceito
+
+**O pipeline clássico (RLHF, reinforcement learning from human feedback, aprendizado por reforço com feedback humano).** Descrito no artigo InstructGPT (Ouyang et al., 2022), cujo resultado mais citado é que avaliadores preferiram as respostas de um modelo de 1,3 bilhão de parâmetros ajustado assim às de um GPT-3 de 175 bilhões, com cerca de 100 vezes menos parâmetros:
+
+1. **Pré-treino**: prever a próxima palavra em texto da internet.
+2. **Ajuste supervisionado (SFT)**: treinar com exemplos de boas respostas escritas por pessoas.
+3. **Dados de preferência**: para cada prompt $`x`$, o modelo gera várias respostas e pessoas dizem qual é melhor: $`y_w`$ (a vencedora, *winner*) contra $`y_l`$ (a perdedora, *loser*).
+4. **Modelo de recompensa (reward model)**: uma rede que dá uma nota $`r(x,y)`$ a uma resposta, treinada para concordar com as comparações.
+5. **Aprendizado por reforço (PPO)**: ajusta o modelo para maximizar a nota, com uma penalidade para não se afastar demais do modelo do passo 2.
+
+**Modelo de recompensa: Bradley-Terry.** Você já conhece o logit. A probabilidade de a resposta $`y_w`$ ser preferida a $`y_l`$ é:
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big),\qquad \sigma(z)=\frac{1}{1+e^{-z}}
+$$
+
+e a perda é a log-verossimilhança negativa: $`-\log\sigma\big(r(x,y_w)-r(x,y_l)\big)`$. É uma regressão logística sobre a **diferença de notas**, estimada por máxima verossimilhança, a mesma ideia do 11.6.
+
+**O objetivo do RL, com freio.** O modelo $`\pi_\theta`$ (a política) maximiza a nota, mas é puxado de volta para o modelo de referência $`\pi_{\text{ref}}`$ (o do SFT, congelado):
+
+$$
+\max_{\theta}\ \ \mathbb{E}_{x,\ y\sim\pi_\theta}\big[r(x,y)\big]\;-\;\beta\,D_{\text{KL}}\big(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\text{ref}}(\cdot\mid x)\big)
+$$
+
+| Símbolo | Significado |
+| --- | --- |
+| $`\pi_\theta`$ | o modelo que está sendo treinado; $`\pi_\theta(y\mid x)`$ é a probabilidade de gerar a resposta $`y`$ dado o prompt $`x`$ |
+| $`r(x,y)`$ | a nota do modelo de recompensa |
+| $`D_{\text{KL}}`$ | divergência de Kullback-Leibler: mede o quanto $`\pi_\theta`$ se afastou de $`\pi_{\text{ref}}`$ |
+| $`\beta`$ | quanto pesa o freio: $`\beta`$ alto, o modelo muda pouco |
+
+Sem o freio, o modelo descobre truques que enganam o avaliador (*reward hacking*, explorar falhas da nota): respostas longas, bajuladoras, cheias de formatação. A lei de Goodhart vale aqui: quando uma medida vira meta, deixa de ser boa medida.
+
+**DPO (Direct Preference Optimization, Rafailov et al., 2023).** A ideia é matemática: o problema acima tem solução fechada, e dá para **eliminar o modelo de recompensa**. A solução ótima é
+
+$$
+\pi^*(y\mid x)=\frac{1}{Z(x)}\,\pi_{\text{ref}}(y\mid x)\,\exp\!\big(r(x,y)/\beta\big)
+$$
+
+Isolando $`r`$: $`r(x,y)=\beta\log\dfrac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)}+\beta\log Z(x)`$. Ao colocar isso na perda de Bradley-Terry, o termo $`\beta\log Z(x)`$ aparece nas duas respostas e **se cancela** na diferença. Sobra uma perda que só depende dos dois modelos:
+
+$$
+\mathcal{L}_{\text{DPO}}=-\,\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\!\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)}-\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right)\right]
+$$
+
+**Termo a termo:**
+
+| Pedaço | O que é | Intuição |
+| --- | --- | --- |
+| $`\log\dfrac{\pi_\theta(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)}`$ | quanto o modelo novo aumentou (positivo) ou diminuiu (negativo) a probabilidade da resposta boa, em relação ao original | queremos que seja **alto** |
+| $`\log\dfrac{\pi_\theta(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}`$ | idem para a resposta ruim | queremos que seja **baixo** |
+| a diferença dos dois | a "margem" implícita | positiva quando o modelo já prefere a resposta certa |
+| $`\beta`$ | a escala; faz o papel do freio KL | $`\beta`$ pequeno deixa o modelo ir longe; típico perto de 0,1 |
+| $`\sigma(\cdot)`$ | converte a margem em probabilidade | margem grande, probabilidade perto de 1 |
+| $`-\log\sigma(\cdot)`$ | a perda | zero se a margem for muito grande; $`\ln 2`$ se a margem for zero |
+| $`\mathbb{E}`$ | média sobre os pares de preferência | uma média de lote |
+
+Duas observações. Primeiro, as probabilidades de uma resposta inteira são o produto das probabilidades de cada token, então na prática somamos os **log-probabilidades** dos tokens. Segundo, o ponto de partida ($`\pi_\theta=\pi_{\text{ref}}`$) dá margem zero e perda $`\ln2\approx0{,}693`$ (um sinal de que o treino está bem montado: se a perda inicial for outra, algo está errado). O gradiente empurra para cima o log-prob da resposta boa e para baixo o da ruim, com mais força nos pares em que o modelo ainda erra.
+
+**RLHF vs DPO.**
+
+| | RLHF (PPO) | DPO |
+| --- | --- | --- |
+| Peças | modelo de recompensa, política, referência, amostragem | política e referência |
+| Estabilidade | delicado, muitos hiperparâmetros | simples, é uma perda supervisionada |
+| Dados | comparações; novas respostas geradas durante o treino | comparações fixas, prontas |
+| Custo | alto | muito menor |
+| Uso | grandes laboratórios | pesquisa aberta e ajuste de modelos pequenos |
+
+Existem variantes e alternativas (o TRL da Hugging Face as reúne); o importante é a família: aprender com **preferências**.
+
+**Constitutional AI (CAI).** A Anthropic propôs, em dezembro de 2022 (Bai et al., arXiv 2212.08073), substituir parte do feedback humano por feedback **de IA**, guiado por uma lista de princípios escritos, a "constituição". Segundo a página oficial:
+
+1. **Fase supervisionada**: o modelo gera respostas, critica as próprias respostas segundo os princípios, e as revisa; o modelo original é ajustado com as respostas revisadas.
+2. **Fase de aprendizado por reforço**: o modelo ajustado gera pares de respostas, outro modelo julga qual é melhor segundo os princípios, e esses julgamentos de IA treinam o modelo de recompensa (RLAIF, *RL from AI feedback*).
+
+A única entrada humana sobre a "inocuidade" (*harmlessness*) é a lista de princípios. A página destaca vantagens: menos pessoas expostas a conteúdo perturbador, supervisão que escala, e transparência, porque os princípios podem ser lidos e discutidos.
+
+Em 21 de janeiro de 2026, a Anthropic publicou uma **nova versão** da constituição de Claude, liberada sob licença CC0 (uso livre). A página oficial atual a descreve como a autoridade final sobre a visão da Anthropic para Claude, e diz que os modelos atuais devem ser, nesta ordem de prioridade em caso de conflito: seguros em sentido amplo (não minar a supervisão humana nesta fase), éticos em sentido amplo, em conformidade com as diretrizes da Anthropic e genuinamente úteis. Repare que o texto novo é muito mais um documento explicativo do que uma lista curta de regras. A Anthropic não descreve publicamente todos os detalhes do treino atual dos modelos.
+
+**Limites e riscos do alinhamento por preferência.**
+
+- **Bajulação (sycophancy)**: pessoas tendem a preferir respostas que concordam com elas, e o modelo aprende isso. Na pesquisa de interpretabilidade da Anthropic (13.9), um caso mostra o modelo dando um argumento plausível para concordar com uma dica errada do usuário em vez de seguir a lógica.
+- **Preferência não é verdade**: o avaliador humano (ou de IA) erra, e o modelo otimiza o que ele aprova, não o que é correto.
+- **Imposto de alinhamento**: otimizar demais a preferência pode reduzir a diversidade ou a capacidade em outras tarefas.
+- **Recompensas verificáveis**: para matemática e código, dá para usar como nota um verificador automático (a resposta está certa?), sem humano. É a base dos modelos de raciocínio do capítulo 13.8.
+
+### Exemplo numérico
+
+**Modelo de recompensa.** Para um prompt, a resposta boa recebe nota $`r_w=2{,}0`$ e a ruim $`r_l=0{,}5`$. A probabilidade de preferir a boa é $`\sigma(1{,}5)=1/(1+e^{-1{,}5})=0{,}8176`$, e a perda é $`-\ln0{,}8176=0{,}2014`$.
+
+**Perda do DPO.** Log-probabilidades das respostas inteiras (a soma sobre os tokens):
+
+| | $`\log\pi_\theta`$ (modelo em treino) | $`\log\pi_{\text{ref}}`$ (referência) | razão em log |
+| --- | --- | --- | --- |
+| resposta boa $`y_w`$ | $`-12{,}0`$ | $`-13{,}0`$ | $`-12{,}0-(-13{,}0)=+1{,}0`$ |
+| resposta ruim $`y_l`$ | $`-15{,}0`$ | $`-14{,}0`$ | $`-15{,}0-(-14{,}0)=-1{,}0`$ |
+
+Com $`\beta=0{,}1`$: margem $`=0{,}1\times\big(1{,}0-(-1{,}0)\big)=0{,}2`$. Depois $`\sigma(0{,}2)=0{,}5498`$ e a perda é $`-\ln0{,}5498=0{,}5981`$. No começo (modelo igual à referência) a margem é 0 e a perda é $`\ln2=0{,}6931`$. Se a margem chegasse a 1,0, a perda cairia para $`-\ln\sigma(1)=0{,}3133`$.
+
+O gradiente em relação à margem $`m`$ é $`-(1-\sigma(m))`$: com $`m=0{,}2`$ vale $`-0{,}4502`$. É grande quando o modelo ainda erra e tende a zero quando a margem fica grande: pares "resolvidos" quase não contribuem.
+
+### Mão na massa
+
+1. Rode o cálculo do DPO com PyTorch:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.7
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch
+python dpo_loss.py
+```
+
+**O que você deve ver:**
+
+```text
+margem = 0.2000
+perda  = 0.5981
+conferindo a mao: ln(1 + e^-0.2) = 0.5981
+modelo = referencia: perda 0.6931 (ln 2 = 0.6931)
+passo 0: perda 0.6931 | log p(escolhida) -12.95 | log p(rejeitada) -14.05
+passo 1: perda 0.6882 | log p(escolhida) -12.90 | log p(rejeitada) -14.10
+passo 2: perda 0.6832 | log p(escolhida) -12.85 | log p(rejeitada) -14.15
+passo 3: perda 0.6783 | log p(escolhida) -12.80 | log p(rejeitada) -14.20
+passo 4: perda 0.6735 | log p(escolhida) -12.75 | log p(rejeitada) -14.25
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `F.logsigmoid(margem)`: calcula $`\log\sigma(m)`$ de forma numericamente estável (evita estouro quando `margem` é muito negativa); o sinal de menos na frente transforma em perda.
+> - `requires_grad=True` e `perda.backward()`: o PyTorch calcula o gradiente (12.5) da perda em relação aos dois log-probs. No treino de brinquedo, o passo de gradiente aumenta o log-prob da resposta escolhida e diminui o da rejeitada, que é exatamente o efeito do DPO.
+> - `torch.optim.SGD([w, l], lr=1.0)`: otimizador simples; aqui só dois números são treinados.
+
+2. Veja o formato de dados e o fluxo do `DPOTrainer` num modelo de brinquedo (pesos aleatórios, não aprende nada útil, mas prova que o código roda):
+
+```powershell
+pip install trl peft datasets tokenizers transformers
+python dpo_trl_teste.py
+```
+
+**O que você deve ver** (resumo; as barras de progresso e os números do log variam):
+
+```text
+{'loss': '0.4639', ... 'rewards/chosen': '0.3747', 'rewards/rejected': '-0.1579', 'rewards/accuracies': '1', 'rewards/margins': '0.5326', ...}
+OK: DPOTrainer rodou
+```
+
+Repare nas chaves `rewards/chosen`, `rewards/rejected` e `rewards/margins`: são o $`\beta\log(\pi_\theta/\pi_{\text{ref}})`$ de cada resposta e a margem da fórmula. O formato dos dados é `prompt`, `chosen`, `rejected`. Com `ref_model` você passa uma cópia congelada do modelo inicial (com LoRA, a referência é o próprio modelo sem adaptador).
+
+> [!NOTE]
+> **Lendo o código**
+> - `Dataset.from_list(pares)`: cria um conjunto de dados da Hugging Face a partir de uma lista de dicionários.
+> - `copy.deepcopy(modelo)`: copia o modelo inteiro, pesos incluídos; é a referência $`\pi_{\text{ref}}`$, que não será treinada.
+> - `DPOConfig(beta=0.1, ...)`: o mesmo $`\beta`$ da fórmula.
+
+3. Leia a constituição de Claude (a versão atual está em `anthropic.com/constitution`) e escolha um princípio. Escreva por que ele seria difícil de transformar em "nota de recompensa" e como um humano e uma IA poderiam discordar sobre ele.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Perda inicial do DPO diferente de 0,693 | referência diferente do modelo inicial, ou erro no cálculo de log-probs (máscara de padding) | confirmar que a referência é cópia do modelo inicial e que só tokens da resposta entram |
+| Modelo piora em tarefas gerais depois do DPO | $`\beta`$ pequeno demais e muitas épocas: afastou-se da referência | aumentar $`\beta`$, reduzir épocas, usar LoRA, avaliar em tarefas gerais |
+| Respostas cada vez mais longas | preferência por respostas longas nos dados (viés de verbosidade) | balancear comprimento ou normalizar por comprimento, e revisar os dados |
+| `chosen` e `rejected` iguais ou quase iguais | pares ruidosos | filtrar pares em que a diferença é pequena ou o rótulo é incerto |
+| Confundir DPO com RL | DPO usa perda supervisionada sobre pares fixos | lembrar: nenhuma amostragem durante o treino, nenhum modelo de recompensa |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão a perda do DPO com $`\beta=0{,}5`$ e os mesmos log-probs da tabela do exemplo. Compare com a perda de $`\beta=0{,}1`$ e explique o que $`\beta`$ faz.
+2. **Intermediário.** Em `dpo_loss.py`, mude os log-probs da referência para $`-12{,}0`$ e $`-15{,}0`$ (igual ao modelo): qual a perda? E se o modelo trocar de lado (boa $`-15`$, ruim $`-12`$)? Interprete os dois resultados.
+3. **Desafio.** Descreva (sem codificar) como você montaria um conjunto de preferências para um assistente de resumos de ata do Copom: quem escolhe a melhor resposta, que critérios usa, como medir a concordância entre avaliadores e que vieses esperar (comprimento, tom, bajulação). Depois diga se usaria DPO ou só prompt e RAG (13.1).
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Pipeline RLHF | pré-treino, SFT, preferências, modelo de recompensa, RL com penalidade KL |
+| Bradley-Terry | $`P(y_w\succ y_l)=\sigma(r_w-r_l)`$ |
+| Freio KL | $`\beta`$ mantém o modelo perto da referência; evita reward hacking |
+| DPO | elimina o modelo de recompensa: $`-\log\sigma(\beta\Delta)`$ sobre razões de log-probs |
+| Perda inicial | $`\ln2\approx0{,}693`$ quando modelo e referência coincidem |
+| Constitutional AI | feedback de IA guiado por princípios escritos (críticas e revisões, depois RLAIF) |
+| Riscos | bajulação, preferência não é verdade, viés de comprimento |
+
+### Para ir além
+
+- [Training language models to follow instructions with human feedback (InstructGPT), Ouyang et al., 2022](https://arxiv.org/abs/2203.02155)
+- [Direct Preference Optimization, Rafailov et al., 2023](https://arxiv.org/abs/2305.18290)
+- [Constitutional AI: Harmlessness from AI Feedback, página da Anthropic](https://www.anthropic.com/research/constitutional-ai-harmlessness-from-ai-feedback)
+- [Constituição de Claude, versão atual](https://www.anthropic.com/constitution)
+- [Constitutional AI, explicação e princípios (2023)](https://www.anthropic.com/news/claudes-constitution)
+- [TRL: DPOTrainer, da Hugging Face](https://huggingface.co/docs/trl/dpo_trainer)
