@@ -20974,3 +20974,223 @@ Faça o quiz do capítulo 7.13 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Repositório do AutoGen (arquivado)](https://github.com/microsoft/autogen), com o aviso de arquivamento e o guia de migração.
 - [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), o artigo da Anthropic que recomenda começar sem framework.
 - [Agentic AI Engineering, de Ed Donner](https://github.com/ed-donner/agents), curso gratuito com vários dos frameworks acima.
+
+
+## 7.14 Multiagentes: quando valem a pena e quando atrapalham
+
+### Por que isso importa
+
+"Equipe de agentes" é a ideia mais vendida do momento, e também a que mais queima dinheiro sem melhorar o resultado. A própria Anthropic, que construiu um sistema multiagente de pesquisa, publicou que ele gasta cerca de 15 vezes mais tokens que um chat. Neste capítulo você roda a **mesma tarefa** com 1 agente e com 3 agentes, mede custo e acerto lado a lado e aprende a regra: use vários agentes quando o problema tem partes independentes e muito contexto, não porque "parece mais profissional".
+
+### Analogia
+
+> [!TIP]
+> Pense num trabalho de grupo na faculdade. Para pesquisar dez empresas em paralelo, dividir entre cinco colegas ajuda: cada um lê o seu material e traz um resumo. Para escrever um parágrafo de duas linhas, juntar cinco pessoas só gera reuniões, versões conflitantes e um "cola e cola" no fim. Dividir custa coordenação; só compensa quando o trabalho a ser dividido é grande e separável.
+
+### Conceito
+
+**Três arquiteturas, em ordem de custo crescente.**
+
+| Arquitetura | Como funciona | Quando usar |
+| --- | --- | --- |
+| 1 agente com várias ferramentas | Um loop, um contexto, todas as ferramentas | Padrão. Quase sempre o ponto de partida |
+| Workflow de etapas (orquestrador em código) | Seu código chama o agente A, passa o resultado ao B, depois ao C (capítulo 7.4) | Etapas previsíveis, cada uma com ferramentas e prompt próprios |
+| Orquestrador-agente com subagentes | Um agente "líder" decide quais subagentes criar, em paralelo, e junta as respostas | Tarefas abertas, de pesquisa ampla, com partes independentes |
+
+**O que a Anthropic mediu.** O artigo de engenharia "How we built our multi-agent research system" (anthropic.com/engineering/multi-agent-research-system) relata:
+
+| Resultado | Número |
+| --- | --- |
+| Líder Claude Opus 4 com subagentes Sonnet 4 contra o Opus 4 sozinho, na avaliação interna de pesquisa | 90,2% melhor |
+| Quanto do desempenho no teste BrowseComp o **uso de tokens sozinho** explica | 80% da variância (com número de chamadas de ferramenta e escolha do modelo, 95%) |
+| Tokens de um agente contra um chat | cerca de 4 vezes |
+| Tokens de um sistema multiagente contra um chat | cerca de 15 vezes |
+
+A leitura honesta: boa parte do ganho vem de **gastar mais tokens** em paralelo. O artigo diz que a arquitetura só compensa quando o valor da tarefa paga o custo extra e que domínios em que todos os agentes precisam do **mesmo contexto** ou têm muitas dependências entre si (como boa parte de programação) não são bons candidatos. Outras lições dele: dar instruções detalhadas a cada subagente (objetivo, formato, fontes, limites), porque instruções curtas geraram trabalho duplicado; escalar o esforço com a complexidade (consulta simples, 1 agente com 3 a 10 chamadas); e começar a avaliar com umas 20 consultas, o que é exatamente o que o capítulo 7.17 faz.
+
+**Por que dividir pode piorar: erros que se multiplicam.** Se cada etapa de uma cadeia acerta com probabilidade $`p`$ e os erros são independentes, a cadeia de $`n`$ etapas acerta com
+
+$$
+P_{\text{cadeia}} = p^{\,n}
+$$
+
+onde $`p`$ é a taxa de acerto de cada etapa e $`n`$ o número de etapas em série. Com $`p = 0{,}95`$ e $`n = 3`$: $`0{,}95^3 = 0{,}857`$. Três agentes de 95% viram um sistema de 85,7%. Com $`p = 0{,}98`$: $`0{,}98^3 = 0{,}941`$. Dividir só ganha quando cada agente especializado acerta **muito mais** que o generalista (por ter menos ferramentas e contexto mais limpo) a ponto de compensar a perda da cadeia.
+
+**O custo de coordenar.** Cada agente tem o seu prompt de sistema, a sua lista de ferramentas e o seu histórico. O que passa de um agente ao próximo é **texto**, e texto perde detalhe. Em termos de custo, para $`A`$ agentes cada um com $`K_a`$ passos:
+
+$$
+C_{\text{total}} = \sum_{a=1}^{A} \sum_{k=1}^{K_a} \frac{T_{a,k}\, p_{\text{ent}} + S_{a,k}\, p_{\text{saí}}}{1.000.000}
+$$
+
+onde $`T_{a,k}`$ são os tokens de entrada do passo $`k`$ do agente $`a`$ (que crescem com o histórico daquele agente), $`S_{a,k}`$ os de saída, e $`p_{\text{ent}}, p_{\text{saí}}`$ os preços por milhão. O truque a favor de dividir: **históricos separados são mais curtos**. Como a entrada cresce a cada passo, três agentes de 3 passos podem pagar menos entrada acumulada que um agente de 9 passos. O truque contra: três prompts de sistema, mais passos de "passar o bastão".
+
+**Padrões de comunicação.**
+
+| Padrão | Descrição | Risco |
+| --- | --- | --- |
+| Cadeia | A → B → C | O erro de A contamina tudo |
+| Orquestrador e trabalhadores | Um líder distribui e junta | O líder é gargalo e ponto único de falha; o artigo da Anthropic admite que a espera síncrona dos subagentes é um gargalo |
+| Debate ou revisão | Um agente critica o outro | Pode "concordar" por simpatia; use critérios objetivos |
+| Estado compartilhado (quadro-negro) | Todos leem e escrevem num mesmo arquivo | Conflitos de escrita; custo de ler tudo toda vez |
+
+### Exemplo numérico
+
+**A tarefa.** Análise de crédito da empresa fictícia MODL3 a partir do `release_exemplo.txt` do 7.3: calcular (1) margem líquida do 3T26, (2) crescimento da receita contra o 3T25, (3) dívida líquida sobre EBITDA anualizado e (4) cobertura de juros, e concluir em 3 frases. O gabarito, conferido à mão com os números do release (receita 4.820 e 4.310; lucro 612; dívida líquida 6.100; EBITDA 1.250; despesas financeiras 310):
+
+| Indicador | Conta | Resultado |
+| --- | --- | --- |
+| Margem líquida | 612 / 4.820 | 12,70% |
+| Crescimento da receita | 4.820 / 4.310 − 1 | 11,83% |
+| Dívida líquida / EBITDA anualizado | 6.100 / (1.250 × 4) | 1,22x |
+| Cobertura de juros | 1.250 / 310 | 4,03x |
+
+**As duas versões.**
+
+| | 1 agente | 3 agentes |
+| --- | --- | --- |
+| Quem faz | O agente do 7.3 com 3 ferramentas | Extrator (só `ler_arquivo`), calculista (só `calculadora`), redator (sem ferramentas) |
+| Quem coordena | Ninguém | Seu código Python, que passa o texto de um ao próximo |
+| Chamadas ao modelo esperadas | 3 a 6 | 6 a 9 |
+
+**Previsão antes de medir** (isto é uma **hipótese**, não um resultado): com tarefa tão pequena e contexto de poucos milhares de tokens, o esperado é que os dois acertem os 4 indicadores e que os 3 agentes custem **igual ou mais**, porque repetem prompts de sistema e passam texto de mão em mão. Se isso se confirmar, a lição é que dividir não ajudou aqui. Se o resultado for outro, ótimo: anote por quê.
+
+O teste sem chave da pasta usa um "modelo" roteirizado e imprime algo como `1 agente: 6 chamadas, US$ 0.000720` e `3 agentes: 8 chamadas, US$ 0.000473`. **Esses números não provam nada**: foram escritos à mão no roteiro do teste (o modelo falso do papel de "calculista" faz menos chamadas que o falso do agente único). O teste só prova que o seu código de comparação conta chamadas, soma custo e confere o gabarito.
+
+**Conta de custo (estimativa para o Haiku 5.5).** Para o agente único, suponha 5 chamadas com entradas de 700, 1.700, 1.800, 1.900 e 2.000 tokens e 70 tokens de saída em cada:
+
+$$
+C_1 = \frac{(700 + 1.700 + 1.800 + 1.900 + 2.000) \times 0{,}10 + 5 \times 70 \times 0{,}50}{1.000.000} = \frac{810 + 175}{1.000.000} \approx 0{,}00099
+$$
+
+Cerca de US$ 0,001. Os três agentes custam algo na mesma ordem de grandeza (US$ 0,001 a US$ 0,002). Na escala do curso, a diferença é de centavos; o que cresce com o número de agentes é o **trabalho de depurar**.
+
+### Mão na massa
+
+Custo estimado das duas versões juntas: cerca de US$ 0,004 com o Haiku 5.5 (a soma de 2 a 3 execuções; a conta está acima). Alternativa gratuita: o teste sem chave.
+
+1. Entre na pasta e rode o teste sem chave:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.14
+python testes_sem_chave.py
+```
+
+**O que você deve ver** (no fim da saída):
+
+```text
+1 agente : 6 chamadas, US$ 0.000720
+3 agentes: 8 chamadas, US$ 0.000473
+ok
+```
+
+Acima dessas linhas aparecem os passos de cada "agente" com o formato do 7.3 (`[passo 1] entrada=... saída=... custo=...`).
+
+2. Leia como os três agentes são montados. O "orquestrador" é uma função comum:
+
+```python
+def rodar_tres_agentes(modelo: str = "claude-haiku-5-5") -> dict:
+    custo, chamadas = 0.0, 0
+
+    def trabalhador(sistema: str, pergunta: str, nomes_ferramentas: list) -> str:
+        nonlocal custo, chamadas
+        ferramentas = ferramentas_de(*nomes_ferramentas)
+        texto = base.rodar_agente(pergunta, modelo=modelo, ferramentas=ferramentas, sistema=sistema)
+        custo += base.ULTIMO["custo"]
+        chamadas += base.ULTIMO["passos"]
+        return texto
+
+    numeros = trabalhador("Você extrai números de documentos. ...", "Leia release_exemplo.txt e liste todos os números.", ["ler_arquivo"])
+    indicadores = trabalhador("Você calcula indicadores financeiros. Use SEMPRE a calculadora...", f"Números do release:\n{numeros}\n\nCalcule: ...", ["calculadora"])
+    nota = trabalhador("Você é analista de crédito. ...", f"Indicadores:\n{indicadores}\n\nEscreva a análise...", [])
+    return {"texto": nota, "custo": custo, "chamadas_ao_modelo": chamadas}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `trabalhador(sistema, pergunta, nomes_ferramentas)`: roda **um agente do 7.3** com prompt de sistema e ferramentas próprios. É a mesma `rodar_agente`, usando os parâmetros opcionais `ferramentas` e `sistema` que você viu no 7.3.
+> - `nonlocal custo, chamadas`: permite que a função interna **altere** as variáveis da função de fora (o módulo 10 explica). Assim o total acumula entre os três agentes.
+> - `base.ULTIMO["custo"]` e `base.ULTIMO["passos"]`: o 7.3 guarda ali os números da última execução; somamos depois de cada trabalhador.
+> - A pergunta do calculista recebe `{numeros}`: o texto do extrator **é** o canal de comunicação. Se o extrator errar um número, o erro passa adiante, a conta de $`p^n`$ do conceito.
+> - O redator tem `[]` ferramentas: sem ferramentas ele não pode inventar uma conta nova, só redigir.
+
+3. Leia o gabarito automático:
+
+```python
+GABARITO = {
+    "margem líquida (%)": (612 / 4820 * 100, 0.1),
+    "crescimento da receita (%)": ((4820 / 4310 - 1) * 100, 0.1),
+    "dívida líquida / EBITDA anualizado": (6100 / (1250 * 4), 0.02),
+    "cobertura de juros": (1250 / 310, 0.02),
+}
+
+def avaliar(texto: str) -> dict:
+    numeros = numeros_do_texto(texto)
+    return {nome: any(abs(n - alvo) <= tol for n in numeros) for nome, (alvo, tol) in GABARITO.items()}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Cada entrada do `GABARITO` é `(valor correto, tolerância)`. A tolerância existe porque o modelo pode escrever 12,7 ou 12,70.
+> - `numeros_do_texto` extrai todos os números da resposta, aceitando vírgula e ponto decimal (`12,7` e `12.7`).
+> - `any(abs(n - alvo) <= tol for n in numeros)`: "algum número do texto está dentro da tolerância do alvo?". É uma checagem objetiva, sem LLM: o jeito mais barato e confiável de avaliar.
+> - O dicionário devolvido diz, indicador a indicador, `True` ou `False`. O capítulo 7.17 generaliza essa ideia para 20 tarefas.
+
+4. Com chave, rode a comparação real:
+
+```powershell
+python multiagente.py
+```
+
+**O que você deve ver** (formato; os números são os seus):
+
+```text
+versão        chamadas   custo (US$)   acertos
+1 agente             5      0.00...       4/4
+3 agentes            8      0.00...       4/4
+```
+
+Mais as linhas `[passo ...]` de cada execução acima da tabela. Repita 3 vezes (os modelos variam) e anote em uma tabela: chamadas, custo e acertos de cada versão, e **onde** um erro apareceu quando apareceu (no extrator? no calculista?).
+
+5. Olhe as trajetórias. Rode só o extrator e leia o texto que ele passa ao calculista: ele perdeu alguma unidade ("milhões")? Esse é o tipo de perda que só existe porque você dividiu a tarefa.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Os 3 agentes erram um indicador que o agente único acerta | O extrator omitiu ou trocou um número, e o calculista usou o texto errado | Faça o extrator devolver uma tabela fixa (JSON) em vez de texto livre |
+| O calculista "calcula de cabeça" | O prompt não proibiu e o modelo achou fácil | "Use SEMPRE a calculadora" no sistema e confira `chamadas` na trajetória |
+| Custo do multiagente muito maior que o esperado | Subagentes recebem o histórico inteiro do líder | Passe só o necessário a cada subagente (texto curto e objetivo) |
+| Subagentes fazendo o mesmo trabalho | Instruções vagas | Dê a cada um objetivo, formato de saída, fontes e limites, como na lição do artigo |
+| `NameError: name 'custo' is not defined` ao mexer na função interna | Faltou `nonlocal` | Declare `nonlocal custo, chamadas` |
+| O líder espera o mais lento dos subagentes | Execução síncrona | Ok em exercício; em produção use chamadas paralelas e um prazo máximo |
+
+### Exercícios
+
+- **Básico.** Rode `testes_sem_chave.py` e explique, por escrito, por que os números `0.000720` e `0.000473` **não** servem como evidência de que 3 agentes são mais baratos.
+- **Intermediário.** Rode `multiagente.py` três vezes e preencha a tabela de chamadas, custo e acertos. Calcule o custo médio de cada versão e a razão $`C_3 / C_1`$. Compare com os 15 vezes do artigo da Anthropic e explique a diferença de escala (pistas: tamanho da tarefa, uso de ferramentas, paralelismo).
+- **Desafio.** Projete uma tarefa **onde dividir deve ajudar**: comparar 5 empresas fictícias, cada uma com um release de 3.000 palavras (use cópias do `release_exemplo.txt` com números diferentes). Escreva a versão com 1 agente e a com 1 líder (código) mais 5 trabalhadores independentes. Meça custo, latência (`time.perf_counter()`) e acerto. Dividir ganhou? Em quê (tempo, acerto, custo)? Se não ganhou, explique por quê com a fórmula do custo.
+
+Soluções comentadas em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.14 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Ideia | Em uma frase |
+| --- | --- |
+| Ponto de partida | 1 agente com várias ferramentas; divida só com motivo |
+| Artigo da Anthropic | Multiagente ganhou 90,2% na pesquisa, gastando cerca de 15 vezes mais tokens que um chat |
+| Tokens explicam o ganho | 80% da variância no BrowseComp: parte da "inteligência" é gasto |
+| Erros em série | $`P = p^n`$: três etapas de 95% dão 85,7% |
+| Quando ajuda | Partes independentes, contexto maior que uma janela, ferramentas complexas |
+| Quando atrapalha | Contexto compartilhado, muitas dependências, tarefa pequena |
+| Orquestrador em código | Um workflow (7.4) com agentes dentro; mais previsível que um líder-agente |
+| Avaliação | Comece com um eval de umas 20 tarefas (7.17) e meça custo e acerto |
+
+### Para ir além
+
+- [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system), o artigo da Anthropic citado no capítulo (leia as lições sobre instruções aos subagentes e sobre avaliação).
+- [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents), os padrões de workflow e quando preferir o mais simples.
+- [Subagentes no Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/subagents), como o SDK define e dispara subagentes.
