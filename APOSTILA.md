@@ -38577,3 +38577,195 @@ Faça o quiz do capítulo 13.7 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Constituição de Claude, versão atual](https://www.anthropic.com/constitution)
 - [Constitutional AI, explicação e princípios (2023)](https://www.anthropic.com/news/claudes-constitution)
 - [TRL: DPOTrainer, da Hugging Face](https://huggingface.co/docs/trl/dpo_trainer)
+
+
+## 13.8 Modelos de raciocínio e computação na hora da resposta
+
+### Por que isso importa
+
+Durante anos, a receita para um modelo melhor era "mais dados, mais parâmetros, mais treino". Os modelos de raciocínio abriram um segundo botão: **gastar mais computação na hora de responder**. Um modelo menor que pensa por mais tempo pode vencer um modelo maior que responde de imediato, e você controla esse botão (e a conta) direto na API. Entender isso decide quando vale pagar por raciocínio e quando é desperdício.
+
+### Analogia
+
+> [!TIP]
+> Duas formas de resolver uma prova de matemática. Na primeira, você responde de cabeça, na hora: rápido, e erra as contas longas. Na segunda, você usa o rascunho: escreve passos, confere, refaz o que não bateu e, se sobrar tempo, resolve de outro jeito para comparar. O conhecimento na sua cabeça é o mesmo; o que mudou foi o tempo e o papel de rascunho. Os modelos de raciocínio usam o "rascunho" (os tokens de raciocínio) antes de dar a resposta final. E, como em prova, mais tempo ajuda muito nas questões difíceis e quase nada nas fáceis.
+
+### Conceito
+
+**Computação de treino vs computação de teste.** O treino (capítulo 12.13) gasta computação uma vez e o resultado fica nos pesos. A computação na hora da resposta (*test-time compute* ou *inference-time compute*) é gasta a cada pergunta. O artigo de Snell et al. (2024), *Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters*, estuda como usar bem esse segundo orçamento. Resultados do resumo do artigo: a melhor estratégia depende da dificuldade do problema; alocar a computação por pergunta rende mais de 4 vezes mais eficiência que o baseline "melhor de N"; e, numa comparação com o mesmo gasto de operações, um modelo menor com chances razoáveis no problema pode superar um modelo 14 vezes maior quando recebe computação extra na resposta.
+
+**As formas de gastar computação na resposta.**
+
+| Forma | Como funciona | Exemplo |
+| --- | --- | --- |
+| **Cadeia de raciocínio mais longa** (sequencial) | o modelo escreve passos antes da resposta, confere e corrige | os "tokens de raciocínio" dos modelos atuais |
+| **Votação (self-consistency)** (paralelo) | gerar $`N`$ respostas independentes e escolher a mais frequente | a conta do exemplo abaixo |
+| **Melhor de N com verificador** | gerar $`N`$ e escolher a que um verificador (testes de código, um modelo avaliador) aprova | código com testes |
+| **Busca guiada** | explorar vários caminhos de raciocínio, com um modelo que avalia cada passo | pesquisa em passos; o artigo de Snell estuda verificadores por processo |
+| **Revisão** | o modelo relê e refina a própria resposta | reflexão do capítulo 7.5 |
+
+**Como esses modelos são treinados.** O artigo do DeepSeek-R1 (publicado na *Nature*, vol. 645, 2025; arXiv 2501.12948) mostra que o raciocínio pode ser **incentivado por aprendizado por reforço**, sem exemplos de raciocínio escritos por humanos, em tarefas com resposta verificável (matemática, programação, ciências). A recompensa vem de checar se a resposta final está certa (recompensa verificável, mencionada no 13.7), e comportamentos como autorreflexão, verificação e troca de estratégia surgem durante o treino. O resumo diz também que os padrões de raciocínio de modelos grandes podem ser usados para melhorar modelos menores (destilação).
+
+**Como a Anthropic expõe isso hoje (documentação lida em 18/12/2026).**
+
+- Nos modelos da família 5.5, o raciocínio é **adaptativo**: o próprio modelo decide se pensa e quanto. A documentação diz que uma pergunta factual simples pode vir sem nenhum bloco de raciocínio.
+- Você controla a **intenção** com o parâmetro `effort` (esforço), dentro de `output_config`: `low`, `medium`, `high`, `xhigh` ou `max`. `low` minimiza o raciocínio; `medium` usa um raciocínio moderado e pode pulá-lo em perguntas simples; `high` pensa na maioria das perguntas que se beneficiam disso. Nenhum nível garante um bloco de raciocínio em toda requisição.
+- **Não existe mais orçamento de raciocínio por token** (`budget_tokens` foi removido nesses modelos: pedir o modo manual dá erro 400). O que limita é `max_tokens`, que é um teto **total** para raciocínio mais resposta.
+- Os tokens de raciocínio são **cobrados como tokens de saída**. O campo `usage.output_tokens_details.thinking_tokens` informa quantos foram, e é sempre menor ou igual a `output_tokens`.
+- O texto que você vê é um **resumo** do raciocínio, nunca o raciocínio bruto. O campo `display` escolhe se o resumo volta (`"summarized"`) ou vem vazio (`"omitted"`, o padrão em muitos modelos); a cobrança é a mesma nos dois casos.
+- No Haiku 5.5, `thinking={"type": "disabled"}` desliga o raciocínio (a documentação marca como válido com esforço `high` ou menor).
+
+**E os outros provedores.** O guia de raciocínio da OpenAI (lido em 18/12/2026) lista níveis de esforço que dependem do modelo (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), diz que os tokens de raciocínio não aparecem na API mas ocupam a janela de contexto e são cobrados como saída, e recomenda começar pelo modelo `gpt-6.3-astra` para a maioria das cargas de raciocínio. A ideia geral é a mesma entre provedores: um botão de esforço e cobrança do rascunho como saída. Nomes e níveis mudam rápido; confira a página do provedor.
+
+**Quando usar raciocínio.**
+
+| Use | Evite |
+| --- | --- |
+| matemática, finanças quantitativas (preço de título, VPL) | extração simples, classificação, reformatar texto |
+| código com várias etapas e depuração | tarefas de latência crítica (chat em tempo real) |
+| planejamento com restrições, análise de contrato com cláusulas que se cruzam | perguntas de fato que a busca ou o RAG respondem |
+| problemas em que errar custa caro e você consegue verificar | grandes volumes em que cada centavo conta |
+
+**O raciocínio escrito é a explicação verdadeira?** Nem sempre. Na pesquisa de interpretabilidade da Anthropic (13.9), um estudo com o Claude 3.5 Haiku mostrou um caso em que o modelo, diante de um problema difícil e de uma dica errada do usuário, produziu um argumento plausível para concordar, e os pesquisadores conseguiram "pegá-lo em flagrante" olhando por dentro. Ou seja: a cadeia de raciocínio é uma ferramenta de desempenho, não uma garantia de transparência. Para decisões importantes, **verifique o resultado**, não o discurso.
+
+### Exemplo numérico
+
+**1. Preço de um título** (a pergunta do script): cupom de 10% ao ano, valor de face R$ 1.000, 3 anos, taxa de desconto de 12%.
+
+$$
+P=\frac{100}{1{,}12}+\frac{100}{1{,}12^2}+\frac{1.100}{1{,}12^3}=89{,}29+79{,}72+782{,}96=951{,}96
+$$
+
+O título negocia com **deságio** (preço abaixo do valor de face), porque a taxa de desconto está acima do cupom. Um modelo sem raciocínio pode errar uma das parcelas; com raciocínio, o modelo escreve e confere as três.
+
+**2. Votação.** Se cada resposta individual acerta com probabilidade $`p`$ e os erros se espalham entre várias respostas erradas, a resposta mais votada fica certa com probabilidade crescente em $`N`$. Simulação do script (20.000 tentativas, 4 respostas erradas possíveis):
+
+| $`p`$ individual | $`N=1`$ | $`N=5`$ | $`N=15`$ | $`N=40`$ |
+| --- | --- | --- | --- | --- |
+| 0,4 | 0,404 | 0,551 | 0,777 | 0,959 |
+| 0,6 | 0,603 | 0,834 | 0,986 | 1,000 |
+
+Com um verificador perfeito, a chance de ao menos uma entre $`k`$ tentativas estar certa é $`1-(1-p)^k`$ (o *pass@k*): para $`p=0{,}4`$ e $`k=5`$, $`1-0{,}6^5=0{,}922`$. A votação paga um preço: **$`N`$ vezes mais tokens de saída**. Para 800 tokens por amostra e 1.000 perguntas no Haiku 5.5 (US$ 0,50 por milhão de saída): $`N=1`$ custa US$ 0,40; $`N=5`$, US$ 2,00; $`N=15`$, US$ 6,00; $`N=40`$, US$ 16,00. A votação só funciona se os erros forem **independentes e dispersos**; se o modelo erra sempre do mesmo jeito (um viés sistemático), votar só repete o erro.
+
+**3. Custo do raciocínio na API.** Haiku 5.5 (US$ 0,50 por milhão de saída): 2.000 tokens de raciocínio custam US$ 0,001. No Opus 5.5 (US$ 20 por milhão de saída): 10.000 tokens de raciocínio custam US$ 0,20. Num lote de 1.000 perguntas, são US$ 200 só de raciocínio. Por isso o `effort` e a escolha do modelo importam.
+
+### Mão na massa
+
+1. Rode a simulação de votação (sem API e sem chave):
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m13\13.8
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python votacao.py
+```
+
+**O que você deve ver:**
+
+```text
+
+acerto individual p = 0.4
+  votacao com N =  1: 0.404 | custo = 1x tokens de saida
+  votacao com N =  5: 0.551 | custo = 5x tokens de saida
+  votacao com N = 15: 0.777 | custo = 15x tokens de saida
+  votacao com N = 40: 0.959 | custo = 40x tokens de saida
+  pass@5 (se houver um verificador perfeito): 0.922
+
+acerto individual p = 0.6
+  votacao com N =  1: 0.603 | custo = 1x tokens de saida
+  votacao com N =  5: 0.834 | custo = 5x tokens de saida
+  votacao com N = 15: 0.986 | custo = 15x tokens de saida
+  votacao com N = 40: 1.000 | custo = 40x tokens de saida
+  pass@5 (se houver um verificador perfeito): 0.990
+N= 1: US$ 0.40 por 1.000 perguntas (so saida)
+N= 5: US$ 2.00 por 1.000 perguntas (so saida)
+N=15: US$ 6.00 por 1.000 perguntas (so saida)
+N=40: US$ 16.00 por 1.000 perguntas (so saida)
+```
+
+Os valores de votação vêm de números aleatórios (semente fixa): no seu computador podem mudar na terceira casa decimal.
+
+> [!NOTE]
+> **Lendo o código**
+> - `random.seed(1)`: fixa a sequência de números aleatórios, para o resultado ser repetível.
+> - `Counter(...)` e `.most_common(1)[0][0]`: `Counter` conta quantas vezes cada resposta apareceu; `most_common(1)` devolve a mais votada (uma lista de pares) e `[0][0]` pega o nome dela.
+> - `1 - (1 - p) ** k`: a probabilidade de pelo menos um acerto em $`k`$ tentativas independentes (o complementar de errar todas).
+
+2. Rode o comparador de esforço em modo simulado (sem chave) para ver o formato da saída:
+
+```powershell
+pip install anthropic
+python efeito_esforco.py --simulado
+```
+
+**O que você deve ver:**
+
+```text
+effort=low    entrada=   90 saida=  350 raciocinio=None custo=US$ 0.000184
+effort=medium entrada=   90 saida=  900 raciocinio=None custo=US$ 0.000459
+effort=high   entrada=   90 saida= 2400 raciocinio=None custo=US$ 0.001209
+total: US$ 0.001852
+```
+
+Os números do modo simulado são inventados, só para mostrar o formato e a conta.
+
+3. Agora com a API de verdade. **Custo estimado:** 3 chamadas ao Haiku 5.5; entrada de cerca de 90 tokens e saída de, digamos, 350 a 2.500 tokens cada (raciocínio incluído): entrada 270 × 0,10 / 10⁶ ≈ US$ 0,00003; saída 3.750 × 0,50 / 10⁶ ≈ US$ 0,002. Total: **menos de US$ 0,01**. Alternativa grátis: rode a mesma pergunta num modelo local com modo de raciocínio (`ollama run qwen3.5:4b`, 13.4, que a página do Ollama marca como capaz de "pensar") e compare com e sem raciocínio.
+
+```powershell
+python efeito_esforco.py
+```
+
+**O que você deve ver:** três linhas, uma por nível de esforço, com tokens de entrada, de saída, de raciocínio (se o modelo pensou; pode aparecer `None` quando não houve raciocínio) e o custo. Os números variam a cada execução. Espera-se que `high` gaste mais saída que `low`, mas não é garantido: o raciocínio é adaptativo e uma pergunta fácil pode não gerar raciocínio em nenhum nível.
+
+> [!NOTE]
+> **Lendo o código**
+> - `thinking={"type": "adaptive"}`: o modelo decide quando pensar.
+> - `output_config={"effort": esforco}`: o nível de esforço desejado. Não há `temperature` nem `budget_tokens`: nos modelos atuais esses controles saíram do SDK ou da API.
+> - `max_tokens=4000`: teto **total** (raciocínio mais resposta); se ficar baixo demais, a resposta pode ser cortada.
+> - `uso.output_tokens_details.thinking_tokens`: quantos tokens de saída foram raciocínio. O `getattr(..., None)` evita erro se o campo não existir.
+> - `[b.text for b in resposta.content if b.type == "text"][-1]`: a resposta pode vir com blocos de raciocínio antes do texto; esta linha pega só os blocos de texto e fica com o último.
+
+4. Experimente: desligue o raciocínio com `thinking={"type": "disabled"}` e compare a resposta à do esforço `low`. Errou alguma parcela? Anote o custo de cada versão.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Erro 400 ao usar `thinking={"type": "enabled", "budget_tokens": ...}` | o modo manual não existe nos modelos 5.5 | usar `{"type": "adaptive"}` com `output_config={"effort": ...}` |
+| `TypeError: ... unexpected keyword argument 'temperature'` | o SDK 2.22.0 não aceita mais `temperature` | remover o argumento; controlar variação pelo prompt |
+| Resposta cortada no meio | `max_tokens` consumido pelo raciocínio | subir `max_tokens`; lembrar que é um teto total |
+| Conta alta com `high` ou `max` | muito raciocínio em tarefa simples | baixar o `effort`; roteie tarefas simples para `low` |
+| Campo `thinking` vazio | `display` é `"omitted"` (padrão em muitos modelos) | pedir `display: "summarized"` se quiser ver o resumo; a cobrança é a mesma |
+| Votação não melhora | erros iguais em todas as amostras (viés) | diversificar prompts ou modelos; usar um verificador em vez de votar |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão o preço do título com taxa de desconto de 8% (cupom 10%, 3 anos, face R$ 1.000). Ágio ou deságio? Confira a intuição.
+2. **Intermediário.** Em `votacao.py`, mude `n_erradas` de 4 para 1 (só uma resposta errada possível, ou seja, erros concentrados) e rode com $`p=0{,}4`$. O que acontece com a votação? Por que a diferença entre "erros espalhados" e "erros concentrados" importa?
+3. **Desafio.** Monte um mini-benchmark de 10 perguntas de contas financeiras (juros compostos, VPL, duration simples) com resposta numérica conhecida, e compare `thinking disabled`, `low` e `high` no Haiku 5.5 em acerto e custo (use o `efeito_esforco.py` como base). Estimativa de custo: 10 perguntas × 3 modos × ~1.500 tokens de saída = 45.000 tokens, cerca de US$ 0,02. Em que nível o acerto para de melhorar?
+
+Soluções em `exercicios/m13/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 13.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Test-time compute | gastar computação na resposta; um modelo menor que pensa pode vencer um maior que não pensa |
+| Formas | cadeia de raciocínio, votação, melhor de N com verificador, busca, revisão |
+| Treino | RL com recompensas verificáveis (DeepSeek-R1) |
+| Claude 5.5 | raciocínio adaptativo; `effort` de `low` a `max`; sem `budget_tokens` |
+| Cobrança | tokens de raciocínio são tokens de saída; `max_tokens` é teto total |
+| Votação | custo $`N`$ vezes maior; exige erros independentes |
+| Cuidado | raciocínio escrito não é prova de transparência; verifique resultados |
+
+### Para ir além
+
+- [Pensamento adaptativo, documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking)
+- [Visão geral de thinking, documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/thinking)
+- [Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters, Snell et al., 2024](https://arxiv.org/abs/2408.03314)
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
+- [Guia de raciocínio da OpenAI](https://developers.openai.com/api/docs/guides/reasoning)
