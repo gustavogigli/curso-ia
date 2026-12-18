@@ -5435,3 +5435,387 @@ Faça o quiz do capítulo 2.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Pro Git em português, capítulo 2 (Fundamentos do Git)](https://git-scm.com/book/pt-br/v2): gravação de mudanças, histórico e diff, com mais exemplos.
 - [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): o primeiro nível ensina commits com desenho.
 
+
+## 2.4 .gitignore e README em Markdown
+
+### Por que isso importa
+
+Dois arquivos aparecem em quase todo repositório profissional. O `.gitignore` impede que senhas, lixo e arquivos gigantes entrem no histórico (e no GitHub, onde o mundo vê). O `README.md` é a primeira coisa que um recrutador lê quando abre o seu projeto.
+
+### Analogia
+
+**`.gitignore`** é o bilhete que você entrega ao fotógrafo antes de começar: "não fotografe a gaveta das senhas, o cesto de lixo nem o armário dos arquivos pesados". Ele continua tirando fotos da sala inteira, mas pula o que está na lista. Atenção: o bilhete vale para o futuro. Se a gaveta já saiu numa foto antiga, ela continua no álbum.
+
+**`README.md`** é a orelha de um livro: em um minuto, diz o que é o projeto, para quem é, como usar e onde encontrar mais. O GitHub mostra esse arquivo logo abaixo da lista de arquivos do repositório.
+
+### Conceito
+
+**Como o `.gitignore` funciona.** É um arquivo de texto chamado exatamente `.gitignore` (com ponto no começo e sem extensão), normalmente na raiz do repositório. Cada linha é um padrão. Arquivos que casam com algum padrão ficam invisíveis para `git status` e `git add .`.
+
+| Padrão | Ignora | Não ignora |
+| --- | --- | --- |
+| `.env` | `.env` em qualquer pasta | `.env.exemplo` |
+| `*.tmp` | `rascunho.tmp`, `dados/x.tmp` | `tmp.txt` |
+| `__pycache__/` | Pastas chamadas `__pycache__`, em qualquer nível | Um arquivo chamado `__pycache__` |
+| `/saida` | `saida` só na raiz | `relatorio/saida` |
+| `dados-brutos/` | A pasta e tudo dentro | |
+| `!dados-brutos/LEIA.md` | Volta a incluir esse arquivo, se a pasta não estiver ignorada | |
+| `# comentário` | Nada; é uma anotação | |
+
+Regras de leitura (da documentação oficial do `gitignore`):
+
+1. Linha em branco não casa com nada; serve para separar blocos.
+2. `#` no começo é comentário.
+3. Barra no fim (`pasta/`) casa só com pastas.
+4. Barra no começo (`/saida`) prende o padrão à pasta onde está o `.gitignore`.
+5. `*` casa com qualquer coisa, menos `/`. `**` atravessa pastas: `**/cache` casa com `cache` em qualquer nível.
+6. `!` nega um padrão anterior. Não funciona se a pasta-mãe inteira estiver ignorada.
+
+**O que ignorar num projeto de dados com Python:**
+
+| Item | O que é | Por que ignorar |
+| --- | --- | --- |
+| `.env` | Arquivo com segredos, como chaves de API | Vazar uma chave no GitHub é um risco real de cobrança e de invasão |
+| `.venv/` | Ambiente virtual (virtual environment) do Python, com as bibliotecas instaladas | Pesa centenas de MB e é recriado com um comando a partir de `requirements.txt` |
+| `__pycache__/` e `*.pyc` | Código Python pré-compilado (bytecode) | É gerado sozinho toda vez que você roda o código |
+| Dados brutos grandes | Microdados do IBGE, bases baixadas | O GitHub recusa arquivos acima de 100 MiB e avisa acima de 50 MiB |
+| Saídas geradas | Gráficos e tabelas que um script recria | Mudam a cada execução e poluem o histórico |
+| `Thumbs.db`, `desktop.ini` | Arquivos que o Windows cria sozinho | Não fazem parte do projeto |
+
+> [!CAUTION]
+> O `.gitignore` **não apaga** nada do histórico. Se um `.env` com chave de API já foi commitado, adicionar `.env` ao `.gitignore` não resolve: a chave continua em commits antigos. Se ela chegou ao GitHub, considere a chave vazada: revogue-a no painel do provedor e gere outra. Depois, tire o arquivo do rastreamento com `git rm --cached .env` e faça um commit.
+
+**Modelos prontos.** O GitHub mantém o repositório `github/gitignore`, uma coleção de modelos por linguagem. O `Python.gitignore` de lá já traz `__pycache__/`, `.env`, `.venv` e dezenas de outros padrões. Ao criar um repositório pelo site, a opção de `.gitignore` usa esses modelos.
+
+**Ferramentas de diagnóstico:**
+
+| Comando | Para que serve |
+| --- | --- |
+| `git status --ignored` | Lista também o que está sendo ignorado |
+| `git check-ignore -v <arquivo>` | Diz qual linha de qual `.gitignore` ignora aquele arquivo |
+| `git rm --cached <arquivo>` | Para de rastrear um arquivo já commitado, sem apagá-lo da pasta |
+
+**Markdown.** É uma linguagem de marcação leve: texto comum com alguns símbolos que viram formatação. Este curso inteiro é escrito em Markdown (o arquivo `APOSTILA.md`). O GitHub usa uma variante chamada GitHub Flavored Markdown.
+
+| Você escreve | Vira |
+| --- | --- |
+| `# Título` | Título de nível 1 (até `######`, nível 6) |
+| `**negrito**` e `*itálico*` | **negrito** e *itálico* |
+| `- item` | Item de lista com marcador |
+| `1. item` | Item de lista numerada |
+| `[texto](https://exemplo.com)` | Link |
+| `![descrição](imagens/grafico.png)` | Imagem (caminho relativo ao arquivo) |
+| `` `código` `` | Código no meio da frase |
+| Três crases, linguagem, código, três crases | Bloco de código com cores |
+| Linhas com `\|` e uma linha `\| --- \|` | Tabela |
+| `> [!NOTE]` | Caixa de alerta (NOTE, TIP, IMPORTANT, WARNING, CAUTION) |
+
+A descrição da imagem (texto alternativo) aparece se a imagem não carregar e é lida por leitores de tela. Escreva o que a imagem mostra: "Gráfico do IPCA mensal em 2024".
+
+**O que um bom README tem:**
+
+1. Título e uma frase dizendo o que o projeto faz.
+2. Como rodar ou usar (passos e comandos).
+3. De onde vêm os dados (fonte e data).
+4. Estrutura das pastas, se não for óbvia.
+5. Autor e contato (o seu GitHub ou LinkedIn).
+
+### Exemplo numérico
+
+**O custo de esquecer o `.venv`.** Um ambiente virtual com pandas, numpy e matplotlib ocupa facilmente 150 MB em alguns milhares de arquivos. Suponha que você o commite e, nas 10 semanas seguintes, atualize as bibliotecas 4 vezes, mudando em média 60 MB por atualização. O histórico guarda tudo:
+
+$$
+\text{histórico} = 150 + 4 \times 60 = 390\ \text{MB}
+$$
+
+Quem clonar o seu repositório baixa os 390 MB, mesmo que você apague a pasta depois, porque os commits antigos continuam lá. Com `.venv/` no `.gitignore` e um `requirements.txt` de 1 KB, o histórico dessas bibliotecas custa alguns KB. A razão é de cerca de 390.000 para 1.
+
+**O limite do GitHub.** Um arquivo de microdados da PNAD Contínua de um trimestre pode passar de 500 MB. O GitHub avisa acima de 50 MiB e bloqueia acima de 100 MiB (1 MiB = $`2^{20}`$ bytes = 1.048.576 bytes). Então o maior arquivo aceito tem:
+
+$$
+100 \times 1.048.576 = 104.857.600\ \text{bytes} \approx 104{,}9\ \text{MB}
+$$
+
+Um arquivo de 500 MB é rejeitado no `git push`, e você precisa reescrever o histórico para tirá-lo. Bem mais simples é ignorar a pasta de dados desde o início e guardar no repositório o script que baixa os dados.
+
+### Mão na massa
+
+**Parte A. `.gitignore` no projeto de treino**
+
+1. Entre no projeto de treino:
+
+```powershell
+Set-Location $HOME\treino-git\relatorio-ipca
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Location`: entra na pasta do projeto criado no capítulo 2.3.
+
+**O que você deve ver:** o prompt terminando em `relatorio-ipca>`.
+
+2. Crie arquivos que **não** deveriam entrar no histórico (todos falsos, só para treinar):
+
+```powershell
+Set-Content -Path .env -Value 'CHAVE_API=chave-falsa-de-treino'
+New-Item -ItemType Directory -Path __pycache__, .venv, dados-brutos -Force | Out-Null
+Set-Content -Path __pycache__\analise.cpython-314.pyc -Value 'x'
+Set-Content -Path .venv\pyvenv.cfg -Value 'x'
+Set-Content -Path dados-brutos\pnad-2024.csv -Value 'x'
+Set-Content -Path rascunho.tmp -Value 'ideias soltas'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content -Path .env`: cria o arquivo de segredos de mentira.
+> - `New-Item -ItemType Directory -Path a, b, c`: cria três pastas de uma vez.
+> - `| Out-Null`: descarta a tabela que o `New-Item` imprimiria.
+> - As demais linhas criam um arquivo dentro de cada pasta, porque o Git não enxerga pastas vazias.
+
+**O que você deve ver:** nenhuma mensagem.
+
+3. Veja o que o Git enxerga:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status`: lista os arquivos novos, ainda não rastreados.
+
+**O que você deve ver:**
+
+```text
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.env
+	.venv/
+	__pycache__/
+	dados-brutos/
+	rascunho.tmp
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+Um `git add .` agora levaria a chave falsa para o histórico. É exatamente esse acidente que o `.gitignore` evita.
+
+4. Crie o `.gitignore`:
+
+```powershell
+Set-Content -Path .gitignore -Value '# Segredos: nunca versionar', '.env', '', '# Python', '.venv/', '__pycache__/', '*.pyc', '', '# Rascunhos', '*.tmp', '', '# Dados grandes (baixe de novo pelo script)', 'dados-brutos/'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Cada texto entre aspas simples vira uma linha do arquivo; `''` vira uma linha em branco.
+> - `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `*.tmp`, `dados-brutos/`: os padrões da tabela do Conceito.
+
+**O que você deve ver:** nenhuma mensagem. Abra com `code .gitignore` para conferir as 13 linhas.
+
+5. Veja o efeito:
+
+```powershell
+git status
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status` de novo: agora os padrões do `.gitignore` escondem os arquivos que casam com eles.
+
+**O que você deve ver:**
+
+```text
+On branch main
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.gitignore
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+Sobrou só o próprio `.gitignore`, que **deve** ser versionado: ele vale para todo mundo que clonar o projeto.
+
+6. Pergunte ao Git por que cada arquivo foi ignorado:
+
+```powershell
+git check-ignore -v .env rascunho.tmp dados-brutos/pnad-2024.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `check-ignore`: verifica se os arquivos são ignorados.
+> - `-v` (verbose, detalhado): mostra o arquivo, a linha e o padrão responsáveis.
+> - `dados-brutos/pnad-2024.csv`: o Git aceita a barra normal `/` mesmo no Windows; assim a saída fica igual à daqui.
+
+**O que você deve ver:**
+
+```text
+.gitignore:2:.env	.env
+.gitignore:10:*.tmp	rascunho.tmp
+.gitignore:13:dados-brutos/	dados-brutos/pnad-2024.csv
+```
+
+Leia `.gitignore:10:*.tmp` como "linha 10 do `.gitignore`, padrão `*.tmp`".
+
+7. Faça o commit do `.gitignore`:
+
+```powershell
+git add .gitignore
+git commit -m "chore: ignora segredos, cache do Python e dados brutos"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `chore:`: tipo de commit para manutenção que não muda o conteúdo do relatório (capítulo 2.8).
+
+**O que você deve ver:**
+
+```text
+[main 7a1c2e9] chore: ignora segredos, cache do Python e dados brutos
+ 1 file changed, 13 insertions(+)
+ create mode 100644 .gitignore
+```
+
+**Parte B. README do projeto de treino**
+
+8. Crie o README no VS Code:
+
+```powershell
+code README.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code README.md`: abre (e cria ao salvar) o arquivo `README.md` no VS Code.
+
+**O que você deve ver:** uma aba vazia chamada `README.md`. Digite o conteúdo abaixo (pode copiar e colar), termine com Enter e salve.
+
+````text
+# Relatório de inflação 2024
+
+Acompanhamento do IPCA mensal de 2024 com dados do IBGE.
+
+## Dados
+
+| Mês | IPCA (%) |
+| --- | --- |
+| Janeiro | 0,42 |
+| Fevereiro | 0,83 |
+| Março | 0,16 |
+
+Fonte: [IBGE, Sistema IBGE de Recuperação Automática (SIDRA)](https://sidra.ibge.gov.br/).
+
+## Arquivos
+
+- `relatorio-inflacao.md`: o texto do relatório.
+- `dados-ipca.csv`: a série mensal.
+
+## Como ler o CSV no Python
+
+```python
+import pandas as pd
+dados = pd.read_csv("dados-ipca.csv")
+print(dados)
+```
+
+## Próximos passos
+
+1. Incluir os meses de abril a dezembro.
+2. Calcular o acumulado do ano.
+````
+
+> [!NOTE]
+> **Lendo o código**
+> - `#` e `##`: título do documento e subtítulos.
+> - As linhas com `|`: uma tabela de 2 colunas; a linha `| --- | --- |` separa o cabeçalho.
+> - `[texto](endereço)`: link.
+> - `-` e `1.`: lista com marcadores e lista numerada.
+> - As três crases com `python`: bloco de código colorido. O código Python será explicado no módulo 3; aqui ele só ilustra a formatação.
+
+9. Veja como o Markdown fica formatado: com a aba do `README.md` ativa, aperte **Ctrl+Shift+V**.
+
+**O que você deve ver:** uma aba de pré-visualização com o título grande, a tabela com bordas, o link clicável e o bloco de código colorido.
+
+10. Faça o commit:
+
+```powershell
+git add README.md
+git commit -m "docs: adiciona README do relatório"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `add README.md` e `commit -m`: grava o README; `docs:` porque é documentação.
+
+**O que você deve ver:**
+
+```text
+[main 2b8f0d4] docs: adiciona README do relatório
+ 1 file changed, 29 insertions(+)
+ create mode 100644 README.md
+```
+
+O número de linhas pode variar em uma ou duas, conforme as linhas em branco que você deixou.
+
+**Parte C. O README do curso como exemplo**
+
+11. Abra o README do repositório do curso e a pré-visualização:
+
+```powershell
+code $HOME\cursos\curso-ia\README.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code` com o caminho completo: abre o README do curso sem sair da pasta de treino.
+
+**O que você deve ver:** o VS Code com o README do curso. Aperte Ctrl+Shift+V e, lado a lado, encontre: o título `#`, subtítulos `##`, pelo menos uma lista, um link e uma tabela. Repare como o texto fonte é legível mesmo sem formatação; essa é a graça do Markdown. Feche sem alterar nada: no capítulo 2.9 você vai mexer nele do jeito certo, com branch e pull request.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O arquivo continua aparecendo no `git status` mesmo listado no `.gitignore` | Ele já foi commitado antes; o `.gitignore` só vale para arquivos não rastreados | `git rm --cached <arquivo>` e depois commit |
+| O `.gitignore` não tem efeito nenhum | O nome ficou `.gitignore.txt` (o Windows esconde extensões) | `Get-ChildItem -Force` mostra o nome real; renomeie com `Rename-Item .gitignore.txt .gitignore` |
+| `warning: File ... is 62.00 MB; this is larger than GitHub's recommended maximum file size of 50.00 MB` | Arquivo grande no commit | Tire do histórico antes do push (capítulo 2.10) e coloque a pasta no `.gitignore` |
+| `remote: error: File ... exceeds GitHub's file size limit of 100.00 MB` | Arquivo acima de 100 MiB | O push é recusado. Desfaça o commit com `git reset --soft HEAD~1` (capítulo 2.10), ignore o arquivo e refaça o commit |
+| A tabela aparece como texto com barras | Faltou a linha `\| --- \|` ou uma linha em branco antes da tabela | Deixe uma linha em branco antes e a linha separadora logo abaixo do cabeçalho |
+| A imagem não aparece no GitHub | Caminho absoluto do seu computador (`C:\Users\...`) | Use caminho relativo ao README, como `imagens/grafico.png`, e faça commit da imagem |
+
+### Exercícios
+
+1. **Básico.** Crie no projeto de treino um arquivo `notas-pessoais.txt` e faça o Git ignorá-lo sem ignorar outros `.txt`. Mostre com `git check-ignore -v` qual linha o ignora.
+2. **Intermediário.** De propósito, faça commit de um arquivo `segredo.env` com uma chave falsa. Depois tire-o do rastreamento sem apagá-lo da pasta, adicione `*.env` ao `.gitignore` e faça commit. Mostre com `git log --oneline -- segredo.env` que ele ainda existe nos commits antigos, e explique o que isso significa para uma chave verdadeira.
+3. **Desafio.** Escreva um README para um projeto imaginário "Monitor da Selic", com: título, frase de descrição, tabela com as 3 últimas decisões do Copom que você encontrar no site do Banco Central (data e taxa), lista de passos para rodar, bloco de código PowerShell e um link para a fonte. Confira na pré-visualização do VS Code.
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Item | Ponto-chave |
+| --- | --- |
+| `.gitignore` | Lista de padrões que o Git não deve rastrear; vale só para arquivos ainda não rastreados |
+| `.env` | Segredos; sempre ignorado. Se vazou, revogue a chave |
+| `.venv/`, `__pycache__/` | Gerados pelo Python; recriáveis, então ignorados |
+| Arquivos grandes | Aviso acima de 50 MiB, bloqueio acima de 100 MiB no GitHub |
+| `git check-ignore -v` | Mostra qual regra ignora um arquivo |
+| `git rm --cached` | Para de rastrear sem apagar da pasta |
+| `github/gitignore` | Modelos prontos, como `Python.gitignore` |
+| README.md | Vitrine do projeto: o que é, como usar, fonte dos dados, autor |
+| Markdown | `#` títulos, `-` listas, `[ ]( )` links, `![ ]( )` imagens, crases para código, `\|` tabelas |
+| Ctrl+Shift+V | Pré-visualização do Markdown no VS Code |
+
+### Para ir além
+
+- [Documentação do gitignore (git-scm.com)](https://git-scm.com/docs/gitignore): todas as regras de padrões.
+- [github/gitignore](https://github.com/github/gitignore): modelos prontos; veja o [Python.gitignore](https://github.com/github/gitignore/blob/main/Python.gitignore).
+- [About large files on GitHub (GitHub Docs)](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github): limites de tamanho e Git LFS.
+- [Basic writing and formatting syntax (GitHub Docs)](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax): guia oficial de Markdown no GitHub.
+- [Organizing information with tables (GitHub Docs)](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-tables): sintaxe de tabelas.
+
