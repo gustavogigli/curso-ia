@@ -30711,3 +30711,402 @@ Faça o quiz do capítulo 10.14 no site (aba Quiz) ou leia as perguntas em `quiz
 ### Para ir além
 
 - [Guia rápido do matplotlib](https://matplotlib.org/stable/users/explain/quick_start.html), no site oficial.
+
+
+## 10.15 async básico, que os agentes usam
+
+### Por que isso importa
+
+No 7.10 você viu `async def`, `await` e `asyncio.run(...)` em volta do cliente MCP, e a caixa de código dizia "o módulo 10 explica". Chegou. O assíncrono é a forma de fazer **muitas esperas ao mesmo tempo**: chamar a API de um modelo 12 vezes leva 12 vezes o tempo de uma chamada se você espera uma de cada vez, e quase o tempo de uma só se você dispara todas juntas. É assim que servidores MCP, agentes e classificações em lote funcionam por baixo.
+
+### Analogia
+
+> [!TIP]
+> Um garçom **síncrono** anota o pedido da mesa 1, espera a cozinha preparar, serve, e só então vai à mesa 2. Um garçom **assíncrono** anota o pedido da mesa 1, entrega o papel à cozinha e, enquanto ela cozinha, anota o da mesa 2, e o da 3. Quando um prato fica pronto, ele serve. Há **um só garçom** (uma só linha de execução); o ganho vem de **não ficar parado esperando**. Se o trabalho for picar cebola (cálculo pesado), um garçom só não adianta: o gargalo é a cozinha de cálculo, não a espera.
+
+### Conceito
+
+**Quando ajuda.** Tarefas **de espera** (I/O: input e output): chamar API, baixar uma série do Banco Central, ler da rede. Não ajuda em cálculo pesado (somas de milhões de números): para isso o NumPy do 10.12, ou vários processos.
+
+**Os quatro ingredientes.**
+
+| Peça | O que é |
+| --- | --- |
+| `async def f():` | Define uma **corrotina** (coroutine): uma função que pode pausar. Chamá-la **não executa**: devolve um objeto de corrotina |
+| `await x` | "Espere `x` terminar, e enquanto espera deixe outras tarefas rodarem". Só vale dentro de `async def` |
+| Laço de eventos (event loop) | O "garçom": decide qual tarefa roda a cada momento |
+| `asyncio.run(principal())` | Liga o laço, roda a corrotina `principal` até o fim e desliga. Chamado **uma vez**, no ponto de entrada do programa |
+
+**Esperar de verdade.** `await asyncio.sleep(0.5)` pausa **só aquela tarefa**; `time.sleep(0.5)` trava **o programa inteiro**, e as outras tarefas ficam paradas. Isto vale para qualquer função "normal" que bloqueia (leitura de rede com `urllib`, por exemplo).
+
+**Rodar várias ao mesmo tempo.**
+
+| Ferramenta | Faz | Quando |
+| --- | --- | --- |
+| `await asyncio.gather(a(), b(), c())` | Roda todas juntas e devolve a lista de resultados **na ordem** dos argumentos | O caso comum |
+| `gather(..., return_exceptions=True)` | Exceções vêm **como resultados**, sem derrubar as outras | Quando algumas podem falhar (APIs) |
+| `async with asyncio.TaskGroup() as g:` | Cria tarefas com `g.create_task(...)`; se uma falha, **cancela as demais** e propaga o erro | Quando é tudo ou nada (Python 3.11 em diante) |
+| `asyncio.Semaphore(n)` | Deixa no máximo `n` tarefas passarem ao mesmo tempo | Respeitar **limites de taxa** (capítulo 6.12) |
+| `await asyncio.to_thread(f, x)` | Roda uma função **comum** (bloqueante) numa thread, sem travar o laço | Usar código síncrono dentro de async |
+| `async with asyncio.timeout(10):` | Levanta `TimeoutError` se passar do tempo | Chamada que pode travar |
+
+**`async with` e `async for`.** Versões assíncronas de `with` e `for`, para objetos que esperam rede ao abrir, fechar ou entregar itens: `async with Client(servidor) as cliente` no 7.10.
+
+**Misturar síncrono e assíncrono.** O laço do agente do 7.3 é síncrono e o cliente MCP é assíncrono. A solução do 7.10 (`agente_mcp.py`) usa `asyncio.to_thread`: o agente roda numa thread e cada chamada ao servidor volta ao laço principal. Regra: **não chame `asyncio.run` dentro de uma corrotina**, e não bloqueie o laço.
+
+**Num notebook**, o laço já está rodando: escreva `await funcao()` direto na célula, em vez de `asyncio.run(...)`.
+
+**No servidor MCP.** O `MCPServer` aceita ferramentas `def` comuns (como as do `servidor_bcb.py` do 7.10) e ferramentas `async def`. Com `async def`, o servidor consegue atender outra requisição enquanto uma ferramenta espera a rede.
+
+**A API do Claude em paralelo.** O SDK tem uma versão assíncrona: `anthropic.AsyncAnthropic()` com `await client.messages.create(...)`, o mesmo contrato do 6.4. O paralelismo tem **custo e limite**: cada chamada paga tokens como se fosse sozinha, e o provedor limita requisições por minuto (erro 429, capítulo 6.12). Por isso se usa o `Semaphore`.
+
+> [!WARNING]
+> Paralelismo **não** reduz o custo, só o tempo. Doze chamadas custam o mesmo em fila ou em paralelo. Para economizar, use a Batch API (50% de desconto, capítulo 6.10), que não precisa de pressa.
+
+### Exemplo numérico
+
+Cada chamada à API demora cerca de 1 s. Classificar 12 manchetes em fila leva $`12 \times 1 = 12`$ s. Em paralelo com no máximo 4 simultâneas (as 12 saem em 3 levas), $`\lceil 12/4 \rceil \times 1 = 3`$ s. Com 12 simultâneas, 1 s, mas aumenta o risco de passar do limite da conta. O tempo total é, a grosso modo:
+
+$$
+T \approx \left\lceil \frac{N}{S} \right\rceil \times t
+$$
+
+com $`N`$ tarefas, $`S`$ simultâneas e $`t`$ o tempo de uma. O **custo** não muda. No Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída), cada manchete usa cerca de 100 tokens de entrada (instrução mais manchete) e 5 de saída (uma palavra, sem raciocínio):
+
+$$
+C = 12 \times \frac{100 \times 0{,}10 + 5 \times 0{,}50}{10^6} = 12 \times 0{,}0000125 = \text{US\$ } 0{,}00015
+$$
+
+Quinze centésimos de milésimo de dólar. Para 10.000 manchetes, US$ 0,125.
+
+### Mão na massa
+
+1. Rode o primeiro script, que **simula** esperas de rede com `asyncio.sleep`:
+
+```powershell
+~\cursos\venv-m10\Scripts\Activate.ps1
+cd ~\cursos\curso-ia\exercicios\m10\10.15
+python async_basico.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python async_basico.py`: roda o script lido a seguir. Nada de internet nem de chave.
+
+2. Em fila versus em paralelo:
+
+```python
+async def consultar_serie(codigo: int, espera: float) -> str:
+    """Simula uma chamada de rede: `await asyncio.sleep` cede a vez para outras tarefas."""
+    await asyncio.sleep(espera)
+    return f"série {codigo} ok"
+
+
+async def em_fila() -> None:
+    inicio = time.perf_counter()
+    for codigo in (432, 433, 1):
+        print(await consultar_serie(codigo, 0.5))
+    print(f"em fila: {time.perf_counter() - inicio:.1f}s")
+
+
+async def em_paralelo() -> None:
+    inicio = time.perf_counter()
+    resultados = await asyncio.gather(
+        consultar_serie(432, 0.5),
+        consultar_serie(433, 0.5),
+        consultar_serie(1, 0.5),
+    )
+    print(resultados)
+    print(f"em paralelo: {time.perf_counter() - inicio:.1f}s")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `async def consultar_serie(...)`: uma corrotina. `await asyncio.sleep(espera)` simula a espera da rede **sem travar** o resto.
+> - `await consultar_serie(codigo, 0.5)` dentro do `for`: espera cada uma terminar antes de começar a próxima: 3 × 0,5 = 1,5 s.
+> - `asyncio.gather(a, b, c)`: cria as três tarefas juntas e espera todas. Os resultados voltam na ordem dos argumentos. Tempo: o da mais lenta (0,5 s).
+> - `time.perf_counter()`: o relógio para medir. O `import asyncio` e o `import time` ficam no topo.
+
+3. `TaskGroup`, erros, limite de simultâneas, thread e `timeout`:
+
+```python
+async def com_taskgroup() -> None:
+    async with asyncio.TaskGroup() as grupo:
+        t1 = grupo.create_task(consultar_serie(432, 0.2))
+        t2 = grupo.create_task(consultar_serie(433, 0.3))
+    print("TaskGroup:", t1.result(), "|", t2.result())
+
+
+async def tratando_erros() -> None:
+    resultados = await asyncio.gather(falha(432), falha(999), falha(433), return_exceptions=True)
+    for r in resultados:
+        print("  ", "ERRO:" if isinstance(r, Exception) else "ok:", r)
+
+
+async def limitando_simultaneas() -> None:
+    limite = asyncio.Semaphore(3)
+    ativas = 0
+    pico = 0
+
+    async def uma(i: int) -> None:
+        nonlocal ativas, pico
+        async with limite:
+            ativas += 1
+            pico = max(pico, ativas)
+            await asyncio.sleep(0.1)
+            ativas -= 1
+
+    inicio = time.perf_counter()
+    await asyncio.gather(*(uma(i) for i in range(9)))
+    print(f"9 tarefas, pico de {pico} simultâneas, {time.perf_counter() - inicio:.1f}s")
+
+
+def bloqueante(n: int) -> int:
+    time.sleep(0.3)
+    return n * 2
+
+
+async def com_thread() -> None:
+    inicio = time.perf_counter()
+    r = await asyncio.gather(*(asyncio.to_thread(bloqueante, n) for n in range(5)))
+    print(r, f"{time.perf_counter() - inicio:.1f}s (5 chamadas de 0,3s)")
+
+
+async def com_timeout() -> None:
+    try:
+        async with asyncio.timeout(0.2):
+            await consultar_serie(432, 5)
+    except TimeoutError:
+        print("estourou o tempo limite")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `async with asyncio.TaskGroup() as grupo:`: ao sair do bloco, o grupo espera todas as tarefas. `grupo.create_task(corrotina)` agenda uma; `.result()` lê o resultado depois.
+> - `gather(..., return_exceptions=True)`: a função `falha(999)` levanta `ValueError`, mas em vez de derrubar tudo, a exceção vira **um dos resultados**. `isinstance(r, Exception)` separa os erros dos acertos. (A função `falha` está no arquivo completo.)
+> - `asyncio.Semaphore(3)`: um contador de "vagas". `async with limite:` ocupa uma vaga e a devolve ao sair. Das 9 tarefas, só 3 por vez: 3 levas de 0,1 s, ou 0,3 s.
+> - `nonlocal ativas, pico`: avisa que as variáveis são da função de fora; sem isso o `+=` criaria variáveis locais (escopo, capítulo 10.6).
+> - `asyncio.to_thread(bloqueante, n)`: roda a função comum `bloqueante` (que usa `time.sleep`) numa thread. As 5 chamadas de 0,3 s levam 0,3 s no total.
+> - `async with asyncio.timeout(0.2):` cancela a espera de 5 s e levanta `TimeoutError` aos 0,2 s, tratado pelo `except` (capítulo 10.7).
+
+4. O erro clássico, esquecer o `await`:
+
+```python
+coroutine = consultar_serie(432, 0)
+print(type(coroutine).__name__)
+coroutine.close()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `consultar_serie(432, 0)` sem `await` e sem `asyncio.run`: não executa nada, só cria o objeto de corrotina. `type(...).__name__` mostra `coroutine`.
+> - `coroutine.close()`: descarta a corrotina. Sem isso, o Python avisa `RuntimeWarning: coroutine ... was never awaited` ao encerrar.
+
+**O que você deve ver** (os tempos podem variar um décimo):
+
+```text
+série 432 ok
+série 433 ok
+série 1 ok
+em fila: 1.5s
+['série 432 ok', 'série 433 ok', 'série 1 ok']
+em paralelo: 0.5s
+TaskGroup: série 432 ok | série 433 ok
+   ok: série 432 ok
+   ERRO: série inexistente
+   ok: série 433 ok
+9 tarefas, pico de 3 simultâneas, 0.3s
+[0, 2, 4, 6, 8] 0.3s (5 chamadas de 0,3s)
+estourou o tempo limite
+coroutine
+```
+
+5. Agora o caso real: classificar manchetes com o Haiku 5.5, primeiro **sem custo**, com um cliente simulado que imita a resposta da API:
+
+```powershell
+python classificar_paralelo.py --simulado
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--simulado`: o script usa um `ClienteSimulado` com a mesma forma do cliente real (`client.messages.create`), sem rede e sem chave. As etiquetas vêm de regras de palavras-chave, só para testar o fluxo.
+
+```python
+async def classificar(cliente, manchete: str, limite: asyncio.Semaphore):
+    async with limite:
+        resposta = await cliente.messages.create(
+            model=MODELO,
+            max_tokens=64,
+            thinking={"type": "disabled"},
+            system=SISTEMA,
+            messages=[{"role": "user", "content": manchete}],
+        )
+    texto = "".join(b.text for b in resposta.content if b.type == "text").strip()
+    custo = (resposta.usage.input_tokens * PRECO_ENTRADA + resposta.usage.output_tokens * PRECO_SAIDA) / 1_000_000
+    return manchete, texto, custo
+
+
+async def principal(simulado: bool) -> None:
+    if simulado:
+        cliente = ClienteSimulado()
+    else:
+        import anthropic
+
+        cliente = anthropic.AsyncAnthropic()
+
+    limite = asyncio.Semaphore(SIMULTANEAS)
+    inicio = time.perf_counter()
+    resultados = await asyncio.gather(*(classificar(cliente, m, limite) for m in MANCHETES))
+    duracao = time.perf_counter() - inicio
+
+    for manchete, rotulo, _ in resultados:
+        print(f"{rotulo:6} {manchete}")
+    total = sum(c for _, _, c in resultados)
+    print(f"{len(resultados)} chamadas em {duracao:.1f}s, custo US$ {total:.6f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `async with limite:`: só `SIMULTANEAS` (4) chamadas passam por vez, para respeitar o limite de taxa.
+> - `await cliente.messages.create(...)`: a chamada do 6.4, agora esperável. `thinking={"type": "disabled"}` desliga o raciocínio (a tarefa é de uma palavra) e `max_tokens=64` limita a saída; juntos, a conta fica mínima.
+> - `"".join(b.text for b in resposta.content if b.type == "text")`: junta os blocos de texto da resposta, como no 7.3 (`texto_da_resposta`).
+> - `custo = (...) / 1_000_000`: a conta do 6.4 com `resposta.usage`.
+> - `anthropic.AsyncAnthropic()`: o cliente assíncrono; lê `ANTHROPIC_API_KEY`, como no 6.4.
+> - `await asyncio.gather(*(classificar(...) for m in MANCHETES))`: o `*` espalha o gerador como argumentos: uma corrotina por manchete. Os resultados voltam na ordem das manchetes.
+> - `for manchete, rotulo, _ in resultados`: desempacota a tupla; `_` ignora o custo individual.
+
+**O que você deve ver** (a classificação simulada é só um teste de fluxo; o tempo é de ~0,9 s, três levas de 0,3 s):
+
+```text
+ALTA   Copom mantém a Selic e sinaliza cortes no próximo ano
+BAIXA  Dólar sobe com ruído fiscal e Ibovespa recua
+ALTA   IPCA vem abaixo do esperado pelo mercado
+ALTA   Petrobras anuncia aumento de dividendos extraordinários
+BAIXA  Varejo fecha o trimestre com queda nas vendas
+ALTA   PIB cresce acima da projeção no segundo trimestre
+BAIXA  Agência rebaixa a nota de crédito do país
+ALTA   Vale mantém produção estável no trimestre
+ALTA   Bancos reportam lucro recorde e inadimplência estável
+BAIXA  Governo anuncia novo pacote de gastos fora da meta
+ALTA   Exportações de soja batem recorde histórico
+BAIXA  Taxa de desemprego sobe pelo terceiro mês seguido
+12 chamadas em 0.9s, custo US$ 0.000132
+```
+
+6. **Opcional, com custo (cerca de US$ 0,00015):** com `ANTHROPIC_API_KEY` configurada (capítulo 1.5 e 6.3) e o SDK instalado (`pip install anthropic`), rode sem o `--simulado`:
+
+```powershell
+python classificar_paralelo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Sem `--simulado`, o script chama a API de verdade, 12 vezes, com no máximo 4 ao mesmo tempo. A conta do exemplo numérico dá cerca de US$ 0,00015. Se aparecer erro 429, reduza `SIMULTANEAS` (capítulo 6.12).
+
+**O que você deve ver:** 12 linhas com um rótulo (`ALTA`, `BAIXA` ou `NEUTRA`) e a manchete, e a última linha no formato `12 chamadas em N.Ns, custo US$ 0.0001xx`. Os rótulos podem diferir das simuladas (o modelo avalia o sentido, não palavras-chave) e o tempo depende da rede.
+
+7. Veja uma ferramenta `async def` num servidor MCP, no estilo do 7.10. Instale o SDK (`pip install mcp`) e rode o teste em memória:
+
+```powershell
+pip install mcp
+python testar_servidor_async.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `pip install mcp`: o SDK oficial do Model Context Protocol (mantido pela organização do protocolo, versão 2.3.0 em 18/12/2026; o 7.10 já o usou).
+> - `python testar_servidor_async.py`: importa o `servidor_async.py` e chama as duas ferramentas dentro do mesmo processo, sem subprocesso, como o `teste_sem_rede.py` do 7.10.
+
+```python
+# servidor_async.py
+mcp = MCPServer("demo-async")
+
+
+@mcp.tool()
+async def cotacao_simulada(ticker: str) -> str:
+    """Devolve uma cotação fictícia depois de uma 'consulta' de 0,2 s."""
+    await asyncio.sleep(0.2)
+    return f"{ticker}: R$ 38,42 (simulado)"
+
+
+@mcp.tool()
+def dobro(x: int) -> int:
+    """Ferramenta comum (def): o SDK aceita as duas formas."""
+    return x * 2
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mcp = MCPServer("demo-async")`: cria o servidor com um nome.
+> - `@mcp.tool()` sobre `async def cotacao_simulada(...)`: registra uma ferramenta assíncrona; `await asyncio.sleep(0.2)` simula a espera da rede.
+> - `@mcp.tool()` sobre `def dobro(...)`: ferramentas comuns também são aceitas.
+
+```python
+# testar_servidor_async.py
+async def principal():
+    async with Client(servidor_async.mcp) as cliente:
+        a, b = await asyncio.gather(
+            cliente.call_tool("cotacao_simulada", {"ticker": "PETR4"}),
+            cliente.call_tool("dobro", {"x": 21}),
+        )
+        print(a.content[0].text)
+        print(b.content[0].text)
+
+
+asyncio.run(principal())
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from mcp.server.mcpserver import MCPServer` (no topo do servidor): a classe do SDK `mcp` 2.x, a mesma do 7.10. `@mcp.tool()` registra a função como ferramenta; o `async def` é aceito.
+> - `async with Client(servidor_async.mcp) as cliente:`: o cliente do SDK conversa com o servidor na memória, como no `teste_sem_rede.py` do 7.10.
+> - `asyncio.gather(cliente.call_tool(...), cliente.call_tool(...))`: as duas chamadas **ao mesmo tempo**. `a.content[0].text` é o texto do resultado.
+> - `asyncio.run(principal())`: o ponto de entrada, como em todo programa assíncrono.
+
+**O que você deve ver:**
+
+```text
+PETR4: R$ 38,42 (simulado)
+42
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `RuntimeWarning: coroutine 'f' was never awaited` | Chamou a corrotina sem `await` | `await f()`, ou `asyncio.run(f())` no nível mais alto |
+| `SyntaxError: 'await' outside async function` | `await` dentro de uma função normal | Declare a função com `async def` |
+| `RuntimeError: asyncio.run() cannot be called from a running event loop` | `asyncio.run` dentro de uma corrotina, ou num notebook | Use `await` direto (no notebook) ou `await` na corrotina |
+| O programa "em paralelo" demora tanto quanto em fila | Há uma chamada bloqueante (`time.sleep`, `requests`, `urllib`) dentro da corrotina | Use `await asyncio.sleep`, uma biblioteca assíncrona ou `await asyncio.to_thread(...)` |
+| `anthropic.RateLimitError` (HTTP 429) | Muitas chamadas simultâneas | Diminua o `Semaphore`; veja o capítulo 6.12 |
+| Todas as tarefas morrem por causa de uma exceção | `gather` sem `return_exceptions=True`, ou `TaskGroup` (que cancela tudo de propósito) | Use `return_exceptions=True` quando falhas parciais forem aceitáveis |
+| Custo maior que o esperado | Paralelo não reduz tokens; raciocínio ligado gera saída extra | Calcule antes; `thinking` desligado para tarefas simples |
+| `TypeError: object NoneType can't be used in 'await' expression` | Fez `await` numa função comum que devolve `None` | Só use `await` em corrotinas (`async def`) ou objetos esperáveis |
+
+### Exercícios
+
+1. **Básico.** `somar_depois(a, b, espera)`: corrotina que espera `espera` segundos e devolve `a + b`.
+2. **Intermediário.** `rodar_todas(corrotinas)`: roda a lista ao mesmo tempo e devolve os resultados na ordem, deixando a exceção de uma tarefa como **resultado** daquela posição.
+3. **Desafio.** `rodar_limitado(fabricas, simultaneas)`: recebe funções sem argumento que criam corrotinas e as roda com no máximo `simultaneas` por vez, devolvendo os resultados em ordem. Depois use-a para buscar, com `asyncio.to_thread`, três séries do SGS (432, 433, 1) pela função `baixar_json` do 10.13 e compare o tempo com a versão em fila.
+
+Arquivos em `exercicios/m10/10.15/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.15 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `async def` / `await` | Corrotina que pode pausar / "espere sem travar os outros" |
+| `asyncio.run` | Liga o laço; uma vez, no ponto de entrada |
+| `gather` | Roda juntas; resultados em ordem; `return_exceptions=True` tolera falhas |
+| `TaskGroup` | Tudo ou nada: uma falha cancela as outras |
+| `Semaphore` | Limita simultâneas, para respeitar limites de taxa |
+| `to_thread` | Usa função bloqueante sem travar o laço |
+| Custo | Paralelo poupa tempo, não dinheiro |
+
+### Para ir além
+
+- [Documentação do `asyncio`](https://docs.python.org/3/library/asyncio.html) e a página de [corrotinas e tarefas](https://docs.python.org/3/library/asyncio-task.html), com `gather`, `TaskGroup`, `to_thread` e `timeout`.
