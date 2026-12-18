@@ -1,6 +1,6 @@
 # Gabarito da prova do bloco A
 
-As respostas das objetivas, com explicação, estão em `bloco-a.json` (o site usa esse arquivo no modo prova). Este arquivo traz a rubrica das partes 2 e 3 para o subagente corretor.
+As respostas das objetivas, com explicação, estão em `bloco-a.json` (o hub usa esse arquivo na parte objetiva). Este arquivo traz a rubrica das partes 2 e 3 para o subagente corretor.
 
 ## Parte 2. Discursivas
 

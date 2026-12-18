@@ -1,6 +1,6 @@
 # Gabarito da prova do bloco E
 
-As respostas das objetivas, com explicação, estão em `bloco-e.json` (o site usa esse arquivo no modo prova). Este arquivo traz a rubrica das partes 2 e 3 para o subagente corretor.
+As respostas das objetivas, com explicação, estão em `bloco-e.json` (o hub usa esse arquivo na parte objetiva). Este arquivo traz a rubrica das partes 2 e 3 para o subagente corretor.
 
 **Pontuação:** objetivas 40 (2,67 por questão), discursivas 30, práticas 30. Aprovação: 70 pontos. Resposta correta sem a conta vale metade do critério; diferença de arredondamento na última casa não tira ponto.
 

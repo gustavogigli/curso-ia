@@ -4,7 +4,7 @@ Módulos 3 (Como um LLM funciona), 4 (Programar com IA), 5 (Prompt engineering) 
 
 | Parte | Formato | Pontos | Tempo sugerido |
 | --- | --- | --- | --- |
-| 1. Objetivas | 15 questões no modo prova do site | 40 | 30 min |
+| 1. Objetivas | 15 questões no hub, com cronômetro | 40 | 30 min |
 | 2. Discursivas | 3 questões, respostas num arquivo | 30 | 30 min |
 | 3. Práticas | 2 tarefas no seu computador | 30 | 30 min |
 | Total | | 100 | 90 min |
@@ -18,14 +18,14 @@ O gabarito fica em `provas/gabaritos/`. Código de honra: abra só depois de ent
 ## Como entregar
 
 1. Crie a pasta `C:\Users\<você>\cursos\provas\bloco-b`.
-2. Faça a parte 1 no site: menu **Modo prova** → **Prova do bloco B**. Anote a nota e as questões que errou num arquivo `objetivas.txt` dentro da pasta.
+2. Faça a parte 1 no hub: abra esta prova e toque em **Começar a parte objetiva**. Anote a nota e as questões que errou num arquivo `objetivas.txt` dentro da pasta.
 3. Escreva as respostas da parte 2 em `discursivas.md`, na mesma pasta. Cada questão com as contas.
 4. Faça a parte 3 seguindo as instruções de cada tarefa (subpastas `p1` e `p2`).
 5. No Claude Code, dentro da pasta do curso, peça: `use o subagente corretor para corrigir a minha prova do bloco B, que está em C:\Users\<você>\cursos\provas\bloco-b`.
 
 ## Parte 1. Objetivas (40 pontos)
 
-As 15 questões estão no modo prova do site, com cronômetro de 30 minutos. Cada questão vale 40 ÷ 15 ≈ 2,67 pontos.
+As 15 questões estão no hub, com cronômetro de 30 minutos. Cada questão vale 40 ÷ 15 ≈ 2,67 pontos.
 
 ## Parte 2. Discursivas (30 pontos, 10 cada)
 

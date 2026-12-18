@@ -4,7 +4,7 @@ Todo o curso: módulos 0 a 14, blocos A (terminal e Git), B (modelos, prompts e 
 
 | Parte | Formato | Pontos | Tempo sugerido |
 | --- | --- | --- | --- |
-| 1. Objetivas | 40 questões no modo prova do site | 40 | 80 min |
+| 1. Objetivas | 40 questões no hub, com cronômetro | 40 | 80 min |
 | 2. Discursivas | 5 questões, respostas num arquivo | 30 | 50 min |
 | 3. Projeto | 1 projeto curto no seu computador | 30 | 50 min |
 | Total | | 100 | 3 h |
@@ -20,14 +20,14 @@ O gabarito fica em `provas/gabaritos/`. Código de honra: abra só depois de ent
 ## Como entregar
 
 1. Crie a pasta `C:\Users\<você>\cursos\provas\final`.
-2. Faça a parte 1 no site: menu **Modo prova** → **Prova final cumulativa**. Anote a nota e as questões que errou num arquivo `objetivas.txt` dentro da pasta.
+2. Faça a parte 1 no hub: abra esta prova e toque em **Começar a parte objetiva**. Anote a nota e as questões que errou num arquivo `objetivas.txt` dentro da pasta.
 3. Escreva as respostas da parte 2 em `discursivas.md`, na mesma pasta, com as contas.
 4. Faça o projeto da parte 3 na subpasta `projeto`. Nunca coloque a chave da API em nenhum arquivo da entrega e confira o `.gitignore` antes do primeiro commit.
 5. No Claude Code, dentro da pasta do curso, peça: `use o subagente corretor para corrigir a minha prova final, que está em C:\Users\<você>\cursos\provas\final`.
 
 ## Parte 1. Objetivas (40 pontos)
 
-As 40 questões estão no modo prova do site, com cronômetro de 80 minutos. Cada questão vale 1 ponto. Elas cobrem os cinco blocos na proporção das horas do curso.
+As 40 questões estão no hub, com cronômetro de 80 minutos. Cada questão vale 1 ponto. Elas cobrem os cinco blocos na proporção das horas do curso.
 
 ## Parte 2. Discursivas (30 pontos, 6 cada)
 

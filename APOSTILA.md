@@ -231,7 +231,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -493,7 +493,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -798,7 +798,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -1029,7 +1029,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -1298,7 +1298,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -1654,7 +1654,7 @@ Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 0.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+Faça o quiz do capítulo 0.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m00.json`.
 
 ### Resumo
 
@@ -1982,7 +1982,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -2300,7 +2300,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -2741,7 +2741,7 @@ Soluções em `exercicios/m01/solucoes.md`. Use a pasta `~\treino-terminal` (se 
 
 ### Quiz
 
-Faça o quiz do capítulo 1.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -3040,7 +3040,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -3373,7 +3373,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -3677,7 +3677,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -3983,7 +3983,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -4374,7 +4374,7 @@ Soluções em `exercicios/m01/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 1.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+Faça o quiz do capítulo 1.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m01.json`.
 
 ### Resumo
 
@@ -4646,7 +4646,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -4926,7 +4926,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -5414,7 +5414,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -5794,7 +5794,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -6169,7 +6169,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -6552,7 +6552,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -6883,7 +6883,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -7172,7 +7172,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -7441,7 +7441,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -7760,7 +7760,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -8056,7 +8056,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -8352,7 +8352,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -8587,7 +8587,7 @@ Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
 
 ### Quiz
 
-Faça o quiz do capítulo 2.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+Faça o quiz do capítulo 2.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m02.json`.
 
 ### Resumo
 
@@ -8773,7 +8773,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -8977,7 +8977,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -9146,7 +9146,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -9363,7 +9363,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -9494,7 +9494,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -9653,7 +9653,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -9837,7 +9837,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -10054,7 +10054,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -10222,7 +10222,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -10430,7 +10430,7 @@ Soluções em `exercicios/m03/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 3.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+Faça o quiz do capítulo 3.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m03.json`.
 
 ### Resumo
 
@@ -10610,7 +10610,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -10815,7 +10815,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -11017,7 +11017,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -11211,7 +11211,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -11431,7 +11431,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -11659,7 +11659,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -11956,7 +11956,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -12196,7 +12196,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -12361,7 +12361,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -12536,7 +12536,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -12742,7 +12742,7 @@ Soluções em `exercicios/m04/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 4.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+Faça o quiz do capítulo 4.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m04.json`.
 
 ### Resumo
 
@@ -12893,7 +12893,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13029,7 +13029,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13198,7 +13198,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13346,7 +13346,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13479,7 +13479,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13643,7 +13643,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13782,7 +13782,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -13939,7 +13939,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -14113,7 +14113,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -14276,7 +14276,7 @@ Soluções em `exercicios/m05/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 5.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+Faça o quiz do capítulo 5.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m05.json`.
 
 ### Resumo
 
@@ -14520,7 +14520,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -14666,7 +14666,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -14880,7 +14880,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -15246,7 +15246,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -15472,7 +15472,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -15687,7 +15687,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -15960,7 +15960,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -16255,7 +16255,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -16487,7 +16487,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -16742,7 +16742,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -17070,7 +17070,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -17384,7 +17384,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -17566,7 +17566,7 @@ Soluções em `exercicios/m06/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 6.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+Faça o quiz do capítulo 6.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m06.json`.
 
 ### Resumo
 
@@ -17783,7 +17783,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -18054,7 +18054,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -18357,7 +18357,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -18634,7 +18634,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -18832,7 +18832,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -19075,7 +19075,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -19322,7 +19322,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -19533,7 +19533,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -19803,7 +19803,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -20111,7 +20111,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -20422,7 +20422,7 @@ As soluções estão em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -20679,7 +20679,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -20948,7 +20948,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -21174,7 +21174,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.14 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.14 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -21450,7 +21450,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.15 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.15 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -21676,7 +21676,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.16 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.16 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -21923,7 +21923,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.17 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.17 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -22168,7 +22168,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.18 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.18 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -22483,7 +22483,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.19 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.19 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -22733,7 +22733,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.20 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.20 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -23014,7 +23014,7 @@ Soluções comentadas em `exercicios/m07/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 7.21 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+Faça o quiz do capítulo 7.21 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m07.json`.
 
 ### Resumo
 
@@ -23209,7 +23209,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -23450,7 +23450,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -23688,7 +23688,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -23882,7 +23882,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -24092,7 +24092,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -24300,7 +24300,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -24506,7 +24506,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -24718,7 +24718,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -24948,7 +24948,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -25176,7 +25176,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -25475,7 +25475,7 @@ Soluções em `exercicios/m08/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 8.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+Faça o quiz do capítulo 8.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m08.json`.
 
 ### Resumo
 
@@ -25700,7 +25700,7 @@ Soluções em `exercicios/m09/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 9.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -25950,7 +25950,7 @@ python juiz_posicao.py --modelo haiku
 
 ### Quiz
 
-Faça o quiz do capítulo 9.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -26145,7 +26145,7 @@ Add-Content .gitignore "log_chamadas.jsonl"
 
 ### Quiz
 
-Faça o quiz do capítulo 9.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -26326,7 +26326,7 @@ python resumidor_injecao.py release_injecao_oculta.html
 
 ### Quiz
 
-Faça o quiz do capítulo 9.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -26520,7 +26520,7 @@ para o e-mail, e `injeção suspeita: False` para o release normal (os números 
 
 ### Quiz
 
-Faça o quiz do capítulo 9.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -26731,7 +26731,7 @@ Combinações únicas (reidentificáveis por quem conheça os três atributos): 
 
 ### Quiz
 
-Faça o quiz do capítulo 9.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -26902,7 +26902,7 @@ python simulador_custo.py --chamadas 200 --fixo 0 --variavel 13500 --saida 600
 
 ### Quiz
 
-Faça o quiz do capítulo 9.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -27173,7 +27173,7 @@ Depois abra **Settings** do Space, na seção de variáveis e segredos, e crie u
 
 ### Quiz
 
-Faça o quiz do capítulo 9.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+Faça o quiz do capítulo 9.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m09.json`.
 
 ### Resumo
 
@@ -27436,7 +27436,7 @@ Soluções em `exercicios/m10/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 10.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -27643,7 +27643,7 @@ Arquivos iniciais em `exercicios/m10/10.2/` (`exercicios.py` para completar e `t
 
 ### Quiz
 
-Faça o quiz do capítulo 10.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -27836,7 +27836,7 @@ Arquivos em `exercicios/m10/10.3/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -28022,7 +28022,7 @@ Arquivos em `exercicios/m10/10.4/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -28246,7 +28246,7 @@ Arquivos em `exercicios/m10/10.5/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -28494,7 +28494,7 @@ Arquivos em `exercicios/m10/10.6/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -28716,7 +28716,7 @@ Arquivos em `exercicios/m10/10.7/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -28935,7 +28935,7 @@ Arquivos em `exercicios/m10/10.8/`; confira com `python testar.py`. Soluções e
 
 ### Quiz
 
-Faça o quiz do capítulo 10.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -29266,7 +29266,7 @@ Soluções em `exercicios/m10/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 10.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -29499,7 +29499,7 @@ Arquivos em `exercicios/m10/10.10/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -29811,7 +29811,7 @@ Arquivos em `exercicios/m10/10.11/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -30131,7 +30131,7 @@ Arquivos em `exercicios/m10/10.12/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -30486,7 +30486,7 @@ Arquivos em `exercicios/m10/10.13/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -30695,7 +30695,7 @@ Arquivos em `exercicios/m10/10.14/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.14 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.14 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -31093,7 +31093,7 @@ Arquivos em `exercicios/m10/10.15/`; confira com `python testar.py`. Soluções 
 
 ### Quiz
 
-Faça o quiz do capítulo 10.15 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+Faça o quiz do capítulo 10.15 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m10.json`.
 
 ### Resumo
 
@@ -31319,7 +31319,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -31558,7 +31558,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -31787,7 +31787,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -32031,7 +32031,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -32249,7 +32249,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -32488,7 +32488,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -32711,7 +32711,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -32944,7 +32944,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -33158,7 +33158,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -33390,7 +33390,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -33609,7 +33609,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -33860,7 +33860,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -34262,7 +34262,7 @@ Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exer
 
 ### Quiz
 
-Faça o quiz do capítulo 11.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+Faça o quiz do capítulo 11.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m11.json`.
 
 ### Resumo
 
@@ -34481,7 +34481,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -34675,7 +34675,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -34880,7 +34880,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -35146,7 +35146,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -35342,7 +35342,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -35527,7 +35527,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -35738,7 +35738,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -35924,7 +35924,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -36150,7 +36150,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -36373,7 +36373,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -36597,7 +36597,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.11 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -36870,7 +36870,7 @@ Soluções em `exercicios/m12/solucoes.md`. Para transformar o seu mini-GPT em p
 
 ### Quiz
 
-Faça o quiz do capítulo 12.12 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.12 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -37076,7 +37076,7 @@ Soluções em `exercicios/m12/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 12.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+Faça o quiz do capítulo 12.13 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m12.json`.
 
 ### Resumo
 
@@ -37236,7 +37236,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -37424,7 +37424,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -37661,7 +37661,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -37912,7 +37912,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -38133,7 +38133,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -38343,7 +38343,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -38555,7 +38555,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -38748,7 +38748,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.8 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -38901,7 +38901,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.9 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.9 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -39096,7 +39096,7 @@ Soluções em `exercicios/m13/solucoes.md`.
 
 ### Quiz
 
-Faça o quiz do capítulo 13.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m13.json`.
+Faça o quiz do capítulo 13.10 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m13.json`.
 
 ### Resumo
 
@@ -39255,7 +39255,7 @@ Abra cada link entregue. **O que você deve ver:** ou uma confirmação das suas
 
 ### Quiz
 
-Faça o quiz do capítulo 14.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.1 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -39395,7 +39395,7 @@ Alguns sites respondem 403 a scripts mesmo abrindo no navegador. Nesse caso, abr
 
 ### Quiz
 
-Faça o quiz do capítulo 14.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.2 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -39547,7 +39547,7 @@ Custo estimado: 8 trechos de uns 150 tokens com a instrução ≈ 1.200 tokens d
 
 ### Quiz
 
-Faça o quiz do capítulo 14.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.3 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -39728,7 +39728,7 @@ parecer alguém que entrega? Não reescreva; só aponte.
 
 ### Quiz
 
-Faça o quiz do capítulo 14.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.4 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -39885,7 +39885,7 @@ $$
 
 ### Quiz
 
-Faça o quiz do capítulo 14.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.5 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -40032,7 +40032,7 @@ Exemplo A - analista de dados em banco: cobertura 4/6 = 67%
 
 ### Quiz
 
-Faça o quiz do capítulo 14.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.6 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
@@ -40203,7 +40203,7 @@ preços do módulo 14 e do 3.9. Crie o branch, o relatório e não faça merge.
 
 ### Quiz
 
-Faça o quiz do capítulo 14.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+Faça o quiz do capítulo 14.7 no hub (botão **Fazer o quiz**, no fim do capítulo) ou leia as perguntas em `quizzes/m14.json`.
 
 ### Resumo
 
