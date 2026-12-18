@@ -4667,3 +4667,289 @@ Faça o quiz do capítulo 2.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Pro Git em português, capítulo 1 (Primeiros Passos)](https://git-scm.com/book/pt-br/v2): o livro oficial do Git, gratuito e traduzido.
 - [Learn Git Branching](https://learngitbranching.js.org/?locale=pt_BR): jogo interativo no navegador que desenha o histórico enquanto você digita comandos.
 
+
+## 2.2 Configuração inicial do Git e conta no GitHub
+
+### Por que isso importa
+
+Todo commit leva um nome e um e-mail. Se você não configurar, o Git se recusa a fazer o commit ou inventa dados estranhos. Feito uma vez, vale para todos os projetos. Neste capítulo você também cria a conta no GitHub e pede os benefícios de estudante.
+
+### Analogia
+
+É como preparar o crachá antes do primeiro dia de estágio num banco. Você preenche uma vez o nome, o e-mail e algumas preferências (qual caneta usar, em que formato entregar os relatórios). A partir daí, tudo que você assinar sai com esse crachá. Se o e-mail estiver errado, o banco não reconhece que aquele trabalho é seu.
+
+No Git, o crachá é a configuração global. O nome e o e-mail vão para cada foto que você tirar. O GitHub usa o e-mail para ligar o commit à sua conta e mostrar a sua foto de perfil ao lado dele.
+
+### Conceito
+
+**Níveis de configuração.** O Git lê configurações de três lugares. O mais específico vence:
+
+| Nível | Opção | Vale para | Arquivo no Windows |
+| --- | --- | --- | --- |
+| Sistema | `--system` | Todos os usuários do computador | `C:\Program Files\Git\etc\gitconfig` |
+| Global | `--global` | Todos os seus repositórios | `C:\Users\<usuário>\.gitconfig` |
+| Local | `--local` (padrão) | Só o repositório atual | `.git\config` dentro do projeto |
+
+Neste curso você usa quase sempre `--global`.
+
+**As cinco configurações deste capítulo:**
+
+| Chave | O que faz | Valor que você vai usar |
+| --- | --- | --- |
+| `user.name` | Nome que aparece como autor dos commits | Seu nome e sobrenome |
+| `user.email` | E-mail que aparece nos commits | O e-mail privado `noreply` do GitHub |
+| `init.defaultBranch` | Nome da branch criada por `git init` | `main` |
+| `core.editor` | Editor que o Git abre quando precisa de texto seu | `code --wait` (VS Code) |
+| `core.autocrlf` | Conversão automática de fim de linha | `true` no Windows |
+
+**O e-mail privado `noreply`.** Os commits são públicos em repositório público: qualquer pessoa pode ler o e-mail do autor. Para não expor o seu e-mail pessoal a robôs de spam, o GitHub oferece um endereço que não recebe mensagens, mas identifica você. Para contas criadas depois de 18 de julho de 2017, o formato é:
+
+```text
+ID+USUARIO@users.noreply.github.com
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ID`: um número que o GitHub atribui à sua conta, por exemplo `12345678`.
+> - `USUARIO`: o seu nome de usuário no GitHub.
+> - `users.noreply.github.com`: domínio que não recebe e-mails; serve só para identificar commits.
+
+Você encontra o seu em **Settings → Emails** (na seção "Access" da barra lateral), marcando **Keep my email addresses private**. O endereço aparece logo abaixo dessa opção.
+
+**`init.defaultBranch main`.** Branch (ramo) é uma linha do histórico; você vai estudá-la no capítulo 2.6. Historicamente, o Git chamava a primeira branch de `master`. O GitHub passou a usar `main` como padrão, e é esse o nome da branch do curso. Configurar `main` evita uma diferença de nome entre a sua pasta e o GitHub.
+
+**`core.editor "code --wait"`.** Às vezes o Git precisa que você escreva um texto: uma mensagem de commit longa, a mensagem de um merge. Sem configuração, o Git for Windows abre um editor de terminal que confunde iniciantes. Com `code --wait`, ele abre uma aba do VS Code. O `--wait` é essencial: diz ao Git para esperar você fechar a aba antes de continuar. Sem ele, o Git recebe o arquivo vazio na hora e cancela a operação.
+
+**`core.autocrlf` e o fim de linha.** Todo arquivo de texto marca o fim de cada linha com caracteres invisíveis. Os sistemas não concordam sobre quais:
+
+| Sistema | Fim de linha | Caracteres | Bytes por linha |
+| --- | --- | --- | --- |
+| Windows | CRLF | Carriage Return + Line Feed (`\r\n`) | 2 |
+| Linux e macOS | LF | Line Feed (`\n`) | 1 |
+
+CR (carriage return, "retorno do carro") e LF (line feed, "avanço de linha") vêm das máquinas de escrever: voltar o carro para a esquerda e girar o papel uma linha. Se um colega no Mac e você no Windows editam o mesmo arquivo sem cuidado, o Git acha que **todas** as linhas mudaram, só porque o fim de linha mudou.
+
+A recomendação da documentação do GitHub e do livro Pro Git para Windows é `core.autocrlf true`: o Git converte para LF ao guardar no repositório e para CRLF ao entregar os arquivos na sua pasta. O repositório fica sempre em LF, e você trabalha em CRLF sem perceber. O instalador do Git for Windows já sugere essa opção por padrão ("Checkout Windows-style, commit Unix-style line endings"); você vai conferir e deixar explícito no nível global. Projetos maiores fixam a regra num arquivo `.gitattributes` com a linha `* text=auto`, que vale para todos os colaboradores e tem prioridade sobre o `core.autocrlf`.
+
+**Git Credential Manager (GCM).** Para enviar commits ao GitHub, o Git precisa provar que você é você. O GCM é um ajudante de credenciais que vem junto com o Git for Windows e é a opção padrão do instalador. Na primeira vez que o Git precisar falar com o GitHub (o seu primeiro `git push`, no capítulo 2.5), o GCM abre uma janela que leva ao navegador. Você faz login no GitHub, autoriza o acesso, e o GCM guarda um token (uma senha de uso específico) no Gerenciador de Credenciais do Windows. Nas próximas vezes, não pergunta mais. Você nunca digita a senha do GitHub no terminal.
+
+**GitHub Student Developer Pack.** Estudantes matriculados num curso que dá diploma, com 13 anos ou mais, podem pedir o pacote em `education.github.com/pack`. Ele inclui **GitHub Pro grátis enquanto você for estudante** e o plano de estudante do GitHub Copilot, além de ofertas de parceiros. O pedido exige comprovar o vínculo: e-mail da faculdade ou documento (carteirinha com data, grade horária, histórico ou declaração de matrícula).
+
+### Exemplo numérico
+
+**Quanto pesa o fim de linha.** O seu arquivo `dados-ipca.csv` com a série mensal do IPCA de 1995 a 2024 tem 30 anos × 12 meses = 360 linhas de dados, mais o cabeçalho: 361 linhas.
+
+- Em LF: 361 bytes de fim de linha.
+- Em CRLF: $`361 \times 2 = 722`$ bytes de fim de linha.
+
+A diferença é de 361 bytes, quase nada em espaço. O problema é outro: se um colega salva o arquivo em LF e você em CRLF sem `core.autocrlf`, o `git diff` mostra **361 linhas alteradas** quando talvez só um número mudou. Com `core.autocrlf true`, o diff mostra 1 linha, a que mudou de fato.
+
+**O e-mail `noreply` de exemplo.** Se a sua conta tem ID `12345678` e usuário `seu-usuario`, o e-mail é `12345678+seu-usuario@users.noreply.github.com`: 8 dígitos, um `+`, 11 caracteres de usuário e 25 de domínio (com o `@`). São 45 caracteres que você copia uma vez e esquece.
+
+### Mão na massa
+
+Faça na ordem: primeiro a conta, depois o e-mail, depois o Git.
+
+**Parte A. Conta no GitHub**
+
+1. Abra `https://github.com/signup` no navegador e siga as telas: e-mail, senha, nome de usuário e verificação do e-mail.
+2. Escolha bem o **nome de usuário**. Ele vai aparecer no endereço do seu site (`https://<usuario>.github.io`) e no seu currículo. Prefira algo curto e profissional, em minúsculas, como `gustavo-silva` ou `gsilva-econ`. Evite apelidos e números aleatórios. Dá para trocar depois, mas links antigos quebram.
+3. Depois do cadastro, ative a autenticação de dois fatores (2FA): clique na sua foto, no canto superior direito, **Settings → Password and authentication**. O GitHub recomenda fortemente; use um aplicativo autenticador no celular.
+
+**Parte B. E-mail privado**
+
+4. Clique na sua foto → **Settings** → na barra lateral, seção "Access", **Emails**.
+5. Marque **Keep my email addresses private**. Logo abaixo aparece o seu endereço `noreply`. Copie-o.
+
+> [!TIP]
+> Na mesma página, há a opção **Block command line pushes that expose my email**. Ela bloqueia envios que contenham o seu e-mail pessoal nos commits. Marque também: se um dia você esquecer de configurar o e-mail num computador novo, o GitHub avisa em vez de publicar o seu endereço.
+
+**Parte C. Configurar o Git**
+
+6. No PowerShell, configure o nome (troque pelo seu):
+
+```powershell
+git config --global user.name "Gustavo Silva"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git config`: lê ou grava configurações do Git.
+> - `--global`: grava no seu arquivo `.gitconfig`, válido para todos os seus repositórios.
+> - `user.name`: a chave; `"Gustavo Silva"` é o valor, entre aspas porque tem espaço.
+
+**O que você deve ver:** nenhuma mensagem. No Git, silêncio quase sempre quer dizer sucesso.
+
+7. Configure o e-mail, colando o seu `noreply`:
+
+```powershell
+git config --global user.email "12345678+seu-usuario@users.noreply.github.com"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `user.email`: o e-mail gravado em cada commit. Use exatamente o endereço copiado no passo 5.
+
+**O que você deve ver:** nenhuma mensagem.
+
+8. Defina `main` como nome da primeira branch e o VS Code como editor:
+
+```powershell
+git config --global init.defaultBranch main
+git config --global core.editor "code --wait"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `init.defaultBranch main`: todo `git init` futuro cria a branch `main`.
+> - `core.editor "code --wait"`: o Git abre o VS Code e espera você fechar a aba. As aspas são necessárias porque o valor tem espaço.
+
+**O que você deve ver:** nenhuma mensagem.
+
+9. Confirme que o comando `code` funciona, senão o passo 8 não serve:
+
+```powershell
+code --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code`: o VS Code pela linha de comando. O instalador do VS Code coloca esse comando no PATH.
+> - `--version`: imprime a versão e sai, sem abrir janela.
+
+**O que você deve ver:** três linhas, como estas (os números serão outros):
+
+```text
+1.107.1
+994fd12f8d3a5aa16f17d42c041e5809167e845a
+x64
+```
+
+10. Veja como está o fim de linha hoje, e de onde vem o valor:
+
+```powershell
+git config --show-origin core.autocrlf
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--show-origin`: mostra, além do valor, o arquivo de onde ele foi lido.
+> - Sem `--global`, o Git procura em todos os níveis e mostra o que vale.
+
+**O que você deve ver:**
+
+```text
+file:C:/Program Files/Git/etc/gitconfig	true
+```
+
+Isso confirma que o instalador já ativou a conversão no nível de sistema. Se a saída vier vazia, ou com `false`, não tem problema: o próximo passo resolve.
+
+11. Grave a recomendação no nível global, para não depender do instalador:
+
+```powershell
+git config --global core.autocrlf true
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `core.autocrlf true`: converte CRLF em LF ao guardar no repositório e LF em CRLF ao trazer para a sua pasta.
+
+**O que você deve ver:** nenhuma mensagem.
+
+12. Confira tudo de uma vez:
+
+```powershell
+git config --global --list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--list`: lista todas as configurações do nível escolhido (`--global`), no formato `chave=valor`.
+
+**O que você deve ver** (com os seus dados):
+
+```text
+user.name=Gustavo Silva
+user.email=12345678+seu-usuario@users.noreply.github.com
+init.defaultbranch=main
+core.editor=code --wait
+core.autocrlf=true
+```
+
+O Git mostra `defaultbranch` em minúsculas; é a mesma chave. Se aparecerem outras linhas antes ou depois (por exemplo, de algum programa que você instalou), tudo bem.
+
+13. Confira o ajudante de credenciais, que vai entrar em ação no capítulo 2.5:
+
+```powershell
+git config --show-origin credential.helper
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `credential.helper`: o programa que guarda e fornece suas credenciais. `manager` é o Git Credential Manager.
+
+**O que você deve ver:**
+
+```text
+file:C:/Program Files/Git/etc/gitconfig	manager
+```
+
+Se vier vazio, reinstale o Git com `winget install Git.Git` aceitando as opções padrão do instalador.
+
+**Parte D. Student Developer Pack**
+
+14. Abra `https://education.github.com/pack` e clique para entrar como estudante. Você será levado às configurações de benefícios de educação da sua conta.
+15. Em "GitHub Education", clique em **Start an application**. Se pedir e-mail acadêmico, antes adicione e verifique o seu e-mail do Insper em **Settings → Emails** (ele pode ficar privado; o `noreply` continua sendo o dos commits).
+16. Envie uma foto da carteirinha com data de validade ou uma declaração de matrícula, se o formulário pedir. A aprovação não é imediata; o GitHub avisa por e-mail. Quando chegar, a sua conta passa a GitHub Pro.
+
+> [!TIP]
+> Os benefícios do pacote mudam com o tempo. Ative só o que for usar agora. Ofertas com crédito de nuvem costumam pedir cartão de crédito e podem cobrar depois que o crédito acaba; leia as condições antes de aceitar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Author identity unknown` e `fatal: unable to auto-detect email address` ao fazer commit | `user.name` ou `user.email` não configurado | Rode os passos 6 e 7 e tente de novo |
+| `hint: Waiting for your editor to close the file...` e nada acontece | O VS Code abriu uma aba e o Git espera você fechar | Escreva o texto, salve (Ctrl+S) e feche a aba (Ctrl+W) |
+| `error: there was a problem with the editor 'code --wait'` | O comando `code` não está no PATH | Reinstale o VS Code com `winget install Microsoft.VisualStudioCode` e reabra o PowerShell; confira com `code --version` |
+| Commits aparecem no GitHub sem a sua foto, com um nome cinza | O e-mail do commit não pertence à sua conta | Confira `git config --global user.email` com o endereço de Settings → Emails |
+| `GH007: Your push would publish a private email address` | Você ativou o bloqueio e o commit tem o e-mail pessoal | Configure o `noreply` e refaça o commit com `git commit --amend --reset-author --no-edit` (capítulo 2.10) |
+| `git config --global --list` mostra `user.name` duas vezes | Você rodou o comando duas vezes com `--add` ou editou o arquivo à mão | Rode `git config --global --replace-all user.name "Seu Nome"` |
+
+### Exercícios
+
+1. **Básico.** Rode `git config --global user.email` (sem valor) e confira se o resultado termina em `@users.noreply.github.com`. Explique por que isso importa num repositório público.
+2. **Intermediário.** Abra o arquivo de configuração global no VS Code com `code $HOME\.gitconfig`. Identifique as seções `[user]`, `[init]` e `[core]` e relacione cada linha a um comando que você rodou. Feche sem alterar.
+3. **Desafio.** Um arquivo CSV com 5.000 linhas foi salvo em LF por um colega no Mac. Você o abre no Windows, muda **uma** linha e salva em CRLF, num repositório sem `core.autocrlf`. Quantas linhas o `git diff` mostra como alteradas? E com `core.autocrlf true`? Quantos bytes o arquivo ganhou no seu disco?
+
+Soluções em [`exercicios/m02/solucoes.md`](exercicios/m02/solucoes.md).
+
+### Quiz
+
+Faça o quiz do capítulo 2.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m02.json`.
+
+### Resumo
+
+| Comando ou lugar | Para que serve |
+| --- | --- |
+| `git config --global user.name "..."` | Nome do autor dos commits |
+| `git config --global user.email "..."` | E-mail dos commits; use o `noreply` |
+| `git config --global init.defaultBranch main` | Primeira branch se chama `main` |
+| `git config --global core.editor "code --wait"` | O Git abre o VS Code e espera |
+| `git config --global core.autocrlf true` | Repositório em LF, sua pasta em CRLF |
+| `git config --global --list` | Mostra a configuração global |
+| `git config --show-origin <chave>` | Mostra o valor e o arquivo de origem |
+| Settings → Emails | Onde está o e-mail `noreply` |
+| Git Credential Manager | Faz o login pelo navegador no primeiro push |
+| education.github.com/pack | GitHub Pro grátis para estudante |
+
+### Para ir além
+
+- [Setting your commit email address (GitHub Docs)](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address): passo a passo oficial do e-mail dos commits.
+- [Email addresses reference (GitHub Docs)](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference): formato do `noreply` e regras de privacidade.
+- [Configuring Git to handle line endings (GitHub Docs)](https://docs.github.com/en/get-started/git-basics/configuring-git-to-handle-line-endings): recomendação de `core.autocrlf` por sistema e uso de `.gitattributes`.
+- [Pro Git, Configuração do Git](https://git-scm.com/book/en/v2/Customizing-Git-Git-Configuration): explicação de `core.editor` e `core.autocrlf`.
+- [Caching your GitHub credentials in Git (GitHub Docs)](https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git): como o Git Credential Manager faz o login.
+- [Apply to GitHub Education as a student (GitHub Docs)](https://docs.github.com/en/education/about-github-education/github-education-for-students/apply-to-github-education-as-a-student): requisitos e documentos aceitos.
+- [GitHub Student Developer Pack](https://education.github.com/pack): página do pacote.
+
