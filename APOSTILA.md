@@ -10834,3 +10834,206 @@ Faça o quiz do capítulo 4.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Checkpointing (documentação oficial)](https://code.claude.com/docs/en/checkpointing): o menu de rewind, o que é rastreado e todas as limitações.
 - [Modos de permissão (documentação oficial)](https://code.claude.com/docs/en/permission-modes): como o `Shift+Tab` alterna os modos e qual modo é o inicial.
 - [Comandos do Claude Code (documentação oficial)](https://code.claude.com/docs/en/commands): `/diff`, `/rewind`, `/resume`, `/branch` e os demais.
+
+
+## 4.3 CLAUDE.md e a memória do projeto
+
+### Por que isso importa
+
+Cada sessão do Claude Code começa do zero: ele não lembra que você prefere commits em português, que os dados do projeto são fictícios ou que o teste se roda com um comando específico. O `CLAUDE.md` é o bilhete que ele lê antes de qualquer pedido. Um bom bilhete evita repetir a mesma instrução todo dia; um bilhete ruim gasta contexto e é ignorado.
+
+### Analogia
+
+> [!TIP]
+> Imagine um estagiário novo que chega toda manhã sem lembrar de nada do dia anterior. Você deixa na mesa dele uma folha: "Aqui usamos tal formato de relatório. Os dados ficam nesta pasta. Nunca mande nada para o cliente sem me avisar." Ele lê a folha e trabalha como quem já estava ali. O `CLAUDE.md` é essa folha. Se ela tiver 40 páginas, ele não lê com atenção; se tiver uma página objetiva, ele segue.
+
+### Conceito
+
+**O que é.** `CLAUDE.md` é um arquivo de texto em Markdown que o Claude Code carrega no início de toda sessão. Ele é guia, não lei: o Claude o lê e tende a seguir, mas não há garantia técnica. Para garantir de verdade, usam-se permissões (4.4) e hooks (4.7).
+
+**Onde ele pode ficar.** A documentação lista os escopos, do mais amplo ao mais específico (o mais específico é lido por último):
+
+| Escopo | Caminho | Para quê |
+| --- | --- | --- |
+| Gerenciado (empresa) | `C:\Program Files\ClaudeCode\CLAUDE.md` no Windows | Regras da organização (não se aplica a você) |
+| Usuário | `%USERPROFILE%\.claude\CLAUDE.md` | Preferências suas, em todos os projetos |
+| Projeto | `CLAUDE.md` na raiz, ou `.claude\CLAUDE.md` | Instruções do projeto, versionadas no Git |
+| Local | `CLAUDE.local.md` na raiz | Preferências suas neste projeto; coloque no `.gitignore` |
+
+Os arquivos das pastas acima da pasta atual também são carregados (concatenados, não substituídos). Arquivos de subpastas só entram quando o Claude lê algo naquela subpasta.
+
+**Tamanho.** A recomendação oficial é menos de 200 linhas por arquivo: mais que isso gasta contexto e reduz a obediência. Instruções que valem só para parte do projeto vão para `.claude\rules\` (um arquivo `.md` por assunto, com `paths:` no cabeçalho para valer só para certos arquivos).
+
+**O que escrever.** Só o que o Claude não descobriria sozinho olhando o código:
+
+| Vale a pena | Não vale a pena |
+| --- | --- |
+| Comandos de rodar e testar | O que o código já diz |
+| Convenções que fogem do padrão | Regras genéricas ("escreva código limpo") |
+| Armadilhas conhecidas do projeto | Documentação longa (use `@arquivo`) |
+| Restrições ("não mexer em `site/index.html`") | Instruções contraditórias entre arquivos |
+
+O `CLAUDE.md` do próprio curso é um exemplo real: define quem é o aluno, o estilo de escrita, o formato obrigatório de capítulo, as regras de qualidade, os custos e a estrutura do repositório. Abra-o e perceba que ele não ensina Git nem Python: só diz o que é específico deste projeto.
+
+**Importar outros arquivos.** Dentro do `CLAUDE.md`, `@caminho/do/arquivo` carrega aquele arquivo junto. No Windows, escreva as barras normais (`@C:/Users/gusta/cursos/notas.md`): com barra invertida o arquivo não é carregado.
+
+**Comandos úteis.** `/init` gera um `CLAUDE.md` inicial analisando o projeto. `/memory` abre os arquivos de memória para editar e liga ou desliga a auto memory. `/context` mostra quanto os arquivos de memória ocupam.
+
+**Auto memory.** Além do que você escreve, o Claude pode anotar sozinho o que aprende (suas correções, preferências, decisões). As anotações ficam em `%USERPROFILE%\.claude\projects\<projeto>\memory\`, no arquivo `MEMORY.md` (índice) e em arquivos de tópicos. No início da sessão entram as primeiras 200 linhas ou 25 KB do `MEMORY.md`. Tudo é texto: você pode ler, editar e apagar.
+
+| | CLAUDE.md | Auto memory |
+| --- | --- | --- |
+| Quem escreve | Você | O Claude |
+| Conteúdo | Regras e instruções | Aprendizados e padrões |
+| Vai para o Git | Sim (menos o `.local`) | Não, fica na sua máquina |
+
+**Compactação.** Uma seção "Compact instructions" no `CLAUDE.md` diz o que preservar quando a conversa for resumida. Exemplo oficial: "ao compactar, foque na saída dos testes e nas mudanças de código".
+
+### Exemplo numérico
+
+Cada linha de texto tem em média uns 12 tokens (estimativa para português). Um `CLAUDE.md` de 150 linhas pesa cerca de $`150 \times 12 = 1.800`$ tokens. Como o contexto é reenviado a cada passo (4.1), numa tarefa de 6 passos ele é processado $`6 \times 1.800 = 10.800`$ vezes em tokens. Se você deixar o arquivo crescer para 600 linhas:
+
+| Tamanho | Tokens por passo | Tokens em 6 passos |
+| --- | --- | --- |
+| 150 linhas | 1.800 | 10.800 |
+| 600 linhas | 7.200 | 43.200 |
+
+A diferença, 32.400 tokens por tarefa, só de bilhete. No Sonnet 5.5 pela API (US$ 2 por milhão) seriam $`32.400 / 1.000.000 \cdot 2 \approx 0{,}065`$, ou US$ 0,065 por tarefa. No plano, isso vira cota consumida. O ganho de ser curto é custo menor e mais obediência.
+
+### Mão na massa
+
+1. Entre na pasta de treino e abra o Claude Code.
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: a pasta criada no 4.2 (rode o script do 4.2 de novo, se precisar).
+> - `claude`: abre a sessão.
+
+**O que você deve ver:** a tela inicial do Claude Code.
+
+2. Peça um `CLAUDE.md` inicial.
+
+`/init`
+
+**O que você deve ver:** o Claude analisando a pasta e propondo (ou criando) um `CLAUDE.md` com um resumo do projeto. Confira o arquivo em `C:\Users\gusta\cursos\treino-claude\CLAUDE.md`. Se pedir aprovação, leia o diff antes de aceitar.
+
+3. Substitua o conteúdo por um arquivo enxuto, escrito por você. Abra o arquivo no VS Code (`code CLAUDE.md`, em outro terminal) e deixe assim:
+
+```markdown
+# treino-claude
+
+Projeto de treino do módulo 4 do curso-ia.
+
+## Regras
+- Responda sempre em português do Brasil.
+- Todos os dados de exemplo são fictícios e precisam dizer isso no arquivo.
+- Mensagens de commit no padrão Conventional Commits (feat:, fix:, docs:).
+- Não crie arquivos fora desta pasta.
+
+## Como rodar
+- Páginas HTML: abrir o arquivo no navegador.
+- Scripts Python: `py nome.py`.
+
+## Ao compactar
+Preserve a lista de arquivos alterados e as regras acima.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `# treino-claude`: título de nível 1; diz do que se trata o projeto.
+> - `## Regras`: seção com instruções curtas, uma por linha, cada uma verificável.
+> - `## Como rodar`: comandos que o Claude não adivinharia; `py nome.py` usa o lançador do Python (1.5).
+> - `## Ao compactar`: orientação para o resumo automático (a "Compact instructions" da documentação).
+
+4. Teste se ele leu. Feche e abra uma sessão nova (`/exit`, depois `claude`) e peça: "Crie notas.txt com a frase 'meu primeiro teste' e uma mensagem de commit sugerida."
+
+**O que você deve ver:** a resposta em português, o aviso de dados fictícios onde cabe e uma mensagem de commit no padrão `docs:` ou `feat:`. Se ele ignorar uma regra, rode `/memory` para confirmar que o arquivo foi carregado.
+
+5. Veja o que a memória ocupa.
+
+`/context`
+
+**O que você deve ver:** uma linha para os arquivos de memória, com poucos centésimos da janela. Compare com a porcentagem anotada no 4.1.
+
+6. Crie a versão pessoal, que não vai para o Git. Fora do Claude, no PowerShell:
+
+```powershell
+Set-Content -Path CLAUDE.local.md -Value "- Prefiro explicações curtas, com um exemplo de economia." -Encoding UTF8
+git check-ignore -v CLAUDE.local.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content -Path CLAUDE.local.md -Value "..." -Encoding UTF8`: cria o arquivo com uma linha de texto em UTF-8 (acentos corretos).
+> - `git check-ignore -v CLAUDE.local.md`: pergunta ao Git se o arquivo está ignorado e mostra qual regra o ignora. Se não houver saída, ele não está ignorado.
+
+**O que você deve ver:** nenhuma saída (o script do 4.2 só ignora `.claude/settings.local.json` e a marca da pasta). Então adicione a regra e confira de novo:
+
+```powershell
+Add-Content -Path .gitignore -Value "CLAUDE.local.md"
+git check-ignore -v CLAUDE.local.md
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Add-Content -Path .gitignore -Value "..."`: acrescenta uma linha ao final do `.gitignore`.
+> - `git check-ignore -v`: agora mostra a regra que ignora o arquivo.
+
+**O que você deve ver:**
+
+```text
+.gitignore:3:CLAUDE.local.md	CLAUDE.local.md
+```
+
+O número da linha pode ser outro.
+
+7. Descubra o que o Claude anotou sozinho. Dentro do Claude Code, rode `/memory`.
+
+**O que você deve ver:** uma lista com os arquivos de memória carregados, o interruptor da auto memory e o acesso às anotações. Leia o que há ali. Se uma anotação estiver errada, edite ou apague: ela é só texto.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Ele ignora uma regra do `CLAUDE.md` | Arquivo longo, instrução vaga ou contraditória | Encurte, escreva a regra de forma verificável, remova conflitos; para garantir, use permissões ou hooks |
+| O `@arquivo` não é carregado no Windows | Caminho com barra invertida | Use barras normais: `@C:/Users/gusta/...` |
+| O arquivo não aparece em `/memory` | Está na pasta errada | Deve estar na raiz de onde você abriu o `claude`, ou em `.claude\` |
+| `CLAUDE.local.md` foi para o commit | Faltou o `.gitignore` | Acrescente a regra; se já foi commitado, `git rm --cached CLAUDE.local.md` |
+| A auto memory guardou algo errado | Ele interpretou mal uma correção | Abra `/memory` e edite ou apague a anotação |
+| Contexto cheio logo no início | `CLAUDE.md` gigante ou muitas regras | Reduza para menos de 200 linhas; mova assuntos para `.claude\rules\` |
+
+### Exercícios
+
+- **Básico:** escreva um `CLAUDE.md` de até 15 linhas para o `treino-claude` com uma regra de idioma, uma de commits e um comando para rodar.
+- **Intermediário:** crie `.claude\rules\dados.md` com `paths:` apontando para `*.html` e a regra "toda tabela de dados precisa citar a fonte ou avisar que é fictícia". Peça uma tabela e verifique se a regra foi seguida. Depois peça um arquivo `.txt` e confirme que a regra não foi aplicada.
+- **Desafio:** meça o custo do bilhete. Rode `/context` com um `CLAUDE.md` de 10 linhas e com um de 150 (use texto repetido), calcule a diferença em tokens por passo e em 6 passos, como no exemplo numérico.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `CLAUDE.md` | Bilhete lido no início de toda sessão; guia, não garantia |
+| Escopos | Usuário (`%USERPROFILE%\.claude\CLAUDE.md`), projeto, local |
+| Tamanho | Menos de 200 linhas; o resto em `.claude\rules\` ou `@import` |
+| Conteúdo | Só o que não está no código: comandos, convenções, armadilhas |
+| `/init`, `/memory` | Gerar o arquivo; editar memória e auto memory |
+| Auto memory | Notas do Claude em `%USERPROFILE%\.claude\projects\<projeto>\memory\` |
+| `@` no Windows | Barras normais no caminho |
+| Custo | Reenviado a cada passo: arquivo longo pesa em toda tarefa |
+
+### Para ir além
+
+- [Como o Claude lembra do seu projeto (documentação oficial)](https://code.claude.com/docs/en/memory): escopos, `@import`, `.claude/rules`, auto memory e solução de problemas.
+- [Pasta .claude explicada (documentação oficial)](https://code.claude.com/docs/en/claude-directory): onde cada arquivo de memória e configuração mora, inclusive no Windows.
+- [Boas práticas do Claude Code (documentação oficial)](https://code.claude.com/docs/en/best-practices): como escrever pedidos e quais regras valem um lugar no `CLAUDE.md`.
