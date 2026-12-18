@@ -24967,3 +24967,232 @@ Faça o quiz do capítulo 8.9 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Tool use na documentação da Anthropic](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
 - [Building effective AI agents, da Anthropic](https://www.anthropic.com/engineering/building-effective-agents)
 - [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
+
+
+## 8.10 Avaliação de RAG: recall@k, MRR, fidelidade e relevância
+
+### Por que isso importa
+
+Os capítulos 8.4 a 8.9 deram a você dez botões para girar: tamanho do chunk, modelo de embeddings, BM25, reranking, contexto, agente. Sem medida, girar botão é palpite, e "parece melhor" engana. Um RAG tem dois lugares onde falha: a **busca** (o trecho certo não chegou ao prompt) e a **geração** (o trecho chegou, e o modelo respondeu mal). Cada falha tem a sua métrica. Medir separado diz onde consertar.
+
+### Analogia
+
+> [!TIP]
+> Pense num aluno que faz prova com consulta. Ele pode errar porque **não achou a página certa** (falha de busca) ou porque **achou e interpretou mal** (falha de geração). O professor que só olha a nota final não sabe qual foi. Então ele faz duas perguntas: "a página certa estava entre as que ele separou?" (recall@k e MRR) e "o que ele escreveu está de fato na página, e responde à pergunta?" (fidelidade e relevância).
+
+### Conceito
+
+**O gabarito.** Para medir a busca você precisa de um conjunto de perguntas, cada uma com os chunks que **deveriam** aparecer (os "relevantes"). Para a ata de dezembro, uma linha seria: pergunta "O que o Comitê decidiu sobre a taxa Selic?", relevante `ata283-p11`. Comece com 20 a 30 perguntas escritas por você, de tipos variados (fato exato, conceito, comparação). É trabalho manual e vale cada minuto: o gabarito é o ativo mais valioso do projeto.
+
+**Métricas da busca.** Para cada pergunta, a busca devolve uma lista ordenada de ids. Seja $`R`$ o conjunto dos relevantes e $`k`$ o tamanho do topo que você usa no prompt.
+
+$$
+\text{recall@}k = \frac{|\{\text{top-}k\} \cap R|}{|R|}
+$$
+
+É a fração dos relevantes que apareceu no topo $`k`$. Se há um relevante só, vira 1 ou 0 ("achou" ou "não achou"), o que também se chama **acerto@k** (*hit rate*): 1 se ao menos um relevante está no topo.
+
+$$
+\text{RR} = \frac{1}{\text{posição do primeiro relevante}} \qquad \text{MRR} = \frac{1}{Q}\sum_{q=1}^{Q} \text{RR}_q
+$$
+
+O **RR** (*reciprocal rank*, posição recíproca) vale 1 se o relevante é o primeiro, 1/2 se é o segundo, 1/3 se é o terceiro, e 0 se não aparece. **MRR** (*mean reciprocal rank*) é a média sobre as $`Q`$ perguntas.
+
+| Métrica | Pergunta que responde | Use para |
+| --- | --- | --- |
+| recall@k | O que precisa estar no prompt chegou lá? | Escolher $`k`$; comparar buscas |
+| MRR | O relevante vem no topo? | Avaliar reranking (8.7) e ordem |
+| Taxa de falha@k | $`1 - \text{recall@}k`$ | Como o artigo de Contextual Retrieval (8.8) reporta |
+
+recall@k e MRR **não** olham o texto da resposta; só a lista de ids. Por isso rodam sem API e de graça, em milissegundos.
+
+**Métricas da geração.** Aqui não há lista de ids: há texto. Duas notas de 0 a 1:
+
+- **Fidelidade** (*faithfulness*): a resposta só afirma o que os trechos sustentam? Quebre a resposta em afirmações; $`\text{fidelidade} = \dfrac{\text{afirmações sustentadas pelos trechos}}{\text{afirmações totais}}`$. Mede alucinação: uma resposta pode ser fiel e estar errada (se o trecho estava errado), e pode estar certa e ser infiel (se o modelo usou a memória do treino).
+- **Relevância** (*answer relevance*): a resposta atende à pergunta feita? Uma resposta fiel sobre a Selic de 2025 não responde à pergunta sobre março de 2026.
+
+Medir isso à mão em centenas de respostas é inviável, então se usa um **LLM como juiz** (capítulo 9.2 aprofunda): um modelo recebe pergunta, trechos e resposta e devolve as notas em JSON. O arquivo `juiz.py` faz isso com o Haiku 5.5.
+
+**Cuidados com o juiz.**
+
+| Viés | Efeito | Defesa |
+| --- | --- | --- |
+| Gosta de respostas longas | Dá nota alta a texto prolixo | Peça notas por afirmação, não impressão geral |
+| Gosta do próprio estilo | Favorece respostas do mesmo modelo | Julgue com um modelo diferente do que gerou, quando puder |
+| Instável | A mesma resposta ganha 0,8 num dia e 0,6 no outro | Notas simples (0, 0,5, 1), rubrica clara, média de poucas rodadas |
+| Pode errar sem avisar | Você confia no número | **Calibre**: leia 20 julgamentos e confira se concorda |
+
+**Quanto confiar num número.** Com $`n`$ perguntas, a taxa de acerto $`\hat p`$ tem erro padrão $`\sqrt{\hat p(1-\hat p)/n}`$. É a mesma conta de uma proporção amostral da estatística. Com 5 perguntas, a margem é enorme; com 30, é razoável; para comparar duas buscas, use as **mesmas** perguntas e olhe em quantas elas diferem (comparação pareada).
+
+### Exemplo numérico
+
+**Quatro perguntas, buscas devolvendo 5 ids.**
+
+| Pergunta | Lista devolvida (ordem) | Relevantes | Posição do 1º relevante |
+| --- | --- | --- | --- |
+| 1 | c7, c2, c9, c1, c4 | c2 | 2 |
+| 2 | c3, c8, c5, c6, c1 | c5, c1 | 3 |
+| 3 | c4, c9, c7, c2, c6 | c8 | não aparece |
+| 4 | c1, c6, c2, c3, c9 | c1 | 1 |
+
+**recall@1.** Só a pergunta 4 tem relevante na 1ª posição: $`(0 + 0 + 0 + 1)/4 = 0{,}25`$.
+
+**recall@3.** Pergunta 1: c2 está no topo 3, então 1/1 = 1. Pergunta 2: no topo 3 aparece c5 (mas c1 só na 5ª), então 1/2 = 0,5. Pergunta 3: 0. Pergunta 4: 1.
+
+$$
+\text{recall@3} = \frac{1 + 0{,}5 + 0 + 1}{4} = 0{,}625
+$$
+
+**recall@5.** Pergunta 1: 1. Pergunta 2: c5 e c1 estão no topo 5, então 2/2 = 1. Pergunta 3: 0. Pergunta 4: 1. Média: $`3/4 = 0{,}75`$.
+
+**MRR.** RR por pergunta: 1/2 = 0,5; 1/3 ≈ 0,333; 0; 1. Soma 1,833; dividida por 4:
+
+$$
+\text{MRR} = \frac{0{,}5 + 0{,}333 + 0 + 1}{4} \approx 0{,}458
+$$
+
+Interpretação: subir o $`k`$ de 1 para 5 faz o recall ir de 0,25 a 0,75, mas a pergunta 3 nunca é achada: nenhum $`k`$ conserta isso, só uma busca melhor (híbrida, contexto, outro chunking). E uma busca com recall@5 igual pode ter MRR maior se colocar o relevante mais perto do topo; é isso que o reranking melhora.
+
+**Erro padrão.** Com acerto@5 = 0,75 em $`n = 4`$, $`\sqrt{0{,}75 \times 0{,}25/4} \approx 0{,}22`$: o número varia de 0,53 a 0,97. Com $`n = 30`$ e o mesmo $`\hat p`$, $`\sqrt{0{,}1875/30} \approx 0{,}079`$. Por isso o gabarito do projeto tem de crescer.
+
+**Fidelidade.** Resposta com 4 afirmações; os trechos sustentam 3. Fidelidade $`= 3/4 = 0{,}75`$. A que não é sustentada é candidata a alucinação.
+
+**Custo do juiz.** Uma avaliação tem uns 230 tokens de entrada (instrução, pergunta, trecho e resposta curtos) e 40 de saída: $`(230 \times 0{,}10 + 40 \times 0{,}50)/1.000.000 = 0{,}000043`$. No projeto, trechos de 5 × 300 tokens e resposta de 150: uns 1.900 de entrada e 60 de saída, ou US$ 0,00022 por julgamento. Para 30 perguntas, **US$ 0,0066**.
+
+### Mão na massa
+
+1. Copie e rode as métricas (sem API, custo zero):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.10\metricas.py .
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.10\juiz.py .
+python metricas.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As duas primeiras linhas entram na pasta do módulo e ativam o ambiente; as duas seguintes copiam os arquivos do capítulo.
+> - `python metricas.py`: roda o bloco final do arquivo, que usa os quatro casos da tabela acima.
+
+**O que você deve ver:**
+
+```text
+k=1: recall@k = 0.250 | acerto@k = 0.250
+k=3: recall@k = 0.625 | acerto@k = 0.750
+k=5: recall@k = 0.750 | acerto@k = 0.750
+RR por pergunta: [0.5, 0.333, 0.0, 1.0]
+MRR = 0.458
+fidelidade 3 de 4 afirmações = 0.75
+```
+
+Os números batem com a conta à mão. Repare que em k=3 o acerto@k (0,75) é maior que o recall@k (0,625): a pergunta 2 achou só metade dos relevantes.
+
+2. Leia as funções:
+
+```python
+def recall_em_k(recuperados, relevantes, k):
+    topo = set(recuperados[:k])
+    return len(topo & set(relevantes)) / len(relevantes)
+
+
+def rr(recuperados, relevantes):
+    for posicao, trecho in enumerate(recuperados, start=1):
+        if trecho in relevantes:
+            return 1.0 / posicao
+    return 0.0
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `recuperados[:k]`: as `k` primeiras posições da lista (o "topo k"); o `:k` é uma fatia.
+> - `set(...)`: um conjunto, que ignora ordem e repetição. `topo & set(relevantes)` é a interseção: o que está nos dois.
+> - `len(...) / len(relevantes)`: quantos relevantes foram achados dividido por quantos existem. É a fórmula do recall@k.
+> - `enumerate(recuperados, start=1)`: percorre a lista dando a posição, começando em 1 em vez de 0.
+> - `return 1.0 / posicao`: sai da função assim que encontra o primeiro relevante. Se o laço termina sem achar, `return 0.0`.
+> - O módulo 10 explica conjuntos, fatias e laços.
+
+3. Veja o prompt do juiz e rode o julgamento de teste (sem chave, com um cliente de mentira):
+
+```powershell
+python juiz.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `PROMPT_JUIZ` (em `metricas.py`) define as duas notas e manda responder **só com JSON**; as chaves duplas `{{ }}` valem uma chave literal, porque o texto passa por `.format`.
+> - `thinking={"type": "disabled"}`: o juiz não precisa raciocinar longamente; desligar economiza saída (capítulo 6.4).
+> - `texto.find("{")` e `texto.rfind("}")`: acham o primeiro `{` e o último `}`, e `json.loads` lê só o trecho entre eles. Protege contra o modelo escrever algo em volta do JSON.
+> - Sem `--api`, `cliente_de_mentira()` devolve um JSON pronto, para você testar o encanamento.
+
+**O que você deve ver:**
+
+```text
+{'fidelidade': 0.5, 'relevancia': 0.9, 'motivo': 'A segunda afirmação não está nos trechos.'}
+custo do julgamento: US$ 0.000043
+```
+
+4. Agora com o Haiku 5.5 de verdade. **Custo estimado:** ~230 tokens de entrada e ~40 de saída, (23 + 20) / 1.000.000 ≈ **US$ 0,00004**. A resposta de teste tem uma afirmação inventada (inflação de 2027 em 3%); esperamos fidelidade perto de 0,5.
+
+```powershell
+python juiz.py --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--api` troca o cliente de mentira pelo `anthropic.Anthropic()` real.
+> - `r.usage.input_tokens` e `output_tokens` alimentam o custo real impresso.
+
+**O que você deve ver** (as notas variam um pouco de execução para execução):
+
+```text
+{'fidelidade': 0.5, 'relevancia': 0.8, 'motivo': 'A afirmação sobre a inflação de 2027 não aparece nos trechos.'}
+custo do julgamento: US$ 0.000046
+```
+
+Rode três vezes e anote as notas: a variação é a instabilidade do juiz que a tabela de vieses descreve.
+
+5. No capítulo 8.11 o `avaliar.py` calcula recall@5 e MRR de três buscas sobre as atas, com o seu `perguntas.json`. O juiz fica como extensão do projeto.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ZeroDivisionError` em `recall_em_k` | Pergunta sem nenhum relevante no gabarito | Todo caso precisa de ao menos um id relevante; revise o gabarito |
+| recall@5 de 1,0 em tudo | Gabarito fácil demais, ou ids do gabarito vindos da própria busca | Escreva perguntas com palavras diferentes das do texto; confira os ids à mão |
+| recall@5 de 0 em tudo | Ids do gabarito não existem no índice (outro formato ou outra reindexação) | Imprima os ids da coleção e compare |
+| `json.decoder.JSONDecodeError` no juiz | O modelo respondeu com texto fora do JSON | Reforce "somente JSON"; guarde a resposta bruta para depurar |
+| Notas do juiz sempre 1,0 | Prompt frouxo ou juiz generoso | Exija listar as afirmações não sustentadas; calibre com leitura manual |
+| Métrica sobe 0,03 e você comemora | Ruído: poucas perguntas | Calcule o erro padrão; aumente o gabarito |
+
+### Exercícios
+
+1. **Básico.** Para a lista `["c3", "c1", "c8", "c2"]` e relevantes `["c1", "c2"]`, calcule à mão recall@1, recall@2, recall@4 e o RR. Confira com `recall_em_k` e `rr`.
+2. **Intermediário.** Duas buscas, A e B, nas 4 perguntas da tabela: A devolve as listas da tabela; B devolve, para a pergunta 1, a lista `c2, c7, c9, c1, c4`, e as outras iguais. Calcule MRR e recall@5 de A e de B. Qual métrica mudou e qual não?
+3. **Desafio.** Escreva 6 perguntas e os ids relevantes para a ata de exemplo do 8.11 (rode `indexar.py` e imprima os ids). Meça recall@5 e MRR com `avaliar.py`. Depois escreva 2 respostas inventadas, uma fiel e uma com afirmação falsa, e rode `juiz.py --api` nas duas (custo menor que US$ 0,001). O juiz distinguiu?
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Duas falhas | Busca (não trouxe o trecho) e geração (trouxe e errou) |
+| Gabarito | 20 a 30 perguntas com os chunks relevantes, escritas por você |
+| recall@k | Relevantes no topo $`k`$ dividido pelos relevantes totais |
+| MRR | Média de 1 sobre a posição do primeiro relevante |
+| Fidelidade | Afirmações sustentadas pelos trechos dividido pelas totais |
+| Relevância | A resposta atende à pergunta? |
+| LLM como juiz | Barato (US$ 0,0002 por julgamento), mas enviesado: calibre à mão |
+| Ruído | Erro padrão $`\sqrt{\hat p(1-\hat p)/n}`$: poucas perguntas, número instável |
+
+### Para ir além
+
+- [Contextual Retrieval, da Anthropic (taxa de falha do top-20)](https://www.anthropic.com/news/contextual-retrieval)
+- [Embeddings e rerankers na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+- [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
