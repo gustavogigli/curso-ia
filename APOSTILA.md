@@ -12912,3 +12912,138 @@ Faça o quiz do capítulo 5.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [2] Anthropic, Prompt engineering overview: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview
 - [3] Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - Tutorial interativo oficial (escrito para modelos Claude 3; bom para treinar a base, mas algumas dicas estão superadas, como o uso de prefill): https://github.com/anthropics/prompt-eng-interactive-tutorial
+
+
+## 5.2 Contexto, papel e prompt de sistema
+
+### Por que isso importa
+
+Quando você usa o chat, repete o mesmo contexto toda vez: "sou estudante, quero respostas curtas, cite o parágrafo". Existe um lugar certo para o que não muda entre perguntas: o prompt de sistema. Entender a separação entre sistema e usuário é a base para o projeto do módulo 6 e para os agentes do módulo 7.
+
+### Analogia
+
+> [!TIP]
+> Pense num analista que entra numa gestora. No primeiro dia, o chefe entrega um manual: "aqui a gente escreve em tópicos, cita a fonte, nunca recomenda compra ou venda". Esse manual vale para todos os dias. Depois, a cada manhã, chegam pedidos novos: "resuma a ata de hoje". O manual é o **prompt de sistema**. O pedido do dia é a **mensagem do usuário**.
+
+### Conceito
+
+**Prompt de sistema** (system prompt) é a instrução permanente que vem antes da conversa. Define quem o modelo é, como se comporta e o que sabe sobre a tarefa. A **mensagem do usuário** (user message) é cada pedido concreto. Na API, são campos diferentes (`system` e `messages`), e você vai ver isso no capítulo 6.5. No Claude.ai, o equivalente são as **instruções do projeto** e as preferências do perfil (3.10). No Claude Code, é o `CLAUDE.md` (4.3).
+
+**Dar um papel (role prompting).** O guia oficial recomenda definir o papel no prompt de sistema, e diz que até uma frase muda o resultado. [1] O papel ajusta tom, vocabulário e o que o modelo considera relevante. Compare:
+
+| Papel | Efeito esperado ao pedir "explique a decisão do Copom" |
+| --- | --- |
+| Nenhum | Explicação genérica, tom de enciclopédia |
+| "Você é economista de uma gestora de renda fixa" | Foco em curva de juros, risco e prêmio |
+| "Você é professor de macroeconomia explicando para quem cursa o 3º semestre" | Foco em conceitos, ligação com IS-LM e regra de Taylor |
+
+**Papel não é fantasia, é especificação.** "Você é um gênio das finanças" não diz nada de útil. "Você é analista de renda fixa; seu leitor é o gestor, que lê em 2 minutos e precisa da decisão primeiro" diz leitor, tempo e prioridade. Papel bom carrega objetivo e público.
+
+**O que entra num prompt de sistema.** Pense em cinco blocos, nesta ordem:
+
+1. **Papel e leitor:** quem o modelo é, para quem escreve.
+2. **Contexto fixo:** o que ele precisa saber sempre (por exemplo, "as atas do Copom têm seções A a D e parágrafos numerados").
+3. **Regras de conduta:** o que fazer e o motivo.
+4. **Formato padrão:** tabela, tópicos, tamanho.
+5. **Saída para a dúvida:** "se não souber, diga que não consta".
+
+**Altitude certa.** O artigo da Anthropic sobre engenharia de contexto descreve duas falhas opostas: prompts frágeis, cheios de regras "se isto, então aquilo" escritas à mão, e prompts vagos, que supõem um contexto que o modelo não tem. O alvo é o meio: específico o bastante para guiar, flexível o bastante para o modelo usar julgamento. [2] Na prática, prefira "priorize o que muda a trajetória da Selic" a uma lista de 40 palavras proibidas.
+
+**Contexto vai na conversa, não só no sistema.** Informação que muda a cada pedido (o documento, a data, o ativo) vai na mensagem do usuário. Regra de bolso: se vale para qualquer pedido, vai no sistema; se vale para este pedido, vai na mensagem.
+
+**Modelo novo, prompt velho.** O guia lembra que os modelos mais novos seguem as instruções ao pé da letra e respondem mais ao prompt de sistema. [1] Um prompt escrito em 2024 com muitos "SEMPRE" e "NUNCA" pode produzir comportamento exagerado hoje. Ao trocar de modelo, rode seus casos de teste (5.9) e enxugue o prompt.
+
+**Quando pedir para o modelo ser honesto sobre si.** Se o seu aplicativo precisa citar o nome do modelo, diga no sistema; o guia traz até um exemplo de frase para isso. [1] Do contrário, o modelo pode errar a própria versão.
+
+### Exemplo numérico
+
+O prompt de sistema abaixo tem cerca de 150 palavras, ou seja, uns 300 tokens em português. Ele é reenviado em toda chamada, então vale fazer a conta. Com o Claude Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada) e 1.000 chamadas por mês:
+
+$$
+\text{custo do sistema} = \frac{300 \times 1000 \times 0{,}10}{10^6} = \text{US\$ } 0{,}03
+$$
+
+Variáveis: 300 é o tamanho do prompt de sistema em tokens; 1000 é o número de chamadas; 0,10 é o preço por milhão de tokens de entrada. Três centavos de dólar por mês pelo manual do analista. Se o sistema crescesse para 3.000 tokens, seriam US$ 0,30 por mês: ainda barato, mas aí o problema vira atenção (5.8): cada token a mais disputa a atenção do modelo. O módulo 6.9 mostra o prompt caching, que reduz esse custo quando o mesmo sistema se repete.
+
+### Mão na massa
+
+Você vai montar um **Projeto** no Claude.ai, onde as instruções do projeto fazem o papel de prompt de sistema.
+
+1. No Claude.ai, crie um projeto chamado "Macro Brasil".
+2. Em "Instruções do projeto", cole:
+
+```text
+Você é analista de renda fixa numa gestora brasileira. Seu leitor é o gestor, que lê em dois minutos e precisa da conclusão primeiro.
+
+Contexto fixo: as atas do Copom (bcb.gov.br) têm as seções A (atualização econômica), B (cenários e riscos), C (discussão da condução da política monetária) e D (decisão), com parágrafos numerados.
+
+Regras:
+- Use apenas o documento fornecido na conversa. Se algo não constar, escreva "não consta".
+- Cite o número do parágrafo em cada afirmação factual, para o gestor poder conferir.
+- Não dê recomendação de compra ou venda, porque o gestor decide; descreva o que o texto sinaliza.
+
+Formato padrão: primeiro uma frase com a conclusão, depois tópicos curtos.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - "Você é analista... Seu leitor é...": papel mais leitor e tempo de leitura.
+> - "Contexto fixo": o que vale para toda ata, para o modelo não precisar descobrir a estrutura.
+> - "Use apenas o documento": fonte de verdade.
+> - "Cite o número do parágrafo... para o gestor poder conferir": regra com motivo.
+> - "Não dê recomendação... porque o gestor decide": regra com motivo, em vez de "NUNCA recomende".
+> - "Formato padrão": conclusão primeiro; fácil de revisar.
+
+3. Abra uma conversa dentro do projeto, anexe a ata de dezembro de 2026 (https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf) e escreva só: `O que a ata sinaliza para o juro?`
+4. Verifique: a resposta começa pela conclusão? Cita parágrafos? Deu recomendação de investimento?
+5. Troque o papel para "professor de macroeconomia do 3º semestre" e repita a mesma pergunta. Compare o tom.
+
+**O que você deve ver:**
+
+```text
+Com o papel de analista: uma frase de conclusão, tópicos curtos com "(parágrafo N)".
+Com o papel de professor: a mesma informação, mas com explicações de conceitos
+(por exemplo, o que é "horizonte relevante") e exemplos.
+```
+
+No módulo 6, você vai colocar esse mesmo texto no campo `system` da API e medir o custo de cada chamada.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O modelo ignora o papel depois de poucas mensagens | Papel vago ou contraditório com pedidos posteriores | Reforce papel e leitor; coloque o essencial no início do sistema |
+| Respostas teatrais ("Como seu analista, informo...") | Papel descrito como personagem | Descreva função e leitor, não personalidade |
+| Comportamento exagerado após trocar de modelo | Prompt antigo com "SEMPRE/NUNCA" | Reescreva em tom normal, com motivos, e rode os testes |
+| Sistema enorme e resposta pior | Muita regra disputando atenção | Corte regras que nunca falharam; mantenha só as testadas |
+| Contexto do pedido (o ticker, a data) colado no sistema | Mistura do permanente com o variável | Mova para a mensagem do usuário |
+| Instruções do projeto "esquecidas" | Estão em outro projeto ou fora do projeto | Abra a conversa dentro do projeto correto |
+
+### Exercícios
+
+1. **Básico.** Escreva um papel de uma frase (função, leitor, prioridade) para um assistente que explica o IPCA. Rode a mesma pergunta com e sem o papel.
+2. **Intermediário.** Monte um segundo projeto, "Renda variável", com sistema para ler releases de resultados de empresas da B3. Defina papel, contexto fixo, três regras com motivo e formato padrão.
+3. **Desafio.** Pegue o sistema do passo 2 e produza três variantes: uma enxuta (50 palavras), uma média (150) e uma longa (400). Rode a mesma pergunta nas três e anote qual foi melhor e se a longa trouxe algum ganho. Guarde os resultados: você os usa no 5.9.
+
+Soluções em `exercicios/m05/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 5.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m05.json`.
+
+### Resumo
+
+| Conceito | Resumo |
+| --- | --- |
+| Prompt de sistema | O manual permanente; vale para todos os pedidos |
+| Mensagem do usuário | O pedido do dia, com o material variável |
+| Papel | Função, leitor e prioridade, não fantasia |
+| Cinco blocos | Papel, contexto fixo, regras com motivo, formato, saída para dúvida |
+| Altitude | Nem regras frágeis, nem vagueza |
+| Custo | 300 tokens x 1.000 chamadas no Haiku 5.5 = US$ 0,03 |
+
+### Para ir além
+
+- [1] Anthropic, Prompting best practices (seção "Give Claude a role"): https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- [2] Anthropic, Effective context engineering for AI agents (seção sobre prompts de sistema): https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Tutorial interativo da Anthropic, capítulo "Assigning Roles": https://github.com/anthropics/prompt-eng-interactive-tutorial
