@@ -9671,3 +9671,190 @@ Faça o quiz do capítulo 3.6 no site (aba Quiz) ou leia as perguntas em `quizze
 
 - [Reduce hallucinations (Claude Platform, em inglês)](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations): as técnicas oficiais usadas neste capítulo.
 - [Janelas de contexto (Claude Platform)](https://platform.claude.com/docs/en/build-with-claude/context-windows): por que colar o documento no contexto ajuda.
+
+
+## 3.7 Modelos grandes e pequenos, e pensar antes de responder
+
+### Por que isso importa
+
+Duas escolhas decidem custo, velocidade e qualidade de quase toda tarefa de IA: **qual modelo** usar (pequeno e barato ou grande e caro) e **quanto o modelo pensa** antes de responder. A segunda escolha mudou muito em 2026: nos modelos atuais da Anthropic, quem controla o raciocínio é o parâmetro `effort` (nível de esforço), e não mais o orçamento de tokens do tempo do `budget_tokens`. Este capítulo mostra as duas alavancas com números.
+
+### Analogia
+
+> [!TIP]
+> Num escritório de análise, há o estagiário rápido, o analista sênior e o diretor. Para conferir se uma planilha soma, o estagiário basta. Para decidir a estratégia de hedge da carteira, você quer o diretor. Além disso, cada um pode **responder de bate-pronto** ou **parar para fazer as contas no papel antes**. Tarefa fácil com resposta de bate-pronto sai barata e rápida; tarefa difícil com bate-pronto sai errada. A arte é combinar a pessoa certa com o tempo certo de reflexão.
+
+### Conceito
+
+**Modelos grandes e pequenos.** "Grande" quer dizer mais parâmetros e mais treino: normalmente erra menos em tarefas difíceis (raciocínio longo, código complexo, nuance), mas é mais caro e mais lento. "Pequeno" é mais rápido e barato e basta para a maioria das tarefas bem definidas (classificar, extrair campos, resumir). A Anthropic não publica a contagem de parâmetros dos modelos Claude. Em modelos abertos a informação aparece, e traz um detalhe útil:
+
+**Mistura de especialistas (MoE, mixture of experts).** Parte dos modelos abertos tem muitos parâmetros "totais", mas ativa só uma fração por token. O DeepSeek-V4-Flash tem 284 bilhões de parâmetros totais e 13 bilhões ativos; o V4-Pro, 1,6 trilhão totais e 49 bilhões ativos (anúncio de 24/4/2026 no site de documentação da DeepSeek). O custo por token acompanha os parâmetros **ativos**, não os totais.
+
+**A família Claude hoje (18/12/2026).** Dados da documentação oficial (visão geral dos modelos e página de preços):
+
+| Modelo | ID na API | Entrada / saída por milhão de tokens | Esforço padrão | Uso típico |
+| --- | --- | --- | --- | --- |
+| Claude Haiku 5.5 | `claude-haiku-5-5` | US$ 0,10 / US$ 0,50 (prompts até 100 mil tokens) | `medium` | Alto volume, tarefas simples, padrão do curso |
+| Claude Sonnet 5.5 | `claude-sonnet-5-5` | US$ 2 / US$ 10 | `high` | Equilíbrio para trabalho geral e código |
+| Claude Opus 5.5 | `claude-opus-5-5` | US$ 4 / US$ 20 | `medium` | Tarefas difíceis e agentes longos |
+| Claude Fable 5.2 | `claude-fable-5-2` | US$ 8 / US$ 40 | `high` | A fronteira, o mais caro |
+
+Todos têm janela de 1 milhão de tokens e saída máxima de 128 mil. O Claude Mythos 5.2 é a versão do mesmo modelo com menos salvaguardas, restrita a profissionais verificados; você não o usa neste curso.
+
+**Pensar antes de responder.** Um modelo de linguagem calcula "dentro de si" uma quantidade fixa por token. Para problemas que exigem várias etapas, ajuda deixar o modelo escrever passos intermediários, um rascunho antes da resposta final. Esse rascunho é o **thinking** (raciocínio, pensamento). Os modelos são treinados para usá-lo bem (capítulo 3.5). Ele melhora conta, lógica e planejamento, e custa tokens e tempo.
+
+**Thinking adaptativo.** Segundo a documentação (página "adaptive thinking", lida em 18/12/2026), o Claude decide, **a cada requisição**, se vai pensar e quanto. Uma pergunta simples pode vir sem bloco de pensamento. Não se define mais um orçamento de tokens de pensamento (o antigo `budget_tokens`, que nos modelos novos dá erro); o custo é limitado por `max_tokens` (teto duro de pensamento mais resposta) e orientado por `effort`.
+
+**O parâmetro `effort`.** Fica em `output_config.effort` e tem cinco níveis:
+
+| Valor | Efeito (documentação) |
+| --- | --- |
+| `low` | Minimiza o pensamento; pula-o em tarefas simples |
+| `medium` | Pensamento moderado; pode pular em consultas simples |
+| `high` | Pensa na maioria das requisições que se beneficiam |
+| `xhigh` | Pensa mais fácil e mais fundo, para exploração longa |
+| `max` | Pensa mais cedo e mais fundo, sem limite de tamanho do pensamento |
+
+O esforço é uma **orientação, não uma garantia de tokens**, e vale para todos os tokens de saída: texto, chamadas de ferramentas e pensamento. Em esforço baixo o modelo faz menos chamadas de ferramentas e responde mais seco; em esforço alto explica o plano e comenta mais. O nível padrão é `high` na maioria dos modelos e `medium` no Opus 5.5 e no Haiku 5.5. Os níveis foram recalibrados nos modelos 5.5: não esperam o mesmo comportamento do Sonnet 5.
+
+**Estado do thinking por modelo (documentação e notas de versão, 18/12/2026).**
+
+| Modelo | Posso desligar o thinking? | Detalhe |
+| --- | --- | --- |
+| Opus 5.5 | Não | `thinking: {"type": "disabled"}` retorna erro 400; thinking sempre ligado |
+| Fable 5.2 | Não | Thinking adaptativo sempre ligado; reduza o `effort` |
+| Sonnet 5.5 | Não do jeito antigo | `disabled` dá erro 400; para desligar o pensamento antes das ferramentas, usa-se `{"type": "between_tools"}` em esforço `high` ou menor |
+| Haiku 5.5 | Thinking adaptativo ligado por padrão | O texto do pensamento vem omitido, a menos que você peça `display: "summarized"` |
+
+Detalhes que mudam seu bolso: o thinking é **cobrado como tokens de saída**, mesmo quando o texto do pensamento não vem para você. E `max_tokens` limita pensamento mais resposta somados. Você vai usar esses parâmetros a partir do módulo 6; o capítulo 5.5 mostra como pedir raciocínio no prompt.
+
+**No Claude.ai.** Segundo a central de ajuda, clique no nome do modelo ao lado do botão de enviar para escolher o modelo; ali também há **Effort** (Low, Medium, High, Extra high e Max, conforme o modelo) e, nos modelos com esforço, a chave **Thinking**. Alguns modelos, incluindo Sonnet 5.5, Opus 5.5 e Haiku 5.5, não permitem desligar o thinking; no Fable 5.2 e no Opus 5.5 ele fica sempre ligado, então você reduz o esforço. Os níveis disponíveis dependem do seu plano e da administração, em contas de equipe.
+
+**No Claude Code.** `/model` troca o modelo e `/effort` define o esforço (`low` a `xhigh`, `max` ou `auto`; `/effort status` mostra o atual). Na documentação, `/usage` mostra custo da sessão e limites do plano.
+
+**Regra de escolha do curso.**
+
+1. Comece no **Haiku 5.5** com esforço baixo ou médio.
+2. Se errar de forma sistemática, suba o **esforço** antes de subir o modelo (custa menos que trocar de modelo).
+3. Se ainda errar, suba para o **Sonnet 5.5**.
+4. Use **Opus 5.5** para tarefas longas e difíceis e **Fable 5.2** só se medir ganho que pague o custo.
+5. Confirme com um conjunto de testes (capítulo 5.9 e módulo 9), não com um exemplo só.
+
+### Exemplo numérico
+
+**Custo do pensamento.** Uma pergunta responde com 600 tokens de texto visível. Com esforço crescente, suponha (valores ilustrativos, que variam muito por tarefa) estes tokens de pensamento, e custos no Sonnet 5.5 (saída a US$ 10 por milhão de tokens):
+
+| Esforço | Pensamento (supostos) | Saída total faturada | Custo de saída |
+| --- | --- | --- | --- |
+| `low` | 300 | 900 | 900 × 10 / 1.000.000 = US$ 0,009 |
+| `medium` | 1.500 | 2.100 | 2.100 × 10 / 1.000.000 = US$ 0,021 |
+| `high` | 4.000 | 4.600 | 4.600 × 10 / 1.000.000 = US$ 0,046 |
+| `max` | 12.000 | 12.600 | 12.600 × 10 / 1.000.000 = US$ 0,126 |
+
+O custo de `max` é 14 vezes o de `low`, com a mesma pergunta. Se a tarefa for fácil, é dinheiro jogado fora; se for difícil, pode ser a diferença entre errar e acertar.
+
+**Modelo contra esforço.** A mesma tarefa, com 1.000 tokens de entrada e a saída de `medium` (2.100 tokens):
+
+| Modelo | Entrada | Saída | Total |
+| --- | --- | --- | --- |
+| Haiku 5.5 | 1.000 × 0,10 / 1.000.000 = US$ 0,0001 | 2.100 × 0,50 / 1.000.000 = US$ 0,00105 | **US$ 0,00115** |
+| Sonnet 5.5 | 1.000 × 2 / 1.000.000 = US$ 0,002 | 2.100 × 10 / 1.000.000 = US$ 0,021 | **US$ 0,023** |
+| Opus 5.5 | 1.000 × 4 / 1.000.000 = US$ 0,004 | 2.100 × 20 / 1.000.000 = US$ 0,042 | **US$ 0,046** |
+
+Mesma tarefa, 40 vezes de diferença entre o Haiku e o Opus. Se o Haiku acerta, os 40 vezes são desperdício.
+
+**Um problema que exige passos.** Juro real ex-ante: com Selic de 15% a.a. e inflação esperada de 4,5% a.a., a fórmula de Fisher exata é:
+
+$$
+r = \frac{1 + i}{1 + \pi^{e}} - 1 = \frac{1{,}15}{1{,}045} - 1 = 0{,}1005
+$$
+
+Com $`i`$ a taxa nominal e $`\pi^{e}`$ a inflação esperada. O juro real é de 10,05% a.a., e não 10,5% (a aproximação $`i - \pi^{e}`$). Um modelo que "responde de bate-pronto" costuma dar 10,5%; um que pensa faz a divisão.
+
+### Mão na massa
+
+1. **Veja os controles.** Em claude.ai, clique no nome do modelo ao lado do botão de enviar. Anote: quais modelos aparecem, se há "Effort" e o nível padrão de cada um (a central de ajuda diz que cada modelo marca um nível como "Default").
+
+**O que você deve ver:** uma lista de modelos, e em alguns deles um seletor de esforço e uma chave de thinking. Os modelos e as opções dependem do seu plano.
+
+2. **Compare dois modelos na mesma pergunta.** Em duas conversas novas, escolha primeiro o modelo menor disponível e depois o maior. Envie as duas vezes:
+
+```text
+A Selic está em 15% ao ano e a inflação esperada em 12 meses é 4,5%.
+Qual é o juro real ex-ante pela fórmula de Fisher exata? Mostre a conta e
+dê a resposta com duas casas decimais.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Fisher exata`: força a fórmula $`(1+i)/(1+\pi)-1`$ em vez da aproximação $`i-\pi`$.
+> - `Mostre a conta`: expõe o raciocínio para você conferir.
+> - `duas casas decimais`: facilita a comparação: o resultado correto é 10,05%.
+
+**O que você deve ver:** `10,05%` com a conta 1,15 / 1,045 - 1. Se algum modelo disser 10,50%, ele usou a aproximação.
+
+3. **Mude o esforço.** Com um modelo que tenha o seletor, repita a pergunta em `Low` e em `Max` (ou o nível mais alto disponível). Compare a **extensão e o tempo** da resposta, não só o acerto: o esforço alto tende a ser mais longo e mais lento.
+
+**O que você deve ver:** a resposta em esforço baixo mais curta; a de esforço alto mais detalhada. Se o app mostrar um resumo do raciocínio, abra-o.
+
+4. **Controle no Claude Code (exige o plano com Claude Code).** No terminal:
+
+```powershell
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `claude`: abre o Claude Code.
+> - `/effort status`: mostra o nível de esforço atual (documentação dos comandos, lida em 18/12/2026).
+> - `/effort low` e `/effort high`: trocam o nível para a sessão.
+> - `/usage`: mostra custo e uso do plano.
+
+Dentro da sessão, rode `/effort status`, depois `/effort low`, faça a pergunta do passo 2 e anote a diferença para `/effort high`. Veja `/usage` para o consumo da sessão.
+
+**O que você deve ver:** a confirmação do nível atual de esforço depois de cada comando; a saída exata varia com a versão do Claude Code.
+
+5. **Planilha de custo por esforço.** Na aba `esforco` de `exercicios/m03/calculadora-m03.xlsx`, mude o preço de saída e os tokens de pensamento e veja os custos. O capítulo 3.8 detalha a calculadora.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Erro 400 ao enviar `thinking: {"type": "disabled"}` no Opus 5.5 | Thinking não pode ser desligado nesse modelo | Omita o campo `thinking`; reduza `effort` |
+| Erro 400 com `budget_tokens` | Orçamento manual de pensamento saiu dos modelos novos | Use `thinking: {"type": "adaptive"}` e `output_config.effort` |
+| Conta de saída maior que o texto visível | Pensamento é cobrado como saída | Calcule com os tokens de pensamento; reduza `effort` |
+| Resposta cortada no meio | `max_tokens` baixo: pensamento mais resposta estouram o teto | Aumente `max_tokens` |
+| Esperei texto de pensamento e veio vazio | Em Opus 5.5 e Haiku 5.5 o texto vem omitido por padrão | `thinking.display: "summarized"` (capítulo 6.4 em diante) |
+| Esforço alto numa tarefa trivial | Gasto sem ganho | Volte para `medium` ou `low` e meça |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Calcule o custo de saída (Haiku 5.5, US$ 0,50 por milhão) de uma resposta com 500 tokens de texto e 2.500 de pensamento.
+2. **Intermediário.** A mesma tarefa, com 2.000 tokens de entrada e 3.000 de saída (incluindo pensamento), no Haiku 5.5, no Sonnet 5.5 e no Opus 5.5. Monte a tabela e a razão entre o mais caro e o mais barato.
+3. **Desafio.** Você precisa classificar 1.000 trechos de atas do Copom como "hawkish", "neutro" ou "dovish". Proponha um plano de teste: qual modelo e esforço você testa primeiro, com que amostra, qual critério para subir de nível e quanto custa a bateria de testes (faça as contas com 800 tokens de entrada e 100 de saída por trecho, no Haiku 5.5, em 200 trechos de amostra).
+
+### Quiz
+
+Faça o quiz do capítulo 3.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Modelo grande e pequeno | Qualidade e custo andam juntos | Haiku 5.5 versus Opus 5.5 |
+| MoE | Muitos parâmetros totais, poucos ativos | V4-Flash: 284 bi totais, 13 bi ativos |
+| Thinking | Rascunho antes da resposta | Melhora problemas de vários passos |
+| Adaptativo | O modelo decide se e quanto pensa | `thinking: {"type": "adaptive"}` |
+| `effort` | `low`, `medium`, `high`, `xhigh`, `max` | `output_config.effort` |
+| Custo | Pensamento cobra como saída | 14 vezes de `low` a `max` (exemplo) |
+| Regra | Comece barato; suba esforço, depois modelo | Haiku, Sonnet, Opus |
+
+### Para ir além
+
+- [Adaptive thinking (Claude Platform, em inglês)](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking): como o modelo decide pensar e o que o `effort` controla.
+- [Effort (Claude Platform, em inglês)](https://platform.claude.com/docs/en/build-with-claude/effort): níveis, modelos suportados e efeitos.
+- [Change the model, effort, and thinking settings (central de ajuda do Claude)](https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings): os botões do Claude.ai.
+- [Comandos do Claude Code](https://code.claude.com/docs/en/commands): `/model`, `/effort` e `/usage`.
+- [Visão geral dos modelos](https://platform.claude.com/docs/en/about-claude/models/overview): tamanhos de janela e esforço padrão.
