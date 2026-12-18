@@ -31805,3 +31805,247 @@ Faça o quiz do capítulo 11.3 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, "Underfitting vs. Overfitting": https://scikit-learn.org/stable/auto_examples/model_selection/plot_underfitting_overfitting.html
 - Documentação do scikit-learn, seção de validação cruzada e divisão dos dados: https://scikit-learn.org/stable/modules/cross_validation.html
 - *An Introduction to Statistical Learning*, capítulo 2 (viés-variância): https://www.statlearning.com/
+
+
+## 11.4 Regularização: Ridge e Lasso, com a matemática
+
+### Por que isso importa
+
+No capítulo anterior você viu que mais flexibilidade reduz o viés mas aumenta a variância. Quando você tem muitas variáveis para poucas observações (dezenas de indicadores macro para prever a inflação, centenas de atributos de cliente), o MQO sobreajusta feio. A **regularização** (regularization) acrescenta à perda uma penalidade sobre o tamanho dos coeficientes: você aceita um pouco de viés em troca de muito menos variância. Ridge e Lasso são os dois métodos clássicos, e o Lasso ainda faz seleção de variáveis.
+
+### Analogia
+
+> [!TIP]
+> Pense num gestor de carteira com 40 sinais de compra, dos quais só 4 são bons. Se ele aposta livremente em todos, a carteira fica alavancada nos sinais que foram sorte na amostra. A regularização é o **limite de risco** do mandato: o orçamento total de "tamanho de posição" é restrito. O **Ridge** exige que todas as posições sejam pequenas e proporcionais. O **Lasso** prefere zerar as posições fracas e concentrar o orçamento nas poucas que valem.
+
+### Conceito
+
+**Ridge (penalidade L2).** Minimize a soma dos quadrados dos resíduos mais $`\lambda`$ vezes a soma dos quadrados dos coeficientes:
+
+$$
+L_{ridge}(\beta) = \|y - X\beta\|^2 + \lambda\|\beta\|_2^2 = \sum_{i}(y_i - x_i'\beta)^2 + \lambda\sum_{j}\beta_j^2
+$$
+
+$`\lambda \ge 0`$ é o hiperparâmetro de força da regularização (no scikit-learn chama-se `alpha`). Derive como no 11.2:
+
+1. Gradiente: $`-2X'(y - X\beta) + 2\lambda\beta = 0`$.
+2. Reorganize: $`(X'X + \lambda I)\beta = X'y`$.
+3. Solução:
+
+$$
+\hat{\beta}_{ridge} = (X'X + \lambda I)^{-1}X'y
+$$
+
+Somar $`\lambda`$ na diagonal tem dois efeitos: (a) a matriz fica **sempre invertível**, mesmo com colunas colineares ou $`p > n`$ (todos os autovalores de $`X'X + \lambda I`$ são pelo menos $`\lambda > 0`$); (b) os coeficientes **encolhem** em direção a zero (shrinkage), sem nunca chegarem exatamente a zero. Com colunas ortonormais ($`X'X = I`$) o encolhimento é $`\hat{\beta}_{ridge,j} = \hat{\beta}_{MQO,j}/(1+\lambda)`$. Interpretação bayesiana: o Ridge é a moda a posteriori com priori normal, de média zero, sobre cada $`\beta_j`$.
+
+**Lasso (penalidade L1).** Troca o quadrado pelo valor absoluto:
+
+$$
+L_{lasso}(\beta) = \tfrac{1}{2}\|y - X\beta\|^2 + \lambda\|\beta\|_1 = \tfrac{1}{2}\sum_{i}(y_i - x_i'\beta)^2 + \lambda\sum_{j}|\beta_j|
+$$
+
+Não há fórmula fechada em geral (o valor absoluto não é derivável em zero), mas o caso de colunas ortonormais mostra **por que o Lasso zera coeficientes**. Aí o problema separa-se em um por coeficiente: com $`b`$ o coeficiente de MQO, minimize $`\tfrac{1}{2}(b - \beta)^2 + \lambda|\beta|`$.
+
+1. Se $`\beta > 0`$, a derivada é $`\beta - b + \lambda = 0`$, logo $`\beta = b - \lambda`$, válido só se $`b > \lambda`$.
+2. Se $`\beta < 0`$, a derivada é $`\beta - b - \lambda = 0`$, logo $`\beta = b + \lambda`$, válido só se $`b < -\lambda`$.
+3. Em qualquer outro caso ($`|b| \le \lambda`$), nenhum ponto com $`\beta \ne 0`$ é mínimo, e a solução é $`\beta = 0`$.
+
+Juntando, o **soft-threshold** (limiar suave):
+
+$$
+\hat{\beta}_{lasso,j} = \text{sinal}(b_j)\,\max(|b_j| - \lambda,\ 0)
+$$
+
+O Ridge subtrai um **percentual** do coeficiente (nunca zera); o Lasso subtrai uma **quantidade fixa** $`\lambda`$, e quem tem $`|b|`$ menor que $`\lambda`$ vira exatamente zero. Geometricamente: a região permitida $`\sum|\beta_j| \le t`$ é um losango com pontas nos eixos, e a curva de nível do erro tende a tocar uma ponta, onde alguns $`\beta_j = 0`$; no Ridge a região é um círculo, sem pontas.
+
+| | Ridge | Lasso |
+| --- | --- | --- |
+| Penalidade | $`\lambda\sum\beta_j^2`$ | $`\lambda\sum\lvert\beta_j\rvert`$ |
+| Fórmula fechada | Sim: $`(X'X+\lambda I)^{-1}X'y`$ | Não (resolvido numericamente) |
+| Zera coeficientes | Não | Sim: seleção de variáveis |
+| Variáveis correlacionadas | Divide o peso entre elas | Tende a escolher uma e descartar as outras |
+| Melhor quando | Muitos preditores com efeito pequeno | Poucos preditores relevantes (esparsidade) |
+
+**Elastic Net** mistura as duas penalidades (parâmetro `l1_ratio`). Convenções do scikit-learn: `Ridge(alpha)` minimiza $`\|y - X\beta\|^2 + \alpha\|\beta\|^2`$; `Lasso(alpha)` minimiza $`\frac{1}{2n}\|y - X\beta\|^2 + \alpha\|\beta\|_1`$ (a divisão por $`n`$ torna o `alpha` comparável entre amostras de tamanhos diferentes).
+
+**Regras práticas.**
+
+- **Padronize as variáveis antes** (média 0, desvio 1): a penalidade soma coeficientes, e o tamanho de um coeficiente depende da unidade (renda em reais ou em milhares). Sem padronizar, a regularização castiga injustamente as variáveis em escala pequena.
+- O intercepto **não** é penalizado (o scikit-learn já cuida disso).
+- Escolha $`\lambda`$ por validação cruzada (11.5): `RidgeCV` e `LassoCV` fazem isso sozinhos.
+- Cuidado ao interpretar: o Lasso é instável entre amostras e **seleção não é causalidade**. Na econometria o Lasso serve para escolher controles (post-double-selection, Belloni, Chernozhukov e Hansen), mas isso exige método próprio.
+
+### Exemplo numérico
+
+**Ridge à mão em colunas quase colineares.** Duas variáveis, $`x_2 \approx 2x_1`$, quatro observações: $`X = \begin{pmatrix}1&2\\2&4{,}1\\3&5{,}9\\4&8\end{pmatrix}`$, $`y = (1;\,2{,}1;\,2{,}9;\,4{,}2)`$. Resolvendo $`(X'X + \lambda I)\beta = X'y`$:
+
+| $`\lambda`$ | $`\hat{\beta}_1`$ | $`\hat{\beta}_2`$ |
+| --- | --- | --- |
+| 0 (MQO) | $`-1{,}2441`$ | 1,1356 |
+| 1 | 0,1982 | 0,4100 |
+| 10 | 0,1918 | 0,3844 |
+
+O MQO produz coeficientes enormes e de sinais opostos (as colunas quase se cancelam: a multicolinearidade que você conhece infla a variância). Com $`\lambda = 1`$ os coeficientes voltam a valores sensatos e do mesmo sinal.
+
+**Ridge vs Lasso em coeficientes de MQO** $`b = (3;\ 1;\ -0{,}4;\ 0{,}2)`$ com $`\lambda = 0{,}5`$ (colunas ortonormais):
+
+| | $`b_1 = 3`$ | $`b_2 = 1`$ | $`b_3 = -0{,}4`$ | $`b_4 = 0{,}2`$ |
+| --- | --- | --- | --- | --- |
+| Ridge: $`b/(1+0{,}5)`$ | 2,000 | 0,667 | $`-0{,}267`$ | 0,133 |
+| Lasso: $`\text{sinal}(b)\max(\lvert b\rvert - 0{,}5, 0)`$ | 2,5 | 0,5 | 0 | 0 |
+
+O Ridge encolhe tudo na mesma proporção; o Lasso corta 0,5 de cada um, e os dois coeficientes pequenos ($`|b| < 0{,}5`$) viram zero.
+
+**Previsão com muitos preditores.** Simulamos 150 observações e 40 indicadores macro, dos quais só os 4 primeiros têm efeito (1,5; −1,0; 0,8; 0,5) e ruído de desvio 1. Usamos 90 para treino e 60 para teste:
+
+| Modelo | EQM no teste |
+| --- | --- |
+| MQO (40 variáveis) | 1,464 |
+| Ridge (λ por CV) | 1,423 |
+| Lasso (λ por CV) | 0,904 |
+
+O piso é $`\sigma^2 = 1`$ (o teste, com 60 observações, pode ficar um pouco abaixo por sorte). O MQO paga variância por estimar 36 coeficientes que valem zero. O Lasso escolheu `alpha` = 0,1306 e manteve 9 coeficientes não nulos (os 4 verdadeiros, nas posições 0 a 3, mais 5 falsos). Caminho do Lasso, de mais penalizado para menos:
+
+| alpha | Coeficientes não nulos |
+| --- | --- |
+| 1,00 | 1 |
+| 0,50 | 4 |
+| 0,20 | 6 |
+| 0,10 | 12 |
+| 0,05 | 23 |
+| 0,01 | 35 |
+
+### Mão na massa
+
+1. Crie `ridge_lasso.py` na pasta `ml`:
+
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression, Lasso, LassoCV, RidgeCV
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.metrics import mean_squared_error
+
+# Ridge à mão em dados minúsculos
+X = np.array([[1.0, 2.0], [2.0, 4.1], [3.0, 5.9], [4.0, 8.0]])   # colunas quase colineares
+y = np.array([1.0, 2.1, 2.9, 4.2])
+for lam in [0, 1, 10]:
+    b = np.linalg.solve(X.T @ X + lam * np.eye(2), X.T @ y)
+    print(f"lambda = {lam:2d}: beta = {np.round(b, 4)}")
+
+# Soft-threshold (Lasso com X ortonormal): beta_lasso = sinal(b) * max(|b| - lam, 0)
+def soft(b, lam):
+    return np.sign(b) * np.maximum(np.abs(b) - lam, 0)
+b_mqo = np.array([3.0, 1.0, -0.4, 0.2])
+print("MQO:", b_mqo)
+print("Ridge (fator 1/(1+lam), lam=0,5):", np.round(b_mqo / 1.5, 3))
+print("Lasso (soft, lam=0,5):", soft(b_mqo, 0.5))
+
+# Dados: prever a inflação do mês seguinte com 40 indicadores, só 4 relevantes
+rng = np.random.default_rng(7)
+n, p = 150, 40
+Xd = rng.normal(size=(n, p))
+beta = np.zeros(p); beta[:4] = [1.5, -1.0, 0.8, 0.5]
+yd = Xd @ beta + rng.normal(0, 1.0, n)
+X_tr, X_te, y_tr, y_te = train_test_split(Xd, yd, test_size=0.4, random_state=0)
+
+mqo = LinearRegression().fit(X_tr, y_tr)
+ridge = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 3, 30))).fit(X_tr, y_tr)
+lasso = make_pipeline(StandardScaler(), LassoCV(cv=5, random_state=0)).fit(X_tr, y_tr)
+for nome, m in [("MQO", mqo), ("Ridge", ridge), ("Lasso", lasso)]:
+    print(f"{nome:6s} EQM teste = {mean_squared_error(y_te, m.predict(X_te)):.3f}")
+print("alpha do Lasso escolhido:", round(lasso[-1].alpha_, 4))
+coef = lasso[-1].coef_
+print("coeficientes não nulos do Lasso:", int((coef != 0).sum()), "de", p)
+print("posições:", np.flatnonzero(coef))
+
+print("\nCaminho do Lasso: alpha -> nº de coeficientes não nulos")
+Xp = StandardScaler().fit_transform(X_tr)
+for a in [1.0, 0.5, 0.2, 0.1, 0.05, 0.01]:
+    print(f"{a:5.2f} -> {int((Lasso(alpha=a).fit(Xp, y_tr).coef_ != 0).sum())}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.sign(b) * np.maximum(np.abs(b) - lam, 0)`: o soft-threshold da fórmula. `np.maximum(a, 0)` troca valores negativos por zero.
+> - `make_pipeline(StandardScaler(), RidgeCV(...))`: primeiro padroniza, depois ajusta. `RidgeCV` testa vários `alpha` por validação cruzada (11.5) e guarda o melhor em `.alpha_`.
+> - `lasso[-1]`: o último passo do pipeline (o `LassoCV`); é assim que se acessa `.coef_` e `.alpha_`.
+> - `(coef != 0).sum()`: conta quantos coeficientes são diferentes de zero (`True` conta como 1).
+> - `np.flatnonzero(coef)`: as posições dos coeficientes não nulos.
+> - `np.logspace(-2, 3, 30)`: 30 valores igualmente espaçados em escala logarítmica, de $`10^{-2}`$ a $`10^3`$.
+
+2. Rode:
+
+```powershell
+python ridge_lasso.py
+```
+
+**O que você deve ver:**
+
+```text
+lambda =  0: beta = [-1.2441  1.1356]
+lambda =  1: beta = [0.1982 0.41  ]
+lambda = 10: beta = [0.1918 0.3844]
+MQO: [ 3.   1.  -0.4  0.2]
+Ridge (fator 1/(1+lam), lam=0,5): [ 2.     0.667 -0.267  0.133]
+Lasso (soft, lam=0,5): [ 2.5  0.5 -0.   0. ]
+MQO    EQM teste = 1.464
+Ridge  EQM teste = 1.423
+Lasso  EQM teste = 0.904
+alpha do Lasso escolhido: 0.1306
+coeficientes não nulos do Lasso: 9 de 40
+posições: [ 0  1  2  3  8 15 30 31 37]
+
+Caminho do Lasso: alpha -> nº de coeficientes não nulos
+ 1.00 -> 1
+ 0.50 -> 4
+ 0.20 -> 6
+ 0.10 -> 12
+ 0.05 -> 23
+ 0.01 -> 35
+```
+
+(O `-0.` no Lasso é o zero negativo do NumPy: vale zero.)
+
+3. Experimente tirar o `StandardScaler()` do pipeline do Lasso e multiplicar a primeira coluna de `X_tr` e `X_te` por 100 antes de ajustar. O Lasso passa a tratar essa variável de forma muito diferente: a escala interfere na penalidade.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ConvergenceWarning: Objective did not converge` | Variáveis sem padronizar, ou `alpha` muito pequeno | Padronize e aumente `max_iter` (por exemplo `Lasso(max_iter=10000)`) |
+| Lasso zerou tudo | `alpha` grande demais | Reduza `alpha` ou use `LassoCV` |
+| Variável importante recebeu coeficiente zero | Está correlacionada com outra que ficou | Lasso escolhe uma entre correlacionadas; use Elastic Net ou Ridge |
+| Coeficientes do Ridge parecem "errados" para interpretar | Estão encolhidos e em unidades padronizadas | Ridge serve para prever, não para inferência clássica; não há erro padrão pronto |
+| Teste ótimo, mas `alpha` foi escolhido olhando o teste | Data snooping (11.3) | Escolha `alpha` por validação cruzada só no treino |
+| `penalty`/`C` em exemplos antigos de regressão logística | A API do `LogisticRegression` mudou na versão 1.10 (ver 11.6) | Use `alpha` (e `l1_ratio`) |
+
+### Exercícios
+
+1. **Básico.** Com coeficientes de MQO $`b = (2;\ -1{,}2;\ 0{,}9;\ 0{,}1)`$ e colunas ortonormais, calcule à mão os coeficientes do Ridge com $`\lambda = 2`$ e os do Lasso com $`\lambda = 0{,}5`$ e com $`\lambda = 2`$. Em que $`\lambda`$ o Lasso zera tudo?
+2. **Intermediário.** No exemplo de colunas quase colineares, calcule $`\hat{\beta}`$ do Ridge para $`\lambda`$ = 0, 0,01, 0,1, 1, 10 e 100. Mostre também o número de condição de $`X'X + \lambda I`$. O que acontece com a soma $`\hat{\beta}_1 + \hat{\beta}_2`$ e com o condicionamento?
+3. **Desafio.** Refaça o experimento de 40 indicadores com 30 reamostragens bootstrap, rodando `LassoCV` em cada uma. Quantas vezes cada variável verdadeira é escolhida? Quantas falsas aparecem em mais de metade das reamostras? Compare com `ElasticNetCV`. O que isso diz sobre interpretar o conjunto de variáveis do Lasso?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.4/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula | Lembre |
+| --- | --- | --- |
+| Ridge | $`\hat{\beta} = (X'X + \lambda I)^{-1}X'y`$ | Encolhe, nunca zera; resolve colinearidade |
+| Lasso | $`\hat{\beta}_j = \text{sinal}(b_j)\max(\lvert b_j\rvert - \lambda, 0)`$ (caso ortonormal) | Zera: seleciona variáveis |
+| Elastic Net | Mistura L1 e L2 | `l1_ratio` controla a mistura |
+| Padronização | Antes de regularizar | A penalidade depende da escala |
+| Escolha de $`\lambda`$ | Validação cruzada | `RidgeCV`, `LassoCV` |
+| Viés-variância | Troca viés pequeno por variância bem menor | Ajuda quando $`p`$ é grande perto de $`n`$ |
+
+### Para ir além
+
+- Documentação do scikit-learn, modelos lineares (Ridge, Lasso, Elastic Net): https://scikit-learn.org/stable/modules/linear_model.html
+- Para inferência com Lasso: Belloni, Chernozhukov e Hansen (2014), "High-Dimensional Methods and Inference on Structural and Treatment Effects", Journal of Economic Perspectives (busque pelo título; o link não foi conferido).
+- *An Introduction to Statistical Learning*, capítulo 6 (regularização): https://www.statlearning.com/
