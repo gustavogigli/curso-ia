@@ -32267,3 +32267,243 @@ Faça o quiz do capítulo 11.5 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, validação cruzada (inclui `TimeSeriesSplit`): https://scikit-learn.org/stable/modules/cross_validation.html#time-series-split
 - Documentação do scikit-learn, ajuste de hiperparâmetros (`GridSearchCV`): https://scikit-learn.org/stable/modules/grid_search.html
 - Hyndman e Athanasopoulos, *Forecasting: Principles and Practice* (3ª edição, gratuito online), seção sobre validação cruzada de séries temporais (busque pelo título; o link não foi conferido).
+
+
+## 11.6 Classificação com regressão logística: o logit que você já conhece
+
+### Por que isso importa
+
+Muitas perguntas de negócio têm resposta de sim ou não: o cliente vai deixar de pagar? Vai cancelar a conta? O Copom vai subir a Selic? Isso é **classificação** (classification), e a primeira ferramenta é o logit, que você conhece da econometria. A diferença está no uso: a econometria quer o coeficiente e o erro padrão; o ML quer a probabilidade prevista, avaliada fora da amostra. Aqui você vê a mesma verossimilhança nos dois mundos, deriva o gradiente e descobre uma pegadinha do scikit-learn: **ele regulariza por padrão**.
+
+### Analogia
+
+> [!TIP]
+> A regressão linear é uma régua: dá qualquer número, de menos infinito a mais infinito. Uma probabilidade, porém, vive entre 0 e 1. A **função sigmoide** é um "limitador de velocidade" que pega a saída da régua e a comprime para dentro de [0, 1], como um *stop* que impede o preço de ir além de uma faixa. No meio da faixa o modelo é sensível (uma pequena mudança no escore muda bem a probabilidade); nas pontas, quase insensível (já se tem certeza).
+
+### Conceito
+
+**Por que não MQO com alvo 0/1** (o modelo de probabilidade linear, MPL). Ele é simples, mas prevê probabilidades fora de [0, 1] e assume efeito constante de $`x`$ sobre a probabilidade, o que não faz sentido perto de 0 e de 1. O logit resolve ambos.
+
+**O modelo.** Seja $`y_i \in \{0, 1\}`$ e $`x_i`$ o vetor de variáveis (com 1 para o intercepto). O **escore** é $`z_i = x_i'\beta`$ e a probabilidade é:
+
+$$
+p_i = P(y_i = 1 \mid x_i) = \sigma(z_i) = \frac{1}{1 + e^{-z_i}}
+$$
+
+Equivalente: o **log das chances** (log-odds, ou logit) é linear em $`x`$:
+
+$$
+\ln\frac{p_i}{1 - p_i} = x_i'\beta
+$$
+
+Interpretação: $`e^{\beta_j}`$ é a razão de chances (odds ratio): quanto as chances de $`y = 1`$ são multiplicadas quando $`x_j`$ sobe uma unidade, mantido o resto.
+
+**Log-verossimilhança, passo a passo.** Cada observação é uma Bernoulli: $`P(y_i \mid x_i) = p_i^{y_i}(1 - p_i)^{1 - y_i}`$. Com observações independentes, a verossimilhança é o produto, e o log transforma em soma:
+
+$$
+\ell(\beta) = \sum_{i=1}^{n}\left[\,y_i \ln p_i + (1 - y_i)\ln(1 - p_i)\,\right]
+$$
+
+Maximizar $`\ell`$ é minimizar a **entropia cruzada** (cross-entropy, a perda do logit): $`-\ell(\beta)/n`$. Para o gradiente, use $`\sigma'(z) = \sigma(z)(1 - \sigma(z))`$:
+
+1. $`\frac{\partial \ell_i}{\partial z_i} = \frac{y_i}{p_i}p_i(1-p_i) - \frac{1-y_i}{1-p_i}p_i(1-p_i) = y_i(1-p_i) - (1-y_i)p_i = y_i - p_i`$.
+2. Pela regra da cadeia, $`\frac{\partial z_i}{\partial \beta} = x_i`$, então:
+
+$$
+\nabla \ell(\beta) = \sum_i (y_i - p_i)\,x_i = X'(y - p)
+$$
+
+Compare com o MQO, $`X'(y - X\beta)`$: é o mesmo formato, "regressor vezes resíduo", com $`p`$ no lugar de $`X\beta`$. A Hessiana é $`-X'WX`$, com $`W = \text{diag}\big(p_i(1 - p_i)\big)`$, negativa definida: $`\ell`$ é **côncava**, há um único máximo e não existe fórmula fechada. O método de **Newton-Raphson** resolve (é o que o `statsmodels` faz, conhecido como IRLS, mínimos quadrados reponderados iterativamente):
+
+$$
+\beta_{novo} = \beta + (X'WX)^{-1}X'(y - p)
+$$
+
+**Dois usos, duas bibliotecas.**
+
+| | `statsmodels.Logit` | `sklearn.LogisticRegression` |
+| --- | --- | --- |
+| Objetivo | Inferência: erros padrão, testes, efeitos marginais | Previsão: probabilidades e classes |
+| Estimador | Máxima verossimilhança (EMV) pura | EMV **com penalidade** (padrão) |
+| Intercepto | Você adiciona (`add_constant`) | Automático |
+| Saída | `.summary()` completo | `.coef_`, `.predict_proba` |
+
+> [!WARNING]
+> No scikit-learn, a regressão logística é **regularizada por padrão**. Na versão 1.10 o padrão é `alpha=1.0`, uma penalidade L2 (Ridge) sobre os coeficientes. Livros e tutoriais mais antigos usam o parâmetro `C`, o **inverso** da força (`C=1.0` era o padrão; na 1.10 o `C` está obsoleto, e `alpha` equivale a `C = 1/alpha`). Para reproduzir o logit do `statsmodels`, use `alpha=0`. A penalidade combina com a mudança de objetivo: ela reduz a variância das previsões, mas torna os coeficientes enviesados, então não use os coeficientes do scikit-learn com erro padrão do `statsmodels`. O parâmetro `l1_ratio` mistura L1 e L2 (como no Elastic Net do 11.4).
+
+**Da probabilidade à decisão.** O modelo devolve $`\hat{p}`$. Para classificar, escolhe-se um **limiar** (threshold): "inadimplente" se $`\hat{p} \ge 0{,}5`$. O 0,5 é só um padrão; o limiar certo depende do custo dos erros (11.7). Por isso, em crédito, o produto do modelo é a probabilidade.
+
+### Exemplo numérico
+
+Oito clientes de um banco. $`x`$ = número de atrasos no último ano; $`y = 1`$ se o cliente saiu do banco:
+
+| Cliente | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $`x`$ (atrasos) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| $`y`$ (saiu) | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 1 |
+
+**Iteração 0**, com $`\beta = (0, 0)`$:
+
+- Escore $`z_i = 0`$ para todos, logo $`p_i = \sigma(0) = 0{,}5`$.
+- Log-verossimilhança: $`8 \ln 0{,}5 = -5{,}5452`$.
+- Gradiente $`X'(y - p)`$: a primeira componente é $`\sum (y_i - 0{,}5) = 4 - 4 = 0`$; a segunda é $`\sum x_i(y_i - 0{,}5) = (3+5+6+7) - 0{,}5 \cdot 28 = 21 - 14 = 7`$. Então $`\nabla\ell = (0;\ 7)`$.
+- $`W = 0{,}25\,I`$, e $`X'WX = 0{,}25\begin{pmatrix}8 & 28\\28 & 140\end{pmatrix} = \begin{pmatrix}2 & 7\\7 & 35\end{pmatrix}`$. Determinante: $`70 - 49 = 21`$.
+- Passo: $`(X'WX)^{-1}\nabla\ell = \frac{1}{21}\begin{pmatrix}35 & -7\\-7 & 2\end{pmatrix}\begin{pmatrix}0\\7\end{pmatrix} = \frac{1}{21}\begin{pmatrix}-49\\14\end{pmatrix} = (-2{,}3333;\ 0{,}6667)`$.
+- $`\beta_1 = (-2{,}3333;\ 0{,}6667)`$.
+
+As iterações seguintes convergem em seis passos: $`(-3{,}5655;\ 1{,}0187)`$, $`(-4{,}2827;\ 1{,}2236)`$, $`(-4{,}4768;\ 1{,}2791)`$, $`(-4{,}4880;\ 1{,}2823)`$ e o mesmo. Estimativa final: $`\hat{\beta} = (-4{,}488;\ 1{,}2823)`$.
+
+- Razão de chances: $`e^{1{,}2823} = 3{,}60`$: cada atraso a mais multiplica as chances de saída por 3,6.
+- Probabilidades: com 3 atrasos, $`z = -4{,}488 + 3 \times 1{,}2823 = -0{,}641`$ e $`p = 0{,}345`$; com 6 atrasos, $`z = 3{,}206`$ e $`p = 0{,}961`$.
+
+**Base maior (2.000 clientes sintéticos de banco).** Variáveis: renda em R$ mil, atrasos e uma medida de tarifa; 22,7% saíram. Comparando as estimativas:
+
+| Estimador | Intercepto | Renda | Atrasos | Tarifa |
+| --- | --- | --- | --- | --- |
+| `statsmodels` (EMV) | $`-0{,}277`$ | $`-0{,}346`$ | 0,686 | 0,512 |
+| Erro padrão (`statsmodels`) | 0,187 | 0,032 | 0,053 | 0,062 |
+| `sklearn`, `alpha=0` | $`-0{,}279`$ | $`-0{,}346`$ | 0,686 | 0,512 |
+| `sklearn`, padrão (`alpha=1`) | $`-0{,}279`$ | $`-0{,}345`$ | 0,683 | 0,509 |
+| `sklearn`, `alpha=50` | $`-0{,}282`$ | $`-0{,}317`$ | 0,595 | 0,423 |
+
+Com `alpha=0`, o scikit-learn reproduz o `statsmodels` (diferença só na 3ª casa, tolerância do otimizador). Com 2.000 observações, o `alpha=1` mal encolhe os coeficientes; com `alpha=50` o encolhimento é visível. Razão de chances de um atraso a mais: $`e^{0{,}686} = 1{,}99`$.
+
+### Mão na massa
+
+1. Crie `logit.py` na pasta `ml`:
+
+```python
+import numpy as np
+import statsmodels.api as sm
+from sklearn.linear_model import LogisticRegression
+
+def sigmoide(z):
+    return 1 / (1 + np.exp(-z))
+
+# 8 clientes, uma variável (atrasos nos últimos 12 meses), y=1 se saiu do banco
+x = np.array([0, 1, 2, 3, 4, 5, 6, 7.0])
+y = np.array([0, 0, 0, 1, 0, 1, 1, 1.0])
+X = np.column_stack([np.ones(len(x)), x])
+b = np.zeros(2)
+p = sigmoide(X @ b)
+ll = np.sum(y * np.log(p) + (1 - y) * np.log(1 - p))
+grad = X.T @ (y - p)
+W = np.diag(p * (1 - p))
+H = X.T @ W @ X
+print("p =", p, "| log-verossimilhança =", round(ll, 4))
+print("gradiente X'(y-p) =", grad)
+print("X'WX =\n", H)
+print("passo de Newton:", np.linalg.solve(H, grad))
+
+# Newton-Raphson completo, a partir de b = 0
+for it in range(6):
+    p = sigmoide(X @ b)
+    b = b + np.linalg.solve(X.T @ np.diag(p*(1-p)) @ X, X.T @ (y - p))
+    print(f"Newton {it+1}: b = {np.round(b, 4)}")
+
+# Churn sintético: 2.000 clientes
+rng = np.random.default_rng(11)
+n = 2000
+renda = rng.normal(6, 2, n)            # renda em R$ mil
+atrasos = rng.poisson(1.2, n)
+tarifa = rng.normal(0, 1, n)
+z = -2.3 - 0.25 * (renda - 6) + 0.7 * atrasos + 0.5 * tarifa
+churn = rng.binomial(1, sigmoide(z))
+Xc = np.column_stack([renda, atrasos, tarifa])
+print("\ntaxa de churn:", churn.mean().round(3))
+
+sm_res = sm.Logit(churn, sm.add_constant(Xc)).fit(disp=0)
+print("statsmodels (EMV):", np.round(sm_res.params, 3), "| EP:", np.round(sm_res.bse, 3))
+
+skl0 = LogisticRegression(alpha=0, max_iter=1000).fit(Xc, churn)
+print("sklearn alpha=0  :", np.round(np.r_[skl0.intercept_, skl0.coef_[0]], 3))
+skl1 = LogisticRegression(max_iter=1000).fit(Xc, churn)       # padrão: alpha=1.0
+print("sklearn padrão   :", np.round(np.r_[skl1.intercept_, skl1.coef_[0]], 3))
+skl_big = LogisticRegression(alpha=50, max_iter=1000).fit(Xc, churn)
+print("sklearn alpha=50 :", np.round(np.r_[skl_big.intercept_, skl_big.coef_[0]], 3))
+print("odds ratio de 1 atraso a mais:", round(float(np.exp(sm_res.params[2])), 3))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `np.diag(p * (1 - p))`: monta a matriz diagonal $`W`$ com os pesos $`p_i(1-p_i)`$ na diagonal.
+> - `X.T @ W @ X`: o produto $`X'WX`$; o `@` encadeia as multiplicações matriciais.
+> - `rng.poisson(1.2, n)`: sorteia contagens (0, 1, 2...) com média 1,2, apropriadas para "número de atrasos".
+> - `rng.binomial(1, probabilidades)`: sorteia 0 ou 1 para cada cliente, com a probabilidade dada; é como simular o resultado real do cliente.
+> - `sm.Logit(y, X).fit(disp=0)`: logit por máxima verossimilhança; `disp=0` esconde o log de iterações.
+> - `LogisticRegression(alpha=0, ...)`: sem penalidade. `alpha=1.0` é o padrão da versão 1.10. `max_iter=1000` dá folga ao otimizador.
+> - `skl0.intercept_` e `skl0.coef_[0]`: o intercepto e a linha de coeficientes (o scikit-learn guarda `coef_` com forma $`1 \times p`$ em problemas binários).
+
+2. Rode:
+
+```powershell
+python logit.py
+```
+
+**O que você deve ver:**
+
+```text
+p = [0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5] | log-verossimilhança = -5.5452
+gradiente X'(y-p) = [0. 7.]
+X'WX =
+ [[ 2.  7.]
+ [ 7. 35.]]
+passo de Newton: [-2.33333333  0.66666667]
+Newton 1: b = [-2.3333  0.6667]
+Newton 2: b = [-3.5655  1.0187]
+Newton 3: b = [-4.2827  1.2236]
+Newton 4: b = [-4.4768  1.2791]
+Newton 5: b = [-4.488   1.2823]
+Newton 6: b = [-4.488   1.2823]
+
+taxa de churn: 0.227
+statsmodels (EMV): [-0.277 -0.346  0.686  0.512] | EP: [0.187 0.032 0.053 0.062]
+sklearn alpha=0  : [-0.279 -0.346  0.686  0.512]
+sklearn padrão   : [-0.279 -0.345  0.683  0.509]
+sklearn alpha=50 : [-0.282 -0.317  0.595  0.423]
+odds ratio de 1 atraso a mais: 1.985
+```
+
+3. Se você ver `TypeError: ... unexpected keyword argument 'alpha'`, seu scikit-learn é anterior à 1.10: confira com `python -c "import sklearn; print(sklearn.__version__)"`. Nesse caso use `C=1e10` no lugar de `alpha=0` (praticamente sem penalidade).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Coeficientes do scikit-learn diferentes dos do `statsmodels` | Penalidade padrão do scikit-learn | Use `alpha=0` (ou `C=np.inf` em versões antigas) para comparar |
+| `PerfectSeparationError` ou coeficientes enormes no `statsmodels` | Separação perfeita: uma variável separa 0 e 1 totalmente; o EMV não existe | Remova a variável, junte categorias ou use penalidade (scikit-learn) |
+| `ConvergenceWarning: lbfgs failed to converge` | Poucas iterações ou variáveis sem padronizar | Aumente `max_iter` e padronize |
+| `LinAlgError: Singular matrix` no `statsmodels` | Colunas colineares (dummy trap) | Remova uma coluna redundante |
+| Acurácia alta, mas o modelo nunca prevê a classe rara | Limiar 0,5 com classe desbalanceada | Veja o 11.7: métricas e limiar |
+| `TypeError: ... unexpected keyword argument 'alpha'` | Versão do scikit-learn anterior à 1.10 | Atualize (`pip install -U scikit-learn`) ou use `C` |
+| Interpretar coeficiente do logit como efeito em pontos de probabilidade | O logit é linear nos log-odds, não na probabilidade | Use razão de chances ou efeitos marginais (`.get_margeff()`) |
+
+### Exercícios
+
+1. **Básico.** Com os oito clientes da tabela e $`\beta = (-2;\ 0{,}5)`$, calcule os $`p_i`$, a log-verossimilhança e o gradiente. Esse $`\beta`$ está longe do ótimo?
+2. **Intermediário.** Maximize $`\ell`$ por **subida do gradiente** (sem Hessiana), com taxas de aprendizado 0,01; 0,05 e 0,1, até o gradiente ficar menor que $`10^{-6}`$. Compare o número de iterações com o do Newton (6). Por que o Newton é tão mais rápido aqui?
+3. **Desafio.** Nos dados de churn, ajuste o modelo de probabilidade linear (MQO) e o logit. Quantas previsões do MPL ficam fora de [0, 1]? Compare o coeficiente de `atrasos` do MPL com o efeito marginal médio do logit (`.get_margeff()`).
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.6/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.6 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula | Lembre |
+| --- | --- | --- |
+| Sigmoide | $`\sigma(z) = 1/(1 + e^{-z})`$ | Comprime para [0, 1] |
+| Log-odds | $`\ln\frac{p}{1-p} = x'\beta`$ | $`e^{\beta_j}`$ é a razão de chances |
+| Log-verossimilhança | $`\sum y\ln p + (1-y)\ln(1-p)`$ | Entropia cruzada, com sinal trocado |
+| Gradiente | $`X'(y - p)`$ | Regressor vezes resíduo |
+| Newton / IRLS | $`\beta + (X'WX)^{-1}X'(y-p)`$ | Converge em poucos passos |
+| scikit-learn | Penalidade L2 por padrão (`alpha=1.0`) | `alpha=0` reproduz o `statsmodels` |
+| Limiar | 0,5 é só convenção | Depende do custo dos erros (11.7) |
+
+### Para ir além
+
+- Documentação do scikit-learn, regressão logística: https://scikit-learn.org/stable/modules/linear_model.html
+- Documentação do statsmodels, classe `Logit` (busque "statsmodels Logit"; o link não foi conferido).
+- *An Introduction to Statistical Learning*, capítulo 4 (classificação): https://www.statlearning.com/
