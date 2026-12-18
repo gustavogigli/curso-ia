@@ -27853,3 +27853,188 @@ Faça o quiz do capítulo 10.3 no site (aba Quiz) ou leia as perguntas em `quizz
 
 - [Mini-linguagem de formatação](https://docs.python.org/3/library/string.html#format-specification-mini-language): todas as opções depois do `:`.
 - [Tutorial oficial: introdução](https://docs.python.org/3/tutorial/introduction.html), seção sobre texto.
+
+
+## 10.4 Listas, dicionários, tuplas e conjuntos
+
+### Por que isso importa
+
+Os dados que você manipula têm forma de **coleção**: o Banco Central devolve uma lista de pares data e valor; a resposta da API do Claude tem uma lista de blocos; o `messages=[{"role": ...}]` do 6.4 é uma lista de dicionários. Dominar as quatro coleções do Python (lista, dicionário, tupla e conjunto) é ler esses dados sem tropeçar e preparar o terreno para o NumPy e o pandas.
+
+### Analogia
+
+> [!TIP]
+> Pense num escritório. A **lista** é uma fila numerada de pastas, em ordem, onde você pode acrescentar e reordenar. O **dicionário** é um fichário com etiquetas: você pede "ticker PETR4" e recebe a ficha, sem contar pastas. A **tupla** é uma pasta lacrada: o conteúdo é fixo. O **conjunto** é uma lista de convidados: cada nome aparece uma vez só e a ordem não importa.
+
+### Conceito
+
+| Coleção | Sintaxe | Ordenada? | Muda? | Elementos repetidos? | Quando usar |
+| --- | --- | --- | --- | --- | --- |
+| Lista (`list`) | `[1, 2, 3]` | Sim | Sim | Sim | Séries, filas de tarefas |
+| Dicionário (`dict`) | `{"data": "01/06/2025"}` | Sim (ordem de inserção) | Sim | Chaves não | Registros, JSON, tabelas de consulta |
+| Tupla (`tuple`) | `(38.42, "BRL")` | Sim | Não | Sim | Pares fixos, retornos de função |
+| Conjunto (`set`) | `{"PETR4", "VALE3"}` | Não | Sim | Não | Remover duplicatas, comparar grupos |
+
+**Lista.** `lista[0]` é o primeiro, `lista[-1]` o último, `lista[1:3]` uma fatia (o fim não entra, como nos textos). Métodos: `.append(x)` acrescenta, `.extend(outra)` junta, `.pop()` remove e devolve o último, `.sort()` ordena no lugar, `sorted(lista)` devolve uma lista nova. Funções úteis: `len`, `sum`, `min`, `max`.
+
+**Compreensão de lista** (list comprehension). Uma lista nova a partir de outra, numa linha: `[float(p["valor"]) for p in pontos]` lê "para cada `p` em `pontos`, o `float` do seu `valor`". Com filtro: `[v for v in valores if v > 0.5]`. O agente do 7.3 usa exatamente isso: `[float(p["valor"]) for p in pontos]`.
+
+**Dicionário.** `d["chave"]` lê (e levanta `KeyError` se não existir); `d.get("chave")` devolve `None` se não existir; `d.get("chave", padrao)` devolve o padrão. `d["nova"] = 1` cria ou troca. `d.items()` percorre pares chave e valor, `d.keys()` as chaves, `d.values()` os valores. Chaves são textos, números ou tuplas (nunca listas). Compreensão de dicionário: `{p["data"]: float(p["valor"]) for p in pontos}`.
+
+**Tupla e desempacotamento.** `data, valor = ("01/02/2025", 1.31)` distribui os itens em duas variáveis. É o que o `for i, (t, p) in enumerate(zip(...))` faz.
+
+**Conjunto.** `a & b` interseção, `a | b` união, `a - b` diferença. Útil para perguntas como "quais ações estão nas duas carteiras?". Para tirar duplicatas de uma lista: `list(set(lista))` (perde a ordem).
+
+**Copiar.** `b = a` não copia: as duas etiquetas apontam para a mesma lista (capítulo 10.2). Use `a.copy()` ou `a[:]` para uma cópia **rasa** (shallow copy): a lista é nova, mas os itens de dentro continuam compartilhados. Para copiar tudo, `copy.deepcopy(a)`.
+
+**Aninhar.** O JSON do SGS é uma lista de dicionários: `pontos[0]["valor"]` é "item 0, depois a chave `valor`". A resposta da API do Claude é um objeto com `content` (lista de blocos), cada bloco com `type` e `text`.
+
+### Exemplo numérico
+
+IPCA mensal de jan/2025 a jun/2025: 0,16; 1,31; 0,56; 0,43; 0,26; 0,24. A inflação acumulada não é a soma: é a **composição** dos fatores. Com $`v_t`$ a variação mensal em %:
+
+$$
+\text{Acumulado} = \left( \prod_{t=1}^{n} \left(1 + \frac{v_t}{100}\right) - 1 \right) \times 100
+$$
+
+No semestre: $`1{,}0016 \times 1{,}0131 \times 1{,}0056 \times 1{,}0043 \times 1{,}0026 \times 1{,}0024 - 1 \approx 0{,}0299`$, ou 2,99%. A soma simples dá 2,96%. A diferença parece pequena, mas cresce com o prazo e com taxas maiores. Com a amostra de 18 meses do script, o acumulado dos últimos 12 dá **5,35%** e a soma simples, 5,23%.
+
+### Mão na massa
+
+1. Rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.4
+python colecoes.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.4`: entra na pasta do capítulo.
+> - `python colecoes.py`: roda o script. Ele lê `..\dados\ipca_433_amostra.json`, um JSON no mesmo formato da API do Banco Central (os valores são **textos**).
+
+2. A parte que carrega e transforma a lista de dicionários:
+
+```python
+import json
+from pathlib import Path
+
+pasta = Path(__file__).resolve().parent.parent / "dados"
+pontos = json.loads((pasta / "ipca_433_amostra.json").read_text(encoding="utf-8"))
+
+print(type(pontos), len(pontos))
+print(pontos[0])
+print(pontos[-1]["data"], pontos[-1]["valor"])
+
+valores = [float(p["valor"]) for p in pontos]
+print(valores[:4], "...", valores[-3:])
+print("max:", max(valores), "min:", min(valores), "média:", round(sum(valores) / len(valores), 3))
+
+acumulado = 1.0
+for v in valores[-12:]:
+    acumulado *= 1 + v / 100
+print("IPCA 12 meses:", round((acumulado - 1) * 100, 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Path(__file__).resolve().parent.parent / "dados"`: monta o caminho da pasta `dados` a partir do local do script (capítulo 10.8 explica `Path`).
+> - `json.loads(texto)`: converte um texto JSON em listas e dicionários do Python.
+> - `pontos[0]`: o primeiro dicionário; `pontos[-1]["data"]`: a data do último.
+> - `[float(p["valor"]) for p in pontos]`: compreensão de lista, convertendo cada valor de texto para número.
+> - `valores[:4]` e `valores[-3:]`: as quatro primeiras e as três últimas.
+> - `for v in valores[-12:]:` percorre os últimos 12 meses; `acumulado *= 1 + v / 100` é o mesmo que `acumulado = acumulado * (1 + v / 100)`.
+
+3. Dicionário, ordenação, tupla e conjunto:
+
+```python
+por_data = {p["data"]: float(p["valor"]) for p in pontos}
+print(por_data["01/02/2025"], por_data.get("01/12/2030"), por_data.get("01/12/2030", "sem dado"))
+
+ranking = sorted(por_data.items(), key=lambda par: par[1], reverse=True)[:3]
+print(ranking)
+data, valor = ranking[0]
+print(data, valor)
+
+carteira_a = {"PETR4", "VALE3", "ITUB4", "WEGE3"}
+carteira_b = {"VALE3", "BBAS3", "ITUB4"}
+print(sorted(carteira_a & carteira_b), sorted(carteira_a | carteira_b), sorted(carteira_a - carteira_b))
+
+original = [1, 2, 3]
+copia = original.copy()
+copia.append(4)
+print(original, copia)
+
+for i, (t, p) in enumerate(zip(["PETR4", "VALE3"], [38.42, 62.10]), start=1):
+    print(i, t, p)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `{p["data"]: float(p["valor"]) for p in pontos}`: compreensão de dicionário; a data vira chave e o número, valor.
+> - `por_data.get("01/12/2030")`: chave inexistente devolve `None`, sem erro. O segundo argumento é o valor padrão.
+> - `sorted(por_data.items(), key=lambda par: par[1], reverse=True)[:3]`: `items()` dá pares (data, valor); `key=` diz por qual parte ordenar (o `lambda` é uma função de uma linha, capítulo 10.6; `par[1]` é o valor); `reverse=True` do maior para o menor; `[:3]` fica com os três primeiros.
+> - `data, valor = ranking[0]`: desempacota a tupla em duas variáveis.
+> - `carteira_a & carteira_b`: interseção. `sorted(...)` transforma o conjunto numa lista ordenada, para a saída ser previsível.
+> - `original.copy()`: cópia; mudar `copia` não altera `original`.
+> - `zip(a, b)`: junta as listas par a par. `enumerate(..., start=1)`: acrescenta um contador.
+
+**O que você deve ver:**
+
+```text
+<class 'list'> 18
+{'data': '01/01/2024', 'valor': '0.42'}
+01/06/2025 0.24
+[0.42, 0.83, 0.16, 0.38] ... [0.43, 0.26, 0.24]
+max: 1.31 min: -0.02 média: 0.427
+IPCA 12 meses: 5.35
+1.31 None sem dado
+[('01/02/2025', 1.31), ('01/02/2024', 0.83), ('01/10/2024', 0.56)]
+01/02/2025 1.31
+['ITUB4', 'VALE3'] ['BBAS3', 'ITUB4', 'PETR4', 'VALE3', 'WEGE3'] ['PETR4', 'WEGE3']
+[1, 2, 3] [1, 2, 3, 4]
+1 PETR4 38.42
+2 VALE3 62.1
+```
+
+> [!WARNING]
+> Os dados em `dados\` são uma **amostra didática** no formato real do Banco Central, com valores aproximados. Para valores oficiais, use o `baixar_dados.py` do capítulo 10.13.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `IndexError: list index out of range` | Índice maior que o último (`lista[18]` numa lista de 18) | Os índices vão de 0 a `len(lista) - 1`; use `lista[-1]` para o último |
+| `KeyError: 'valor'` | A chave não existe no dicionário | Confira a grafia, ou use `d.get("valor")` |
+| `TypeError: unhashable type: 'list'` | Lista como chave de dicionário ou item de conjunto | Use uma tupla: `(1, 2)` |
+| Mudei a cópia e o original mudou | `b = a` não copia | `b = a.copy()` (ou `copy.deepcopy` para listas de listas) |
+| `TypeError: 'tuple' object does not support item assignment` | Tuplas não mudam | Crie outra tupla ou use lista |
+| `sorted` sobre dicionário só dá as chaves | O dicionário itera pelas chaves | Use `.items()` ou `.values()` |
+| Ordem do conjunto "muda" | Conjuntos não têm ordem | Use `sorted(conjunto)` |
+
+### Exercícios
+
+1. **Básico.** `acumulado(variacoes_pct)`: composição de variações percentuais. `acumulado([1.0, 2.0])` dá 3.02.
+2. **Intermediário.** `agrupar_por_ano(pontos)`: recebe a lista do SGS e devolve `{2024: [...], 2025: [...]}` com valores `float`.
+3. **Desafio.** `mais_frequentes(texto, n)`: as `n` palavras mais frequentes de um texto (minúsculas, sem pontuação), como lista de tuplas `(palavra, contagem)`. Use um dicionário e `sorted`. Teste com um parágrafo de ata do Copom.
+
+Arquivos em `exercicios/m10/10.4/`; confira com `python testar.py`. Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Lista | Ordenada e mutável; `[]`, fatias, `append`, compreensão |
+| Dicionário | Chave para valor; `.get()`, `.items()`; o JSON inteiro é isso |
+| Tupla | Fixa; desempacota em variáveis |
+| Conjunto | Sem repetição; `&`, `|`, `-` |
+| Compreensão | `[f(x) for x in dados if cond]` |
+| Cópia | `b = a` compartilha; `.copy()` copia (rasa) |
+
+### Para ir além
+
+- [Tutorial oficial: estruturas de dados](https://docs.python.org/3/tutorial/datastructures.html): listas, tuplas, conjuntos, dicionários e técnicas de laço.
