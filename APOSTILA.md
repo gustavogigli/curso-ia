@@ -19341,3 +19341,213 @@ Faça o quiz do capítulo 7.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Effective context engineering for AI agents (Anthropic)](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): compactação, anotações estruturadas e memória externa, base do 7.8.
 - [Prompt caching (documentação da Anthropic)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): como barateia a parte repetida do histórico.
 - [Reflexion (Shinn et al., 2023)](https://arxiv.org/abs/2303.11366): memória em texto como forma de aprender entre tentativas.
+
+
+## 7.8 Engenharia de contexto para agentes
+
+### Por que isso importa
+
+No 7.3 você viu a entrada de cada passo crescer (850, 1.050, 1.200 tokens). Num agente que lê arquivos grandes, essa curva vira uma rampa: cada passo reenvia tudo o que veio antes. Isso custa dinheiro, aumenta a latência e, pior, **piora as respostas**, porque o modelo tem mais ruído para filtrar. "Engenharia de contexto" é a disciplina de decidir, a cada passo, o que entra na janela de contexto. Neste capítulo você mede tokens por passo e aplica três cortes (e um cache) para derrubar a conta do agente a pouco mais da metade.
+
+### Analogia
+
+> [!TIP]
+> Pense na mesa de um analista durante a análise de três balanços. Se ele deixa os três relatórios de 100 páginas abertos e empilhados até o fim, a mesa vira um caos e ele leva mais tempo para achar cada número. O analista experiente anota num papel "A: receita 4.820, lucro 612", fecha o relatório A e abre o B. A **janela de contexto** é a mesa: espaço limitado, e o que está nela compete pela atenção do modelo.
+
+### Conceito
+
+**Contexto é um recurso finito com retorno decrescente.** O artigo da Anthropic "Effective context engineering for AI agents" chama de *context rot* (deterioração do contexto) o fenômeno em que, quanto mais tokens a janela tem, pior o modelo recupera uma informação específica dentro dela. Não basta caber na janela (os modelos atuais aceitam centenas de milhares de tokens): importa **o menor conjunto de tokens com o máximo de informação útil**.
+
+**O que entra no contexto de um agente, a cada passo.**
+
+| Parte | Tamanho típico | Cresce? | Pode cortar? |
+| --- | --- | --- | --- |
+| Prompt de sistema | 100 a 2.000 tokens | Não | Só enxugando o texto |
+| Definições de ferramentas | 200 a 5.000+ tokens | Não (mas pesa com muitas ferramentas, 7.9) | Menos ferramentas, ou carregamento sob demanda |
+| Pergunta e conversa | Variável | Sim | Resumir turnos antigos (7.7) |
+| Resultados de ferramentas | 100 a dezenas de milhares | **Sim, é o maior vilão** | Cortar na fonte, limpar depois de usados |
+| Raciocínio e texto do modelo | 50 a milhares | Sim | Mantenha; é o que dá coerência |
+
+**Quatro técnicas, da mais barata de implementar à mais trabalhosa.**
+
+1. **Cortar na fonte (recuperação sob demanda, *just-in-time*).** Em vez de a ferramenta devolver o arquivo inteiro, devolva só o que foi pedido: as linhas que contêm um termo, a página X, os primeiros 40 pontos da série. O agente guarda **referências leves** (nome do arquivo, consulta) e busca o conteúdo quando precisa. É o que o Claude Code faz com `Grep` e `Read` por trecho. Nos seus agentes: `buscar_no_arquivo` no lugar de `ler_arquivo`, `ultimos_valores` no lugar de "todos os valores".
+2. **Limpar resultados antigos (*tool result clearing*).** Depois que o agente usou um resultado grande e anotou o que importava, troque o conteúdo por um aviso curto (`[resultado antigo removido]`). É descrita no artigo como uma das formas mais seguras e leves de compactação. Cuidado: se o agente ainda precisar do dado, terá que buscá-lo de novo. Por isso o prompt manda "anote em uma linha o que viu antes de ler o próximo".
+3. **Resumir (compactação).** Troque turnos antigos por um resumo (7.7). Mais agressiva: perde detalhes.
+4. **Cache de prompt.** Não reduz o tamanho do contexto: reduz o **preço** da parte repetida. Nos modelos atuais, uma leitura de cache custa 0,1 vez a entrada normal e a escrita custa 1,25 vez (documentação de prompt caching, 18/12/2026). Com a "cache automática" você acrescenta um campo `cache_control={"type": "ephemeral"}` no nível da requisição e a API decide onde colocar o ponto de cache, avançando conforme a conversa cresce. O Haiku 5.5 exige pelo menos 512 tokens para cachear.
+
+**Isolar em subagentes.** Uma quinta técnica: delegar uma subtarefa a outro agente com contexto **limpo**, que lê tudo o que precisar e devolve só um resumo de poucas linhas. O 7.11 e o 7.14 tratam disso.
+
+**Como medir.** Você só melhora o que mede. O `agente.py` do 7.3 guarda em `ULTIMO["por_passo"]` a lista `(tokens de entrada totais, tokens de saída)` de cada passo. A entrada total é a soma de `input_tokens` (o que veio **depois** do último ponto de cache) com os tokens de cache escritos e lidos. Atenção: o `input_tokens` que o log de passo imprime, sozinho, **parece** pequeno quando o cache está ligado, porque a maior parte foi para as outras duas categorias. Por isso o script soma as três.
+
+**Fórmula do custo com cache.** Por chamada, no Haiku 5.5:
+
+$$
+C = \frac{0{,}10 \cdot (T_{\text{novos}} + 1{,}25 \cdot T_{\text{escritos}} + 0{,}1 \cdot T_{\text{lidos}}) + 0{,}50 \cdot T_{\text{saída}}}{1.000.000}
+$$
+
+onde $`T_{\text{novos}}`$ são os tokens de entrada sem cache, $`T_{\text{escritos}}`$ os escritos no cache, $`T_{\text{lidos}}`$ os lidos do cache e $`T_{\text{saída}}`$ os de saída. É a mesma conta de `custo_da_chamada` do 7.3.
+
+### Exemplo numérico
+
+Tarefa: ler três releases fictícios (`release_A.txt`, `release_B.txt`, `release_C.txt`) e somar a receita (4.820 + 2.310 + 1.250 = 8.380) e o lucro (612 + 129 + 110 = 851). Cada arquivo tem cerca de 7.500 caracteres, ou uns 2.100 tokens. O agente faz 5 passos (três leituras, a calculadora e a resposta). Estimativa da **entrada** por passo, com 900 tokens de sistema e definições e uns 150 tokens por passo de texto e chamadas do modelo:
+
+| Passo | Base | Limpar antigos | Buscar no arquivo |
+| --- | --- | --- | --- |
+| 1 | 900 | 900 | 900 |
+| 2 | 3.150 | 3.150 | 1.110 |
+| 3 | 5.400 | 3.330 | 1.320 |
+| 4 | 7.650 | 3.510 | 1.530 |
+| 5 | 7.950 | 3.700 | 1.750 |
+| **Soma** | **25.050** | **14.590** | **6.610** |
+| % da base | 100% | 58% | 26% |
+
+Custo, com 5 saídas de 150 tokens (US$ 0,000375 em qualquer cenário):
+
+| Cenário | Conta | Custo | % da base |
+| --- | --- | --- | --- |
+| Base | `25.050 x 0,10 / 1.000.000 + 0,000375` | US$ 0,00288 | 100% |
+| Limpar | `14.590 x 0,10 / 1.000.000 + 0,000375` | US$ 0,00183 | 64% |
+| Buscar | `6.610 x 0,10 / 1.000.000 + 0,000375` | US$ 0,00104 | 36% |
+| Cache (base com cache) | veja abaixo | US$ 0,00154 | 54% |
+
+Para o cache, em unidades de "tokens vezes preço de entrada": passo 1 escreve 900 (`900 x 1,25 = 1.125`); passo 2 lê 900 e escreve 2.250 (`90 + 2.812 = 2.902`); passo 3 lê 3.150 e escreve 2.250 (`315 + 2.812 = 3.127`); passo 4 lê 5.400 e escreve 2.250 (`540 + 2.812 = 3.352`); passo 5 lê 7.650 e escreve 300 (`765 + 375 = 1.140`). Soma 11.646, vezes 0,10 e dividido por 1.000.000 dá US$ 0,00116, mais US$ 0,000375 de saída: US$ 0,00154. O cache corta 46%, **sem mudar o comportamento**. Já "buscar" corta 64% e **muda** o que o modelo vê (e, por isso, o resultado pode mudar: confira o acerto).
+
+São números de **estimativa**; o script mostra os seus.
+
+### Mão na massa
+
+1. Entre na pasta e rode o teste sem API:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m07\7.8
+python teste_sem_api.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\7.8`: entra na pasta do capítulo. `python teste_sem_api.py` roda o agente com um cliente falso e mede o tamanho do histórico em cada passo.
+
+**O que você deve ver:** três blocos de log de passos (`[passo 1] ...`, cada um terminando em `[total] custo estimado: ...`) e, no fim:
+
+```text
+tamanho do histórico por passo, base  : [143, 7817, 15491, 23165]
+tamanho do histórico por passo, limpar: [143, 7817, 8039, 8261]
+ok
+```
+
+São **caracteres** do histórico enviados em cada passo, com um cliente falso (sem rede). Na base, o histórico cresce uns 7.700 caracteres por leitura; com a limpeza, a rampa some depois da segunda leitura.
+
+> [!NOTE]
+> **Lendo o código**
+> - O cliente falso pede para ler os três arquivos, um por passo, e depois responde. A cada chamada guarda `sum(len(str(m["content"])) for m in messages)`, o tamanho do histórico em caracteres.
+> - `rodar(**extras)`: roda o agente com as opções extras (`preparar=...`, `cache=True`). `**extras` repassa um dicionário como argumentos nomeados; o módulo 10 explica.
+> - `assert limpo.tamanhos[-1] < base.tamanhos[-1] * 0.6`: afirma que a limpeza reduziu o histórico final a menos de 60%.
+> - `assert "cache_control" in cache.argumentos[0]`: confere que o modo `cache=True` enviou o campo `cache_control` na requisição, e que a base não.
+
+2. Leia as três peças do `medir_contexto.py`. Primeiro a ferramenta de busca:
+
+```python
+def buscar_no_arquivo(nome, termo):
+    texto = agente.ler_arquivo(nome)
+    achadas = [linha for linha in texto.splitlines() if termo.lower() in linha.lower()]
+    return "\n".join(achadas[:5]) or "Nenhuma linha contém esse termo."
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `agente.ler_arquivo(nome)`: reaproveita a leitura segura do 7.3 (pasta permitida, sem `..`). O script aponta `agente.PASTA_PERMITIDA` para `dados_longos`.
+> - `texto.splitlines()`: quebra o texto em linhas. A compreensão de lista guarda só as que contêm o termo, sem diferenciar maiúsculas de minúsculas (`.lower()` nos dois lados).
+> - `achadas[:5]`: no máximo 5 linhas. `"\n".join(...)`: junta com quebra de linha.
+> - `... or "Nenhuma linha contém esse termo."`: se a lista ficou vazia, o `join` dá texto vazio (falso), e o `or` devolve a mensagem. Uma mensagem clara em vez de resposta vazia (7.6).
+
+3. A limpeza dos resultados antigos:
+
+```python
+def limpar_resultados_antigos(mensagens, manter=1):
+    indices = [
+        i for i, m in enumerate(mensagens)
+        if m["role"] == "user" and isinstance(m["content"], list)
+        and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in m["content"])
+    ]
+    for i in indices[:-manter]:
+        for bloco in mensagens[i]["content"]:
+            if len(str(bloco["content"])) > 200:
+                bloco["content"] = "[resultado antigo removido para economizar contexto]"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `indices`: as posições das mensagens que carregam `tool_result` (conteúdo em lista, com algum bloco do tipo `tool_result`).
+> - `indices[:-manter]`: todas menos a última (`manter=1`): os resultados **antigos**. O mais recente fica intacto porque o modelo acabou de pedi-lo.
+> - `len(str(bloco["content"])) > 200`: só troca resultados grandes; resultados curtos (como o de uma conta) ficam.
+> - Esta função é passada como `preparar=` ao `rodar_agente` do 7.3, que a chama **antes de cada chamada** ao modelo. Ela edita as mensagens no lugar. Note que ela troca só o texto do resultado: o par `tool_use`/`tool_result` continua válido para a API.
+
+4. Rode a medição. Custo estimado: a base faz uns 5 passos de 900 a 8.000 tokens (25.000 de entrada no total): `(25.000 x 0,10 + 5 x 150 x 0,50) / 1.000.000 = US$ 0,0029`. As quatro variantes somam cerca de US$ 0,008.
+
+```powershell
+python medir_contexto.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python medir_contexto.py`: roda as quatro variantes (`base`, `buscar`, `limpar`, `cache`) uma depois da outra, cada uma com a mesma pergunta, e imprime o resumo no fim.
+
+**O que você deve ver:** quatro seções `===== base =====`, `===== buscar =====`, `===== limpar =====`, `===== cache =====` com o log dos passos e, no fim, algo como (números ilustrativos):
+
+```text
+=== RESUMO ===
+base    certo=True  entrada por passo=[960, 3210, 5470, 7730, 8010]  soma=25380  custo US$ 0.00298  (100% da base)
+buscar  certo=True  entrada por passo=[1040, 1250, 1490, 1660]  soma=5440  custo US$ 0.00092  (31% da base)
+limpar  certo=True  entrada por passo=[960, 3210, 3390, 3580, 3770]  soma=14910  custo US$ 0.00191  (64% da base)
+cache   certo=True  entrada por passo=[960, 3210, 5470, 7730, 8010]  soma=25380  custo US$ 0.00161  (54% da base)
+```
+
+Observe três coisas: (a) `certo` precisa ser `True` em todas, senão o corte quebrou a tarefa; (b) o `cache` tem a **mesma** entrada que a base, mas custo menor; (c) `buscar` faz menos passos, porque o modelo não precisa mais ler um arquivo por passo e anotar.
+
+> [!NOTE]
+> **Lendo o código**
+> - `VARIANTES` é um dicionário: cada nome guarda os argumentos extras do `rodar_agente` (`ferramentas`/`executor` para `buscar`, `preparar` para `limpar`, `cache=True` para `cache`). Trocar uma peça do agente é só passar um parâmetro: foi para isso que o 7.3 expôs esses parâmetros.
+> - `certo = all(e in texto for e in ESPERADO)`: depois de tirar pontos e vírgulas da resposta, confere se `8380` e `851` aparecem. Esta é a **correção automática**, e é o que impede você de comemorar uma economia que quebrou a resposta.
+> - `custo / base`: o custo de cada variante dividido pelo da base, impresso como porcentagem (`:.0%`).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `certo=False` na variante `limpar` | O modelo esqueceu um número que estava no resultado removido | Reforce no prompt: "anote em uma linha o que viu antes de passar adiante"; aumente `manter` |
+| `cache` custa o mesmo que a base | Contexto menor que o mínimo cacheável, ou o cache expirou entre execuções | Confira `cache_read_input_tokens` > 0 a partir do passo 2; o mínimo do Haiku 5.5 é 512 tokens |
+| O log mostra `entrada=` minúsculo no `cache` | O `input_tokens` conta só os tokens depois do último ponto de cache | Some também `cache_creation_input_tokens` e `cache_read_input_tokens` (o script já faz) |
+| `anthropic.BadRequestError` sobre `cache_control` | Campo enviado em local ou formato errado | Use `cache_control={"type": "ephemeral"}` no nível da requisição, como no `agente.py` |
+| `Erro: só é permitido ler arquivos da pasta de dados` | `PASTA_PERMITIDA` não aponta para `dados_longos` (você importou `agente` sem passar pelo script) | Rode o `medir_contexto.py`, que ajusta o caminho |
+| O agente busca o mesmo termo várias vezes | Descrição da ferramenta de busca vaga | Descreva termos úteis e diga "prefira esta ferramenta" (7.6) |
+
+### Exercícios
+
+**Básico.** Rode `python medir_contexto.py` e preencha uma tabela com a soma da entrada, o custo e o percentual da base de cada variante. Qual corte economizou mais? Qual não mudou o texto que o modelo vê?
+
+**Intermediário.** Combine as variantes: crie `combinada` com `buscar` e `cache=True` ao mesmo tempo (acrescente uma linha ao dicionário `VARIANTES`). A economia soma? Explique em duas linhas por que a combinação economiza **menos** do que a soma das duas economias (dica: com contexto pequeno, o que sobra para cachear?).
+
+**Desafio.** Escreva uma variante `resumir` que, antes de cada passo, troca resultados antigos não por um aviso, mas por um **resumo de uma linha** feito pelo próprio modelo (use `agente.criar_cliente()` e o Haiku 5.5). Meça: o custo extra do resumo compensa a economia de entrada? Faça a conta com os números do seu `RESUMO` e conclua em quantos passos a estratégia se paga.
+
+As soluções estão em `exercicios/m07/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 7.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m07.json`.
+
+### Resumo
+
+| Técnica | Reduz | Muda o que o modelo vê? | Risco |
+| --- | --- | --- | --- |
+| Cortar na fonte (buscar) | Tokens e passos | Sim | Ferramenta devolver pouco demais |
+| Limpar resultados antigos | Tokens | Sim | Modelo precisar do dado de novo |
+| Resumir | Tokens | Sim | Perda de detalhes |
+| Cache de prompt | Preço da parte repetida | Não | Escrita custa 1,25x; expira; mínimo de 512 tokens (Haiku 5.5) |
+| Subagente | Contexto do agente principal | Sim | Custo do subagente; resumo perde detalhes |
+| Medir | `ULTIMO["por_passo"]` | | Sem medir, você otimiza no escuro |
+
+### Para ir além
+
+- [Effective context engineering for AI agents (Anthropic)](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): a fonte do capítulo: *context rot*, compactação, anotações e subagentes.
+- [Prompt caching (documentação da Anthropic)](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): cache automático, tempo de vida (5 minutos ou 1 hora), mínimo por modelo e preços.
+- [Writing tools for agents (Anthropic)](https://www.anthropic.com/engineering/writing-tools-for-agents): retornos enxutos, paginação e filtros nas ferramentas.
