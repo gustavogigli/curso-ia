@@ -35546,3 +35546,213 @@ Faça o quiz do capítulo 12.6 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PyTorch: tutorial de treino de modelo (Quickstart)](https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html)
 - [PyTorch: `torch.optim`](https://docs.pytorch.org/docs/2.16/optim.html)
 - [A Recipe for Training Neural Networks, de Andrej Karpathy](https://karpathy.github.io/2019/04/25/recipe/)
+
+
+## 12.7 Modelo de linguagem de bigramas
+
+### Por que isso importa
+
+Um LLM faz uma coisa só: dado o texto até aqui, estima a probabilidade do próximo pedaço de texto. O modelo de bigramas é a versão mais simples possível dessa ideia, e é o primeiro passo da escada que termina no mini-GPT do 12.12. Aqui você aprende a pergunta que o modelo responde, a perda que ele minimiza e o corpus de Machado de Assis que vai acompanhar o resto do módulo.
+
+### Analogia
+
+> [!TIP]
+> O teclado do celular sugere a próxima palavra. Agora imagine um teclado míope, que só olha a **última letra** digitada. Depois de "q", ele sabe que vem "u". Depois de "a", sabe que um espaço é provável. Mas não faz ideia se você escreve sobre juros ou sobre futebol, porque não lembra de nada além de uma letra. É o bigrama: um modelo de linguagem com memória de uma letra.
+
+### Conceito
+
+**O que é um modelo de linguagem.** Uma sequência $`x_1, x_2, \dots, x_T`$ tem probabilidade conjunta que se decompõe, pela regra da cadeia da probabilidade, em:
+
+$$
+P(x_1,\dots,x_T) = \prod_{t=1}^{T} P(x_t \mid x_1,\dots,x_{t-1})
+$$
+
+Modelar a linguagem é modelar cada fator: a distribuição do próximo símbolo dado tudo o que veio antes. O GPT usa exatamente esta decomposição, com um contexto de milhares de tokens. O bigrama faz a aposta mais simples: o passado se resume ao último símbolo,
+
+$$
+P(x_t \mid x_1,\dots,x_{t-1}) \approx P(x_t \mid x_{t-1})
+$$
+
+**Estimativa por contagem (máxima verossimilhança).** Com um vocabulário de $`V`$ símbolos, monte uma tabela $`V\times V`$ com $`N(a,b)`$ = quantas vezes $`b`$ vem logo depois de $`a`$ no texto de treino. Então:
+
+$$
+\hat{P}(b\mid a) = \frac{N(a,b)}{\sum_{b'} N(a,b')}
+$$
+
+Cada linha da tabela vira uma distribuição de probabilidade. Para não dar probabilidade zero a pares nunca vistos (que levaria a perda ao infinito), soma-se 1 a todas as contagens: **suavização de Laplace** (add-one).
+
+**Perda: entropia cruzada média.** A qualidade do modelo é a log-verossimilhança negativa média por símbolo, igual à entropia cruzada do 12.3:
+
+$$
+L = -\frac{1}{T-1}\sum_{t=2}^{T}\ln \hat{P}(x_t\mid x_{t-1})
+$$
+
+Referência: um chute uniforme dá $`\ln V`$. A **perplexidade** $`e^{L}`$ é o número efetivo de opções entre as quais o modelo hesita.
+
+**A mesma coisa como rede neural.** Troque a tabela de contagens por uma tabela de **logits** $`\mathbf{W}`$ ($`V\times V`$), em que a linha $`a`$ dá as pontuações do próximo símbolo. Aplique softmax (12.2) e treine $`\mathbf{W}`$ por gradiente descendente com entropia cruzada (12.3). Escolher a linha $`a`$ de $`\mathbf{W}`$ é o mesmo que multiplicar o vetor *one-hot* de $`a`$ (um vetor de zeros com um 1 na posição $`a`$) por $`\mathbf{W}`$. Não há camada oculta: é uma rede de uma camada. O ponto central: **a rede aprende, por gradiente, a tabela que a contagem calcula direto**. Quando o contexto passar a ter 128 caracteres, a tabela não cabe mais ($`V^{128}`$ linhas) e a rede passa a ser a única saída. A contagem vira só uma referência.
+
+**Gerar texto.** Comece com um símbolo, sorteie o próximo da linha correspondente, repita. É o que todo LLM faz, um token por vez (amostragem, capítulo 3.4).
+
+**Caracteres, não palavras.** Neste módulo o "símbolo" é o caractere (letras, espaço, pontuação): o vocabulário é pequeno (cerca de 90) e nenhuma palavra é desconhecida. O 12.11 mostra como modelos reais usam pedaços de palavra (tokens).
+
+**O corpus.** Os romances de Machado de Assis (1839 a 1908), publicados entre 1872 e 1908, em domínio público. O texto vem do corpus `machado` do projeto NLTK, publicado no repositório `nltk_data` do GitHub; o README do corpus diz "Public Domain" e cita a obra completa do Portal Machado de Assis (machado.mec.gov.br). São 10 romances, de *Ressurreição* a *Memorial de Aires*, com cerca de 3 milhões de caracteres.
+
+### Exemplo numérico
+
+**À mão, com uma palavra.** Corpus: `banana`, com `[` marcando o começo e `]` o fim: `[banana]`. Os 7 pares:
+
+| Par | Contagem |
+| --- | --- |
+| `[b` | 1 |
+| `ba` | 1 |
+| `an` | 2 |
+| `na` | 2 |
+| `a]` | 1 |
+
+Linhas normalizadas: $`P(\text{b}\mid\text{começo})=1`$; $`P(\text{a}\mid\text{b})=1`$; $`P(\text{n}\mid\text{a}) = 2/3`$, $`P(\text{fim}\mid\text{a})=1/3`$; $`P(\text{a}\mid\text{n})=1`$. A probabilidade do texto inteiro:
+
+$$
+P(\text{banana}) = 1\cdot1\cdot\tfrac23\cdot1\cdot\tfrac23\cdot1\cdot\tfrac13 = \tfrac{4}{27} = 0{,}1481
+$$
+
+Perda média por transição: $`-\ln(4/27)/7 = 1{,}9095/7 = 0{,}2728`$. Só o "a" tem dúvida (entre "n" e fim); todo o resto é determinístico.
+
+**Em Machado.** Com $`V=89`$ símbolos, o chute uniforme custa $`\ln 89 = 4{,}49`$. O modelo de bigramas, treinado nos 90% iniciais do texto, chega a cerca de 2,35 (treino) e 2,34 (validação nos 10% finais): perplexidade $`e^{2{,}34}\approx 10{,}4`$. Em vez de hesitar entre 89 símbolos, ele hesita entre uns 10. Depois de "q", o "u" tem probabilidade de 98,6%; depois de "a", o espaço tem 31,3%.
+
+### Mão na massa
+
+Nada aqui usa API: custo zero. A única rede é a do PyTorch (instalado no 12.5).
+
+1. Copie os dois arquivos do capítulo e prepare o corpus. O programa baixa um arquivo de 6 MB do GitHub (uma vez só) e limpa o texto:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.7\*.py .
+python machado_dados.py
+```
+
+**O que você deve ver:**
+
+```text
+Baixando o corpus (6 MB)...
+3,058,570 caracteres, 118 simbolos distintos
+ROMANCE, Ressurreição,1872
+Ressurreição
+Texto-fonte: Obra Completa, Machado de Assis, Rio de Janeiro: Editora Nova Aguilar, 1994.
+Publicado originalmente pela Editora Garnier, Rio de Janeiro, 1872.
+ADVERTÊNCIA DA NOVA EDIÇÃO
+Este foi o meu primeiro romance, escrito aí vão muitos anos. Dado em nova e
+```
+
+Se os acentos saírem estranhos no console (`Ressurreição` virando `Ressurrei├º├úo`), rode `$env:PYTHONUTF8 = "1"` e repita; o arquivo gravado em `dados\machado_romances.txt` está em UTF-8 de qualquer forma.
+
+```python
+URL = ("https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/"
+       "packages/corpora/machado.zip")
+...
+urllib.request.urlretrieve(URL, ZIP)
+...
+z.read(nome).decode("cp1252", errors="replace")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `urllib.request.urlretrieve(URL, ZIP)`: baixa o arquivo para o disco, com a biblioteca padrão do Python (sem instalar nada).
+> - `zipfile.ZipFile(...)` e `z.read(nome)`: abre o `.zip` e lê um arquivo de dentro dele, em bytes.
+> - `.decode("cp1252", ...)`: os bytes do corpus estão na codificação Windows-1252 (a do Windows ocidental antigo). `decode` converte bytes em texto; com a codificação errada, "ção" vira lixo.
+> - A função `limpar` junta as linhas quebradas no meio do parágrafo (o corpus foi quebrado em linhas curtas) e troca travessões e aspas curvas por símbolos simples.
+
+2. Rode o modelo de bigramas:
+
+```powershell
+python bigramas.py
+```
+
+**O que você deve ver** (o texto sorteado no final varia com a versão do PyTorch; os números acima dele devem bater até a terceira casa):
+
+```text
+vocabulario V = 89 | treino 2,752,375 | valid 305,820
+perda de um chute uniforme: ln(89) = 4.4886
+[contagem] perda treino 2.3514 | valid 2.3429
+  depois de 'q': [('u', 0.986), ('ü', 0.011), ('e', 0.0), ('o', 0.0)]
+  depois de 'a': [(' ', 0.313), ('s', 0.108), ('r', 0.092), ('n', 0.059)]
+[gradiente] passo   0 | perda do lote 4.4886
+[gradiente] passo 100 | perda do lote 2.4090
+[gradiente] passo 200 | perda do lote 2.3693
+[gradiente] passo 300 | perda do lote 2.3434
+[gradiente] perda treino 2.3604 | valid 2.3496
+
+--- amostra do modelo de bigramas ---
+O Ena poim a qu maça e?
+Renhespres.
+-o aviar co feia ere, pe coduaqu tu-scos eavalgueltona ca sá- ho deca enss fio uras, mpreralo, quvecam e loce esantia e mino e se esuido ss fumu CA re óprtuero houe o é porasenta gue, esegantábeu ocoio pasenos dosa minsa ess idoum? ta ere a, dere ta vilhuanjelho ades prem om dese ntrissaco omes finero; ss ESESe EO quior egunho cro pouvrintronho, a; po endefe ra
+```
+
+Três leituras. Primeiro, o passo 0 do gradiente tem perda 4,4886, igual a $`\ln 89`$: pesos zerados dão probabilidade uniforme. Segundo, depois de 300 passos a rede chega a 2,3604, quase os 2,3514 da contagem, que é o ótimo possível para este modelo (a pequena diferença é a suavização e os passos que faltam). Terceiro, o texto gerado tem a "cara" do português (sílabas, espaços, pontuação) e nenhum sentido: a memória de uma letra não alcança uma palavra.
+
+3. Entenda as duas formas do modelo:
+
+```python
+N = torch.zeros(V, V)
+for a, b in zip(treino[:-1].tolist(), treino[1:].tolist()):
+    N[a, b] += 1
+P = (N + 1) / (N + 1).sum(dim=1, keepdim=True)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `zip(treino[:-1], treino[1:])`: pareia cada símbolo com o seguinte (o par `(a, b)` do texto).
+> - `N[a, b] += 1`: soma 1 na célula da tabela de contagens.
+> - `(N + 1)`: a suavização de Laplace.
+> - `.sum(dim=1, keepdim=True)`: soma cada linha e mantém a forma `(V, 1)`, para a divisão normalizar linha por linha (broadcasting).
+
+```python
+W = torch.zeros(V, V, requires_grad=True)
+perda = F.cross_entropy(W[x[ix]], y[ix])
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `W[x[ix]]`: seleciona as linhas de `W` dos caracteres atuais do lote. Para cada exemplo, é um vetor de $`V`$ logits.
+> - `F.cross_entropy(logits, alvos)`: softmax mais $`-\ln p`$ do alvo, tudo em um passo (o `CrossEntropyLoss` do 12.6 em forma de função).
+> - `torch.multinomial(P[atual], 1)`, mais abaixo no arquivo, sorteia o próximo símbolo segundo as probabilidades da linha.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Acentos viram `Ã§Ã£o` no arquivo ou no console | Codificação errada ao ler ou ao mostrar | Leia o corpus com `cp1252` (o script já faz); no console, `$env:PYTHONUTF8 = "1"` |
+| `urllib.error.URLError` ao baixar | Sem internet, proxy ou firewall | Baixe o `.zip` pelo navegador e coloque em `dados\machado.zip` |
+| Perda `inf` na contagem | Pares nunca vistos com probabilidade 0 | Mantenha o `+ 1` da suavização |
+| A perda de validação é bem menor que a de treino | Divisão errada dos dados | Valide em pedaço que o treino nunca viu |
+| Perda de treino igual a $`\ln V`$ para sempre | Gradiente zerado ou `lr` muito pequeno | Confira `opt.zero_grad()` e `lr=0.05` |
+
+### Exercícios
+
+1. **Básico.** Refaça à mão a tabela e a probabilidade de `[abaca]` (bigramas) e calcule a perda média por transição.
+2. **Intermediário.** Estenda o programa para **trigramas** (contexto de 2 caracteres, tabela $`V^2\times V`$, dispersa: use um dicionário de contagens). Qual a perda de validação? Quantos pares de contexto diferentes aparecem no treino?
+3. **Desafio.** Mostre empiricamente que o bigrama por gradiente converge para a tabela da contagem: treine por 3.000 passos com lotes grandes e compare `Pw` com `P` linha a linha (por exemplo, a maior diferença absoluta de probabilidade nas 10 linhas mais frequentes).
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Modelo de linguagem | $`\prod_t P(x_t\mid x_{<t})`$: prever o próximo símbolo |
+| Bigrama | só o último símbolo importa; tabela $`V\times V`$ |
+| Estimativa | contagem normalizada (máxima verossimilhança), com suavização |
+| Perda | entropia cruzada média; referência $`\ln V`$ |
+| Perplexidade | $`e^{L}`$, "número de opções" do modelo |
+| Em rede | logits por linha, softmax, gradiente; equivale à contagem |
+| Limite | uma letra de memória não faz palavras; o contexto precisa crescer |
+
+### Para ir além
+
+- [Corpus `machado` no repositório nltk_data (README com a licença)](https://github.com/nltk/nltk_data)
+- [The spelled-out intro to language modeling: building makemore, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=PaCmpygFfXo)
