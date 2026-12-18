@@ -2323,3 +2323,444 @@ Faça o quiz do capítulo 1.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Get-ChildItem (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/get-childitem): filtros como `-File`, `-Directory`, `-Force` e `-Recurse`.
 - [about_Quoting_Rules (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_quoting_rules): a diferença entre aspas simples e duplas, com exemplos.
 
+
+## 1.3 Criar, copiar, mover, renomear e apagar
+
+### Por que isso importa
+
+Organizar dados é metade do trabalho de quem analisa dados. No terminal você cria a estrutura de um projeto inteiro em segundos, move dezenas de arquivos com um comando e, neste capítulo, muda a pasta do curso para o lugar definitivo dela.
+
+### Analogia
+
+> [!TIP]
+> Pense num arquivo de aço com gavetas. `mkdir` é pegar uma pasta suspensa nova e etiquetar. `cp` é tirar uma cópia na copiadora: o original fica onde estava. `mv` é tirar a pasta de uma gaveta e pôr em outra (ou trocar a etiqueta, que é renomear). E `rm` é o **triturador de papel**, não o cesto de lixo: o que entra não volta.
+
+### Conceito
+
+**Os comandos do capítulo.**
+
+| Ação | Cmdlet | Alias | Exemplo |
+| --- | --- | --- | --- |
+| Criar pasta | `New-Item -ItemType Directory` | `mkdir`, `md` | `mkdir dados` |
+| Criar arquivo vazio | `New-Item -ItemType File` | `ni` | `New-Item -ItemType File notas.txt` |
+| Escrever texto (substitui) | `Set-Content` | | `Set-Content notas.txt 'Aula 1'` |
+| Acrescentar texto no fim | `Add-Content` | `ac` | `Add-Content notas.txt 'Aula 2'` |
+| Copiar | `Copy-Item` | `cp`, `copy` | `cp selic.csv backup.csv` |
+| Mover | `Move-Item` | `mv`, `move` | `mv selic.csv dados\` |
+| Renomear | `Rename-Item` | `ren` | `Rename-Item a.txt b.txt` |
+| Apagar | `Remove-Item` | `rm`, `del` | `rm rascunho.tmp` |
+
+**Criar pastas.** `mkdir dados` cria a pasta `dados` dentro da pasta atual. `New-Item -ItemType Directory -Path dados\bcb` cria `bcb` e, se `dados` ainda não existir, cria as duas de uma vez. Você pode passar vários caminhos separados por vírgula: `mkdir atas, aulas`. Se a pasta já existir, o PowerShell avisa com erro; acrescente `-Force` para ele simplesmente seguir em frente.
+
+**Criar arquivos e por que `touch` não existe.** No Linux e no Mac, `touch notas.txt` cria um arquivo vazio. O PowerShell não tem `touch`, nem como alias. Digitar `touch` dá o erro "não é reconhecido como nome de cmdlet". O equivalente é `New-Item -ItemType File notas.txt`. Para criar já com conteúdo, use `-Value`: `New-Item -ItemType File notas.txt -Value 'Aula 1'`.
+
+**Escrever texto.** `Set-Content` grava um texto no arquivo, **substituindo** o que havia. `Add-Content` acrescenta uma linha no final. Os dois criam o arquivo se ele não existir.
+
+> [!WARNING]
+> Acentos. No Windows PowerShell 5.1, `Set-Content` e `Add-Content` gravam, por padrão, numa codificação antiga do Windows. O VS Code abre o arquivo esperando UTF-8 e mostra `Reuni�o` no lugar de `Reunião`. Sempre que o texto tiver acento, acrescente `-Encoding UTF8`. Funciona no 5.1 e no 7.
+
+**Copiar.** `Copy-Item origem destino`. Para copiar uma **pasta com tudo dentro**, use `-Recurse`. Sem ele, o PowerShell copia só a pasta vazia, sem avisar.
+
+**Mover e renomear.** `Move-Item origem destino` faz duas coisas: se o destino é uma pasta que já existe, o item vai **para dentro** dela; se o destino não existe, o item é movido **com o novo nome**. Já `Rename-Item` só troca o nome, no mesmo lugar: o segundo argumento é só o nome novo, sem caminho.
+
+| Comando | Antes | Depois |
+| --- | --- | --- |
+| `mv selic.csv dados\` (pasta existe) | `.\selic.csv` | `.\dados\selic.csv` |
+| `mv selic.csv dados\selic-2025.csv` | `.\selic.csv` | `.\dados\selic-2025.csv` |
+| `Rename-Item selic.csv selic-2025.csv` | `.\selic.csv` | `.\selic-2025.csv` |
+
+**Apagar.** `Remove-Item` apaga arquivos. Para apagar uma pasta com conteúdo, use `-Recurse`. Sem ele, o PowerShell pergunta se você tem certeza, e a resposta padrão (a que vale se você só apertar Enter) é **Sim**.
+
+> [!CAUTION]
+> `rm` e `Remove-Item` **não mandam para a Lixeira**. O arquivo some na hora, sem "desfazer". `rm -Recurse` numa pasta errada apaga anos de trabalho em menos de um segundo. Três hábitos protegem você:
+> 1. Rode `pwd` antes de apagar, para ter certeza de onde está.
+> 2. Rode `ls` com o mesmo padrão antes do `rm` (por exemplo, `ls *.tmp` e só depois `rm *.tmp`).
+> 3. Na dúvida, acrescente `-WhatIf`: o PowerShell mostra o que **apagaria**, sem apagar nada.
+
+**Curingas.** Curingas (wildcards) são símbolos que representam vários nomes de uma vez:
+
+| Curinga | Significa | Exemplo | Pega | Não pega |
+| --- | --- | --- | --- | --- |
+| `*` | Qualquer sequência de caracteres, inclusive nenhuma | `*.pdf` | `ata-copom-275.pdf` | `ata.txt` |
+| `?` | Um caractere naquela posição | `ata-copom-27?.pdf` | `ata-copom-273.pdf` | `ata-copom-2730.pdf` |
+| `[ ]` | Um caractere da lista ou faixa | `notas-macro-aula0[1-2].txt` | `...aula01.txt`, `...aula02.txt` | `...aula03.txt` |
+
+Efeito colateral: como `[` e `]` são curingas, um arquivo chamado `relatorio[1].pdf` confunde o PowerShell. Para esses casos, use o parâmetro `-LiteralPath` no lugar de `-Path`, que lê o nome ao pé da letra.
+
+**`$HOME` e `~`.** As duas formas apontam para `C:\Users\<usuário>`. O `~` funciona nos cmdlets do PowerShell. A variável `$HOME` funciona em qualquer lugar dentro do PowerShell, inclusive em argumentos para programas externos. Dentro de aspas **duplas**, ela é substituída pelo valor: `"$HOME\cursos"` vira `C:\Users\gusta\cursos`. Em aspas simples, não.
+
+### Exemplo numérico
+
+**Mover é quase de graça; copiar não.** Suponha que a pasta `curso-ia` tenha 600 arquivos e 40 MB (o histórico do Git, na subpasta oculta `.git`, conta aí). No mesmo disco (`C:` para `C:`):
+
+| Operação | O que o Windows faz | Dados escritos no disco | Tempo típico |
+| --- | --- | --- | --- |
+| `Move-Item` | Muda o "endereço" da pasta no índice do disco | Quase zero | Instantâneo |
+| `Copy-Item -Recurse` | Lê e escreve de novo cada um dos 600 arquivos | 40 MB | Alguns segundos |
+
+Por isso você vai **mover** o curso, e não copiar e depois apagar: é mais rápido e não deixa duas cópias que depois ninguém sabe qual é a certa.
+
+**Curingas na pasta de treino.** A pasta que o script deste capítulo cria tem 18 arquivos visíveis na raiz. Quantos cada padrão pega?
+
+| Padrão | Arquivos que casam | Quantidade |
+| --- | --- | --- |
+| `*.tmp` | `rascunho1.tmp`, `rascunho2.tmp`, `rascunho3.tmp` | 3 |
+| `*.pdf` | `ata-copom-273.pdf`, `...274.pdf`, `...275.pdf` | 3 |
+| `*copom*` | as 3 atas, `comunicado-copom-275.txt` e os 2 CSV da Selic | 6 |
+| `notas*.txt` | as 4 notas de aula, inclusive `notas de aula micro.txt` | 4 |
+
+Um único `mv *.pdf atas\` substitui 3 arrastos no Explorador. Com 300 atas (todas as reuniões do Copom desde 1996 passam de 270), continua sendo um comando.
+
+### Mão na massa
+
+**Parte A: mudar o curso para o lugar definitivo.** O curso está em `Downloads\curso-ia`. O destino é `C:\Users\<usuário>\cursos\curso-ia`, fora do OneDrive, porque o OneDrive sincroniza arquivos enquanto o Git mexe neles e isso causa conflitos.
+
+1. Feche o VS Code e as abas do navegador com o site do curso. Programas com arquivos abertos impedem a mudança ("arquivo em uso"). Abra um PowerShell novo e confira que a pasta está onde deveria:
+
+```powershell
+cd ~
+Test-Path "$HOME\Downloads\curso-ia"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~`: começa da home, para não depender de onde o terminal abriu.
+> - `Test-Path`: responde `True` se o caminho existe e `False` se não existe.
+> - `"$HOME\Downloads\curso-ia"`: aspas duplas, então `$HOME` vira `C:\Users\gusta`.
+
+**O que você deve ver:**
+
+```text
+True
+```
+
+Se aparecer `False`, rode `ls ~\Downloads` e veja onde a pasta está (às vezes ela vem como `curso-ia-main` ou dentro de outra pasta com o mesmo nome).
+
+2. Crie a pasta `cursos`:
+
+```powershell
+mkdir "$HOME\cursos"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir`: cria a pasta.
+> - `"$HOME\cursos"`: caminho absoluto, `C:\Users\gusta\cursos`.
+
+**O que você deve ver:**
+
+```text
+    Diretório: C:\Users\gusta
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     10:30                cursos
+```
+
+3. Mova o curso:
+
+```powershell
+Move-Item -Path "$HOME\Downloads\curso-ia" -Destination "$HOME\cursos\curso-ia"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Path`: o que vai ser movido, a pasta inteira do curso, com tudo dentro (inclusive o histórico do Git).
+> - `-Destination`: para onde. Como `cursos\curso-ia` ainda não existe, a pasta chega lá com esse nome.
+
+**O que você deve ver:** nenhuma mensagem. O prompt simplesmente volta, em menos de um segundo:
+
+```text
+PS C:\Users\gusta>
+```
+
+No terminal, silêncio quase sempre significa sucesso.
+
+4. Confira os dois lados:
+
+```powershell
+Test-Path "$HOME\Downloads\curso-ia"
+Test-Path "$HOME\cursos\curso-ia\site\index.html"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: o lugar antigo deve ter ficado vazio.
+> - Linha 2: o site deve estar no lugar novo.
+
+**O que você deve ver:**
+
+```text
+False
+True
+```
+
+5. Entre na pasta nova, confira o Git e abra o site:
+
+```powershell
+cd ~\cursos\curso-ia
+git status
+ii .\site\index.html
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\curso-ia`: vai para o curso no lugar novo.
+> - `git status`: pergunta ao Git o estado do repositório. Se ele responde normalmente, o histórico veio junto.
+> - `ii`: alias de `Invoke-Item`, que abre o arquivo com o programa padrão, como um duplo clique (capítulo 1.4).
+
+**O que você deve ver:** o Git responde (em inglês ou português, conforme a instalação):
+
+```text
+On branch main
+nothing to commit, working tree clean
+```
+
+E o navegador abre o site. Na barra de endereço deve aparecer `file:///C:/Users/gusta/cursos/curso-ia/site/index.html`. Se você tinha um favorito apontando para Downloads, apague e crie de novo a partir desta aba.
+
+**Parte B: a pasta de treino.**
+
+6. Antes de rodar qualquer script, leia o que ele faz. Abra no VS Code:
+
+```powershell
+code .\exercicios\m01\criar-bagunca.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code`: abre o VS Code (capítulo 1.4) com o arquivo indicado.
+
+**O que você deve ver:** o VS Code com o script aberto. Leia os comentários do começo: ele só escreve em `$HOME\treino-terminal` e para se a pasta já existir.
+
+7. Rode o script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\exercicios\m01\criar-bagunca.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `powershell`: abre um Windows PowerShell 5.1 só para rodar o script e fechar.
+> - `-ExecutionPolicy Bypass`: libera scripts **só nessa execução**. Sem isso, o Windows bloqueia scripts por padrão. O porquê e a configuração definitiva estão no capítulo 1.6.
+> - `-File`: o caminho do script a executar.
+
+**O que você deve ver:**
+
+```text
+Pronto! Pasta de treino criada em: C:\Users\gusta\treino-terminal
+Arquivos criados: 22 (2 deles ocultos)
+Proximo passo: cd ~\treino-terminal   e depois   ls
+```
+
+8. Entre na pasta e crie a estrutura:
+
+```powershell
+cd ~\treino-terminal
+New-Item -ItemType Directory -Path dados\bcb, dados\ibge, atas, aulas
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `New-Item -ItemType Directory`: cria pastas.
+> - `-Path dados\bcb, dados\ibge, atas, aulas`: quatro caminhos separados por vírgula. `dados` é criada no caminho, junto com `bcb`.
+
+**O que você deve ver:** uma linha com `d-----` para cada pasta criada:
+
+```text
+    Diretório: C:\Users\gusta\treino-terminal\dados
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     10:31                bcb
+d-----        18/12/2026     10:31                ibge
+
+
+    Diretório: C:\Users\gusta\treino-terminal
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     10:31                atas
+d-----        18/12/2026     10:31                aulas
+```
+
+9. Organize com curingas:
+
+```powershell
+mv selic-copom-2024-2025.csv dados\bcb\
+mv ibge-*.csv dados\ibge\
+mv *.pdf atas\
+mv notas*.txt aulas\
+ls aulas
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: move um arquivo específico para dentro de `dados\bcb`.
+> - Linhas 2 a 4: cada curinga pega um grupo: o CSV do IBGE, as 3 atas, as 4 notas.
+> - `ls aulas`: confere o resultado.
+
+**O que você deve ver:**
+
+```text
+    Diretório: C:\Users\gusta\treino-terminal\aulas
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        18/12/2026     10:31            109 notas de aula micro.txt
+-a----        18/12/2026     10:31            171 notas-econometria-aula03.txt
+-a----        18/12/2026     10:31            288 notas-macro-aula01.txt
+-a----        18/12/2026     10:31            216 notas-macro-aula02.txt
+```
+
+10. Copie, renomeie e crie um arquivo com texto:
+
+```powershell
+Copy-Item dados\bcb\selic-copom-2024-2025.csv selic-backup.csv
+Rename-Item trabalho-econometria-v2-FINAL.docx trabalho-econometria-v2.docx
+Set-Content aulas\notas-financas-aula01.txt 'Finanças - Aula 01' -Encoding UTF8
+Add-Content aulas\notas-financas-aula01.txt 'Tema: valor presente e a taxa Selic' -Encoding UTF8
+Get-Content aulas\notas-financas-aula01.txt
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item`: cria `selic-backup.csv` na pasta atual; o original continua em `dados\bcb`.
+> - `Rename-Item`: o segundo argumento é só o nome novo.
+> - `Set-Content`: cria o arquivo com a primeira linha. `-Encoding UTF8` preserva o "ç".
+> - `Add-Content`: acrescenta a segunda linha.
+> - `Get-Content`: mostra o conteúdo (capítulo 1.4).
+
+**O que você deve ver:**
+
+```text
+Finanças - Aula 01
+Tema: valor presente e a taxa Selic
+```
+
+11. Apague com segurança: primeiro veja, depois simule, depois apague:
+
+```powershell
+ls *.tmp
+rm *.tmp -WhatIf
+rm *.tmp
+rm 'selic-copom-2024-2025 (1).csv'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls *.tmp`: lista o que o padrão pega.
+> - `rm *.tmp -WhatIf`: simula. Nada é apagado.
+> - `rm *.tmp`: apaga de verdade.
+> - Última linha: apaga a cópia duplicada. As aspas são obrigatórias por causa dos espaços e dos parênteses.
+
+**O que você deve ver:** a lista dos 3 arquivos `.tmp`, depois três linhas de simulação como esta:
+
+```text
+WhatIf: Executando a operação "Remover Arquivo" no destino "C:\Users\gusta\treino-terminal\rascunho1.tmp".
+```
+
+Os dois últimos comandos não mostram nada (sucesso).
+
+12. Apague uma pasta com conteúdo. Primeiro sem `-Recurse`, para ver o aviso, e responda **N**:
+
+```powershell
+rm downloads-antigos
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `rm downloads-antigos`: tenta apagar uma pasta que tem 2 arquivos dentro, sem `-Recurse`.
+
+**O que você deve ver:**
+
+```text
+Confirmar
+O item em C:\Users\gusta\treino-terminal\downloads-antigos tem filhos e o parâmetro Recurse não
+foi especificado. Se você continuar, todos os filhos serão removidos com o item. Tem certeza de que
+deseja continuar?
+[S] Sim  [A] Sim para Todos  [N] Não  [T] Não para Todos  [U] Suspender  [?] Ajuda (o padrão é "S"):
+```
+
+Digite `N` e Enter. Repare no `(o padrão é "S")`: um Enter distraído teria apagado. Agora apague de propósito:
+
+```powershell
+rm downloads-antigos -Recurse
+ls
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Recurse`: apaga a pasta e tudo dentro, sem perguntar.
+> - `ls`: confere o resultado final.
+
+**O que você deve ver:** as três pastas no topo e só os arquivos que sobraram:
+
+```text
+    Diretório: C:\Users\gusta\treino-terminal
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        18/12/2026     10:31                atas
+d-----        18/12/2026     10:31                aulas
+d-----        18/12/2026     10:31                dados
+-a----        18/12/2026     10:30            246 comunicado-copom-275.txt
+-a----        18/12/2026     10:30            274 LEIA-ME.txt
+-a----        18/12/2026     10:30          91476 log-download-bcb.txt
+-a----        18/12/2026     10:32            380 selic-backup.csv
+-a----        18/12/2026     10:30             54 trabalho-econometria-v1.docx
+-a----        18/12/2026     10:30             65 trabalho-econometria-v2.docx
+```
+
+Eram 18 arquivos soltos; agora são 6 na raiz e o resto organizado em pastas.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `O termo 'touch' não é reconhecido como nome de cmdlet...` | `touch` é do Linux | `New-Item -ItemType File nome.txt` |
+| `O processo não pode acessar o arquivo '...' porque ele está sendo usado por outro processo.` | VS Code, Excel ou o navegador está com algo da pasta aberto | Feche o programa e repita |
+| `Já existe um item com o nome especificado: ...` | A pasta ou o arquivo já existe | Use outro nome, ou `-Force` no `mkdir` |
+| A pasta foi parar dentro dela mesma (`cursos\curso-ia\curso-ia`) | O destino do `Move-Item` já existia, então o item entrou nele | Mova de volta: `mv ~\cursos\curso-ia\curso-ia ~\cursos\temp` e reorganize |
+| A cópia da pasta está vazia | `Copy-Item` de pasta sem `-Recurse` | Apague a cópia vazia e repita com `-Recurse` |
+| Acentos viram `�` no VS Code | `Set-Content` no 5.1 sem `-Encoding UTF8` | Grave de novo com `-Encoding UTF8` |
+| `Os caminhos de origem e de destino devem ter raízes idênticas...` | `Move-Item` de pasta entre discos diferentes (C: para D:) | Use `Copy-Item -Recurse`, confira, e só então apague a origem |
+| Apagou o arquivo errado | `rm` não usa a Lixeira | Se estava no Git, `git restore` (módulo 2). Se não, procure outra cópia (OneDrive, e-mail) |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`. Use a pasta `~\treino-terminal` (se quiser recomeçar do zero, rode o script de novo com `-Recriar` no final).
+
+1. **Básico.** Crie a pasta `trabalhos` e mova para ela os dois arquivos `trabalho-econometria-*.docx` com um único comando `mv`. Depois apague a versão `v1`.
+2. **Intermediário.** Crie `dados\bcb\brutos` e `dados\bcb\tratados`. Mova o CSV da Selic para `brutos`, copie-o para `tratados` com o nome `selic-meta.csv` e apague `selic-backup.csv` da raiz. Mostre com `ls dados -Recurse` que o resultado está certo.
+3. **Desafio.** Crie o arquivo `aulas\indice.txt` com três linhas, uma por disciplina: `Macroeconomia II: política monetária`, `Econometria: regressão linear` e `Microeconomia: teoria do consumidor`. Use `Set-Content` uma vez e `Add-Content` duas vezes, e confira no VS Code (`code aulas\indice.txt`) que os acentos aparecem certos. Depois use `Rename-Item` para trocar `notas de aula micro.txt` por `notas-micro-aula01.txt` (sem digitar as aspas: use Tab).
+
+### Quiz
+
+Faça o quiz do capítulo 1.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Ação | Comando | Lembrete |
+| --- | --- | --- |
+| Criar pasta | `mkdir nome` | Vários de uma vez: `mkdir a, b` |
+| Criar arquivo | `New-Item -ItemType File nome` | `touch` não existe |
+| Escrever texto | `Set-Content` / `Add-Content` | Com acento: `-Encoding UTF8` |
+| Copiar | `cp origem destino` | Pasta precisa de `-Recurse` |
+| Mover | `mv origem destino` | Destino existente: entra nele |
+| Renomear | `Rename-Item velho novo` | Só o nome, sem caminho |
+| Apagar | `rm nome`, `rm pasta -Recurse` | Não vai para a Lixeira |
+| Simular | `-WhatIf` | Mostra sem fazer |
+| Curingas | `*`, `?`, `[ ]` | Liste com `ls` antes de apagar |
+| Home | `~` ou `$HOME` | `$HOME` expande em aspas duplas |
+
+### Para ir além
+
+- [New-Item (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/new-item): criar arquivos e pastas, com e sem `-Force`.
+- [Remove-Item (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/remove-item): `-Recurse`, `-WhatIf` e por que a confirmação aparece em pastas com conteúdo.
+- [about_Wildcards (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_wildcards): todos os curingas, com exemplos do que casa e do que não casa.
+
