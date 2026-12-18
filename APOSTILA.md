@@ -36169,3 +36169,227 @@ Faça o quiz do capítulo 12.9 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Attention Is All You Need, Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)
 - [The Illustrated Transformer, de Jay Alammar](https://jalammar.github.io/illustrated-transformer/)
 - [PyTorch: `scaled_dot_product_attention`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.functional.scaled_dot_product_attention.html)
+
+
+## 12.10 A arquitetura transformer completa
+
+### Por que isso importa
+
+Você já tem as peças: embeddings (12.8), atenção (12.9), camadas e ativações (12.1 e 12.2). Neste capítulo elas se encaixam na arquitetura que serve de base ao GPT, ao Llama e ao Claude. O desenho é surpreendentemente simples: um bloco repetido dezenas de vezes. Entender o bloco permite calcular, de cabeça, quantos parâmetros um modelo tem e para onde vai a memória da GPU.
+
+### Analogia
+
+> [!TIP]
+> Uma redação com várias rodadas de edição. Em cada rodada há duas etapas: primeiro a **reunião**, em que todos os redatores trocam informação (atenção: cada token consulta os anteriores); depois o **trabalho individual**, em que cada redator pensa sozinho sobre o que ouviu (a rede MLP, aplicada a cada token separadamente). O rascunho anterior nunca é jogado fora: cada rodada só **acrescenta** correções (conexão residual). E um revisor ajusta o tom de tudo antes de cada etapa (normalização). Doze rodadas depois, o texto está rico em contexto.
+
+### Conceito
+
+**Decoder-only.** O transformer original (Vaswani et al., 2017) tinha duas metades, um codificador e um decodificador, pensado para tradução. As variantes se separaram:
+
+| Família | Estrutura | Atenção | Exemplos | Uso típico |
+| --- | --- | --- | --- | --- |
+| encoder-only | só codificador | vê tudo (sem máscara) | BERT | classificação, embeddings |
+| encoder-decoder | as duas metades | mista | T5, o transformer original | tradução, resumo |
+| **decoder-only** | só decodificador | causal (só o passado) | **GPT, Llama, Claude** | geração de texto |
+
+O mini-GPT é decoder-only.
+
+**O fluxo completo, com formas** (lote $`B`$, comprimento $`T`$, dimensão $`d`$, vocabulário $`V`$):
+
+| Etapa | Operação | Forma de saída |
+| --- | --- | --- |
+| 1 | ids dos tokens | $`(B,T)`$ |
+| 2 | embedding de token + embedding de posição | $`(B,T,d)`$ |
+| 3 | $`N`$ blocos de transformer, um após o outro | $`(B,T,d)`$ |
+| 4 | LayerNorm final | $`(B,T,d)`$ |
+| 5 | camada linear $`d\to V`$ | $`(B,T,V)`$ (logits) |
+| 6 | softmax e entropia cruzada contra o próximo token | escalar (perda) |
+
+A forma $`(B,T,d)`$ **não muda** ao passar por um bloco. É isso que permite empilhar 12, 32 ou 126 blocos iguais.
+
+**O bloco (versão "pré-norm", a usada hoje).**
+
+$$
+\mathbf{x}' = \mathbf{x} + \text{Atenção}\big(\text{LN}(\mathbf{x})\big)
+\qquad
+\mathbf{x}'' = \mathbf{x}' + \text{MLP}\big(\text{LN}(\mathbf{x}')\big)
+$$
+
+Três ingredientes novos:
+
+1. **Conexão residual** (a soma $`\mathbf{x}+\dots`$). Cada subcamada calcula uma *correção* e soma ao que já existia. Derivando, $`\partial(\mathbf{x}+f(\mathbf{x}))/\partial\mathbf{x}=1+f'`$: o "1" é uma autoestrada que leva o gradiente intacto até as primeiras camadas, o antídoto contra o gradiente que desaparece (12.1). Sem residuais, redes de dezenas de blocos mal treinam.
+2. **LayerNorm.** Normaliza cada token separadamente, para média 0 e variância 1 ao longo das $`d`$ dimensões, e depois reescala com parâmetros aprendidos:
+
+$$
+\text{LN}(\mathbf{x}) = \gamma\odot\frac{\mathbf{x}-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta,\qquad
+\mu=\frac1d\sum_i x_i,\quad \sigma^2=\frac1d\sum_i (x_i-\mu)^2
+$$
+
+   O $`\epsilon`$ (como $`10^{-5}`$) evita dividir por zero. Mantém a escala das ativações estável camada a camada e deixa o treino mais robusto.
+3. **MLP (feed-forward).** Duas camadas lineares com GELU no meio, expandindo a dimensão por 4 e voltando:
+
+$$
+\text{MLP}(\mathbf{x}) = \mathbf{W}_2\,\text{GELU}(\mathbf{W}_1\mathbf{x}+\mathbf{b}_1)+\mathbf{b}_2,\qquad \mathbf{W}_1:\ d\to4d,\quad \mathbf{W}_2:\ 4d\to d
+$$
+
+   A atenção mistura informação **entre** tokens; o MLP processa cada token **sozinho**. Boa parte do "conhecimento" armazenado nos pesos está nos MLPs.
+
+**Contagem de parâmetros de um bloco.**
+
+| Peça | Parâmetros |
+| --- | --- |
+| Q, K, V juntos: $`d\times3d + 3d`$ | $`3d^2+3d`$ |
+| Projeção de saída da atenção: $`d\times d+d`$ | $`d^2+d`$ |
+| MLP: $`d\times4d+4d`$ e $`4d\times d+d`$ | $`8d^2+5d`$ |
+| Duas LayerNorms: $`2\times2d`$ | $`4d`$ |
+| **Total do bloco** | $`12d^2+13d`$ |
+
+Para $`N`$ blocos, mais os embeddings, a regra é: parâmetros $`\approx 12\,N\,d^2`$ (mais $`V\cdot d`$ do embedding). Quando $`d`$ é grande, os blocos dominam.
+
+**Treino e geração.** Graças à máscara causal, uma sequência de $`T`$ tokens fornece $`T`$ exemplos de treino de uma vez: a saída da posição $`t`$ é treinada para prever o token $`t+1`$. Na geração, repete-se: roda o modelo, pega a distribuição da última posição, sorteia um token (12.12), anexa à entrada e roda de novo. Modelos grandes guardam as chaves e valores já calculados (**KV cache**) para não refazer a conta do passado a cada token.
+
+### Exemplo numérico
+
+**LayerNorm à mão.** $`\mathbf{x}=(1,2,3,6)`$: média $`\mu=3`$, variância $`\sigma^2=(4+1+0+9)/4=3{,}5`$, $`\sigma=1{,}8708`$. Normalizado (com $`\gamma=1,\beta=0`$): $`(-1{,}069;\ -0{,}535;\ 0;\ 1{,}604)`$. Tem média 0 e variância 1.
+
+**GPT-2 small**, o modelo da OpenAI de 2019 que o mini-GPT imita em ponto pequeno: $`d=768`$, $`N=12`$ blocos, 12 cabeças, vocabulário $`V=50.257`$ tokens, contexto de 1.024.
+
+| Peça | Conta | Parâmetros |
+| --- | --- | --- |
+| 1 bloco | $`12\times768^2+13\times768 = 7.077.888+9.984`$ | 7.087.872 |
+| 12 blocos | $`12\times7.087.872`$ | 85.054.464 |
+| Embedding de tokens | $`50.257\times768`$ | 38.597.376 |
+| Embedding de posições | $`1.024\times768`$ | 786.432 |
+| LayerNorm final | $`2\times768`$ | 1.536 |
+| **Total** (cabeça de saída compartilhada com o embedding) | | **124.439.808** |
+
+É o "124M" do GPT-2 small. Em `float32` (4 bytes por número) os pesos ocupam $`124{,}4\text{ M}\times4=498\text{ MB}`$.
+
+**Nosso mini-GPT** (`cpu-rapido`: $`d=128`$, $`N=4`$, vocabulário de 89 caracteres, contexto de 128). Aqui a cabeça de saída **não** é compartilhada com o embedding, então ela conta à parte:
+
+| Peça | Conta | Parâmetros |
+| --- | --- | --- |
+| 4 blocos | $`4\times(12\times128^2+13\times128) = 4\times198.272`$ | 793.088 |
+| Embedding de tokens | $`89\times128`$ | 11.392 |
+| Embedding de posições | $`128\times128`$ | 16.384 |
+| LayerNorm final | $`2\times128`$ | 256 |
+| Cabeça de saída (sem viés) | $`128\times89`$ | 11.392 |
+| **Total** | | **832.512** |
+
+É exatamente o número que o programa do 12.12 imprime (0,83 milhão de parâmetros). Com a cabeça compartilhada, seriam 821.120, o valor que o programa deste capítulo mostra para a fórmula `gpt_total`.
+
+### Mão na massa
+
+1. Rode o programa do bloco:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.10\bloco_transformer.py .
+python bloco_transformer.py
+```
+
+**O que você deve ver:**
+
+```text
+entrada: (2, 10, 64) -> saida: (2, 10, 64) (mesma forma, por isso da para empilhar)
+posicoes 0..8 iguais apos mudar o token 9? True
+posicao 9 mudou? True
+
+bloco com d=64: real = 49,984 | formula 12d^2 + 13d = 49,984
+mini-GPT do curso :       821,120 parametros
+GPT-2 small       :   124,439,808 parametros
+GPT-2 medium      :   354,823,168 parametros
+```
+
+O terceiro bloco de saída confirma a fórmula $`12d^2+13d`$ contra o código real, e o primeiro confirma que a forma é preservada. O segundo bloco é o **teste de causalidade**, e vale guardá-lo como hábito: alterar o último token não pode mudar nenhuma saída anterior. Se mudasse, a máscara estaria vazando o futuro.
+
+2. Leia o bloco:
+
+```python
+class Bloco(nn.Module):
+    def __init__(self, d, n_head):
+        super().__init__()
+        self.n_head = n_head
+        self.ln1 = nn.LayerNorm(d)
+        self.qkv = nn.Linear(d, 3 * d)
+        self.proj = nn.Linear(d, d)
+        self.ln2 = nn.LayerNorm(d)
+        self.fc1 = nn.Linear(d, 4 * d)
+        self.fc2 = nn.Linear(4 * d, d)
+
+    def forward(self, x):
+        B, T, C = x.shape
+        q, k, v = self.qkv(self.ln1(x)).split(C, dim=2)
+        q, k, v = (t.view(B, T, self.n_head, -1).transpose(1, 2) for t in (q, k, v))
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        x = x + self.proj(y.transpose(1, 2).reshape(B, T, C))
+        x = x + self.fc2(F.gelu(self.fc1(self.ln2(x))))
+        return x
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `nn.LayerNorm(d)`: a normalização da fórmula, com $`\gamma`$ e $`\beta`$ aprendidos (`2d` parâmetros).
+> - `nn.Linear(d, 3 * d)`: uma só multiplicação que produz Q, K e V juntos; `.split(C, dim=2)` corta o resultado em três pedaços de `C` colunas.
+> - `F.scaled_dot_product_attention(q, k, v, is_causal=True)`: função pronta do PyTorch que calcula exatamente $`\text{softmax}(\mathbf{Q}\mathbf{K}^\top/\sqrt{d_k}+\text{máscara})\mathbf{V}`$ (a do 12.9), de forma otimizada. `is_causal=True` aplica a máscara triangular.
+> - `x = x + ...`: as duas conexões residuais. Note que `x` é somado, nunca substituído.
+> - `y.transpose(1, 2).reshape(B, T, C)`: junta as cabeças de volta numa dimensão só.
+
+3. A contagem de parâmetros:
+
+```python
+def formula_bloco(d):
+    return 12 * d * d + 13 * d
+
+def gpt_total(vocab, contexto, d, camadas):
+    return vocab * d + contexto * d + camadas * formula_bloco(d) + 2 * d
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `gpt_total`: soma embedding de tokens (`vocab * d`), de posições (`contexto * d`), os blocos e a LayerNorm final. Supõe a cabeça de saída compartilhada com o embedding (técnica chamada *weight tying*), como no GPT-2.
+
+4. Desafio rápido: calcule com a fórmula quantos parâmetros teria um modelo com $`d=4.096`$, 32 blocos e vocabulário de 128.000 (o formato aproximado do Llama 3 de 8 bilhões). Resposta: cerca de 6,4 bilhões nos blocos mais 0,5 bilhão de embedding, uns 7 bilhões. O modelo real tem cerca de 8 bilhões porque a cabeça de saída não é compartilhada e o MLP tem outro formato; a fórmula dá a ordem de grandeza certa.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A perda vira `nan` logo no início | Taxa de aprendizado alta, sem aquecimento | Reduza `lr` e use *warmup* (12.12) |
+| Perda absurdamente baixa e texto gerado sem sentido | Máscara causal vazando o futuro | Rode o teste de causalidade deste capítulo |
+| `AssertionError` em `n_embd % n_head` | $`d`$ não divisível pelo número de cabeças | Escolha $`d`$ múltiplo de `n_head` |
+| `RuntimeError: view size is not compatible` | `view` depois de `transpose` sem `contiguous` | Use `.reshape(...)` ou `.contiguous().view(...)` |
+| Treino instável em redes fundas | Falta de residual ou de LayerNorm | Confira as duas somas `x = x + ...` |
+| Contagem de parâmetros "não bate" | Embeddings, vieses ou `weight tying` esquecidos | Some peça por peça, como na tabela do GPT-2 |
+
+### Exercícios
+
+1. **Básico.** Calcule os parâmetros de um bloco com $`d=256`$ e a memória em `float32`.
+2. **Intermediário.** Empilhe 4 blocos (`nn.Sequential`) e verifique a forma de saída. Meça o tempo de um forward com $`T=64`$, 256, 1.024 e 2.048. O custo do MLP cresce com $`T`$ e o da atenção com $`T^2`$: a partir de que $`T`$ o tempo deixa de crescer de forma linear? (Com $`d=64`$, o custo fixo do Python domina nos tamanhos pequenos; use $`d=256`$ para ver o efeito.)
+3. **Desafio.** Construa um GPT completo (embedding de tokens, de posições, $`N`$ blocos, LayerNorm final e cabeça de saída) com a classe do capítulo e confirme que o `sum(p.numel())` coincide com a fórmula para $`d=768`$, $`N=12`$, $`V=50.257`$, contexto 1.024, com e sem weight tying.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.10 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Decoder-only | GPT, Llama e Claude: atenção causal, um token por vez |
+| Fluxo | tokens, embeddings + posição, $`N`$ blocos, LayerNorm, logits |
+| Bloco | $`\mathbf{x}+\text{Atenção}(\text{LN}\,\mathbf{x})`$, depois $`+\text{MLP}(\text{LN}\,\mathbf{x})`$ |
+| Residual | autoestrada do gradiente |
+| LayerNorm | média 0, variância 1 por token |
+| MLP | $`d\to4d\to d`$ com GELU, processa cada token sozinho |
+| Parâmetros | $`12d^2+13d`$ por bloco; GPT-2 small tem 124.439.808 |
+| Teste | mudar o último token não altera as saídas anteriores |
+
+### Para ir além
+
+- [Attention Is All You Need, Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)
+- [Language Models are Unsupervised Multitask Learners (GPT-2), OpenAI, 2019](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)
+- [PyTorch: `nn.LayerNorm`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.LayerNorm.html)
