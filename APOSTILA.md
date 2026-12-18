@@ -32049,3 +32049,221 @@ Faça o quiz do capítulo 11.4 no site (aba Quiz) ou leia as perguntas em `quizz
 - Documentação do scikit-learn, modelos lineares (Ridge, Lasso, Elastic Net): https://scikit-learn.org/stable/modules/linear_model.html
 - Para inferência com Lasso: Belloni, Chernozhukov e Hansen (2014), "High-Dimensional Methods and Inference on Structural and Treatment Effects", Journal of Economic Perspectives (busque pelo título; o link não foi conferido).
 - *An Introduction to Statistical Learning*, capítulo 6 (regularização): https://www.statlearning.com/
+
+
+## 11.5 Validação cruzada, incluindo a versão para séries temporais
+
+### Por que isso importa
+
+Uma única divisão treino/validação depende da sorte de quais observações caíram onde (você viu o EQM mudar de 0,23 a 0,30 só trocando a semente no exercício do 11.1). A **validação cruzada** (cross-validation, CV) usa todas as observações tanto para treinar quanto para validar, em rodadas, e dá uma estimativa de erro mais estável. Mas em dados econômicos, que são séries no tempo, a CV comum **mistura passado e futuro** e engana. A versão correta para séries é obrigatória para quem prevê inflação, câmbio ou PIB.
+
+### Analogia
+
+> [!TIP]
+> Um professor quer saber se uma turma de 10 alunos aprendeu. Em vez de aplicar uma só prova e torcer, ele divide a turma em 5 duplas e faz 5 rodadas: em cada uma, 4 duplas "estudam" juntas e a quinta é avaliada; depois faz a média das 5 notas. Ninguém é avaliado sobre algo que ajudou a ensinar. Já numa série temporal, a regra do jogo muda: **ninguém pode estudar com o gabarito do futuro**. É como um backtest honesto: em cada data, o modelo só enxerga o que existia até aquela data (*walk-forward*).
+
+### Conceito
+
+**K-fold.** Divida os $`n`$ dados em $`K`$ blocos (folds, dobras) de tamanho semelhante. Para $`k = 1, \dots, K`$: treine com os $`K-1`$ blocos restantes, meça o erro $`EQM_k`$ no bloco $`k`$. A estimativa de CV é a média:
+
+$$
+CV_{(K)} = \frac{1}{K}\sum_{k=1}^{K} EQM_k
+$$
+
+Aqui $`EQM_k`$ é o erro quadrático médio no bloco $`k`$, avaliado por um modelo que **não o viu**. O desvio entre as dobras dá uma ideia da incerteza: o erro padrão é $`\frac{s}{\sqrt{K}}`$, com $`s`$ o desvio das $`K`$ notas (as dobras compartilham dados de treino, então isso é apenas uma aproximação).
+
+**Escolha de $`K`$.**
+
+| $`K`$ | Viés da estimativa | Variância | Custo (treinos) |
+| --- | --- | --- | --- |
+| 2 | Alto (treina com só metade) | Média | 2 |
+| 5 ou 10 | Baixo e razoável | Baixa | 5 ou 10 |
+| $`n`$ (leave-one-out) | Quase nulo | Alta | $`n`$ |
+
+Prática comum: $`K = 5`$ ou $`10`$. Para classificação com classes raras, use `StratifiedKFold`, que mantém a proporção de cada classe em todas as dobras.
+
+**O que CV serve.** (1) Estimar o erro de um modelo; (2) escolher hiperparâmetros (`GridSearchCV`, `RidgeCV`, `LassoCV`) e comparar modelos. Cuidado: se você usa o mesmo CV para escolher *e* para reportar o desempenho final, a nota é otimista. Reserve um conjunto de teste final intocado, ou use CV aninhado (nested CV: um CV externo para estimar e um interno para escolher). Outra regra útil é a **de um erro padrão**: entre os hiperparâmetros cujo erro de CV está a um erro padrão do mínimo, escolha o mais simples (mais regularizado).
+
+**Por que CV comum falha em séries temporais.**
+
+1. **Vazamento do futuro:** treinar com 2023 para "prever" 2021 não é previsão; o modelo aprendeu a conjuntura futura.
+2. **Autocorrelação:** observações vizinhas se parecem; embaralhar coloca vizinhas do bloco de validação no treino e o erro fica subestimado.
+3. **Mudança de regime:** o desempenho médio mistura períodos que nunca se repetirão (inflação alta de 2015, inflação baixa de 2018).
+4. **Tendência:** modelos como árvores não extrapolam; só o teste "no futuro" revela isso.
+
+**`TimeSeriesSplit` (janela expansiva).** Cada rodada treina com o passado até $`t`$ e valida nos períodos seguintes; o treino cresce a cada rodada. Parâmetros úteis: `n_splits`, `test_size` (tamanho de cada bloco de validação), `gap` (períodos deixados de fora entre treino e validação, para evitar vazamento quando a variável alvo é cumulativa, como a inflação em 12 meses) e `max_train_size` (janela deslizante em vez de expansiva).
+
+```text
+Rodada 1: [treino ██████        ] [validação ██ ]
+Rodada 2: [treino ████████      ] [validação ██ ]
+Rodada 3: [treino ██████████    ] [validação ██ ]
+              tempo →
+```
+
+### Exemplo numérico
+
+**As dobras.** Com 10 observações (índices 0 a 9) e 5 dobras, o `KFold` cria:
+
+| Dobra | Treino | Validação |
+| --- | --- | --- |
+| 1 | 2 a 9 | 0, 1 |
+| 2 | 0, 1, 4 a 9 | 2, 3 |
+| 3 | 0 a 3, 6 a 9 | 4, 5 |
+| 4 | 0 a 5, 8, 9 | 6, 7 |
+| 5 | 0 a 7 | 8, 9 |
+
+Com `TimeSeriesSplit(n_splits=4)` o treino é sempre o passado: treino `[0 1]` valida em `[2 3]`; treino `[0..3]` valida em `[4 5]`; treino `[0..5]` valida em `[6 7]`; treino `[0..7]` valida em `[8 9]`.
+
+**Uma série de inflação mensal sintética** (360 meses, processo autorregressivo, com choques grandes até o mês 200 e pequenos depois, imitando uma mudança de regime). As variáveis são as 6 últimas inflações; o alvo é a inflação do mês seguinte. Floresta aleatória (capítulo 11.9) como modelo, medindo o RMSE:
+
+| Esquema | RMSE |
+| --- | --- |
+| `KFold` embaralhado (5 dobras) | 0,615 |
+| `TimeSeriesSplit` (5 dobras) | 0,514 |
+
+Por dobra do `TimeSeriesSplit`: 0,824; 0,733; 0,531; 0,259; 0,221. Os números não são "melhor" ou "pior": respondem a perguntas diferentes. O `TimeSeriesSplit` revela que o erro **depende do período** (as últimas dobras caem no regime calmo, com RMSE perto do piso de 0,2, o desvio do choque após o mês 200). O `KFold` embaralhado dá uma média que mistura os regimes e não corresponde ao desempenho em nenhuma data futura. Se o regime futuro for o calmo, o número honesto é o das últimas dobras.
+
+Com **tendência**, o contraste é brutal. Um índice de preços $`y_t = 100 + 0{,}5t + \text{ruído}`$ (240 meses), prevendo a partir do tempo $`t`$ com uma floresta:
+
+| Esquema | RMSE |
+| --- | --- |
+| `KFold` embaralhado | 2,29 |
+| `TimeSeriesSplit` | 11,84 |
+
+No `KFold`, cada ponto de validação tem vizinhos de treino dos dois lados, e a árvore apenas interpola. No `TimeSeriesSplit`, ela precisa prever valores acima de tudo que viu, e árvores só repetem o maior valor do treino: erro cinco vezes maior. **A validação que imita o uso real é a que vale.**
+
+### Mão na massa
+
+1. Crie `cv.py` na pasta `ml`:
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold, TimeSeriesSplit, cross_val_score, GridSearchCV
+from sklearn.linear_model import Ridge
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+# KFold com 10 observações: quem entra em cada dobra
+idx = np.arange(10)
+for k, (tr, va) in enumerate(KFold(5).split(idx), 1):
+    print(f"dobra {k}: treino={tr} validação={va}")
+print()
+for k, (tr, va) in enumerate(TimeSeriesSplit(n_splits=4).split(idx), 1):
+    print(f"série {k}: treino={tr} validação={va}")
+
+# Inflação mensal sintética (AR(2) + choque de regime) com defasagens como features
+rng = np.random.default_rng(3)
+T = 360
+pi = np.zeros(T)
+for t in range(2, T):
+    regime = 0.35 if t < 200 else 0.1
+    pi[t] = 0.3 + 0.6 * pi[t-1] - 0.2 * pi[t-2] + regime * rng.normal() * 2
+df = pd.DataFrame({"pi": pi})
+for L in range(1, 7):
+    df[f"lag{L}"] = df["pi"].shift(L)
+df["alvo"] = df["pi"].shift(-1)       # prever o mês seguinte
+df = df.dropna().reset_index(drop=True)
+X, y = df[[f"lag{L}" for L in range(1, 7)] + ["pi"]].values, df["alvo"].values
+
+modelo = RandomForestRegressor(n_estimators=100, min_samples_leaf=1, random_state=0)
+kf = cross_val_score(modelo, X, y, cv=KFold(5, shuffle=True, random_state=0), scoring="neg_root_mean_squared_error")
+ts = cross_val_score(modelo, X, y, cv=TimeSeriesSplit(5), scoring="neg_root_mean_squared_error")
+print(f"\nRMSE com KFold embaralhado : {-kf.mean():.3f}")
+print(f"RMSE com TimeSeriesSplit   : {-ts.mean():.3f}   por dobra: {np.round(-ts, 3)}")
+
+# Escolher alpha do Ridge com validação cruzada temporal
+grade = GridSearchCV(make_pipeline(StandardScaler(), Ridge()),
+                     {"ridge__alpha": [0.01, 0.1, 1, 10, 100]},
+                     cv=TimeSeriesSplit(5), scoring="neg_root_mean_squared_error")
+grade.fit(X, y)
+print("melhor alpha:", grade.best_params_, "RMSE:", round(-grade.best_score_, 3))
+
+# Série com tendência (nível de um índice de preços): a árvore não extrapola
+t = np.arange(240)
+nivel = 100 + 0.5 * t + rng.normal(0, 2, 240)
+Xt, yt = t.reshape(-1, 1), nivel
+rf = RandomForestRegressor(n_estimators=100, random_state=0)
+kf = cross_val_score(rf, Xt, yt, cv=KFold(5, shuffle=True, random_state=0), scoring="neg_root_mean_squared_error")
+ts = cross_val_score(rf, Xt, yt, cv=TimeSeriesSplit(5), scoring="neg_root_mean_squared_error")
+print(f"\nTendência, RMSE KFold embaralhado: {-kf.mean():.2f} | TimeSeriesSplit: {-ts.mean():.2f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `KFold(5).split(idx)`: gera pares (índices de treino, índices de validação). `enumerate(..., 1)` numera as rodadas a partir de 1.
+> - `df["pi"].shift(L)`: desloca a coluna $`L`$ linhas para baixo (a inflação de $`L`$ meses atrás). `shift(-1)` desloca para cima: o valor do mês seguinte. `dropna()` remove as linhas que ficaram sem valor nas pontas.
+> - `cross_val_score(modelo, X, y, cv=..., scoring=...)`: treina e avalia uma vez por dobra e devolve um vetor de notas. O scikit-learn maximiza notas, então erros vêm com sinal negativo (`neg_root_mean_squared_error`); por isso o `-` antes de `kf.mean()`.
+> - `shuffle=True`: embaralha antes de dividir. **Nunca** use em séries temporais (aqui é só para mostrar o contraste).
+> - `GridSearchCV(pipeline, {"ridge__alpha": [...]}, cv=...)`: testa cada valor da grade; o nome `ridge__alpha` é "passo `ridge`, parâmetro `alpha`", com dois sublinhados.
+> - `RandomForestRegressor`: é a floresta aleatória do 11.9; aqui é só um modelo flexível.
+
+2. Rode:
+
+```powershell
+python cv.py
+```
+
+**O que você deve ver:**
+
+```text
+dobra 1: treino=[2 3 4 5 6 7 8 9] validação=[0 1]
+dobra 2: treino=[0 1 4 5 6 7 8 9] validação=[2 3]
+dobra 3: treino=[0 1 2 3 6 7 8 9] validação=[4 5]
+dobra 4: treino=[0 1 2 3 4 5 8 9] validação=[6 7]
+dobra 5: treino=[0 1 2 3 4 5 6 7] validação=[8 9]
+
+série 1: treino=[0 1] validação=[2 3]
+série 2: treino=[0 1 2 3] validação=[4 5]
+série 3: treino=[0 1 2 3 4 5] validação=[6 7]
+série 4: treino=[0 1 2 3 4 5 6 7] validação=[8 9]
+
+RMSE com KFold embaralhado : 0.615
+RMSE com TimeSeriesSplit   : 0.514   por dobra: [0.824 0.733 0.531 0.259 0.221]
+melhor alpha: {'ridge__alpha': 1} RMSE: 0.445
+
+Tendência, RMSE KFold embaralhado: 2.29 | TimeSeriesSplit: 11.84
+```
+
+3. Troque `TimeSeriesSplit(5)` por `TimeSeriesSplit(5, gap=11)` e rode de novo. O `gap` deixa 11 meses de fora entre treino e validação; é o cuidado correto quando o alvo é uma inflação acumulada em 12 meses (a janela da validação "toca" os últimos meses do treino). Os resultados mudam um pouco.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: Cannot have number of splits n_splits=5 greater than the number of samples` | Poucas observações para o número de dobras | Reduza `n_splits` |
+| Notas de CV negativas | O scikit-learn usa `neg_...` para erros | Troque o sinal ao reportar |
+| CV embaralhada em série temporal dá erro "ótimo" | Vazamento do futuro e autocorrelação | Use `TimeSeriesSplit` |
+| Desempenho cai muito de CV para produção | Vazamento (padronização ou seleção de variáveis feita antes da divisão) | Coloque todos os passos dentro de um pipeline (11.11) |
+| `GridSearchCV` demora horas | Grade grande × dobras × modelo caro | Reduza a grade, use `RandomizedSearchCV` ou `n_jobs=-1` |
+| Hiperparâmetro "ótimo" muda a cada rodada | Dobras pequenas e heterogêneas | Use mais dados, repetições (`RepeatedKFold`) ou a regra de 1 erro padrão |
+
+### Exercícios
+
+1. **Básico.** Escreva à mão (e confira no código) os índices de treino e validação de `KFold(4)` para 8 observações e de `TimeSeriesSplit(3)` para 8 observações.
+2. **Intermediário.** Na série de inflação sintética, use `GridSearchCV` com `TimeSeriesSplit(5)` para escolher `min_samples_leaf` em 1, 5, 20 e 50 numa floresta aleatória. Qual valor vence? Compare o RMSE com o do Ridge.
+3. **Desafio.** Aplique a regra de 1 erro padrão ao `alpha` do Ridge (valores 0,01 a 3000) com `TimeSeriesSplit(5)`. Calcule média e erro padrão do RMSE por `alpha` e escolha o maior `alpha` dentro de 1 erro padrão do mínimo. A regra escolheu algo razoável? Por que o erro padrão aqui é tão grande?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.5/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.5 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Fórmula ou regra | Lembre |
+| --- | --- | --- |
+| K-fold | $`CV_{(K)} = \frac{1}{K}\sum EQM_k`$ | $`K`$ = 5 ou 10 |
+| Estratificada | `StratifiedKFold` | Classes raras |
+| CV para escolher + reportar | Otimista | Teste final separado ou CV aninhado |
+| Regra de 1 erro padrão | Modelo mais simples dentro de 1 EP do mínimo | Reduz sobreajuste da escolha |
+| Séries temporais | `TimeSeriesSplit`, nunca embaralhar | Treino sempre antes da validação |
+| `gap` | Folga entre treino e validação | Alvos cumulativos (inflação 12 meses) |
+
+### Para ir além
+
+- Documentação do scikit-learn, validação cruzada (inclui `TimeSeriesSplit`): https://scikit-learn.org/stable/modules/cross_validation.html#time-series-split
+- Documentação do scikit-learn, ajuste de hiperparâmetros (`GridSearchCV`): https://scikit-learn.org/stable/modules/grid_search.html
+- Hyndman e Athanasopoulos, *Forecasting: Principles and Practice* (3ª edição, gratuito online), seção sobre validação cruzada de séries temporais (busque pelo título; o link não foi conferido).
