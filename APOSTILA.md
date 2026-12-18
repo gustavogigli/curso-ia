@@ -10630,3 +10630,207 @@ Faça o quiz do capítulo 4.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Como o Claude Code funciona (documentação oficial)](https://code.claude.com/docs/en/how-claude-code-works): o ciclo do agente, ferramentas, sessões e contexto, com o texto que este capítulo resume.
 - [Gerenciar custos (documentação oficial)](https://code.claude.com/docs/en/costs): `/usage`, hábitos para gastar menos contexto e por que sessões longas pesam.
 - [Pasta .claude explicada (documentação oficial)](https://code.claude.com/docs/en/claude-directory): onde ficam sessões, configurações e dados no Windows (`%USERPROFILE%\.claude`).
+
+
+## 4.2 Primeira sessão: pedir, ler o diff, aceitar, desfazer com checkpoints e Git
+
+### Por que isso importa
+
+O hábito que separa quem usa bem um agente de código de quem só gera confusão é o ciclo pedir, ler o diff, decidir, guardar. Você não precisa escrever o código, mas precisa ler o que mudou antes de aceitar. E precisa saber voltar atrás de dois jeitos: com os checkpoints (rápidos, da sessão) e com o Git (permanente, seu).
+
+### Analogia
+
+> [!TIP]
+> Pense no Google Docs. O histórico de versões deixa você voltar a qualquer momento da última hora: é o checkpoint, rápido e automático, mas curto. O Git é como salvar uma cópia com data na pasta "Entregas": você escolhe quando, ela dura para sempre e outras pessoas enxergam. Para trabalho sério, você usa os dois: o histórico para tentativas rápidas, a cópia datada quando algo está bom.
+
+### Conceito
+
+**Diff (diferença).** Um diff mostra o que mudou em um arquivo: linhas removidas (com `-`, em vermelho) e linhas adicionadas (com `+`, em verde). Você já viu isso no `git diff` (módulo 2). O Claude Code mostra o diff antes de gravar uma edição, quando o modo de permissão pede aprovação, e você pode rever tudo depois com o comando `/diff`.
+
+> [!WARNING]
+> Conforme a documentação atual, em versões recentes (2.1.283 em diante) o modo "Auto" é o modo inicial das sessões interativas: um classificador decide o que é arriscado e bloqueia, em vez de perguntar a você sobre cada edição. Isso significa que arquivos podem ser editados sem pedido de aprovação. Veja o modo atual na parte de baixo da tela e use `Shift+Tab` para mudar. Neste capítulo você vai querer o modo que pede aprovação (Manual). O 4.4 detalha todos os modos.
+
+**Checkpoints.** Toda mensagem sua que inicia um turno cria um checkpoint (ponto de restauração) dos arquivos que o Claude editou com as ferramentas de edição. Para abrir o menu: `Esc` duas vezes com a caixa de entrada vazia, ou `/rewind` (apelidos `/undo` e `/checkpoint`). O menu lista suas mensagens; ao escolher uma, você tem estas ações:
+
+| Ação | Efeito |
+| --- | --- |
+| Restore code and conversation | Volta código e conversa para aquele ponto |
+| Restore conversation | Volta a conversa e mantém o código atual |
+| Restore code | Desfaz as mudanças nos arquivos e mantém a conversa |
+| Summarize from here / up to here | Comprime parte da conversa para liberar contexto |
+| Never mind | Sai sem mudar nada |
+
+**Limites dos checkpoints**, todos descritos na documentação:
+
+| Limite | Consequência |
+| --- | --- |
+| Arquivo criado ou alterado só por comando de shell (Bash ou PowerShell) | Não é rastreado: o `/rewind` não desfaz |
+| Edições feitas por subagentes (4.6) | Em geral não entram nos checkpoints |
+| Mudanças que você fez na mão no mesmo arquivo depois do checkpoint | Podem ser perdidas ao restaurar |
+| Só os 100 checkpoints mais recentes da sessão; limpeza após cerca de 30 dias | Não é histórico longo |
+| Ações remotas (banco, API, deploy) | Não dá para desfazer com checkpoint |
+
+Por isso a regra de ouro: **commit antes de pedir algo grande**. O Git guarda o que está bom; o checkpoint cobre as tentativas dentro da sessão.
+
+**Pedir bem.** Um pedido bom tem objetivo, arquivo e critério de pronto: "crie `selic.html` com uma tabela de 4 linhas, sem JavaScript, e abra para mim o que você fez". Pedido vago ("melhore isso") faz o agente vasculhar a pasta inteira e gastar contexto à toa.
+
+### Exemplo numérico
+
+Você pede uma página com uma tabela de 4 reuniões e o diff vem com 28 linhas adicionadas e 0 removidas (arquivo novo). Você pede para trocar a cor do cabeçalho: o diff vem com 1 linha removida e 1 adicionada. Veja o que cada camada guarda:
+
+| Momento | Checkpoints da sessão | Commits no Git |
+| --- | --- | --- |
+| Início (pasta limpa) | 0 | 1 (criado pelo script) |
+| Após o pedido 1 (+28 linhas) | 1 | 1 |
+| Após o pedido 2 (+1, -1) | 2 | 1 |
+| Você faz `git commit` | 2 | 2 |
+| Pedido 3 ruim, `/rewind` com Restore code | 2 (o 3º é descartado do código) | 2 |
+
+O saldo de linhas do arquivo é $`28 + 1 - 1 = 28`$. Se o pedido 3 reescrever 200 linhas e você restaurar o código, o arquivo volta a 28 linhas. Se você tivesse feito o commit antes do pedido 3, `git restore selic.html` também voltaria ao mesmo ponto, e isso funciona mesmo que você feche o Claude Code.
+
+### Mão na massa
+
+Você vai criar uma pasta de treino, pedir uma página HTML, ler o diff, desfazer um pedido ruim e fazer o commit.
+
+1. Na pasta do curso, crie o projeto de treino com o script do módulo.
+
+```powershell
+cd C:\Users\gusta\cursos\curso-ia
+powershell -ExecutionPolicy Bypass -File .\exercicios\m04\criar-projeto-treino.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd C:\Users\gusta\cursos\curso-ia`: entra na pasta do curso.
+> - `powershell -ExecutionPolicy Bypass -File ...`: roda o script uma única vez, ignorando a política de execução só neste comando.
+> - `.\exercicios\m04\criar-projeto-treino.ps1`: o script cria `C:\Users\gusta\cursos\treino-claude`, inicia um repositório Git e faz o primeiro commit. Ele só escreve dentro dessa pasta.
+
+**O que você deve ver:**
+
+```text
+Pasta criada em C:\Users\gusta\cursos\treino-claude
+a1b2c3d chore: pasta de treino do modulo 4
+```
+
+O código de sete caracteres antes da mensagem é o identificador do commit e será outro no seu computador.
+
+2. Entre na pasta e abra o Claude Code.
+
+```powershell
+cd C:\Users\gusta\cursos\treino-claude
+claude
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\treino-claude`: o Claude Code trabalha na pasta onde você o inicia.
+> - `claude`: abre a sessão. Se perguntar se confia na pasta, confirme: ela é sua.
+
+**O que você deve ver:** a tela de boas-vindas, com a pasta `treino-claude` indicada.
+
+3. Aperte `Shift+Tab` até o indicador de modo, no rodapé, mostrar o modo que pede aprovação (manual). A documentação diz que o ciclo passa por default (manual), acceptEdits e plan.
+
+**O que você deve ver:** no rodapé, o nome do modo atual mudando a cada `Shift+Tab`. Pare no modo manual.
+
+4. Faça o primeiro pedido. Digite: "Crie o arquivo selic.html: título 'Meta Selic (dados de exemplo)', uma tabela com 4 linhas inventadas (reunião e meta em % ao ano) e um comentário HTML no topo avisando que os dados são fictícios. Sem JavaScript."
+
+**O que você deve ver:** uma caixa de aprovação mostrando o diff do arquivo novo, com linhas `+` em verde, e opções como "Yes" (aceitar), aceitar e não perguntar de novo, ou "No" (recusar). Leia o diff inteiro. Confira: tem o comentário de aviso? Os dados são marcados como fictícios? Aceite com a primeira opção.
+
+5. Veja o resultado como ele ficou em disco.
+
+`/diff`
+
+**O que você deve ver:** a lista de arquivos alterados em relação ao último commit, com `selic.html` como arquivo novo e o diff dele.
+
+6. Abra a página no navegador, em outro terminal ou pelo Explorador de Arquivos (duplo clique em `selic.html`). Aprovou? Então guarde no Git. Saia do Claude Code com `/exit` e rode:
+
+```powershell
+git add selic.html
+git commit -m "feat: pagina de exemplo da Selic"
+git log --oneline
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git add selic.html`: coloca o arquivo na área de preparação.
+> - `git commit -m "..."`: grava o commit com a mensagem entre aspas.
+> - `git log --oneline`: lista os commits, um por linha.
+
+**O que você deve ver:**
+
+```text
+e4f5a6b feat: pagina de exemplo da Selic
+a1b2c3d chore: pasta de treino do modulo 4
+```
+
+7. Agora provoque um erro de propósito. Rode `claude --continue` para voltar à sessão e peça: "Reescreva o selic.html inteiro: tire a tabela, deixe a página toda vermelha e escreva 'teste' no centro." Aceite a edição (é um experimento controlado).
+
+**O que você deve ver:** o diff mostrando muitas linhas removidas (`-`) e poucas adicionadas, e depois a página sem a tabela.
+
+8. Desfaça com o checkpoint: aperte `Esc` duas vezes (com a caixa vazia) ou digite `/rewind`. Escolha a mensagem do pedido ruim e a ação "Restore code".
+
+**O que você deve ver:** o menu com suas mensagens da sessão; depois da restauração, uma confirmação e a página de volta com a tabela. Confira com `/diff`: a lista de arquivos alterados deve estar vazia.
+
+9. Teste o limite do checkpoint. Peça: "Crie um arquivo lixo.txt usando um comando de shell (echo)". Aceite o comando. Depois use `/rewind` e escolha "Restore code" para esse pedido.
+
+**O que você deve ver:** o arquivo `lixo.txt` continua lá, porque só um comando de shell o criou. Saia com `/exit` e remova só ele:
+
+```powershell
+git status --short
+Remove-Item .\lixo.txt
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git status --short`: lista o que mudou, uma linha por arquivo; `??` marca arquivo novo ainda não rastreado.
+> - `Remove-Item .\lixo.txt`: apaga apenas esse arquivo, indicado pelo caminho relativo.
+
+**O que você deve ver:**
+
+```text
+?? lixo.txt
+```
+
+e, depois do `Remove-Item`, nenhuma linha.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Ele editou sem mostrar diff para aprovar | O modo atual é Auto ou Accept edits | `Shift+Tab` até o modo manual; confira o rodapé |
+| `Esc` duas vezes só apaga o texto que digitei | A caixa de entrada não estava vazia | Aperte `Up` para recuperar o texto e use `/rewind` |
+| `/rewind` não removeu o arquivo criado | Foi criado só por comando de shell | Use `git status` e apague ou restaure com Git |
+| `No files were restored` | Os snapshots passaram do prazo de limpeza (cerca de 30 dias) | Use o Git; restaure de um commit |
+| `fatal: not a git repository` | Você está fora da pasta do projeto | `cd C:\Users\gusta\cursos\treino-claude` |
+| Script `.ps1` bloqueado | Política de execução | Rode com `powershell -ExecutionPolicy Bypass -File` como no passo 1 |
+
+### Exercícios
+
+- **Básico:** repita o ciclo com um pedido novo (adicionar uma quinta linha na tabela). Leia o diff, aceite e faça o commit com uma mensagem no padrão `feat:`.
+- **Intermediário:** peça uma mudança, não faça commit, peça uma segunda mudança ruim e use `/rewind` com "Restore conversation" (não "Restore code"). Descreva a diferença que você vê entre código e conversa.
+- **Desafio:** faça o Claude criar um arquivo por comando de shell e outro pela ferramenta de edição na mesma sessão. Use `/rewind` e documente qual dos dois sumiu e por quê.
+
+Soluções em `exercicios/m04/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 4.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m04.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Ciclo de trabalho | Pedir, ler o diff, aceitar ou recusar, commitar |
+| Diff | `-` removido, `+` adicionado; `/diff` mostra tudo |
+| Checkpoint | Ponto de restauração por turno; `Esc Esc` ou `/rewind` |
+| Restore code vs conversation | Código volta, conversa fica, ou o contrário |
+| Limite | Comandos de shell e subagentes não entram no checkpoint |
+| Git | Histórico permanente; commit antes de pedidos grandes |
+| Modo de permissão | `Shift+Tab` troca; veja o rodapé antes de pedir |
+
+### Para ir além
+
+- [Checkpointing (documentação oficial)](https://code.claude.com/docs/en/checkpointing): o menu de rewind, o que é rastreado e todas as limitações.
+- [Modos de permissão (documentação oficial)](https://code.claude.com/docs/en/permission-modes): como o `Shift+Tab` alterna os modos e qual modo é o inicial.
+- [Comandos do Claude Code (documentação oficial)](https://code.claude.com/docs/en/commands): `/diff`, `/rewind`, `/resume`, `/branch` e os demais.
