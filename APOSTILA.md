@@ -39123,3 +39123,155 @@ Faça o quiz do capítulo 13.10 no site (aba Quiz) ou leia as perguntas em `quiz
 <!-- bloco: E -->
 
 O último módulo olha para fora do curso. Você vai ler, com data e fonte, o que está acontecendo de fato em IA hoje (agentes, custo por token, regulação como o AI Act e o PL 2338/2023), montar um sistema de 30 minutos por semana para acompanhar novidades sem se afogar, ver como bancos centrais, o BIS e a academia usam LLMs em economia e finanças, e aprender a desconfiar de resultados bonitos. Depois entra a parte prática de carreira: curar o portfólio de até 9 projetos e o perfil do GitHub, treinar entrevistas com o Claude, mapear papéis em IA para quem vem de Economia, com números de vagas e salários e suas fontes, e escrever um plano de estudo de 3, 6 e 12 meses que usa os subagentes professor e atualizador. O módulo termina no guia do projeto final livre (projeto 10). Leva de 15 a 20 horas, mais de 20 a 40 horas para o projeto final. O custo de API é de poucos centavos nos exercícios e de até US$ 10 no projeto final.
+
+
+## 14.1 Tendências atuais
+
+### Por que isso importa
+
+Você terminou o curso, e o campo continua andando. Este capítulo é um retrato de **18/12/2026**: o que está acontecendo de fato com agentes, raciocínio, modelos abertos, custo e regulação, cada afirmação com fonte e data. Ele vai envelhecer, e isso é o ponto. O que fica é o método: separar o que é medido do que é promessa, e saber quanto cada número aguenta.
+
+O panorama de empresas e modelos está no capítulo 3.9; aqui ele só é citado, não repetido.
+
+### Analogia
+
+> [!TIP]
+> Tendência é como a inflação acumulada em 12 meses: um número que resume um movimento, mas que depende da janela, da cesta e de quem mediu. Quem lê o IPCA sabe perguntar "12 meses de quê, medido por quem, com qual revisão?". Faça as mesmas perguntas a qualquer gráfico de IA.
+
+### Conceito
+
+**Como ler uma tendência.** Para cada afirmação, anote quatro coisas: o que foi medido, por quem, em que data e com qual limitação. A tabela abaixo aplica isso aos fatos que pesquisei hoje.
+
+| Tendência | O que a fonte mede | Data | Fonte | Limite declarado |
+| --- | --- | --- | --- | --- |
+| Agentes aguentam tarefas mais longas | "Horizonte de tempo" a 50% de sucesso: tamanho da tarefa (em horas de um humano) que o modelo completa metade das vezes. Doubling de cerca de 3,6 meses (IC 95%: 2,08 a 4,94); modelos públicos de ponta chegam a até 27 horas num subconjunto verificável | 20/11/2026 | METR, *Q4 2026 capability update* | Poucas referências humanas (só 9% das estimativas de tempo vêm direto delas); agentes talvez subestimados; reward hacking pontuado como zero |
+| Agentes usando computador | Precisão no OSWorld (tarefas num computador de verdade): cerca de 5% em 2024 para 66,3% em 2025, contra 72,35% de linha de base humana | Relatório de 2026 (artigo da Stanford HAI de 13/4/2026) | Stanford HAI, AI Index 2026 | Números lidos nas descrições dos gráficos da página; leia o relatório para o contexto |
+| Custo por nível de capacidade cai | Desde 2023, o preço de um dado nível de desempenho cai cerca de 47% por trimestre, ou 13 vezes por ano | 22/9/2026 | Epoch AI, *The plunging price of thought* | A queda varia por domínio (39% a 52% por trimestre) e é mais rápida logo após um nível virar o estado da arte |
+| Adoção | A IA generativa chegou a 53% de adoção em três anos, mais rápido que internet e computadores no mesmo estágio; 362 incidentes de IA reportados em 2025, recorde | 2026 | Stanford HAI, AI Index 2026 | Idem |
+| Modelos de pesos abertos de ponta | DeepSeek-V4 (abril de 2026) e Qwen3.8 (agosto de 2026) publicaram pesos; Mistral lançou modelos de pesos abertos em prévia em 17/12/2026 | ver 3.9 | Páginas oficiais, resumidas no 3.9 | Licenças nem sempre confirmadas nas páginas lidas |
+| Raciocínio como parâmetro | Modelos oferecem níveis de esforço de raciocínio (DeepSeek-V4-Pro, Claude com `effort`) | ver 3.9 e 13.8 | Documentação das empresas | Mais raciocínio custa mais tokens |
+| Multimodal e voz como padrão | Modelos de ponta aceitam imagem e uso de computador (GPT-6.1 Terra, Qwen3.8-27B, Muse Spark 1.1); o Google anunciou em dezembro de 2026 novos modelos de conversa por voz (Gemini Live 1 e Gemini Live Duplex 1) | ver 3.9; dezembro de 2026 | Páginas das empresas | Títulos lidos, sem detalhes técnicos |
+
+**Agentes: o que cresce e o que falta.** O horizonte de tempo do METR é a medida mais citada para agentes. Ele cresce rápido, mas o próprio METR avisa que fica mais difícil de medir, porque as tarefas longas custam caro para construir e há poucos humanos de referência. O subconjunto verificável (tarefas com checagem automática) sobe mais rápido (doubling de 1,65 mês), com dados ruidosos. Tarefas de economia e finanças raramente têm checagem automática, e é aí que seus evals (módulo 9) fazem diferença.
+
+**Custo: a queda e a conta que ela não paga.** Um preço por token cai, mas o gasto total pode subir se o uso crescer mais rápido: agentes fazem dezenas de chamadas por tarefa (7.19). Pense na elasticidade: quando o preço cai e a demanda é elástica, a despesa total sobe.
+
+**Regulação.**
+
+| Tema | Estado | Data | Fonte |
+| --- | --- | --- | --- |
+| AI Act (União Europeia) | O pacote "Digital Omnibus" (Regulamento (UE) 2026/1744) foi publicado no Jornal Oficial em 24/7/2026 e entrou em vigor em 27/7/2026. Sistemas de alto risco independentes (Anexo III, como crédito e emprego) passam a ser regulados a partir de 2/12/2027; os embutidos em produtos (Anexo I), a partir de 2/8/2028. A maior parte das regras de transparência (artigo 50) segue valendo desde 2/8/2026; sistemas que já estavam no mercado antes disso têm até 2/12/2026 para a marca d'água de conteúdo gerado | 27/7/2026 | White & Case |
+| PL 2338/2023 (Brasil) | Em 16/12/2026 a Câmara aprovou o requerimento de urgência, por 298 votos a 154, com 2 abstenções. O relator é Aguinaldo Ribeiro (PP-PB); o relatório tem mais de 400 páginas e o texto do Senado deve ser "completamente reorganizado". Até as 22h40 daquele dia o mérito do projeto não tinha sido votado | 16/12/2026 | MobileTime |
+| Cooperação internacional | O Brasil e outros 28 países assinaram em Xangai, em 16/7/2026, o acordo que cria a Organização Mundial de Cooperação em Inteligência Artificial (WAICO); falta a ratificação interna | 16/7/2026 | MobileTime |
+
+> [!WARNING]
+> O PL 2338/2023 pode ter sido votado entre a minha leitura e hoje. Antes de afirmar o estado do projeto em qualquer conversa (entrevista, artigo, trabalho), consulte a página da Câmara. A mesma regra vale para a data do AI Act: a fonte é um escritório de advocacia, que resume o texto do Regulamento; para um trabalho formal, cite o Jornal Oficial.
+
+**O que não está verificado aqui.** Não pesquisei a posição regulatória dos Estados Unidos nem da China, nem o estágio de ratificação do WAICO. Também não verifiquei as notícias de empresas de dezembro além dos títulos de blog citados.
+
+### Exemplo numérico
+
+**1. A queda de preço a 13 vezes por ano.** Se uma tarefa que hoje custa US$ 1,00 num nível fixo de capacidade seguisse a taxa da Epoch, com fator $`f = 13`$ por ano:
+
+$$
+c_t = \frac{c_0}{f^{\,t}}
+$$
+
+onde $`c_0`$ é o custo hoje e $`t`$ os anos. Em $`t=1`$: $`1/13 = `$ US$ 0,077. Em $`t=2`$: $`1/169 = `$ US$ 0,0059. Equivale a 47% de queda por trimestre: $`13^{1/4} = 1{,}899`$, e $`1/1{,}899 = 0{,}527`$, ou seja, o preço do trimestre seguinte é 52,7% do anterior (queda de 47,3%). Cuidado: isso mede o preço de um nível fixo de capacidade. O preço de tabela do modelo de ponta cai bem menos: o Fable 5.2 custa 20% menos que o 5.1, lançado 69 dias antes (3.9), porque o topo também sobe de nível.
+
+**2. A conta do horizonte de agentes.** Com doubling de $`T = 3{,}6`$ meses, o fator anual é
+
+$$
+g = 2^{12/T} = 2^{3{,}33} \approx 10{,}1
+$$
+
+Um horizonte de 27 horas viraria cerca de 270 horas em 12 meses, se a tendência valesse em linha reta. O METR, usando os próprios dados, projeta chegar ao teto de 200 horas da sua bateria por volta de julho de 2027; a minha conta simples ($`27 \times 2^{n} = 200`$ dá $`n = 2{,}89`$ doublings, ou 10,4 meses) chega perto de outubro de 2027. A diferença de três meses mostra o quanto extrapolar é frágil.
+
+**3. Despesa total.** Se o preço por tarefa cai de US$ 0,10 para US$ 0,05 (metade) e o número de tarefas sobe de 1.000 para 3.000 por mês, a despesa vai de US$ 100 para US$ 150: subiu 50% mesmo com o preço pela metade.
+
+### Mão na massa
+
+1. **Monte um feed de tendências com data.** Crie uma planilha com as colunas: afirmação, número, quem mediu, data, link, limite declarado, "confirmei na fonte?". Copie as 7 linhas da tabela do Conceito e acrescente 3 que você achar.
+
+**O que você deve ver:** pelo menos 10 linhas; nenhuma sem data e fonte.
+
+2. **Refaça a conta de custo.** Salve o script `exercicios\m14\14.1\tendencias.py` e rode:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m14\14.1
+py tendencias.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\curso-ia\exercicios\m14\14.1`: entra na pasta do exercício (o `~` é a sua pasta de usuário).
+> - `py tendencias.py`: roda o script com o Python que você instalou (lançador `py`).
+
+**O que você deve ver:**
+
+```text
+Preco apos 1 ano (13x/ano): US$ 0.0769
+Preco apos 2 anos: US$ 0.0059
+Queda por trimestre: 47.3%
+Fator anual do horizonte (doubling 3.6 meses): 10.1x
+Horizonte em 12 meses se linear em log: 272.1 h
+Meses ate 200 h a partir de 27 h: 10.4
+```
+
+3. **Audite o Claude como pesquisador.** No claude.ai (ou no Claude Code), peça:
+
+```text
+Pesquise, com fonte oficial e data, o estado atual do AI Act europeu
+e do PL 2338/2023 no Brasil. Para cada afirmação, dê o link. Diga o que
+você não conseguiu confirmar e compare com a minha anotação: AI Act
+com alto risco do Anexo III a partir de 2/12/2027; PL 2338 com urgência
+aprovada na Câmara em 16/12/2026.
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `com fonte oficial e data`: força a ancoragem que o capítulo 3.6 ensinou.
+> - `compare com a minha anotação`: dá ao Claude algo para refutar, e a você uma forma de ver se a pesquisa foi além da sua.
+
+Abra cada link entregue. **O que você deve ver:** ou uma confirmação das suas datas, ou uma divergência. Divergência não é falha: é a hora de decidir em quem confiar pela fonte primária.
+
+4. **Escreva um parágrafo seu.** Em 5 linhas, diga qual tendência mais afeta o seu projeto final (14.4) e qual número a sustenta.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| "Preço caiu 13 vezes, logo minha fatura cai 13 vezes" | Confundir preço por nível fixo de capacidade com gasto total | Faça a conta de despesa: preço × volume (exemplo 3) |
+| Citar "o AI Act entra em vigor em agosto de 2026" para tudo | O pacote de 2026 adiou só os sistemas de alto risco; transparência segue de 2/8/2026 | Cite a data do artigo específico, com a fonte |
+| Extrapolar o horizonte de agentes em linha reta para 2030 | A medida tem poucas referências humanas e saturou a bateria de tarefas | Trate como ordem de grandeza e cite o limite |
+| Link de notícia como fonte de lei | Notícia resume e envelhece | Vá ao Jornal Oficial, à página da Câmara ou ao Senado |
+| `py: command not found` ou "py não é reconhecido" | Python não instalado ou terminal antigo | Abra um terminal novo; reveja o capítulo 1.4 |
+
+### Exercícios
+
+- **Básico.** Com $`f = 13`$ por ano, calcule o preço de uma tarefa de US$ 5 daqui a 6 meses. (Dica: $`t = 0{,}5`$.)
+- **Intermediário.** Pegue o doubling de 3,6 meses e os limites do intervalo de confiança (2,08 e 4,94). Calcule o fator anual para cada um e explique, em duas linhas, por que o intervalo importa mais que o ponto central.
+- **Desafio.** Escreva uma nota de uma página, "O que mudou em IA desde o capítulo 3.9", com 5 afirmações novas, cada uma com fonte aberta por você e data. Termine com o que você não conseguiu confirmar. Soluções em `exercicios/m14/`.
+
+### Quiz
+
+Faça o quiz do capítulo 14.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m14.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| Método | Para cada tendência: o que, quem, quando, limite |
+| Agentes | Horizonte de tempo dobra a cada 3,6 meses (METR, 20/11/2026), com incerteza grande |
+| Custo | 13 vezes por ano em nível fixo (Epoch, 22/9/2026); despesa total depende do volume |
+| Regulação | AI Act: alto risco a partir de 2/12/2027; PL 2338: urgência aprovada em 16/12/2026 |
+| Cuidado | Tudo aqui tem data; refaça a pesquisa antes de citar |
+
+### Para ir além
+
+- [METR: Q4 2026 capability update](https://metr.org/blog/2026-11-20-q4-2026-capability-update/): método e limites da medida de horizonte de tempo.
+- [Epoch AI: The plunging price of thought](https://epoch.ai/publications/the-plunging-price-of-thought): a queda de preço por nível de capacidade.
+- [Stanford HAI: AI Index 2026](https://hai.stanford.edu/ai-index/2026-ai-index-report): o relatório anual com dados de investimento, adoção e agentes.
+- [White & Case: AI Omnibus entra em vigor](https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act): datas do AI Act depois da alteração.
+- [MobileTime: Câmara aprova urgência do PL de IA](https://mobiletime.com.br/noticias/16/12/2026/camara-urgencia-votar-ia): votação de 16/12/2026.
+- [Anthropic Economic Index, março de 2026](https://www.anthropic.com/research/economic-index-march-2026-report): como a IA é usada na prática (por exemplo, cerca de 49% das ocupações têm pelo menos um quarto das tarefas feitas com o Claude).
