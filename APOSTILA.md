@@ -33411,3 +33411,218 @@ Faça o quiz do capítulo 11.10 no site (aba Quiz) ou leia as perguntas em `quiz
 - Documentação do LightGBM: https://lightgbm.readthedocs.io/en/stable/
 - Documentação do scikit-learn, gradient boosting: https://scikit-learn.org/stable/modules/ensemble.html#gradient-boosted-trees
 - Chen e Guestrin (2016), "XGBoost: A Scalable Tree Boosting System" (busque pelo título; o link não foi conferido).
+
+
+## 11.11 Features e pipelines no scikit-learn
+
+### Por que isso importa
+
+Na prática, a maior parte do tempo e do ganho de um projeto de ML está nas **variáveis** (features), não no algoritmo: como tratar valores faltantes, como codificar categorias, que razões e defasagens criar. E o erro mais caro de iniciantes e de profissionais é o **vazamento de dados** (data leakage): deixar informação do teste entrar no treino sem perceber, o que produz resultados lindos no papel e desastrosos em produção. O **pipeline** do scikit-learn é a ferramenta que impede isso por construção e deixa o fluxo todo reproduzível.
+
+### Analogia
+
+> [!TIP]
+> Um pipeline é uma **linha de montagem com receita fixa**: matéria-prima entra, passa pela estação 1 (limpar), estação 2 (padronizar), estação 3 (modelo), e sai o produto. O ponto crucial é que as "medidas" de cada estação (a média usada para padronizar, as categorias do codificador) são **calibradas só com o lote de treino** e depois aplicadas sem mudança ao lote de teste e aos clientes novos. Calibrar a estação olhando também o lote de teste é como o fiscal ajustar a régua depois de ver a peça que vai avaliar.
+
+### Conceito
+
+**Tipos de variáveis e o que fazer com cada uma.**
+
+| Tipo | Problema | Ferramenta | Observação |
+| --- | --- | --- | --- |
+| Numérica em escalas diferentes | Gradiente e penalidades dependem da escala | `StandardScaler`: $`z = (x - \mu)/\sigma`$ | Importa para modelos lineares, Ridge/Lasso, k-means, PCA; **não** para árvores |
+| Numérica assimétrica (renda) | Poucos valores enormes dominam | `np.log1p` (log de $`1+x`$) | Aproxima a distribuição de uma normal |
+| Categórica sem ordem (estado) | Texto não entra em modelo | `OneHotEncoder`: uma coluna 0/1 por categoria | Com intercepto e todas as dummies, há colinearidade perfeita; modelos regularizados toleram |
+| Categórica ordenada (escolaridade) | Ordem importa | `OrdinalEncoder` | Impõe distâncias iguais entre níveis: cuidado |
+| Valores faltantes | Quase todo modelo para com `NaN` | `SimpleImputer` (mediana, mais frequente) | `add_indicator=True` cria a coluna "estava faltando" (às vezes o faltante é informativo) |
+| Datas e séries | O modelo não entende tempo | Defasagens (lags), médias móveis, mês, indicador de feriado | Use **só informação disponível na data da previsão** |
+
+**Engenharia de variáveis com ciência de domínio.** Razões e interações costumam valer mais que dados brutos: dívida/renda, fatura sobre limite, número de meses em atraso, variação da inflação em 3 meses. Aqui o economista tem vantagem: você sabe que "o que importa para o risco é o endividamento relativo, não o valor absoluto".
+
+**Vazamento de dados.** Acontece quando o modelo "vê" no treino algo que não estará disponível na hora real da previsão. Fontes comuns:
+
+1. **Pré-processar antes de dividir:** calcular média e desvio com todos os dados, inclusive os do teste.
+2. **Seleção de variáveis antes da validação cruzada:** escolher as "melhores" variáveis olhando $`y`$ de todas as observações.
+3. **Variável do futuro:** uma coluna preenchida depois do evento (como "número de cobranças" no cálculo de inadimplência).
+4. **Duplicatas** entre treino e teste, ou o mesmo cliente nos dois lados.
+5. **Séries temporais** divididas ao acaso (11.5).
+
+**Pipeline e ColumnTransformer.**
+
+- `Pipeline([("nome", etapa), ...])` encadeia etapas: as primeiras são transformadores (`.fit` aprende parâmetros e `.transform` os aplica); a última é o modelo. Chamar `pipe.fit(X_treino, y_treino)` ajusta cada etapa **só com o treino**, e `pipe.predict(X_novo)` aplica a cadeia inteira.
+- `ColumnTransformer` aplica tratamentos diferentes a grupos de colunas (numéricas: imputar e padronizar; categóricas: imputar e one-hot) e junta o resultado.
+- Dentro de `cross_val_score` ou `GridSearchCV`, o pipeline é **reajustado em cada dobra**, então o vazamento da dobra desaparece.
+- Parâmetros de qualquer etapa são acessados por `nome_da_etapa__parametro` (por exemplo `modelo__alpha`), o que permite buscar hiperparâmetros do pré-processamento e do modelo juntos.
+
+**Salvar e reutilizar.** `joblib.dump(pipeline, "modelo.joblib")` grava o pipeline inteiro (pré-processamento + modelo) num arquivo; `joblib.load` o recupera.
+
+> [!WARNING]
+> Arquivos `.joblib` (e `.pkl`) são baseados em `pickle` e podem **executar código arbitrário ao serem carregados**. Só carregue arquivos que você mesmo gerou ou de fontes em que confia, e use a **mesma versão do scikit-learn** (1.10.0) para salvar e carregar, ou o resultado pode quebrar ou mudar sem aviso.
+
+**Categoria nova em produção.** Se um cliente chega com um estado que nunca apareceu no treino, o `OneHotEncoder` padrão dá erro. Com `handle_unknown="ignore"`, a linha vira "tudo zero" para aquela variável e o modelo segue funcionando.
+
+### Exemplo numérico
+
+**Padronização à mão.** Rendas de quatro clientes: $`2.000,\ 3.000,\ 4.000,\ 7.000`$. Média $`\mu = 4.000`$. Variância (com divisor $`n`$, como faz o `StandardScaler`): $`\frac{(-2000)^2 + (-1000)^2 + 0 + 3000^2}{4} = \frac{14.000.000}{4} = 3.500.000`$, desvio $`\sigma = 1.870{,}83`$. Escores z: $`-1{,}069;\ -0{,}535;\ 0;\ 1{,}604`$. (Atenção: o `pandas` usa divisor $`n-1`$ por padrão em `.std()`; o NumPy e o `StandardScaler`, $`n`$.)
+
+**One-hot.** Estados SP, RJ, MG, SP viram colunas (MG, RJ, SP): SP = (0, 0, 1), RJ = (0, 1, 0), MG = (1, 0, 0), SP = (0, 0, 1).
+
+**Pipeline completo em 3.000 clientes sintéticos** (renda com 7,7% faltantes, escolaridade com 3%, estado de 5 categorias):
+
+- Imputação por mediana (numéricas) e valor mais frequente (categóricas), padronização das numéricas, one-hot das categóricas, regressão logística.
+- AUC em validação cruzada (5 dobras, só no treino): 0,747; 0,644; 0,763; 0,721; 0,729, média **0,721**.
+- `GridSearchCV` sobre `modelo__alpha` em {1, 10, 100, 1000}: melhor `alpha` = 100, AUC de CV 0,722. AUC no teste (aberto uma vez): 0,724.
+- Cliente novo de "PR" (estado ausente do treino): sem erro, probabilidade prevista de 0,454.
+
+**Vazamento medido.** Dados de **puro ruído**: 100 observações, 500 variáveis, $`y`$ sorteado ao acaso (o AUC verdadeiro é 0,5). Se você escolhe as 10 "melhores" variáveis olhando $`y`$ **antes** da validação cruzada, a AUC de CV é **0,834**: um modelo "excelente" que não existe. Com a seleção dentro do pipeline (refeita em cada dobra), a AUC é **0,499**, o valor honesto. Esse é o tipo de erro que arruína backtests.
+
+### Mão na massa
+
+1. Crie `pipeline.py` na pasta `ml`:
+
+```python
+import numpy as np
+import pandas as pd
+import joblib
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split, cross_val_score, GridSearchCV
+from sklearn.feature_selection import SelectKBest, f_classif
+
+rng = np.random.default_rng(4)
+n = 3000
+df = pd.DataFrame({
+    "renda": rng.lognormal(8.2, 0.6, n).round(0),
+    "idade": rng.integers(19, 75, n).astype(float),
+    "divida_renda": rng.beta(2, 5, n),
+    "escolaridade": rng.choice(["medio", "superior", "pos"], n, p=[0.5, 0.4, 0.1]),
+    "estado": rng.choice(["SP", "RJ", "MG", "BA", "RS"], n),
+})
+df.loc[rng.random(n) < 0.08, "renda"] = np.nan             # renda faltante
+df.loc[rng.random(n) < 0.03, "escolaridade"] = np.nan
+z = (-3.0 + 5.0 * df["divida_renda"] - 0.0001 * df["renda"].fillna(4000)
+     + 0.4 * (df["escolaridade"] == "medio") + 0.3 * (df["estado"] == "BA"))
+df["inadimplente"] = rng.binomial(1, 1 / (1 + np.exp(-z)))
+print(df.head(3).to_string())
+print("\nfaltantes:\n", df.isna().sum().to_string())
+
+X, y = df.drop(columns="inadimplente"), df["inadimplente"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+num = ["renda", "idade", "divida_renda"]
+cat = ["escolaridade", "estado"]
+prep = ColumnTransformer([
+    ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("esc", StandardScaler())]), num),
+    ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")),
+                      ("oh", OneHotEncoder(handle_unknown="ignore"))]), cat),
+])
+pipe = Pipeline([("prep", prep), ("modelo", LogisticRegression(max_iter=1000))])
+
+auc = cross_val_score(pipe, X_tr, y_tr, cv=5, scoring="roc_auc")
+print("\nAUC por dobra:", np.round(auc, 3), "média", auc.mean().round(3))
+grade = GridSearchCV(pipe, {"modelo__alpha": [1, 10, 100, 1000]}, cv=5, scoring="roc_auc").fit(X_tr, y_tr)
+print("melhor alpha:", grade.best_params_, "AUC cv:", round(grade.best_score_, 3))
+print("AUC teste:", round(grade.score(X_te, y_te), 3))
+print("nomes das colunas finais:", list(grade.best_estimator_["prep"].get_feature_names_out())[:8], "...")
+
+joblib.dump(grade.best_estimator_, "modelo_credito.joblib")
+novo = pd.DataFrame({"renda": [3200.0], "idade": [34.0], "divida_renda": [0.62],
+                     "escolaridade": ["medio"], "estado": ["PR"]})   # PR nunca apareceu no treino
+carregado = joblib.load("modelo_credito.joblib")
+print("probabilidade de inadimplência do novo cliente:", carregado.predict_proba(novo)[0, 1].round(3))
+
+# Vazamento: seleção de variáveis com ruído puro, fora e dentro do pipeline
+Xr = rng.normal(size=(100, 500)); yr = rng.integers(0, 2, 100)
+sel = SelectKBest(f_classif, k=10).fit(Xr, yr)            # escolhe as 10 "melhores" olhando TODOS os y
+vaz = cross_val_score(LogisticRegression(max_iter=1000), sel.transform(Xr), yr, cv=5, scoring="roc_auc").mean()
+ok = cross_val_score(Pipeline([("s", SelectKBest(f_classif, k=10)), ("m", LogisticRegression(max_iter=1000))]),
+                     Xr, yr, cv=5, scoring="roc_auc").mean()
+print(f"\nruído puro, AUC com vazamento: {vaz:.3f} | com pipeline: {ok:.3f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `df.loc[rng.random(n) < 0.08, "renda"] = np.nan`: escolhe ao acaso cerca de 8% das linhas (onde o sorteio é menor que 0,08) e zera a coluna `renda` nelas, criando faltantes.
+> - `ColumnTransformer([("num", pipeline, colunas), ("cat", pipeline, colunas)])`: cada tupla é (nome, o que aplicar, em quais colunas). Dentro de cada grupo há um `Pipeline` pequeno: imputar e depois padronizar (ou codificar).
+> - `Pipeline([("prep", prep), ("modelo", LogisticRegression(...))])`: o pré-processamento inteiro e o modelo viram um único objeto com `.fit`, `.predict` e `.predict_proba`.
+> - `{"modelo__alpha": [...]}`: o nome do passo, dois sublinhados e o parâmetro. O `GridSearchCV` reajusta o pipeline inteiro em cada dobra.
+> - `grade.best_estimator_["prep"]`: acessa uma etapa do pipeline ajustado pelo nome; `.get_feature_names_out()` lista as colunas finais (prefixos `num__` e `cat__`).
+> - `handle_unknown="ignore"`: categorias novas viram zeros, sem erro.
+> - `joblib.dump(objeto, "arquivo")` e `joblib.load("arquivo")`: gravam e leem o objeto em disco.
+> - `SelectKBest(f_classif, k=10)`: guarda as 10 variáveis com maior estatística F em relação a $`y`$; é uma etapa que **usa $`y`$**, por isso precisa ficar dentro do pipeline.
+
+2. Rode:
+
+```powershell
+python pipeline.py
+```
+
+**O que você deve ver:**
+
+```text
+    renda  idade  divida_renda escolaridade estado  inadimplente
+0  2462.0   69.0      0.560593        medio     MG             1
+1     NaN   31.0      0.151105          pos     MG             0
+2  9880.0   74.0      0.355443        medio     RS             0
+
+faltantes:
+ renda           230
+idade             0
+divida_renda      0
+escolaridade     91
+estado            0
+inadimplente      0
+
+AUC por dobra: [0.747 0.644 0.763 0.721 0.729] média 0.721
+melhor alpha: {'modelo__alpha': 100} AUC cv: 0.722
+AUC teste: 0.724
+nomes das colunas finais: ['num__renda', 'num__idade', 'num__divida_renda', 'cat__escolaridade_medio', 'cat__escolaridade_pos', 'cat__escolaridade_superior', 'cat__estado_BA', 'cat__estado_MG'] ...
+probabilidade de inadimplência do novo cliente: 0.454
+
+ruído puro, AUC com vazamento: 0.834 | com pipeline: 0.499
+```
+
+3. Confira que o arquivo `modelo_credito.joblib` apareceu na pasta (`ls`). Ele contém o pré-processamento e o modelo; quem o carrega não precisa repetir nenhuma etapa.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: Input X contains NaN` | Modelo que não aceita faltantes e sem imputação | Acrescente `SimpleImputer` ao pipeline |
+| `ValueError: Found unknown categories ['PR']` | `OneHotEncoder` sem `handle_unknown` | Use `handle_unknown="ignore"` |
+| `ValueError: A given column is not a column of the dataframe` | Nome da coluna no `ColumnTransformer` diferente do DataFrame | Confira `X.columns` e a grafia |
+| `InvalidParameterError` ou "Invalid parameter `alpha` for estimator Pipeline" | Esqueceu o prefixo do passo | Use `modelo__alpha`, não `alpha` |
+| Nota ótima na validação e péssima em produção | Vazamento: padronização, imputação ou seleção feita fora do pipeline | Coloque tudo dentro do pipeline |
+| `InconsistentVersionWarning` ao carregar o `.joblib` | Versão do scikit-learn diferente da usada para salvar | Use a mesma versão (1.10.0) ou retreine |
+| `sparse_output` desconhecido em exemplos antigos | Versões antigas usavam `sparse=` | Na 1.10, é `OneHotEncoder(sparse_output=False)` |
+
+### Exercícios
+
+1. **Básico.** Padronize à mão as rendas 2.000, 3.000, 4.000 e 7.000 e confira com o `StandardScaler`. Depois codifique em one-hot a lista SP, RJ, MG, SP.
+2. **Intermediário.** Monte dois pipelines com o mesmo pré-processamento de colunas (imputação e one-hot), um com regressão logística (com padronização) e outro com `RandomForestClassifier` (sem padronização). Compare a AUC de CV. Por que a floresta não precisa de `StandardScaler`?
+3. **Desafio.** Melhore o pipeline: aplique `log1p` na renda (com `FunctionTransformer`), crie o indicador de renda faltante (`add_indicator=True` no `SimpleImputer`) e calcule a importância por permutação (`permutation_importance` aceita o pipeline e usa as colunas **originais**). Qual coluna original mais importa?
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.11/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Conceito | Regra | Lembre |
+| --- | --- | --- |
+| Padronização | $`z = (x - \mu)/\sigma`$ | Aprenda $`\mu, \sigma`$ só no treino |
+| One-hot | Uma coluna 0/1 por categoria | `handle_unknown="ignore"` em produção |
+| Imputação | Mediana ou mais frequente | `add_indicator=True` guarda a informação do faltante |
+| Vazamento | Informação do teste entrando no treino | Pré-processe e selecione dentro do pipeline |
+| `Pipeline` + `ColumnTransformer` | Fluxo único e reproduzível | Parâmetros por `etapa__parametro` |
+| `joblib` | Salva o pipeline inteiro | Só carregue arquivos confiáveis; mesma versão |
+
+### Para ir além
+
+- Documentação do scikit-learn, pipelines e estimadores compostos: https://scikit-learn.org/stable/modules/compose.html
+- Documentação do scikit-learn, validação cruzada (para ver como o pipeline é reajustado em cada dobra): https://scikit-learn.org/stable/modules/cross_validation.html
