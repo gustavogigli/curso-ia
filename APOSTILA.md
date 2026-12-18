@@ -2764,3 +2764,300 @@ Faça o quiz do capítulo 1.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Remove-Item (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/remove-item): `-Recurse`, `-WhatIf` e por que a confirmação aparece em pastas com conteúdo.
 - [about_Wildcards (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_wildcards): todos os curingas, com exemplos do que casa e do que não casa.
 
+
+## 1.4 Ler arquivos
+
+### Por que isso importa
+
+Antes de analisar uma base de dados no Python, você precisa saber o que tem nela: quantas linhas, qual o separador, se tem cabeçalho, se os acentos estão certos. E quando um programa falha, a explicação costuma estar nas últimas linhas de um arquivo de log. Ler arquivos pelo terminal responde isso em segundos, sem abrir o Excel.
+
+### Analogia
+
+> [!TIP]
+> Pense num relatório de inflação de 80 páginas. Ninguém lê tudo para responder uma pergunta. Você olha a **primeira página** (o sumário: `-Head`), pula para a **última** (a conclusão, ou num log, o que aconteceu por último: `-Tail`), usa o **Ctrl+F** para achar "IPCA" (`Select-String`) e olha o **número de páginas** para saber o tamanho da encrenca (`Measure-Object`). Ler o relatório inteiro (`cat`) só vale a pena se ele for curto.
+
+### Conceito
+
+**Os comandos do capítulo.**
+
+| Pergunta | Comando | Aliases |
+| --- | --- | --- |
+| O que tem no arquivo? | `Get-Content arquivo` | `cat`, `type`, `gc` |
+| Só as primeiras N linhas | `Get-Content arquivo -TotalCount N` | `-Head N`, `-First N` |
+| Só as últimas N linhas | `Get-Content arquivo -Tail N` | `-Last N` |
+| Em que linhas aparece um texto? | `Select-String -Path arquivo -Pattern texto` | `sls` |
+| Quantas linhas tem? | `Get-Content arquivo \| Measure-Object -Line` | |
+| Abrir no VS Code | `code arquivo` ou `code .` | |
+| Abrir com o programa padrão | `Invoke-Item arquivo` | `ii` |
+
+`-TotalCount`, `-Head` e `-First` são o mesmo parâmetro com três nomes. O mesmo vale para `-Tail` e `-Last`. Escolha um e use sempre.
+
+**`Get-Content` devolve linhas.** O PowerShell não trata o arquivo como um bloco de texto: ele entrega uma **lista de linhas**, uma por vez. É por isso que `-Head 3` e `-Tail 3` fazem sentido, e é por isso que dá para contar as linhas.
+
+**O pipe, em uma frase.** O símbolo `|` (pipe, "cano") pega a saída do comando da esquerda e entrega como entrada para o da direita. Em `Get-Content log.txt | Measure-Object -Line`, as linhas do arquivo "descem pelo cano" até o `Measure-Object`, que as conta. O capítulo 1.8 aprofunda.
+
+**`Select-String`: o "grep" do PowerShell.** No Linux, o comando para procurar texto dentro de arquivos se chama `grep`. No PowerShell, é `Select-String`. Ele mostra cada linha que contém o padrão, no formato `arquivo:número_da_linha:conteúdo`. Quatro fatos úteis:
+
+| Fato | Exemplo |
+| --- | --- |
+| Ignora maiúsculas por padrão | `-Pattern selic` acha `Selic` e `SELIC` |
+| Para diferenciar, use `-CaseSensitive` | `-Pattern Selic -CaseSensitive` |
+| Aceita curingas no caminho, para procurar em vários arquivos | `-Path aulas\*.txt` |
+| O padrão é uma **expressão regular** (regex) | O ponto `.` significa "qualquer caractere" |
+
+O último fato pega iniciantes. Uma **expressão regular** (regular expression) é uma mini-linguagem de padrões de texto, em que alguns símbolos têm significado especial: `.`, `*`, `(`, `)`, `[`, `$`, entre outros. Se você procura um texto que contém esses símbolos, como `15.00` ou `(tempo esgotado)`, acrescente `-SimpleMatch`: ele trata o padrão como texto comum.
+
+**`Measure-Object`.** Conta coisas. Com `-Line` conta linhas; com `-Word`, palavras; com `-Character`, caracteres. Para contar quantas linhas o `Select-String` achou, há um atalho: envolva o comando em parênteses e peça `.Count`, como em `(Select-String -Path log.txt -Pattern ERRO).Count`.
+
+**Abrir no VS Code.** O instalador do VS Code coloca o comando `code` no PATH (capítulo 1.5). Com ele:
+
+| Comando | Abre |
+| --- | --- |
+| `code arquivo.csv` | O arquivo numa janela do VS Code |
+| `code .` | A pasta atual inteira (o `.` é a pasta atual), com a árvore de arquivos à esquerda |
+
+`code .` é o jeito padrão de abrir um projeto: você navega até a pasta no terminal e "chama" o editor ali.
+
+**Abrir no Explorador ou no programa padrão.** `Invoke-Item` (alias `ii`) faz o mesmo que um duplo clique. `ii .` abre a pasta atual no Explorador de Arquivos. `ii selic.csv` abre o CSV no programa associado (normalmente o Excel). `ii .\site\index.html` abre o site no navegador.
+
+**Acentos estranhos.** Os arquivos do script de treino foram gravados em UTF-8 com uma marca no início que avisa a codificação, então aparecem certos no 5.1 e no 7. Se algum arquivo de outra origem mostrar `Ã§` no lugar de `ç` no Windows PowerShell 5.1, leia com `Get-Content arquivo -Encoding UTF8`.
+
+**Por que o CSV do Banco Central usa `;`.** No Brasil, a vírgula é separador decimal (`10,50`). Se as colunas também fossem separadas por vírgula, `10,50` viraria duas colunas. Por isso os arquivos do BCB e do IBGE costumam usar ponto e vírgula. Você confirma isso olhando as primeiras linhas com `-Head`, antes de abrir no Python.
+
+### Exemplo numérico
+
+A pasta de treino tem um log de download com 1.200 linhas, uma linha de erro a cada 100. Compare o que cada comando entrega:
+
+| Comando | Linhas mostradas | Fração do arquivo |
+| --- | --- | --- |
+| `cat log-download-bcb.txt` | 1.200 | 100% |
+| `Get-Content log-download-bcb.txt -Tail 20` | 20 | $`20/1200 \approx 1{,}7\%`$ |
+| `Select-String -Path log-download-bcb.txt -Pattern ERRO` | 12 | $`12/1200 = 1\%`$ |
+
+Ler o arquivo inteiro rola a tela 1.200 vezes. O `Select-String` mostra só as 12 linhas que interessam, com o número de cada uma.
+
+Agora o CSV da Selic: `Measure-Object -Line` responde 17. São 1 cabeçalho mais 16 linhas de dados, uma por reunião do Copom, da 260ª (31/01/2024) à 275ª (10/12/2025). Procurando `15,00`, o `Select-String` acha 5 linhas, da reunião 271 à 275. Com as primeiras e as últimas linhas você já mede o ciclo de alta:
+
+$$
+\Delta\text{Selic} = \text{Selic}_{\text{final}} - \text{Selic}_{\text{mínima}} = 15{,}00 - 10{,}50 = 4{,}50 \text{ pontos percentuais}
+$$
+
+onde $`\text{Selic}_{\text{mínima}} = 10{,}50`$ é a meta das reuniões 262 a 264 (maio a julho de 2024) e $`\text{Selic}_{\text{final}} = 15{,}00`$ é a da reunião 275. Tudo isso sem abrir planilha.
+
+### Mão na massa
+
+Este capítulo usa a pasta de treino do capítulo 1.3, já organizada.
+
+1. Leia o arquivo inteiro de um texto curto:
+
+```powershell
+cd ~\treino-terminal
+cat LEIA-ME.txt
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cat`: alias de `Get-Content`. Bom para arquivos curtos.
+
+**O que você deve ver:**
+
+```text
+Pasta de treino do Módulo 1 (Terminal) do curso-ia.
+Tudo aqui é de mentira ou de exemplo. Pode bagunçar e apagar à vontade.
+Fontes dos números: meta Selic (BCB, série 432 do SGS) e IPCA 2024 (IBGE).
+Para recomeçar: rode criar-bagunca.ps1 de novo com -Recriar.
+```
+
+2. Espie o começo e o fim do CSV da Selic:
+
+```powershell
+Get-Content dados\bcb\selic-copom-2024-2025.csv -Head 3
+Get-Content dados\bcb\selic-copom-2024-2025.csv -Tail 2
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Head 3`: as 3 primeiras linhas (cabeçalho e duas reuniões).
+> - `-Tail 2`: as 2 últimas linhas.
+
+**O que você deve ver:**
+
+```text
+reuniao;data;meta_selic
+260;31/01/2024;11,25
+261;20/03/2024;10,75
+274;05/11/2025;15,00
+275;10/12/2025;15,00
+```
+
+Em 5 linhas você descobriu: separador `;`, decimal com vírgula, três colunas, datas no formato dia/mês/ano.
+
+3. Conte as linhas:
+
+```powershell
+Get-Content dados\bcb\selic-copom-2024-2025.csv | Measure-Object -Line
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Content ...`: entrega as linhas do arquivo.
+> - `|`: passa essas linhas adiante.
+> - `Measure-Object -Line`: conta as linhas recebidas.
+
+**O que você deve ver:**
+
+```text
+Lines Words Characters Property
+----- ----- ---------- --------
+   17
+```
+
+4. Procure as reuniões com Selic em 15%:
+
+```powershell
+Select-String -Path dados\bcb\selic-copom-2024-2025.csv -Pattern '15,00'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Select-String`: procura texto dentro de arquivos.
+> - `-Pattern '15,00'`: o texto procurado, entre aspas simples.
+
+**O que você deve ver:**
+
+```text
+dados\bcb\selic-copom-2024-2025.csv:13:271;18/06/2025;15,00
+dados\bcb\selic-copom-2024-2025.csv:14:272;30/07/2025;15,00
+dados\bcb\selic-copom-2024-2025.csv:15:273;17/09/2025;15,00
+dados\bcb\selic-copom-2024-2025.csv:16:274;05/11/2025;15,00
+dados\bcb\selic-copom-2024-2025.csv:17:275;10/12/2025;15,00
+```
+
+Cada linha diz: arquivo, número da linha, conteúdo.
+
+5. Investigue o log: veja o fim e conte os erros:
+
+```powershell
+Get-Content log-download-bcb.txt -Tail 3
+(Select-String -Path log-download-bcb.txt -Pattern 'ERRO').Count
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Tail 3`: as 3 últimas linhas, o que aconteceu por último.
+> - `( ... ).Count`: roda o `Select-String` e conta quantas linhas ele achou.
+
+**O que você deve ver:**
+
+```text
+2025-12-10 09:19:57 INFO  linha 1198  série 432 do SGS baixada com sucesso
+2025-12-10 09:19:58 INFO  linha 1199  série 432 do SGS baixada com sucesso
+2025-12-10 09:19:59 ERRO  linha 1200  falha ao baixar a série 432 do SGS (tempo esgotado)
+12
+```
+
+6. Procure em vários arquivos ao mesmo tempo, com curinga:
+
+```powershell
+Select-String -Path aulas\*.txt -Pattern 'selic'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Path aulas\*.txt`: todos os `.txt` da pasta `aulas`.
+> - `-Pattern 'selic'`: em minúsculas, mas acha `Selic` porque a busca ignora maiúsculas.
+
+**O que você deve ver:**
+
+```text
+aulas\notas-econometria-aula03.txt:4:Exercício: regredir a Selic na inflação defasada (dados no csv da Selic).
+aulas\notas-macro-aula01.txt:5:TODO: comparar com a Selic de 15,00% decidida pelo Copom.
+```
+
+7. Ache o mês de deflação de 2024 no IPCA:
+
+```powershell
+Select-String -Path dados\ibge\ibge-ipca-2024.csv -Pattern ';-'
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `-Pattern ';-'`: um ponto e vírgula seguido de sinal de menos, ou seja, um valor negativo logo depois do separador.
+
+**O que você deve ver:**
+
+```text
+dados\ibge\ibge-ipca-2024.csv:9:2024-08;-0,02
+```
+
+Agosto de 2024 teve IPCA de -0,02%.
+
+8. Abra a pasta de treino no VS Code e no Explorador:
+
+```powershell
+code .
+ii .
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `code .`: abre o VS Code com a pasta atual inteira.
+> - `ii .`: abre a pasta atual no Explorador de Arquivos.
+
+**O que você deve ver:** uma janela do VS Code com `TREINO-TERMINAL` no painel da esquerda, e uma janela do Explorador mostrando as pastas `atas`, `aulas` e `dados`. Na primeira vez, o VS Code pode perguntar se você confia nos autores da pasta: como foi você quem criou, pode confirmar.
+
+9. Abra o CSV no programa padrão:
+
+```powershell
+ii dados\bcb\selic-copom-2024-2025.csv
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ii` com um arquivo: equivale a dar duplo clique nele.
+
+**O que você deve ver:** o Excel (ou o programa associado a `.csv`) abrindo a tabela com três colunas. Num Windows em português, o Excel entende o `;` como separador. Feche sem salvar.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Não é possível localizar o caminho '...selic.csv' porque ele não existe.` | Nome errado ou pasta atual errada | `pwd`, depois `ls`; use Tab para completar |
+| O terminal rola sem parar | `cat` num arquivo grande | Ctrl+C para interromper; use `-Head` ou `-Tail` |
+| `Select-String` não acha nada, mas o texto está lá | O padrão tem símbolo de regex (`.`, `(`, `$`) | Acrescente `-SimpleMatch` |
+| `O termo 'grep' não é reconhecido...` | `grep` é do Linux | Use `Select-String` (ou `sls`) |
+| `O termo 'code' não é reconhecido...` | VS Code instalado depois de abrir o terminal, ou fora do PATH | Feche e abra o terminal; veja o capítulo 1.5 |
+| Acentos aparecem como `Ã§` ou `�` | Arquivo em UTF-8 lido como codificação antiga (5.1) | `Get-Content arquivo -Encoding UTF8` |
+| O Excel junta tudo numa coluna só | O Excel está configurado com outro separador | Abra pelo Excel em Dados, De Texto/CSV, e escolha `;` |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Mostre só a primeira linha (o cabeçalho) de `dados\ibge\ibge-ipca-2024.csv` e depois as 3 últimas linhas. Quantas linhas o arquivo tem ao todo?
+2. **Intermediário.** No log, descubra em quais números de linha aconteceram os 2 primeiros erros. Dica: `Select-String` mostra o número da linha; combine com `| Select-Object -First 2`.
+3. **Desafio.** Descubra quantas reuniões do Copom de 2024 estão no CSV da Selic usando só `Select-String` (procure pelo ano no campo de data). Depois explique por que `-Pattern '2024'` funciona aqui, mas poderia dar resultado errado se a coluna `reuniao` tivesse números como 2024.
+
+### Quiz
+
+Faça o quiz do capítulo 1.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Tarefa | Comando | Lembrete |
+| --- | --- | --- |
+| Ler tudo | `cat arquivo` | Só para arquivos curtos |
+| Começo | `Get-Content arquivo -Head N` | Mesmo que `-TotalCount` e `-First` |
+| Fim | `Get-Content arquivo -Tail N` | O mais recente de um log |
+| Procurar texto | `Select-String -Path arq -Pattern txt` | Ignora maiúsculas; regex por padrão |
+| Contar linhas | `Get-Content arq \| Measure-Object -Line` | Inclui o cabeçalho |
+| Contar achados | `(Select-String ...).Count` | |
+| Abrir no VS Code | `code .` ou `code arquivo` | `.` é a pasta atual |
+| Abrir como duplo clique | `ii .` ou `ii arquivo` | Explorador, Excel, navegador |
+
+### Para ir além
+
+- [Get-Content (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.management/get-content): `-TotalCount`, `-Tail`, `-Encoding` e os aliases em cada sistema.
+- [Select-String (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.utility/select-string): `-SimpleMatch`, `-CaseSensitive` e exemplos de busca em vários arquivos.
+- [Command Line Interface (VS Code, em inglês)](https://code.visualstudio.com/docs/configure/command-line): o comando `code`, o `code .` e a pasta que o instalador coloca no PATH do Windows.
+
