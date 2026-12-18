@@ -8616,3 +8616,179 @@ Faça o quiz do capítulo 2.13 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: B -->
 
 Neste módulo você abre a caixa-preta sem precisar de programação: entende que um modelo de linguagem prevê o próximo pedaço de texto, o que são tokens e janela de contexto, por que a temperatura deixou de ser um botão seu, como o modelo é treinado, por que ele alucina, quando usar um modelo pequeno ou grande e quanto ele pensa, e como calcular o custo de uma tarefa antes de rodar. Fecha com o panorama de empresas e modelos, pesquisado em 18/12/2026 em fontes oficiais, e com o uso de projetos, artefatos e anexos no Claude.ai. Ao final você consegue estimar tokens e custos à mão, numa planilha e no PowerShell, escolher modelo e esforço com critério e desconfiar do que o modelo diz com método. Não há chave de API nem Python: a mão na massa usa o chat do Claude.ai, o Claude Code pelo plano e contas. Leva em torno de 10 a 14 horas, em dez capítulos de 60 a 90 minutos.
+
+
+## 3.1 Previsão da próxima palavra
+
+### Por que isso importa
+
+Todo comportamento de um LLM (large language model, modelo grande de linguagem), do resumo da ata do Copom ao código que o Claude Code escreve, nasce de uma única tarefa: dado um texto, prever o próximo pedaço. Quem entende isso prevê quando o modelo vai acertar, quando vai inventar e por que o prompt importa tanto. Os próximos capítulos do módulo são variações deste.
+
+### Analogia
+
+> [!TIP]
+> Pense no autocompletar do teclado do celular, mas treinado em quase tudo o que foi publicado na internet, em livros e em código. O celular sugere uma palavra olhando as duas últimas que você digitou. O LLM olha o texto inteiro, de ponta a ponta, e sugere o próximo pedaço. Em economia, é a diferença entre prever o IPCA de amanhã olhando só o IPCA de ontem (um AR(1)) e olhando 20 anos de séries, expectativas Focus e atas ao mesmo tempo.
+
+### Conceito
+
+**A tarefa.** Um LLM recebe uma sequência de **tokens** (pedaços de texto; o capítulo 3.2 detalha) e devolve, para cada possível próximo token, uma probabilidade. Em notação de probabilidade condicional:
+
+$$
+P(t_{n+1} \mid t_1, t_2, \dots, t_n)
+$$
+
+Aqui $`t_1, \dots, t_n`$ são os tokens que já existem (o contexto) e $`t_{n+1}`$ é o candidato a próximo token. É a mesma ideia de condicionar numa informação que você usa em estatística: a probabilidade de "Selic subiu" é diferente da probabilidade de "Selic subiu" dado que o texto anterior fala de inflação em alta.
+
+**Gerar texto é repetir a previsão.** O modelo prevê, **sorteia** um token da distribuição (o capítulo 3.4 mostra como), acrescenta esse token ao contexto e prevê de novo. Isso se chama geração **autorregressiva** (a saída vira entrada do passo seguinte, como num AR(p) simulado à frente). Um texto de 500 tokens exige 500 previsões em sequência. Por isso a resposta aparece "digitando" e por isso o preço de saída é maior que o de entrada (capítulo 3.8).
+
+**Do contador de frases ao LLM.** O jeito mais simples de prever a próxima palavra é contar. Num modelo de **bigramas** (pares de palavras), a probabilidade de a palavra B seguir a palavra A é a fração das vezes em que isso aconteceu no corpus (o conjunto de textos de treino). É uma estimativa de máxima verossimilhança, a mesma que você conhece:
+
+$$
+\hat{P}(B \mid A) = \frac{\text{contagem}(A, B)}{\text{contagem}(A)}
+$$
+
+O bigrama enxerga só uma palavra para trás. Um LLM enxerga milhares e, em vez de uma tabela de contagens, usa uma rede neural com bilhões de parâmetros (os "coeficientes" ajustados no treino). Ele não guarda frases: aprende regularidades, como "depois de 'o Copom decidiu' costuma vir um verbo de decisão". O mecanismo que olha para o contexto todo se chama **atenção** (attention) e você o calcula à mão no capítulo 12.9.
+
+**Como o modelo aprende: a função de perda.** No treino, o modelo vê um texto real, esconde o próximo token e mede quanta probabilidade deu à resposta certa. A medida é a **entropia cruzada** (cross-entropy loss, perda de entropia cruzada), que é o negativo do log da probabilidade dada ao token correto:
+
+$$
+L = -\ln P(t_{\text{certo}} \mid \text{contexto})
+$$
+
+Se deu probabilidade 1 ao token certo, $`L = -\ln 1 = 0`$ (perfeito). Se deu 0,01, $`L = -\ln 0{,}01 \approx 4{,}6`$ (muito surpreso). Treinar é ajustar os parâmetros por gradiente descendente (você faz isso no módulo 12) para baixar a média de $`L`$ em trilhões de tokens. É a mesma lógica da log-verossimilhança negativa de um logit.
+
+**O que isso explica.**
+
+| Fato | Por quê |
+| --- | --- |
+| O modelo escreve português fluente | Viu muito português e prevê bem o próximo pedaço |
+| Ele erra a Selic de uma reunião recente | A tarefa é soar plausível, não consultar um banco de dados |
+| O mesmo prompt gera respostas diferentes | O próximo token é sorteado de uma distribuição (3.4) |
+| Prompt melhor gera resposta melhor | O prompt é o contexto que condiciona toda a previsão |
+| Respostas longas custam mais | Uma previsão por token gerado (3.8) |
+
+> [!WARNING]
+> "Só prevê a próxima palavra" não quer dizer "só repete o que viu". Para prever bem o próximo token de uma conta ou de um argumento, o modelo precisa de representações internas de aritmética, lógica e fatos. Por isso ele resolve problemas novos. Mas continua sem garantia de verdade (capítulo 3.6).
+
+### Exemplo numérico
+
+Corpus de brinquedo: 10 frases curtas sobre a Selic.
+
+| # | Frase |
+| --- | --- |
+| 1 | A Selic ficou em 15% ao ano. |
+| 2 | A Selic subiu na última reunião. |
+| 3 | A Selic ficou estável. |
+| 4 | A Selic caiu pela primeira vez. |
+| 5 | A Selic ficou em 14,75%. |
+| 6 | A Selic subiu 0,25 ponto. |
+| 7 | A Selic ficou em 15%. |
+| 8 | A Selic caiu 0,50 ponto. |
+| 9 | A Selic subiu de novo. |
+| 10 | A Selic permaneceu em 15%. |
+
+**Passo 1.** Conte as palavras que vêm depois de "Selic": `ficou` aparece 4 vezes (frases 1, 3, 5, 7), `subiu` 3 (2, 6, 9), `caiu` 2 (4, 8) e `permaneceu` 1 (10). Total: 10.
+
+**Passo 2.** Aplique $`\hat{P}(B \mid A) = \text{contagem}(A,B)/\text{contagem}(A)`$ com $`A =`$ "Selic":
+
+| Próxima palavra | Contagem | Probabilidade |
+| --- | --- | --- |
+| ficou | 4 | 4/10 = 0,40 |
+| subiu | 3 | 3/10 = 0,30 |
+| caiu | 2 | 2/10 = 0,20 |
+| permaneceu | 1 | 1/10 = 0,10 |
+
+**Passo 3.** Perda se o texto real fosse "A Selic ficou": $`L = -\ln 0{,}40 = 0{,}916`$. Se fosse "permaneceu": $`L = -\ln 0{,}10 = 2{,}303`$. A palavra rara "surpreende" mais.
+
+**Passo 4.** Agora dê mais contexto: "Na reunião de dezembro, o Copom manteve a Selic". Um bigrama continua usando só "Selic" e dá 0,40 a "ficou". Um LLM, olhando "manteve", sabe que a continuação natural é "em 15%" ou "estável", e pode dar 0,85 a esse tipo de continuação. Perda: $`-\ln 0{,}85 = 0{,}163`$, bem menor que 0,916. Mais contexto, menos surpresa: é isso que a rede aprende a explorar.
+
+**Passo 5.** Custo da geração: uma resposta de 300 tokens são 300 previsões. No Haiku 5.5 (saída a US$ 0,50 por milhão de tokens), isso custa 300 × 0,50 / 1.000.000 = US$ 0,00015.
+
+### Mão na massa
+
+Você vai fazer dois experimentos: um sem computador e um no chat do Claude.ai (conta gratuita ou paga, tanto faz).
+
+1. **Experimento de contagem, no papel ou numa planilha.** Copie a tabela de 10 frases do exemplo e conte o que vem depois de **"Selic ficou"** (um trigrama, contexto de duas palavras). Monte a tabela de probabilidades e compare com a de "Selic" sozinha: o contexto maior deixou a previsão mais concentrada?
+
+2. **Experimento de previsão no chat.** Abra claude.ai, inicie uma conversa nova e envie:
+
+```text
+Complete esta frase com cinco continuações diferentes de uma palavra
+cada, em ordem de plausibilidade, e diga uma probabilidade aproximada
+para cada uma. Frase: "Na reunião de dezembro, o Copom decidiu"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Complete esta frase com cinco continuações`: pede várias candidatas, imitando a lista de próximos tokens.
+> - `em ordem de plausibilidade`: pede o ranking, que é o que o modelo calcula por dentro.
+> - `uma probabilidade aproximada`: o modelo não lê as probabilidades reais; ele estima uma resposta que soe razoável. Trate os números como ilustração.
+
+**O que você deve ver:** uma lista parecida com esta (as palavras e os números mudam a cada execução):
+
+```text
+1. manter (aprox. 55%)
+2. elevar (aprox. 20%)
+3. reduzir (aprox. 15%)
+4. interromper (aprox. 5%)
+5. suspender (aprox. 3%)
+```
+
+3. **Repita a mesma pergunta duas vezes** com o botão de tentar de novo (ícone de recarregar sob a resposta). Compare as listas: a ordem geral se mantém, os detalhes mudam. Isso é o sorteio do próximo token em ação.
+
+4. **Experimento de contexto.** Numa conversa nova, envie a frase sem contexto e depois com contexto, e compare:
+
+```text
+Prompt 1: Continue: "A taxa subiu"
+Prompt 2: Continue: "Com o IPCA acima da meta pelo quarto mês seguido, a taxa subiu"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Envie cada prompt numa conversa nova, sem o rótulo "Prompt 1:" ou "Prompt 2:".
+> - Primeiro prompt: contexto mínimo, a previsão é aberta (taxa de quê?).
+> - Segundo prompt: o contexto (IPCA, meta, quarto mês) restringe as continuações plausíveis para política monetária.
+
+**O que você deve ver:** a primeira resposta vaga ou sobre qualquer taxa (juros, desemprego, câmbio); a segunda mencionando Selic, Copom, aperto monetário, expectativas.
+
+5. **Anote** em duas linhas: o que mudou quando você deu mais contexto? Essa é a base do capítulo 5 (prompts) inteiro.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| "O modelo entendeu meu prompt" tratado como certeza | Ele prevê continuações plausíveis, não "entende" como pessoa | Peça para ele reformular o que entendeu antes de executar |
+| Probabilidades pedidas ao chat são tratadas como reais | O chat não expõe as probabilidades internas | Use como ilustração; probabilidades reais só vêm em APIs que as expõem |
+| Resposta muda a cada tentativa | O próximo token é sorteado | Normal; veja o capítulo 3.4 |
+| Resposta fluente, mas com número errado | Fluência não é verdade | Confira em fonte primária (BCB, IBGE); capítulo 3.6 |
+| Esperar que o modelo "lembre" da conversa de ontem | Ele só vê o contexto desta conversa | Cole o que importa ou use projetos (3.10) |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Com o corpus de 10 frases, calcule $`\hat{P}(\text{ficou} \mid \text{Selic})`$ e a perda $`-\ln P`$ se o texto real for "A Selic ficou".
+2. **Intermediário.** Acrescente ao corpus duas frases ("A Selic ficou em 15%." e "A Selic ficou estável."). Recalcule as quatro probabilidades e diga qual palavra ganhou e qual perdeu.
+3. **Desafio.** Um modelo atribui 0,70 ao token certo em 3 posições e 0,10 em 1 posição. Calcule a perda média nas 4 posições e compare com um modelo que atribui 0,40 a todas. Qual é melhor? Explique por que a média de $`-\ln P`$ pune mais as surpresas grandes.
+
+### Quiz
+
+Faça o quiz do capítulo 3.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| LLM | Rede neural que prevê o próximo token | Autocompletar gigante |
+| Distribuição | Probabilidade para cada token possível | manter 0,55; elevar 0,20 |
+| Autorregressivo | Saída vira entrada do próximo passo | 300 tokens = 300 previsões |
+| Bigrama | Previsão por contagem de pares | P(ficou \| Selic) = 0,40 |
+| Perda | $`-\ln P`$ do token certo | $`-\ln 0{,}40 = 0{,}916`$ |
+| Treino | Reduzir a perda média em trilhões de tokens | Módulo 12 |
+| Limite | Plausível não é o mesmo que verdadeiro | Capítulo 3.6 |
+
+### Para ir além
+
+- [Building effective agents (Anthropic, em inglês)](https://www.anthropic.com/research/building-effective-agents): como modelos de linguagem viram sistemas úteis; leia depois do módulo 7.
+- [Documentação da Claude Platform: janelas de contexto](https://platform.claude.com/docs/en/build-with-claude/context-windows): o que entra numa previsão e como o contexto cresce.
+- [Zero to Hero (Andrej Karpathy, em inglês)](https://karpathy.ai/zero-to-hero.html): a série em vídeo que constrói do zero um modelo de linguagem de bigramas; é a base do módulo 12.
