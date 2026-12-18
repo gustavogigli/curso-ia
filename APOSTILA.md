@@ -27203,3 +27203,255 @@ Faça o quiz do capítulo 9.8 no site (aba Quiz) ou leia as perguntas em `quizze
 <!-- bloco: D -->
 
 Você já rodou Python do módulo 6 ao 9: um `for` que manda no agente, um `async` que atende o servidor MCP, um NumPy que mede similaridade, um log em JSON Lines. Agora você aprende a linguagem de verdade, sem pressa e sem mágica, com exemplos de economia e finanças em todo capítulo: o juro real de Fisher, o VPL, a inflação acumulada, a Selic e o IPCA do Banco Central. Ao final, você escreve funções, trata erros, lê e grava arquivos, organiza projetos com `venv` e `uv`, faz uma regressão por MQO em matrizes e confere com a fórmula $`(X'X)^{-1}X'y`$, analisa séries reais com pandas, desenha o gráfico da Selic contra a inflação e entende por que o código dos agentes é cheio de `await`. Tempo estimado: 25 a 35 horas, em 15 capítulos de uma a três horas cada. Pré-requisitos: o ambiente do bloco A e os módulos 6 a 9 (você vai reencontrar o código deles, agora entendendo cada linha). Custo em API: praticamente zero (o único exercício pago, opcional, no 10.15, custa cerca de US$ 0,00015).
+
+
+## 10.1 Rodando Python: REPL, scripts e notebooks
+
+### Por que isso importa
+
+Nos módulos 6 a 9 você já rodou Python sem parar: o primeiro programa no 6.4, o agente do 7.3, o servidor do 7.10, o RAG do módulo 8. Agora você aprende a linguagem de verdade, e o primeiro passo é saber **de que três jeitos** o Python roda e qual escolher em cada situação. Isso evita o erro mais comum de quem começa: abrir o Python errado e instalar tudo no lugar errado.
+
+### Analogia
+
+> [!TIP]
+> Pense em três formas de usar uma calculadora financeira. O **REPL** é a calculadora na mão: você digita, ela responde na hora, e nada fica guardado. O **script** é a receita escrita num papel: você a roda do começo ao fim, quantas vezes quiser, e ela fica salva. O **notebook** é o caderno de laboratório: texto, contas e resultados lado a lado, em blocos que você roda um de cada vez.
+
+### Conceito
+
+O Python é um **interpretador** (interpreter): um programa que lê o seu código e executa linha por linha. O que muda entre as três formas é só quem entrega o código ao interpretador.
+
+| Forma | Como abre | Fica salvo? | Use para |
+| --- | --- | --- | --- |
+| REPL (Read, Eval, Print, Loop: ler, avaliar, imprimir, repetir) | `python` sem arquivo | Não | Testar uma ideia em 5 segundos, tirar dúvida sobre uma função |
+| Script (`.py`) | `python arquivo.py` | Sim | Programas que você roda de novo: tudo do 6 ao 9 |
+| Notebook (`.ipynb`) | VS Code ou Jupyter | Sim, com os resultados | Explorar dados, fazer gráficos, contar uma análise |
+
+**Células no VS Code.** Um arquivo `.py` também pode virar "notebook": cada linha `# %%` abre uma célula, e o VS Code mostra os botões **Run Cell**. Você ganha a interatividade do notebook num arquivo de texto comum, que o Git versiona sem sujeira. O `.ipynb` de verdade guarda código e saídas num JSON grande, ruim de comparar no Git.
+
+**Qual Python?** Você tem dois Pythons no computador, e precisa saber a diferença.
+
+| | Python oficial (python.org, via winget) | Anaconda (pasta `anaconda3`) |
+| --- | --- | --- |
+| O que é | O interpretador puro | O interpretador mais o gerenciador `conda` e centenas de pacotes de ciência de dados |
+| Pacotes | `pip` ou `uv`, num ambiente virtual por projeto | `conda`, em "ambientes conda" |
+| Fica no PATH? | Sim, pelo instalador (e pelo lançador `py`) | No seu computador, não (capítulo 1.5) |
+
+O Anaconda é um bom produto e continua instalado. O curso usa o **Python oficial com venv** (e o `uv` no 10.9) por três razões: é o que as bibliotecas de IA, os tutoriais e os servidores de produção usam; cada projeto fica isolado e reproduzível por um arquivo de texto; e misturar `pip` com `conda` no mesmo ambiente é uma fonte clássica de erro. Regra prática: **um ambiente, uma ferramenta.**
+
+**Ambiente virtual, de novo.** No 6.4 você criou um `.venv` dentro de um projeto. No módulo 10 você usa um ambiente só para estudar, fora do repositório do curso, para não sujar o Git: `C:\Users\gusta\cursos\venv-m10`.
+
+### Exemplo numérico
+
+O primeiro script do capítulo calcula o **juro real** (a taxa de juros descontada a inflação) da Selic, com a equação de Fisher. Sendo $`i`$ a taxa nominal, $`\pi`$ a inflação e $`r`$ o juro real:
+
+$$
+(1+i) = (1+r)(1+\pi) \quad\Rightarrow\quad r = \frac{1+i}{1+\pi} - 1
+$$
+
+Com $`i = 15{,}00\%`$ e $`\pi = 5{,}35\%`$: $`r = 1{,}15 / 1{,}0535 - 1 = 0{,}0916`$, ou **9,16% ao ano**. O mesmo cálculo você fará de três jeitos: no REPL, num script e numa célula.
+
+### Mão na massa
+
+1. Abra o PowerShell e veja quais Pythons o lançador `py` enxerga:
+
+```powershell
+py -0p
+py -3.14 --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py`: o lançador de Python do Windows (capítulo 1.5).
+> - `-0p`: "liste (`-0`) todos os Pythons instalados com o caminho (`p`)".
+> - `-3.14 --version`: escolhe o Python 3.14 e pede a versão.
+
+**O que você deve ver** (os caminhos mudam com o seu usuário):
+
+```text
+ -V:3.14 *        C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+Python 3.14.2
+```
+
+O asterisco marca o Python padrão. O Anaconda não aparece aqui porque não foi instalado como Python "oficial".
+
+2. Crie e ative o ambiente de estudo do módulo:
+
+```powershell
+py -3.14 -m venv ~\cursos\venv-m10
+~\cursos\venv-m10\Scripts\Activate.ps1
+cd ~\cursos\curso-ia\exercicios\m10\10.1
+python versao.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py -3.14 -m venv ~\cursos\venv-m10`: cria o ambiente na pasta `venv-m10`, dentro de `cursos` e fora do repositório.
+> - `~\cursos\venv-m10\Scripts\Activate.ps1`: liga o ambiente (a política `RemoteSigned` do 1.6 permite). Use o caminho completo porque você ainda não está na pasta do ambiente.
+> - `cd ...\10.1`: entra na pasta dos arquivos deste capítulo.
+> - `python versao.py`: roda o script que imprime a versão e o caminho do interpretador.
+
+**O que você deve ver:** o prompt com `(venv-m10)` na frente e:
+
+```text
+Versão: 3.14.2
+Programa: C:\Users\gusta\cursos\venv-m10\Scripts\python.exe
+```
+
+3. Use o REPL. Digite `python` e, no prompt `>>>`, as linhas abaixo (sem o `>>>`):
+
+```powershell
+python
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python` sozinho, sem nome de arquivo, abre o REPL. O prompt muda para `>>>`.
+> - Dentro do REPL, você digita Python, não comandos do PowerShell. Para sair: `exit()` ou `Ctrl+Z` e Enter.
+
+```python
+print(2 + 3)
+x = 1000 * 1.01
+x
+len("Selic")
+soma(1, 2)
+exit()
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `print(2 + 3)`: escreve `5`.
+> - `x = 1000 * 1.01`: guarda o resultado na variável `x`. O REPL não mostra nada, porque é uma atribuição.
+> - `x` (sozinho): o REPL mostra o valor de qualquer expressão, sem precisar de `print`. Só o REPL faz isso; num script, você precisa do `print`.
+> - `len("Selic")`: conta os caracteres do texto.
+> - `soma(1, 2)`: `soma` não existe; de propósito, para ver um erro.
+> - `exit()`: volta ao PowerShell.
+
+**O que você deve ver:**
+
+```text
+>>> print(2 + 3)
+5
+>>> x = 1000 * 1.01
+>>> x
+1010.0
+>>> len("Selic")
+5
+>>> soma(1, 2)
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+    soma(1, 2)
+    ^^^^
+NameError: name 'soma' is not defined
+>>> exit()
+```
+
+Leia o erro de baixo para cima: `NameError: name 'soma' is not defined` diz o que houve, e as linhas acima dizem onde. O Python 3.14 pode colorir esse texto.
+
+4. Rode o script do juro real e abra-o no VS Code:
+
+```powershell
+python juro_real.py
+code juro_real.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python juro_real.py`: o interpretador executa o arquivo do começo ao fim e termina.
+> - `code juro_real.py`: abre o arquivo no VS Code. Você também roda com o botão ▷ no canto superior direito do editor.
+
+```python
+meta_selic = 15.00      # % ao ano
+inflacao_12m = 5.35     # % em 12 meses (valor de exemplo)
+
+juro_real = ((1 + meta_selic / 100) / (1 + inflacao_12m / 100) - 1) * 100
+
+print("Meta Selic:", meta_selic)
+print("Inflação em 12 meses:", inflacao_12m)
+print("Juro real (Fisher):", round(juro_real, 2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `meta_selic = 15.00`: cria uma variável (capítulo 10.2). O texto depois de `#` é comentário.
+> - `((1 + meta_selic / 100) / (1 + inflacao_12m / 100) - 1) * 100`: a fórmula de Fisher. As contas obedecem à precedência da matemática: parênteses, depois `/`, depois `+` e `-`.
+> - `print("Meta Selic:", meta_selic)`: o `print` aceita vários itens separados por vírgula e coloca um espaço entre eles.
+> - `round(juro_real, 2)`: arredonda para 2 casas decimais.
+
+**O que você deve ver:**
+
+```text
+Meta Selic: 15.0
+Inflação em 12 meses: 5.35
+Juro real (Fisher): 9.16
+```
+
+Note que `15.00` virou `15.0`: o Python não guarda os zeros à direita de um número.
+
+5. Rode o mesmo cálculo em **células**. Abra `celulas.py` no VS Code (`code celulas.py`). Acima de cada `# %%` aparecem os botões **Run Cell** e **Run Below**. Clique em **Run Cell** na primeira, na segunda e na terceira, nessa ordem. Na primeira vez, o VS Code pergunta qual interpretador usar: escolha o `venv-m10`. Se ele oferecer para instalar o `ipykernel` (o componente que liga o VS Code ao Python), aceite.
+
+```python
+# %%
+principal = 1000.0
+taxa_mensal = 0.01
+
+# %%
+saldo = principal * (1 + taxa_mensal) ** 12
+saldo
+
+# %%
+print(f"Saldo depois de 12 meses: R$ {saldo:.2f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `# %%`: para o Python é só um comentário; para o VS Code, o marcador de início de célula.
+> - `principal * (1 + taxa_mensal) ** 12`: juros compostos; `**` é a potência.
+> - `saldo` na última linha de uma célula: o resultado aparece na janela **Interactive** à direita, como no REPL.
+> - `f"... {saldo:.2f}"`: texto com um valor dentro (capítulo 10.3).
+
+**O que você deve ver:** na janela Interactive, `1126.825030131969` (saída da segunda célula) e `Saldo depois de 12 meses: R$ 1126.83`. Rodar o arquivo inteiro com `python celulas.py` mostra só a última linha, porque fora de uma célula a segunda não imprime nada.
+
+6. Crie um notebook de verdade: `Ctrl+Shift+P`, digite **Create: New Jupyter Notebook**. Clique em **Select Kernel** (canto superior direito), escolha **Python Environments** e o `venv-m10`. Na primeira célula escreva `1000 * 1.01 ** 12` e rode com `Shift+Enter`. Salve como `teste.ipynb`.
+
+**O que você deve ver:** `1126.825030131969` embaixo da célula. O **kernel** (kernel, o processo Python que guarda as variáveis enquanto o notebook está aberto) mantém o estado: uma variável criada numa célula existe nas seguintes. Isso é útil e perigoso, como o quadro de erros mostra.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `NameError: name 'x' is not defined` no notebook, embora você tenha criado `x` | Você apagou ou não rodou a célula que cria `x`, ou reiniciou o kernel | Rode as células em ordem, de cima para baixo. Em dúvida: **Restart** e **Run All** |
+| `'python' não é reconhecido` ou abre a Microsoft Store | O ambiente não está ativo, ou o atalho da Store vem antes no PATH | Ative o venv (`(venv-m10)` no prompt) ou use `py -3.14` (capítulo 1.5) |
+| Digitei `print(1)` no PowerShell e deu erro | Você está no PowerShell, não no REPL | O prompt `>>>` indica o REPL. `PS C:\>` indica o PowerShell |
+| `SyntaxError` ao colar comandos `py`/`cd` dentro do REPL | Misturou os dois mundos | `exit()` e rode os comandos no PowerShell |
+| O VS Code não lista o `venv-m10` como kernel | O VS Code ainda não o viu | `Ctrl+Shift+P`, **Python: Select Interpreter**, **Enter interpreter path**, aponte para `...\venv-m10\Scripts\python.exe` |
+| Resultado diferente entre rodar o notebook e rodar o script | O notebook guardou estado antigo (variáveis de células apagadas) | Reinicie o kernel e rode tudo de novo |
+
+### Exercícios
+
+1. **Básico.** No REPL, calcule quanto rende R$ 5.000 a 1% ao mês em 6 meses: `5000 * 1.01 ** 6`. Anote o resultado e saia com `exit()`.
+2. **Intermediário.** Copie `juro_real.py` para `meu_juro.py` e troque a meta para 14,25 e a inflação para 5,53. Rode e anote o juro real. Depois rode `py -0p` e identifique qual Python seria usado se você digitasse apenas `py`.
+3. **Desafio.** Num notebook novo, escreva três células: (a) as variáveis `selic` e `ipca`; (b) o cálculo do juro real; (c) uma mensagem com `print`. Reinicie o kernel, rode só a célula (b) e explique o erro que aparece.
+
+Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| REPL | Calculadora interativa: `python` sem arquivo; nada fica salvo |
+| Script | `python arquivo.py` roda o arquivo inteiro; é a forma dos módulos 6 a 9 |
+| Notebook | Código em células com resultados abaixo; o kernel guarda o estado |
+| Células `# %%` | Notebook dentro de um `.py`, bom para o Git |
+| Python oficial x Anaconda | O curso usa o oficial com venv; um ambiente, uma ferramenta |
+| `py -0p` | Lista os Pythons que o Windows conhece |
+
+### Para ir além
+
+- [Tutorial oficial de Python](https://docs.python.org/3/tutorial/), a referência para o módulo inteiro.
+- [Jupyter Notebooks no VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks): notebooks `.ipynb` e a escolha do kernel.
+- [Python Interactive window no VS Code](https://code.visualstudio.com/docs/python/jupyter-support-py): células `# %%` em arquivos `.py`.
+- [Guia de início do Anaconda](https://www.anaconda.com/docs/getting-started/getting-started): para entender o que o Anaconda instala.
