@@ -23707,3 +23707,195 @@ Faça o quiz do capítulo 8.3 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Preços da Voyage AI (documentação MongoDB)](https://www.mongodb.com/docs/voyageai/management/billing/)
 - [Modelo multilingual-e5-small no Hugging Face](https://huggingface.co/intfloat/multilingual-e5-small)
 - [Documentação do sentence-transformers](https://sbert.net/)
+
+
+## 8.4 Chunking: tamanhos, sobreposição e cortes por estrutura
+
+### Por que isso importa
+
+Você não indexa a ata inteira como um vetor só. Um vetor para 10 mil tokens vira uma média borrada de tudo o que a ata diz, e a busca nunca acharia "o parágrafo da decisão sobre a Selic". Também não dá para cortar em pedaços de 10 palavras, que perdem o sentido. O chunking (corte em pedaços) é a decisão que mais pesa na qualidade de um RAG, e quase sempre é a primeira que se ajusta.
+
+### Analogia
+
+> [!TIP]
+> Chunking é fazer **fichas de estudo** a partir de um livro. Ficha grande demais (um capítulo inteiro) não ajuda a achar nada: você precisa reler tudo. Ficha pequena demais ("o Comitê decidiu") não faz sentido sem o resto: decidiu o quê? A ficha boa tem uma ideia completa, com o contexto mínimo para ser entendida sozinha. E às vezes você repete a última frase de uma ficha no começo da próxima, para a ideia não ficar partida ao meio.
+
+### Conceito
+
+**O trade-off.**
+
+| Chunk | Vantagem | Problema |
+| --- | --- | --- |
+| Pequeno (100 a 200 tokens) | Vetor preciso, acha o fato exato | Perde o contexto ("ele", "esta decisão") |
+| Médio (200 a 500 tokens) | Equilíbrio; padrão da maioria dos sistemas | Precisa ajustar por tipo de documento |
+| Grande (800 tokens ou mais) | Mais contexto na resposta | Vetor diluído; mais tokens no prompt (custa mais); pode passar do limite do modelo (512 no e5-small) |
+
+O artigo da Anthropic sobre Contextual Retrieval comenta que chunks costumam ter "no máximo algumas centenas de tokens". Use isso como ponto de partida e **meça** (capítulo 8.10).
+
+**Três jeitos de cortar.**
+
+1. **Tamanho fixo com sobreposição (overlap).** Uma janela de $`T`$ caracteres (ou tokens) que avança $`T - S`$ por vez, onde $`S`$ é a sobreposição. É simples e previsível, mas corta no meio de frases.
+2. **Por estrutura.** Corta em fronteiras naturais: títulos, parágrafos, itens numerados, sentenças. Junta pedaços pequenos até um limite. Respeita as ideias do autor. É o melhor para documentos bem formatados.
+3. **Semântico.** Gera embeddings de sentenças e corta onde o assunto muda. Mais caro e nem sempre melhor; use depois de medir que os outros dois não bastam.
+
+**Fórmulas do corte fixo.** Para um texto de $`L`$ caracteres, janela $`T`$ e sobreposição $`S`$:
+
+$$
+\text{passo} = T - S \qquad N = \left\lceil \frac{L - S}{T - S} \right\rceil
+$$
+
+| Símbolo | Significado |
+| --- | --- |
+| $`L`$ | comprimento do texto |
+| $`T`$ | tamanho do chunk |
+| $`S`$ | sobreposição entre chunks vizinhos |
+| $`N`$ | número de chunks |
+
+O texto indexado total passa a ser cerca de $`N \times T`$, maior que $`L`$: a sobreposição **custa armazenamento e embeddings**.
+
+**Atas do Copom têm estrutura.** Uma ata é dividida em seções (A, B, C, D) e em parágrafos numerados. Cortar por parágrafo numerado dá chunks de uma ideia só, e você guarda como **metadados** a ata, a seção e o número do parágrafo. Metadados servem para citar a fonte ("ata 283, parágrafo 11") e para filtrar a busca (só a ata mais recente). Aplicar isso é o que o projeto do 8.11 faz.
+
+**Problemas típicos.**
+
+| Problema | Exemplo | Remédio |
+| --- | --- | --- |
+| Corte no meio de frase | "...manter a taxa Selic em 13," / "75% a.a." | Cortar por sentença ou parágrafo |
+| Sentenças quebradas por abreviação | "a.a. " e "ex. " parecem fim de frase | Regex mais cuidadosa, ou cortar só por parágrafo |
+| Referências perdidas | "Essa decisão..." sem dizer qual | Metadados e contexto (capítulo 8.8) |
+| Tabelas picotadas | Linhas da Tabela 1 em chunks diferentes | Manter a tabela inteira num chunk |
+
+### Exemplo numérico
+
+**Quantos chunks?** Uma ata de 10.000 caracteres, janela $`T = 1.000`$, sobreposição $`S = 200`$:
+
+$$
+\text{passo} = 1.000 - 200 = 800 \qquad N = \left\lceil \frac{10.000 - 200}{800} \right\rceil = \lceil 12{,}25 \rceil = 13
+$$
+
+Os 13 chunks começam nas posições 0, 800, 1.600, ..., 9.600 (13 posições). Texto indexado: 13 × 1.000 = 13.000 caracteres, ou 1,3 vez o original: 30% a mais de embeddings. Sem sobreposição, $`N = \lceil 10.000 / 1.000 \rceil = 10`$ chunks e nenhum custo extra, mas uma frase cortada na fronteira some das duas buscas.
+
+**Por que chunk grande dilui o vetor.** Use os vetores de brinquedo do capítulo 8.2, com dimensões [juros, inflação, futebol]. A frase pura sobre a Selic é $`\mathbf{a} = (0{,}9;\ 0{,}4;\ 0{,}0)`$. Um chunk que mistura essa frase com uma sobre futebol $`\mathbf{c} = (0;\ 0{,}1;\ 0{,}95)`$ tem, em primeira aproximação, o vetor soma $`\mathbf{m} = (0{,}9;\ 0{,}5;\ 0{,}95)`$, com norma $`\sqrt{0{,}81 + 0{,}25 + 0{,}9025} \approx 1{,}4009`$. Para a pergunta $`\mathbf{q} = (1{,}0;\ 0{,}3;\ 0)`$, com norma 1,0440:
+
+$$
+\cos(\mathbf{q}, \mathbf{a}) \approx 0{,}992 \qquad
+\cos(\mathbf{q}, \mathbf{m}) = \frac{0{,}90 + 0{,}15 + 0}{1{,}0440 \times 1{,}4009} = \frac{1{,}05}{1{,}4626} \approx 0{,}718
+$$
+
+Misturar dois assuntos derrubou a similaridade de 0,992 para 0,718. Num banco com milhares de trechos, essa queda faz o trecho certo cair no ranking.
+
+### Mão na massa
+
+Este capítulo não usa API; custo zero.
+
+1. Entre na pasta `rag`, ative o ambiente e copie o arquivo:
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.4\chunking.py .
+python chunking.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - As três primeiras linhas são as mesmas dos capítulos anteriores.
+> - `python chunking.py`: roda o programa, que corta o mesmo texto de três jeitos e imprime os pedaços.
+
+**O que você deve ver** (resumido):
+
+```text
+TEXTO: 423 caracteres
+
+--- corte fixo (150, sobreposição 30): 4 chunks
+[0] 150 car.: '1. A atividade econômica mostrou crescimento moderado no trimestre.\nO consumo das famílias desacelerou, enquanto os investimentos avançaram.\n\n2. A inf'
+[1] 150 car.: 'stimentos avançaram.\n\n2. A inflação segue acima da meta. ...
+[2] 150 car.: 's, o que exige cautela do Comitê.\n\n3. O Comitê decidiu, por unanimidade, ...
+[3] 63 car.: 'nsidera o cenário de incerteza e a necessidade de convergência.'
+
+--- por parágrafo (máx. 260): 3 chunks
+[0] 140 car.: '1. A atividade econômica mostrou crescimento moderado no tri'...
+[1] 131 car.: '2. A inflação segue acima da meta. As expectativas de mercad'...
+[2] 148 car.: '3. O Comitê decidiu, por unanimidade, manter a taxa Selic em'...
+
+--- por sentença (máx. 200): 3 chunks
+[0] 175 car.: '1. A atividade econômica mostrou crescimento moderado no tri'...
+[1] 169 car.: 'As expectativas de mercado para 12 meses permanecem desancor'...
+[2] 75 car.: 'A decisão considera o cenário de incerteza e a necessidade d'...
+```
+
+Observe: o corte fixo quebrou "avançaram" e "Comitê" no meio (`stimentos`, `s, o que`). O corte por parágrafo manteve cada ideia inteira. O corte por sentença tem uma armadilha: "a.a." (ao ano) termina com ponto e seguido de maiúscula, então o programa o trata como fim de frase. Aqui o corte caiu no lugar certo por sorte; com outra abreviação, cairia no meio de uma frase. Os números de lista ("1.", "2.") sofrem do mesmo problema.
+
+2. Entenda o código:
+
+```python
+def corte_fixo(texto, tamanho, sobreposicao):
+    passo = tamanho - sobreposicao
+    chunks = []
+    for inicio in range(0, len(texto), passo):
+        chunk = texto[inicio : inicio + tamanho]
+        if chunk.strip():
+            chunks.append(chunk.strip())
+        if inicio + tamanho >= len(texto):
+            break
+    return chunks
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `passo = tamanho - sobreposicao`: quanto a janela anda a cada volta, a fórmula do capítulo.
+> - `range(0, len(texto), passo)`: gera 0, passo, 2×passo, ... até o fim do texto.
+> - `texto[inicio : inicio + tamanho]`: o **fatiamento**: pega os caracteres da posição `inicio` até `inicio + tamanho` (sem incluir o último).
+> - `chunk.strip()`: tira espaços e quebras de linha das pontas; `if chunk.strip():` ignora pedaços vazios.
+> - `chunks.append(...)`: acrescenta à lista.
+> - `if inicio + tamanho >= len(texto): break`: se a janela já chegou ao fim do texto, para (evita um último chunk que só repete o final).
+
+3. O corte por parágrafo usa `re.split(r"\n\s*\n", texto)`, que divide onde há uma linha em branco (`\n\s*\n`), e junta parágrafos inteiros até o limite:
+
+> [!NOTE]
+> **Lendo o código**
+> - `re.split(padrão, texto)`: a biblioteca `re` (expressões regulares) divide o texto em cada lugar que casa com o padrão. Aqui o padrão é "quebra de linha, espaços opcionais, outra quebra".
+> - `[p.strip() for p in ... if p.strip()]`: uma **list comprehension** (compreensão de lista): monta a lista de parágrafos sem espaços, descartando os vazios. O módulo 10 explica.
+> - `if atual and len(atual) + len(p) + 2 > maximo:`: se acrescentar o parágrafo estoura o limite, fecha o chunk atual e começa outro com `p`; senão, junta com `"\n\n"`.
+
+4. Experimente os parâmetros. No fim do arquivo, mude `corte_fixo(TEXTO, 150, 30)` para `corte_fixo(TEXTO, 150, 0)` e depois `corte_fixo(TEXTO, 300, 60)`. Rode de novo e conte os chunks.
+
+**O que você deve ver:** sem sobreposição, 3 chunks de até 150 caracteres (423/150, arredondado para cima); com `300, 60`, 2 chunks. Confira com a fórmula: $`\lceil (423-60)/240 \rceil = 2`$.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: range() arg 3 must not be zero` | `sobreposicao` igual a `tamanho`: passo zero | A sobreposição precisa ser menor que o tamanho |
+| Loop que nunca termina ou chunks repetidos | Sobreposição maior que o tamanho (passo negativo) | Idem; valide `sobreposicao < tamanho` |
+| Muitos chunks minúsculos | Corte por sentença sem mínimo | Junte sentenças até um limite mínimo, como `corte_por_sentenca` faz |
+| Respostas do RAG sem contexto ("ele decidiu...") | Chunk pequeno demais, sem referência | Aumente o chunk ou adicione contexto (8.8) |
+| Tabela partida | Corte por tamanho fixo | Trate a tabela como um bloco só |
+| Acentos viram `Ã©` | Arquivo aberto sem `encoding="utf-8"` | Sempre `read_text(encoding="utf-8")` |
+
+### Exercícios
+
+1. **Básico.** Com a fórmula, calcule $`N`$ para um texto de 25.000 caracteres, $`T = 2.000`$ e $`S = 400`$. Confira rodando `corte_fixo` num texto de 25.000 caracteres (`"a" * 25000`).
+2. **Intermediário.** Altere `corte_por_sentenca` para não cortar em "a.a." e em números de lista ("1.", "2."). Dica: troque a regex por uma que exija letra maiúscula depois do ponto, `(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])`, e junte "1." ao texto seguinte. Rode e mostre que o problema sumiu.
+3. **Desafio.** Escreva `corte_por_numero(texto)` que corte um texto de ata por parágrafo numerado (`^\d+\.`) e devolva uma lista de dicionários `{"paragrafo": 3, "texto": "..."}`. Teste com o `TEXTO` do arquivo.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.4 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Tamanho | Algumas centenas de tokens é o ponto de partida; meça |
+| Sobreposição | Evita ideia partida; custa $`T/(T-S)`$ vezes mais texto |
+| Número de chunks | $`N = \lceil (L - S)/(T - S) \rceil`$ |
+| Por estrutura | Parágrafo, título e item numerado: melhor para documentos formatados |
+| Metadados | Ata, seção e parágrafo: citar fonte e filtrar |
+| Chunk misto | Dilui o vetor e derruba a similaridade |
+
+### Para ir além
+
+- [Contextual Retrieval, da Anthropic (sobre chunks de poucas centenas de tokens)](https://www.anthropic.com/news/contextual-retrieval)
+- [Documentação do módulo `re` do Python](https://docs.python.org/3/library/re.html)
