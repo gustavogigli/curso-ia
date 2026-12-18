@@ -8792,3 +8792,208 @@ Faça o quiz do capítulo 3.1 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Building effective agents (Anthropic, em inglês)](https://www.anthropic.com/research/building-effective-agents): como modelos de linguagem viram sistemas úteis; leia depois do módulo 7.
 - [Documentação da Claude Platform: janelas de contexto](https://platform.claude.com/docs/en/build-with-claude/context-windows): o que entra numa previsão e como o contexto cresce.
 - [Zero to Hero (Andrej Karpathy, em inglês)](https://karpathy.ai/zero-to-hero.html): a série em vídeo que constrói do zero um modelo de linguagem de bigramas; é a base do módulo 12.
+
+
+## 3.2 Tokens
+
+### Por que isso importa
+
+O modelo não lê letras nem palavras: lê **tokens**. O preço, o limite de memória (capítulo 3.3) e a velocidade são todos medidos em tokens. E o português gasta mais tokens que o inglês para dizer a mesma coisa, o que muda a conta de qualquer projeto em português. Este capítulo ensina a estimar tokens sem chave de API; a contagem exata do Claude vem no capítulo 6.11.
+
+### Analogia
+
+> [!TIP]
+> Pense num jogo de Lego. O modelo não monta frases com tijolinhos de uma letra (muito trabalho) nem com peças prontas de uma palavra inteira (exigiria uma peça para cada palavra do idioma). Ele usa um conjunto intermediário: peças de tamanhos variados, as mais comuns em uma peça só ("de", " taxa") e as raras montadas com várias ("Selic" pode virar duas ou três). Um idioma que o catálogo de peças conhece pior precisa de mais peças para a mesma frase.
+
+### Conceito
+
+**Token** é a unidade de texto do modelo: um pedaço que pode ser uma palavra curta e comum, uma sílaba, um prefixo, um número, um sinal de pontuação ou um espaço junto com a palavra. Um programa chamado **tokenizador** (tokenizer) corta o texto em tokens antes de o modelo ver qualquer coisa; cada token vira um número (um id) numa lista de cerca de 100 mil a 200 mil possibilidades, o **vocabulário**.
+
+**Como o vocabulário nasce.** O método mais comum é o BPE (byte pair encoding, codificação por pares de bytes): começa-se com caracteres soltos e, repetidamente, funde-se o par mais frequente no corpus de treino em uma peça nova. Pares comuns viram peças únicas. O capítulo 12.11 implementa isso. O ponto aqui é: **o vocabulário reflete o que era frequente nos textos usados para montá-lo**. Como há muito mais inglês na internet, palavras inglesas comuns viram uma peça só e palavras em português, com acentos e conjugações, se quebram mais.
+
+**Regra de bolso, com ressalva.** Para inglês, é comum ouvir "1 token é cerca de 4 caracteres ou três quartos de palavra". Não é lei: vale para um tokenizador e um tipo de texto. Números, código e idiomas com acentos fogem da regra.
+
+**Português gasta mais.** Há medições publicadas. O estudo "Cabrita" (Larcher e outros, 2023) mediu as primeiras 7.400 palavras da Constituição dos EUA e sua tradução para o português com dois tokenizadores da OpenAI:
+
+| Tokenizador | Tokens em inglês | Tokens em português | Razão PT/EN |
+| --- | --- | --- | --- |
+| GPT-2 (vocabulário de 50.257) | 8.126 | 15.036 | 1,85 |
+| ChatGPT (vocabulário de 100.277) | 8.136 | 11.351 | 1,40 |
+
+(As razões são contas feitas aqui sobre a tabela do artigo.) Dois ensinamentos: o vocabulário maior reduziu muito a penalidade (de 1,85 para 1,40), e ela não sumiu. Um estudo mais amplo, "Language Model Tokenizers Introduce Unfairness Between Languages" (Petrov e outros, NeurIPS 2023), mostra que o mesmo texto traduzido pode variar em até 15 vezes de tamanho em tokens entre idiomas.
+
+> [!WARNING]
+> Esses números são de tokenizadores da OpenAI, não do Claude. A Anthropic não publica uma razão PT/EN para o Claude. O que a documentação diz é outra coisa: os modelos Claude a partir do Opus 4.7 (incluindo Opus 5.5 e Haiku 5.5) usam um tokenizador novo que gera cerca de 1x a 1,35x os tokens dos modelos anteriores, dependendo do conteúdo (platform.claude.com, guia de migração do Opus 5.5, lido em 18/12/2026). Por isso, use estimativas só para planejar. Para o número exato, use o endpoint de contagem de tokens, no capítulo 6.11.
+
+**Como estimar sem chave.** Neste curso, a estimativa tem duas etapas:
+
+1. Conte as **palavras** (o PowerShell, o Word e o Bloco de Notas fazem isso).
+2. Multiplique por um **fator de tokens por palavra**:
+
+| Idioma | Fator (tokens por palavra) | De onde vem |
+| --- | --- | --- |
+| Inglês | 1,10 | 8.136 tokens ÷ 7.400 palavras (ChatGPT, tabela acima) |
+| Português | 1,47 | 1,10 × 1,40 = 1,54 por palavra do original em inglês; a tradução tem cerca de 5% mais palavras, então 1,54 ÷ 1,05 ≈ 1,47 |
+
+É uma estimativa grossa (erro de 10 a 30% é normal). Serve para saber se um custo é centavos ou dezenas de reais.
+
+**O que o tokenizador faz com o que você escreve.**
+
+| Texto | Efeito |
+| --- | --- |
+| Espaço antes da palavra | Costuma ir junto com a palavra (" taxa" e "taxa" são tokens diferentes) |
+| Maiúsculas | "Selic" e "SELIC" podem cortar de formas diferentes |
+| Números | Cortados em pedaços de poucos dígitos: "1.234.567" pode virar vários tokens |
+| Acentos | Letras como "ç" e "ã" podem custar mais que letras do alfabeto básico |
+| Emojis e idiomas como japonês | Podem custar vários tokens por caractere |
+| Código | Muitos símbolos curtos, muitos tokens |
+
+> [!WARNING]
+> Não peça ao chat para contar tokens. O modelo "vê" tokens, mas não tem um contador: a resposta dele é uma previsão plausível, não uma medida. Para saber a contagem, use uma ferramenta de contagem (capítulo 6.11).
+
+### Exemplo numérico
+
+Duas versões do mesmo parágrafo (texto original deste curso, no estilo de um comunicado do Copom):
+
+- Português (41 palavras, 241 caracteres): "O Comitê de Política Monetária decidiu manter a taxa Selic em 15% ao ano. A inflação medida pelo IPCA continua acima da meta, e as expectativas do mercado ainda não estão ancoradas. O Comitê vigilante avaliará a necessidade de novos ajustes."
+- Inglês (39 palavras, 245 caracteres): "The Monetary Policy Committee decided to keep the Selic rate at 15% per year. Inflation measured by the IPCA remains above target, and market expectations are not yet anchored. The vigilant Committee will assess the need for further adjustments."
+
+**Passo 1.** Estimativa em inglês: 39 palavras × 1,10 = 42,9, ou **43 tokens**.
+
+**Passo 2.** Estimativa em português: 41 palavras × 1,47 = 60,3, ou **60 tokens**.
+
+**Passo 3.** Razão: 60 ÷ 43 = 1,40 (era o que se esperava, já que o fator vem dessa razão). Note que o número de **caracteres** quase não mudou (241 contra 245): contar caracteres e dividir por 4 daria 60 tokens para os dois idiomas e esconderia a diferença.
+
+**Passo 4.** Efeito na conta. Imagine resumir uma ata cujo texto original tem 8.000 tokens em inglês, o que em português seria 8.000 × 1,40 = 11.200 tokens de entrada. No Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada):
+
+| Idioma | Tokens de entrada | Custo de entrada |
+| --- | --- | --- |
+| Inglês | 8.000 | 8.000 × 0,10 / 1.000.000 = US$ 0,0008 |
+| Português | 11.200 | 11.200 × 0,10 / 1.000.000 = US$ 0,00112 |
+
+Diferença: 40%, a mesma razão. Em centavos é nada; em 100 mil documentos por mês é US$ 80 contra US$ 112. E há um efeito além do dinheiro: 11.200 tokens ocupam mais da janela de contexto (3.3) do que 8.000.
+
+### Mão na massa
+
+1. Abra o PowerShell na pasta do curso e entre na pasta dos exercícios do módulo:
+
+```powershell
+cd C:\Users\gusta\cursos\curso-ia\exercicios\m03
+Get-ChildItem texto-*.txt
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...`: entra na pasta dos exercícios do módulo 3.
+> - `Get-ChildItem texto-*.txt`: lista os arquivos cujo nome começa com `texto-` e termina em `.txt`; o `*` significa "qualquer coisa".
+
+**O que você deve ver:**
+
+```text
+    Diretório: C:\Users\gusta\cursos\curso-ia\exercicios\m03
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        18/12/2026     10:00            245 texto-en.txt
+-a----        18/12/2026     10:00            250 texto-pt.txt
+```
+
+(Os tamanhos são em bytes: o arquivo em português tem mais bytes que caracteres, porque letras acentuadas ocupam 2 bytes em UTF-8. As datas e horas serão as suas.)
+
+2. Conte palavras e caracteres do texto em português:
+
+```powershell
+$texto = (Get-Content .\texto-pt.txt -Raw -Encoding UTF8).Trim()
+($texto -split '\s+' | Where-Object { $_ }).Count
+$texto.Length
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$texto = ...`: guarda o conteúdo do arquivo na variável `$texto`.
+> - `Get-Content ... -Raw`: lê o arquivo como um texto único (sem `-Raw`, viria linha a linha).
+> - `-Encoding UTF8`: garante que os acentos sejam lidos certo no PowerShell 5.1.
+> - `.Trim()`: tira espaços e quebras de linha das pontas.
+> - `-split '\s+'`: corta o texto em cada sequência de espaços; `Where-Object { $_ }` descarta pedaços vazios; `.Count` conta.
+> - `$texto.Length`: número de caracteres.
+
+**O que você deve ver:**
+
+```text
+41
+241
+```
+
+3. Rode o script de estimativa nos dois arquivos:
+
+```powershell
+.\estimar-tokens.ps1 -Arquivo .\texto-pt.txt -Idioma pt
+.\estimar-tokens.ps1 -Arquivo .\texto-en.txt -Idioma en
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.\estimar-tokens.ps1`: roda o script que está na pasta atual (o `.\` é obrigatório; capítulo 1.5).
+> - `-Arquivo` e `-Idioma`: parâmetros do script, escolhendo o texto e o fator (`pt` = 1,47; `en` = 1,10).
+> - O script faz exatamente a conta do exemplo numérico: palavras × fator.
+
+**O que você deve ver:**
+
+```text
+Arquivo: .\texto-pt.txt
+Palavras: 41
+Caracteres: 241
+Tokens estimados (pt, fator 1.47): 60
+Arquivo: .\texto-en.txt
+Palavras: 39
+Caracteres: 245
+Tokens estimados (en, fator 1.1): 43
+```
+
+(O separador decimal do fator pode aparecer como vírgula no seu Windows em português.) Se o PowerShell disser que a execução de scripts está desabilitada, volte ao capítulo 1.6: a política `RemoteSigned` precisa estar ativa e o arquivo deve ter sido copiado do curso, não baixado da internet isolado.
+
+4. **Medição real no Claude Code (opcional, exige o plano que inclui o Claude Code).** Numa pasta qualquer, abra o `claude`, rode `/context` e anote o total de tokens de "mensagens". Envie `Responda só "ok": ` seguido do texto em português, rode `/context` de novo e anote a diferença. Repita o processo numa sessão nova com o texto em inglês. O comando `/context` mostra o uso do contexto em uma grade colorida (documentação do Claude Code, comandos, lida em 18/12/2026). A diferença inclui a resposta do modelo, então espere um desvio de alguns tokens; a razão entre os dois idiomas é o que importa.
+
+5. **Compare** a sua estimativa (60 e 43) com a medição do passo 4. Anote a diferença percentual: ela é o erro da estimativa para o tokenizador do Claude.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Acentos viram `Ã§` ou `Ã£` na tela | Arquivo lido com codificação errada | Use `-Encoding UTF8` no `Get-Content` |
+| `.\estimar-tokens.ps1 : ... a execução de scripts foi desabilitada` | Política de execução restritiva | Capítulo 1.6: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| Contagem de palavras maior que a esperada | Contou pedaços vazios ou o texto tem quebras extras | Filtre com `Where-Object { $_ }`, como no passo 2 |
+| Estimativa de tokens muito diferente da medição | O fator é aproximado e o tokenizador do Claude é outro | Use como ordem de grandeza; o capítulo 6.11 dá a contagem exata |
+| O chat "contou" 38 tokens e o Claude Code mostrou 70 | O chat não mede, prevê | Nunca use o chat como contador |
+| Dividir caracteres por 4 em português subestima | A regra é calibrada para inglês | Use o fator por palavra |
+
+### Exercícios
+
+Soluções em `exercicios/m03/solucoes.md`.
+
+1. **Básico.** Um comunicado tem 500 palavras em português. Estime os tokens com o fator de 1,47.
+2. **Intermediário.** Uma ata do Copom tem cerca de 3.500 palavras em português. Estime os tokens e o custo só da entrada no Haiku 5.5 (US$ 0,10 por milhão). Depois compare com a tradução em inglês (3.300 palavras).
+3. **Desafio.** Escolha um texto seu em português (um trecho de trabalho do Insper, de pelo menos 300 palavras) e um em inglês de mesmo tamanho. Meça os dois com `/context` no Claude Code (passo 4) e calcule a razão PT/EN medida. Compare com 1,40 e explique, em duas frases, por que podem diferir.
+
+### Quiz
+
+Faça o quiz do capítulo 3.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m03.json`.
+
+### Resumo
+
+| Conceito | Em uma linha | Exemplo |
+| --- | --- | --- |
+| Token | Pedaço de texto que o modelo lê | " taxa", "15", "%" |
+| Vocabulário | Lista fixa de tokens (100 mil a 200 mil) | Criada por BPE |
+| BPE | Funde pares frequentes em peças novas | Capítulo 12.11 |
+| Penalidade do português | Mais tokens para o mesmo conteúdo | 1,40x com o tokenizador do ChatGPT |
+| Fator por palavra | Estimativa sem ferramenta | EN 1,10; PT 1,47 |
+| Tokenizador do Claude | Novo desde o Opus 4.7: 1x a 1,35x o anterior | Contar com o endpoint (6.11) |
+| Chat não conta | Previsão não é medida | Use contador de verdade |
+
+### Para ir além
+
+- [Preços da Claude Platform](https://platform.claude.com/docs/en/about-claude/pricing): a nota sobre o novo tokenizador e a recomendação de usar a contagem de tokens com o ID do modelo.
+- [Guia de migração do Claude Opus 5.5](https://platform.claude.com/docs/models/opus-5-5/migration-guide): a faixa de 1x a 1,35x do tokenizador atual.
+- [Language Model Tokenizers Introduce Unfairness Between Languages (arXiv, em inglês)](https://arxiv.org/abs/2305.15425): o estudo da NeurIPS 2023 sobre diferenças de tokens entre idiomas.
+- [Cabrita: closing the gap for foreign languages (arXiv, em inglês)](https://arxiv.org/pdf/2308.11878): a Tabela 5 com tokens em português e inglês.
