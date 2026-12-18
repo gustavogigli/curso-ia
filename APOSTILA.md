@@ -4004,3 +4004,399 @@ Faça o quiz do capítulo 1.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [about_Automatic_Variables (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_automatic_variables): a definição de `$Error` e de outras variáveis que o PowerShell cria sozinho.
 - [about_Preference_Variables (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_preference_variables): a variável `$ErrorView`, as visões de erro do PowerShell 7 e o `Get-Error`.
 
+
+## 1.8 Atalhos e produtividade
+
+### Por que isso importa
+
+Você vai passar centenas de horas no terminal ao longo do curso. Meia dúzia de atalhos e um perfil bem configurado transformam comandos de 40 caracteres em 5, evitam redigitar o que você já digitou ontem e deixam o terminal com a sua cara.
+
+### Analogia
+
+> [!TIP]
+> Pense em quem domina o Excel: em vez de clicar em menus, usa Ctrl+setas para pular para o fim da planilha e F4 para repetir a última ação, e guarda macros para o que faz toda semana. O terminal tem o mesmo tipo de atalho (setas, Tab, Ctrl+R) e o mesmo tipo de macro pessoal (o **perfil**). E o pipe `|` é uma linha de montagem: cada estação recebe a peça da anterior, faz uma coisa só e passa adiante.
+
+### Conceito
+
+**Atalhos de teclado.** Os principais, que funcionam no Windows PowerShell 5.1 e no 7 dentro do Windows Terminal:
+
+| Tecla | Faz | Quando usar |
+| --- | --- | --- |
+| ↑ e ↓ | Navega pelos comandos anteriores | Repetir ou corrigir o último comando |
+| ← e →, Home, End | Move o cursor na linha | Corrigir um pedaço sem apagar tudo |
+| Tab / Shift+Tab | Completa nomes; passa para a próxima ou anterior opção | Sempre (capítulo 1.2) |
+| Ctrl+C | Sem texto selecionado: interrompe o comando em execução ou cancela a linha | Saída que não para, prompt `>>` |
+| Esc | Apaga a linha que você está digitando | Desistir de um comando |
+| Ctrl+R | Busca para trás no histórico pelo texto que você digitar | "Como era aquele comando de semana passada?" |
+| Ctrl+L | Limpa a tela (o mesmo que `cls`) | Tela poluída |
+
+Quem oferece setas, Ctrl+R, Esc e Ctrl+L é o **PSReadLine**, um módulo que vem instalado no 5.1 e no 7 e cuida da linha de digitação. No PowerShell 7, ele pode mostrar, em cinza, uma sugestão baseada no seu histórico enquanto você digita; a seta → aceita a sugestão.
+
+**Histórico: dois tipos.**
+
+| Histórico | Como ver | Dura |
+| --- | --- | --- |
+| Da sessão | `Get-History` (alias `h`) | Até fechar o terminal |
+| Do PSReadLine | ↑ e Ctrl+R | Para sempre, num arquivo de texto na sua pasta de usuário |
+
+O segundo é o que faz o ↑ lembrar comandos de ontem. O caminho do arquivo aparece com `(Get-PSReadLineOption).HistorySavePath`. Isso tem uma consequência de segurança: **tudo o que você digita fica gravado em texto puro**. O PSReadLine tenta não gravar linhas com palavras como `password`, `token`, `apikey` e `secret`, mas não conte com esse filtro. Por isso, no módulo 6, a chave de API vai ser colada na tela de variáveis de ambiente do Windows, e não digitada no terminal.
+
+**Limpar a tela.** `cls` (alias de `Clear-Host`) ou Ctrl+L. Só limpa a tela; o histórico e as variáveis continuam.
+
+**Copiar e colar no Windows Terminal.**
+
+| Ação | Como |
+| --- | --- |
+| Copiar | Selecione com o mouse e aperte Ctrl+C (com seleção, Ctrl+C copia em vez de interromper) ou Ctrl+Shift+C |
+| Colar | Ctrl+V, Ctrl+Shift+V ou clique com o botão direito |
+| Selecionar um erro inteiro | Clique no começo, segure Shift e clique no fim |
+
+Ao colar várias linhas de uma vez, o Windows Terminal pode pedir confirmação. Leia o que vai colar: cada linha vira um comando executado.
+
+**Encadear comandos.**
+
+| Operador | Comportamento | Versão |
+| --- | --- | --- |
+| `;` | Roda o segundo **sempre**, mesmo que o primeiro falhe | 5.1 e 7 |
+| `&&` | Roda o segundo **só se** o primeiro deu certo | Só no 7 |
+| `\|\|` | Roda o segundo **só se** o primeiro falhou | Só no 7 |
+
+`cd ~\cursos\curso-ia; git status` funciona nas duas versões. Mas repare no risco: se o `cd` falhar, o `git status` roda na pasta errada. O `&&` evita isso, e é por isso que tutoriais de Linux o usam tanto. No 5.1, ele dá o `ParserError` do capítulo 1.7.
+
+**O pipe `|`.** Pega a saída do comando da esquerda e entrega ao da direita. A diferença do PowerShell para o Bash do Linux é que pelo pipe passam **objetos**, não só texto. Cada arquivo que o `ls` devolve carrega propriedades como `Name`, `Length` (tamanho em bytes) e `LastWriteTime` (data de modificação). Os cmdlets seguintes usam essas propriedades pelo nome:
+
+| Cmdlet | Faz | Exemplo |
+| --- | --- | --- |
+| `Sort-Object` (alias `sort`) | Ordena | `ls \| Sort-Object Length` |
+| `Select-Object` (alias `select`) | Escolhe quantos itens e quais propriedades | `... \| Select-Object -First 3 Name, Length` |
+| `Where-Object` (alias `where`) | Filtra por uma condição | `ls \| Where-Object Length -gt 1000` |
+| `Measure-Object` | Conta, soma, calcula média | `ls \| Measure-Object -Property Length -Sum` |
+
+Em `Where-Object Length -gt 1000`, `-gt` significa "maior que" (greater than). Os outros comparadores seguem o mesmo padrão: `-lt` (menor que), `-eq` (igual), `-ge` e `-le` (maior ou igual, menor ou igual).
+
+**O perfil do PowerShell.** O **perfil** (profile) é um script `.ps1` que o PowerShell roda toda vez que abre. Tudo o que você puser nele (funções, aliases, variáveis) fica disponível em todo terminal novo. O caminho do arquivo está na variável `$PROFILE`:
+
+| Versão | Caminho típico de `$PROFILE` |
+| --- | --- |
+| 5.1 | `C:\Users\gusta\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` |
+| 7 | `C:\Users\gusta\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` |
+
+Se a pasta Documentos estiver no OneDrive, o caminho começa com `C:\Users\gusta\OneDrive\...`. As duas versões têm perfis **separados**. O PowerShell não cria o arquivo sozinho, e ele só roda se a política de execução permitir (capítulo 1.6: com `Restricted`, o perfil é bloqueado).
+
+**Alias ou função?** Um alias é só um nome novo para **um** comando, sem argumentos: `Set-Alias np notepad` funciona, mas um alias não consegue "entrar na pasta X e abrir o arquivo Y". Para isso, use uma **função**: um bloco de comandos com nome.
+
+```powershell
+function curso {
+    Set-Location "$HOME\cursos\curso-ia"
+    Invoke-Item "$HOME\cursos\curso-ia\site\index.html"
+}
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `function curso { ... }`: cria um comando chamado `curso`; o que está entre as chaves roda quando você digita `curso`.
+> - `Set-Location "$HOME\cursos\curso-ia"`: entra na pasta do curso (o `cd`, com nome completo, como se recomenda em scripts).
+> - `Invoke-Item "...\site\index.html"`: abre o site no navegador (o `ii`).
+
+### Exemplo numérico
+
+**A função `curso`.** Sem ela, entrar no curso e abrir o site é `cd ~\cursos\curso-ia; ii .\site\index.html`: 42 caracteres. Com ela, `curso`: 5 caracteres. Fazendo isso 2 vezes por dia, num semestre de 120 dias:
+
+$$
+\text{economia} = (42 - 5) \times 2 \times 120 = 37 \times 240 = 8.880 \text{ caracteres}
+$$
+
+São cerca de 8.900 teclas a menos, e zero erros de digitação no caminho.
+
+**O tamanho do histórico.** O PowerShell guarda até 4.096 comandos no histórico da sessão (variável `$MaximumHistoryCount`), e o PSReadLine usa o mesmo limite padrão para o arquivo. Se você digita 60 comandos por dia:
+
+$$
+\text{dias de histórico} = \frac{4.096}{60} \approx 68 \text{ dias}
+$$
+
+Ou seja: com Ctrl+R você acha comandos de mais de dois meses atrás.
+
+**O pipe como linha de montagem.** Na pasta de treino, `ls -Recurse -File` devolve 16 arquivos depois do capítulo 1.3. `Sort-Object Length -Descending` reordena os 16 do maior para o menor. `Select-Object -First 3` deixa passar só 3. Cada estação reduz ou reorganiza o lote: 16 entram, 3 saem.
+
+### Mão na massa
+
+1. Use o histórico. Rode dois comandos, depois aperte ↑ duas vezes e Enter para repetir o primeiro:
+
+```powershell
+cd ~\treino-terminal
+Get-Content LEIA-ME.txt -Head 1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Dois comandos simples, só para encher o histórico.
+
+**O que você deve ver:** ao apertar ↑ uma vez, a linha de comando volta a mostrar o último comando; duas vezes, o penúltimo:
+
+```text
+PS C:\Users\gusta\treino-terminal> cd ~\treino-terminal
+```
+
+Nada roda até você apertar Enter.
+
+2. Busque no histórico com Ctrl+R. Aperte Ctrl+R e digite `Select`.
+
+**O que você deve ver:** na linha de comando, o último comando que você usou com `Select` (provavelmente um `Select-String` do capítulo 1.4), e embaixo dela o campo da busca:
+
+```text
+PS C:\Users\gusta\treino-terminal> Select-String -Path aulas\*.txt -Pattern 'selic'
+bck-i-search: Select_
+```
+
+Ctrl+R de novo vai para o anterior. Enter executa; Esc cancela.
+
+3. Veja o histórico da sessão:
+
+```powershell
+Get-History
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-History`: lista os comandos desta janela, numerados.
+
+**O que você deve ver:** algo como:
+
+```text
+  Id CommandLine
+  -- -----------
+   1 cd ~\treino-terminal
+   2 Get-Content LEIA-ME.txt -Head 1
+```
+
+4. Encadeie com `;` e limpe a tela:
+
+```powershell
+cls; cd ~\treino-terminal\atas; ls; cd ..
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `;` separa quatro comandos numa linha: limpa a tela, entra em `atas`, lista e volta.
+
+**O que você deve ver:** a tela limpa e só a listagem das 3 atas:
+
+```text
+    Diretório: C:\Users\gusta\treino-terminal\atas
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        18/12/2026     10:30            199 ata-copom-273.pdf
+-a----        18/12/2026     10:30            199 ata-copom-274.pdf
+-a----        18/12/2026     10:30            199 ata-copom-275.pdf
+```
+
+5. Ordene arquivos por tamanho com o pipe:
+
+```powershell
+ls -Recurse -File | Sort-Object Length -Descending | Select-Object -First 3 Name, Length
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ls -Recurse -File`: todos os arquivos, inclusive nas subpastas.
+> - `Sort-Object Length -Descending`: ordena pelo tamanho, do maior para o menor.
+> - `Select-Object -First 3 Name, Length`: deixa passar os 3 primeiros, mostrando só nome e tamanho.
+
+**O que você deve ver:**
+
+```text
+Name                      Length
+----                      ------
+log-download-bcb.txt       91476
+selic-backup.csv             380
+selic-copom-2024-2025.csv    380
+```
+
+O log de 1.200 linhas é, de longe, o maior. Os dois de 380 bytes são cópias da Selic (se você fez os exercícios do 1.3, os nomes podem ser outros).
+
+6. Filtre e some com o pipe:
+
+```powershell
+ls -Recurse -File | Where-Object Length -gt 1000
+ls atas | Measure-Object -Property Length -Sum
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Linha 1: só os arquivos com mais de 1.000 bytes.
+> - Linha 2: conta e soma o tamanho dos arquivos de `atas`.
+
+**O que você deve ver:** na primeira, só `log-download-bcb.txt`. Na segunda:
+
+```text
+Count    : 3
+Average  :
+Sum      : 597
+Maximum  :
+Minimum  :
+Property : Length
+```
+
+3 atas de 199 bytes: $`3 \times 199 = 597`$. No PowerShell 7 aparece também a linha `StandardDeviation`.
+
+7. Descubra onde fica o seu perfil e crie o arquivo, se ele não existir:
+
+```powershell
+$PROFILE
+if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `$PROFILE`: mostra o caminho do perfil desta versão do PowerShell.
+> - `if (!(Test-Path $PROFILE)) { ... }`: "se o arquivo **não** existe, faça o que está entre chaves". O `!` inverte o `True`/`False` do `Test-Path`.
+> - `New-Item -ItemType File -Path $PROFILE -Force`: cria o arquivo; `-Force` cria também as pastas que faltarem no caminho.
+
+**O que você deve ver:** o caminho e, se o arquivo não existia, a listagem do arquivo novo, com tamanho 0:
+
+```text
+C:\Users\gusta\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1
+
+    Diretório: C:\Users\gusta\Documents\WindowsPowerShell
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        18/12/2026     11:02              0 Microsoft.PowerShell_profile.ps1
+```
+
+Se o arquivo já existia, aparece só o caminho. Se ele já tiver conteúdo (por exemplo, um bloco `#region conda initialize` do Anaconda), não apague nada: só acrescente no final.
+
+8. Abra o perfil no Bloco de Notas e cole as funções:
+
+```powershell
+notepad $PROFILE
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `notepad $PROFILE`: abre o perfil no Bloco de Notas. O VS Code também serve: `code $PROFILE`.
+
+Cole no final do arquivo, salve (Ctrl+S) e feche:
+
+```powershell
+# Atalhos do curso-ia (sem acentos de proposito: o 5.1 le melhor assim)
+function curso {
+    Set-Location "$HOME\cursos\curso-ia"
+    Invoke-Item "$HOME\cursos\curso-ia\site\index.html"
+}
+
+function treino {
+    Set-Location "$HOME\treino-terminal"
+}
+
+Set-Alias -Name np -Value notepad
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `#`: começa um comentário; o PowerShell ignora o resto da linha.
+> - `function curso`: entra na pasta do curso e abre o site.
+> - `function treino`: só entra na pasta de treino.
+> - `Set-Alias -Name np -Value notepad`: cria o alias `np` para o Bloco de Notas. Alias serve porque não há argumentos fixos.
+
+**O que você deve ver:** o Bloco de Notas com o texto colado. Sem acentos no perfil é de propósito: o Bloco de Notas salva em UTF-8 sem a marca de codificação, e o 5.1 leria os acentos errado.
+
+9. Recarregue o perfil e teste:
+
+```powershell
+. $PROFILE
+treino
+pwd
+curso
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `. $PROFILE`: o ponto seguido de espaço roda o script **nesta** sessão (dot-sourcing), sem precisar abrir outro terminal.
+> - `treino`, `curso`: as funções novas.
+
+**O que você deve ver:**
+
+```text
+Path
+----
+C:\Users\gusta\treino-terminal
+```
+
+E, depois de `curso`, o prompt muda para `PS C:\Users\gusta\cursos\curso-ia>` e o site abre no navegador. Abra um terminal novo e digite `curso` de novo: funciona, porque o perfil roda sozinho a cada abertura.
+
+10. Teste o `&&` e confirme a diferença entre as versões. Digite uma linha de cada vez (se colar as duas juntas no 5.1, o erro de sintaxe impede as duas de rodar):
+
+```powershell
+$PSVersionTable.PSVersion.Major
+cd ~\treino-terminal && ls atas
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `.Major`: só o número principal da versão (5 ou 7).
+> - `cd ... && ls atas`: entra na pasta e, **só se der certo**, lista `atas`.
+
+**O que você deve ver:** se a primeira linha for `7`, a lista das 3 atas. Se for `5`, o erro de sintaxe do capítulo 1.7:
+
+```text
+5
+No linha:1 caractere:22
++ cd ~\treino-terminal && ls atas
++                      ~~
+O token '&&' não é um separador de instruções válido nesta versão.
+```
+
+Nesse caso, troque `&&` por `;` (sabendo que o `;` não protege contra falha do primeiro comando).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Ao abrir o terminal, erro citando `Microsoft.PowerShell_profile.ps1` e "execução de scripts foi desabilitada" | Política `Restricted` bloqueia o perfil | Capítulo 1.6: `RemoteSigned` em `CurrentUser` |
+| `O termo 'curso' não é reconhecido...` | Perfil salvo, mas não recarregado; ou salvo no perfil da **outra** versão | `. $PROFILE`; confira `$PROFILE` na versão que você usa |
+| `O token '&&' não é um separador de instruções válido nesta versão.` | `&&` no Windows PowerShell 5.1 | Use `;` ou o PowerShell 7 |
+| Ctrl+C não copia, interrompe | Não havia texto selecionado | Selecione antes, ou use Ctrl+Shift+C |
+| Colou um bloco e vários comandos rodaram | Cada linha colada vira um comando | Leia antes de colar; cole uma linha por vez quando estiver aprendendo |
+| `Sort-Object Length` não ordena nada | A propriedade tem outro nome ou foi digitada errada | `ls \| Get-Member` lista as propriedades disponíveis |
+| Acentos estranhos em mensagens do perfil | Perfil salvo em UTF-8 sem marca e lido pelo 5.1 | Evite acentos no perfil, ou salve no VS Code como "UTF-8 with BOM" |
+
+### Exercícios
+
+Soluções em `exercicios/m01/solucoes.md`.
+
+1. **Básico.** Usando Ctrl+R, encontre e execute de novo o comando do capítulo 1.4 que contava os erros do log. Depois use `Get-History` e anote o `Id` dele.
+2. **Intermediário.** Com um único comando encadeado por pipes, liste os arquivos de `~\treino-terminal\aulas` ordenados pela data de modificação (propriedade `LastWriteTime`), do mais recente para o mais antigo, mostrando só `Name` e `LastWriteTime`.
+3. **Desafio.** Acrescente ao seu perfil uma função `selic` que mostra as 3 últimas linhas do CSV da Selic onde quer que ele esteja dentro de `~\treino-terminal` (dica: `ls ~\treino-terminal -Recurse -Filter selic-copom-*.csv` e o pipe). Recarregue o perfil e teste a partir da pasta do curso.
+
+### Quiz
+
+Faça o quiz do capítulo 1.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m01.json`.
+
+### Resumo
+
+| Recurso | Para quê | Exemplo |
+| --- | --- | --- |
+| ↑ e ↓ | Repetir comandos | ↑ Enter |
+| Ctrl+R | Buscar no histórico | Ctrl+R `Select` |
+| Esc / Ctrl+C | Apagar a linha / interromper | |
+| `Get-History` | Histórico da sessão | `h` |
+| `cls` | Limpar a tela | Ctrl+L |
+| Copiar e colar | Selecionar + Ctrl+C; Ctrl+V | Erro inteiro para o Claude |
+| `;` | Encadear sempre | `cd pasta; ls` |
+| `&&` | Encadear se der certo (só no 7) | `cd pasta && ls` |
+| `\|` | Passar objetos adiante | `ls \| Sort-Object Length` |
+| `$PROFILE` | Script que roda ao abrir o terminal | `notepad $PROFILE` |
+| Função | Atalho com vários comandos | `function curso { ... }` |
+| `. $PROFILE` | Recarregar o perfil agora | |
+
+### Para ir além
+
+- [about_Profiles (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_profiles): onde fica cada perfil, como criar com segurança e por que a política `Restricted` impede o perfil de rodar.
+- [about_Pipeline_Chain_Operators (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators): `&&` e `||`, disponíveis a partir do PowerShell 7, com exemplos.
+- [about_PSReadLine (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/psreadline/about/about_psreadline): onde fica o arquivo de histórico e quais palavras ele tenta não gravar.
+- [about_PSReadLine_Functions (Microsoft Learn)](https://learn.microsoft.com/pt-br/powershell/module/psreadline/about/about_psreadline_functions): a lista completa de atalhos de teclado (Ctrl+R, Ctrl+L, Esc e muitos outros).
+
