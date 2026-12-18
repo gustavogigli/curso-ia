@@ -23041,3 +23041,189 @@ Faça o quiz do capítulo 7.21 no site (aba Quiz) ou leia as perguntas em `quizz
 <!-- bloco: C -->
 
 Um modelo de linguagem não leu a ata do Copom de ontem, nem os seus documentos. Neste módulo você ensina isso a ele sem treiná-lo: o programa **busca** os trechos certos e os entrega junto com a pergunta (RAG, geração aumentada por busca). Você aprende embeddings e similaridade de cosseno, chunking, bancos vetoriais, busca híbrida, reranking, Contextual Retrieval, agentes que decidem o que buscar e, principalmente, como **medir** se o sistema funciona. No fim, constrói um RAG sobre as 8 atas mais recentes do Copom, com citação de parágrafo e avaliação, e publica no portfólio. São 11 capítulos, de 15 a 20 horas; quase tudo roda de graça no seu computador, e o projeto inteiro custa cerca de US$ 0,10 de API com o Haiku 5.5.
+
+
+## 8.1 Por que RAG: prova com consulta em vez de prova de memória
+
+### Por que isso importa
+
+Um modelo de linguagem só sabe o que viu no treino. Ele não leu a ata do Copom publicada ontem, nem o contrato da sua empresa, nem as suas anotações. RAG (Retrieval-Augmented Generation, geração aumentada por busca) resolve isso: o programa procura os trechos certos e entrega ao modelo junto com a pergunta. Este é o padrão de quase todo produto de IA que "conversa com seus documentos".
+
+### Analogia
+
+> [!TIP]
+> Pense em duas provas de Economia. Na **prova de memória**, você responde só com o que decorou: se a pergunta é sobre a decisão do Copom da semana passada, você chuta. Na **prova com consulta**, você pode abrir o caderno e a ata, achar a página certa e responder citando-a. RAG transforma o modelo em quem faz a prova com consulta. O trabalho difícil deixa de ser "saber tudo" e passa a ser "achar a página certa depressa".
+
+### Conceito
+
+**O problema.** Um LLM tem três limites que RAG ataca (capítulos 3.3 e 3.6):
+
+| Limite | Efeito | Como o RAG ajuda |
+| --- | --- | --- |
+| Corte de conhecimento | Não conhece nada posterior ao treino | Você indexa documentos novos quando quiser |
+| Dados privados | Nunca viu seus PDFs, planilhas e e-mails | Eles ficam no seu computador; só os trechos achados vão no prompt |
+| Alucinação | Inventa com confiança quando não sabe | O prompt manda responder só com os trechos e citar a fonte, então fica fácil conferir |
+
+**As duas fases do RAG.**
+
+1. **Indexação** (feita uma vez, ou quando os documentos mudam):
+   - carregar os documentos;
+   - cortar em pedaços pequenos, os **chunks** (capítulo 8.4);
+   - transformar cada chunk em um **embedding** (vetor de significado, capítulo 8.2 e 8.3);
+   - guardar chunks e vetores num **banco vetorial** (capítulo 8.5).
+2. **Consulta** (a cada pergunta):
+   - transformar a pergunta em vetor;
+   - buscar os `k` chunks mais parecidos (os "top-k");
+   - montar um prompt com os chunks e a pergunta;
+   - o modelo gera a resposta, citando os trechos.
+
+O resto do módulo melhora cada peça: busca por palavras e por significado juntas (8.6), reordenação dos achados (8.7), chunks com contexto (8.8), o modelo decidindo o que buscar (8.9) e medição de qualidade (8.10). No 8.11 você junta tudo num projeto sobre as atas do Copom.
+
+**RAG não é sempre a resposta.** O artigo da Anthropic sobre Contextual Retrieval dá uma regra prática: se a sua base tem menos de 200 mil tokens (cerca de 500 páginas), você pode colocar tudo no prompt e pular o RAG, usando prompt caching (capítulo 6.9) para ficar rápido e barato. RAG compensa quando a base é maior que a janela, quando cada pergunta precisa de uma fração pequena dela, ou quando você quer pagar pouco por pergunta.
+
+| Opção | Quando usar | Limite |
+| --- | --- | --- |
+| Colocar tudo no prompt (com cache) | Base pequena (abaixo de uns 200 mil tokens) | Custo e latência crescem com a base |
+| RAG | Base grande, perguntas pontuais, fontes citáveis | Se a busca falha, o modelo nem vê a resposta |
+| Fine-tuning (ajuste fino) | Mudar estilo ou formato de saída | Não é o jeito de "ensinar fatos"; o 13.1 compara os três |
+
+### Exemplo numérico
+
+Você quer perguntar coisas a 8 atas do Copom. Suponha 10.000 tokens por ata (estimativa; no 8.11 você mede), ou 80.000 tokens no total. Preços do Haiku 5.5 (capítulo 6.4): US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída, para prompts até 100 mil tokens. Cada resposta tem uns 300 tokens.
+
+**Opção A: colocar as 8 atas no prompt, a cada pergunta.**
+
+$$
+C_A = \frac{80.000 \times 0{,}10 + 300 \times 0{,}50}{1.000.000} = \frac{8.000 + 150}{1.000.000} \approx 0{,}0082
+$$
+
+**Opção B: RAG com 5 chunks de 400 tokens, mais 300 tokens de pergunta e instruções.** A entrada é 5 × 400 + 300 = 2.300 tokens.
+
+$$
+C_B = \frac{2.300 \times 0{,}10 + 300 \times 0{,}50}{1.000.000} = \frac{230 + 150}{1.000.000} \approx 0{,}00038
+$$
+
+O RAG sai cerca de 21 vezes mais barato por pergunta. Com 20 atas (200 mil tokens), o prompt passa de 100 mil e a entrada sobe para US$ 0,50 por milhão: a opção A custaria 200.000 × 0,50 / 1.000.000 + 0,00015 = US$ 0,10 por pergunta, cerca de 260 vezes o RAG. Repare que a saída (150 em 380) passa a dominar o custo do RAG: é o sinal de que a parte de entrada ficou barata.
+
+A conta tem um preço escondido: no RAG, a qualidade depende de a busca trazer o trecho certo. É por isso que os capítulos 8.6 a 8.10 existem.
+
+### Mão na massa
+
+Vamos montar o menor RAG possível: a "busca" conta palavras em comum (nada de vetores ainda), e o modelo só entra no fim. A primeira parte não gasta nada.
+
+1. Entre na pasta do projeto das APIs, crie a subpasta `rag` e ative o ambiente do capítulo 6.4:
+
+```powershell
+cd ~\cursos\api-claude
+mkdir rag
+cd rag
+..\.venv\Scripts\Activate.ps1
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ~\cursos\api-claude`: volta à pasta do capítulo 6.4, onde está o `.venv`.
+> - `mkdir rag` e `cd rag`: cria e entra na pasta onde ficarão todos os arquivos do módulo 8.
+> - `..\.venv\Scripts\Activate.ps1`: o `..` significa "a pasta de cima"; o script ativa o ambiente que mora lá.
+
+**O que você deve ver:** o prompt começa com `(.venv)` e termina em `...\api-claude\rag>`.
+
+2. Copie o arquivo do capítulo (ou digite-o no VS Code):
+
+```powershell
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.1\mini_rag.py .
+python mini_rag.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Copy-Item origem .`: copia o arquivo para a pasta atual (o `.`).
+> - `python mini_rag.py`: roda o programa. Nesta forma, ele não chama a API.
+
+**O que você deve ver:**
+
+```text
+Responda usando somente os trechos abaixo. Se a resposta não estiver neles, diga que não sabe.
+
+<trecho id=1>Em março, o Comitê reduziu a Selic em 0,25 ponto percentual, para 14,75% a.a.</trecho>
+<trecho id=2>O Comitê avalia que a inflação de serviços segue pressionada.</trecho>
+
+Pergunta: O que o Comitê fez com a Selic em março?
+
+~82 tokens de entrada
+custo estimado: US$ 0.000083
+```
+
+Os trechos do arquivo são **fictícios**, escritos só para testar o código. Repare que o trecho 2 entrou por causa de palavras banais ("o", "comitê"). É a fraqueza da busca por palavras, que os próximos capítulos corrigem.
+
+3. Leia o código no VS Code (`code mini_rag.py`). As peças do RAG estão todas lá:
+
+> [!NOTE]
+> **Lendo o código**
+> - `TRECHOS = [...]`: uma **lista** de textos. Faz o papel do banco de dados.
+> - `def buscar(pergunta, trechos, k=2):`: uma **função** (o módulo 10 ensina). Ela recebe a pergunta, os trechos e quantos devolver.
+> - `p & palavras(t)`: a **interseção** de dois conjuntos, ou seja, as palavras que os dois têm. `len(...)` conta.
+> - `notas.sort(reverse=True)`: ordena da maior nota para a menor.
+> - `montar_prompt`: escreve o prompt com os trechos entre `<trecho>` (as tags XML do capítulo 5.4) e a instrução "responda somente com os trechos".
+> - `len(prompt) // 4`: regra de bolso, 1 token por 4 caracteres. É uma estimativa; a contagem real vem de `usage`.
+
+4. Agora com a API. **Custo estimado:** cerca de 90 tokens de entrada e uns 150 de saída no Haiku 5.5: (90 × 0,10 + 150 × 0,50) / 1.000.000 = US$ 0,000084, menos de um centésimo de centavo. Rode:
+
+```powershell
+python mini_rag.py --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--api`: um argumento que o programa lê em `sys.argv`; só com ele o programa importa `anthropic` e chama o modelo.
+> - `"".join(b.text for b in r.content if b.type == "text")`: junta o texto de todos os blocos do tipo `text`, ignorando o bloco `thinking` (capítulo 6.4).
+
+**O que você deve ver** (o texto varia):
+
+```text
+Em março, o Comitê reduziu a Selic em 0,25 ponto percentual, para 14,75% a.a.
+custo real: US$ 0.000091
+```
+
+5. Faça a prova do "não sei". Troque a pergunta no arquivo para `"Qual foi o PIB do Brasil em 2025?"` e rode de novo com `--api`. Nenhum trecho tem a resposta; o prompt manda dizer que não sabe.
+
+**O que você deve ver:** uma resposta dizendo que os trechos não trazem essa informação. Se o modelo inventar um número, o prompt precisa ficar mais firme (capítulo 5.1).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `python: can't open file ... mini_rag.py` | Você está na pasta errada ou não copiou o arquivo | `pwd` para ver onde está; refaça o `Copy-Item` |
+| `ModuleNotFoundError: No module named 'anthropic'` | Ambiente não ativado | `..\.venv\Scripts\Activate.ps1` |
+| A busca devolve trechos sem relação | Busca por palavras comuns ("o", "de") | Esperado aqui; 8.2 a 8.6 trazem busca melhor |
+| O modelo responde com algo que não está nos trechos | Instrução fraca ou modelo usou o que sabia do treino | Reforce "somente os trechos" e peça para citar o `id` |
+| `achados` vazio e o modelo responde "não sei" | Nenhuma palavra em comum com a pergunta | É o comportamento certo; no RAG real, a busca por significado cobre isso |
+
+### Exercícios
+
+1. **Básico.** Adicione um quinto trecho fictício sobre o IPCA e faça uma pergunta sobre ele. Confira que ele aparece em `achados`.
+2. **Intermediário.** Refaça a conta do exemplo para 12 atas de 10.000 tokens (120 mil tokens, acima do limite de 100 mil do preço baixo). Qual opção, A ou B, e quantas vezes mais cara é a A?
+3. **Desafio.** Peça ao modelo para citar o `id` do trecho usado em cada frase e escreva um teste simples: a resposta contém `id=1`? Anote um caso em que o modelo cita errado.
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.1 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| RAG | Buscar trechos relevantes e entregá-los ao modelo junto com a pergunta |
+| Indexação | Carregar, cortar em chunks, gerar embeddings, guardar no banco vetorial |
+| Consulta | Embedding da pergunta, top-k, prompt com trechos, resposta com citação |
+| Quando pular o RAG | Base abaixo de uns 200 mil tokens: tudo no prompt, com cache |
+| Custo | RAG de 2.300 tokens custa ~US$ 0,0004 por pergunta contra ~US$ 0,008 de 80 mil tokens |
+| Risco | Se a busca falhar, o modelo não vê a resposta: avalie a busca (8.10) |
+
+### Para ir além
+
+- [Contextual Retrieval, da Anthropic (inclui a regra dos 200 mil tokens)](https://www.anthropic.com/news/contextual-retrieval)
+- [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
+- [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
