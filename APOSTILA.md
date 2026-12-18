@@ -27455,3 +27455,209 @@ Faça o quiz do capítulo 10.1 no site (aba Quiz) ou leia as perguntas em `quizz
 - [Jupyter Notebooks no VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks): notebooks `.ipynb` e a escolha do kernel.
 - [Python Interactive window no VS Code](https://code.visualstudio.com/docs/python/jupyter-support-py): células `# %%` em arquivos `.py`.
 - [Guia de início do Anaconda](https://www.anaconda.com/docs/getting-started/getting-started): para entender o que o Anaconda instala.
+
+
+## 10.2 Variáveis e tipos
+
+### Por que isso importa
+
+Toda linha de código que você já rodou guardava valores em nomes: `PRECO_ENTRADA = 0.10` no 6.4, `custo`, `uso`, `resposta`. Entender **o que** cada nome guarda (um número inteiro, um decimal, um texto) explica quase todos os erros do dia a dia, inclusive o mais caro para quem trabalha com dinheiro: somar `0.1 + 0.2` e não obter `0.3`.
+
+### Analogia
+
+> [!TIP]
+> Uma variável é uma **etiqueta** colada numa caixa, e não a caixa. A caixa é o valor (um número, um texto, uma lista). Você pode colar duas etiquetas na mesma caixa, trocar a etiqueta de caixa ou jogar a caixa fora quando não há mais etiquetas. O **tipo** é o que está escrito na caixa: dinheiro em notas, texto em papel, uma pasta de documentos. Cada tipo aceita operações diferentes.
+
+### Conceito
+
+**Tipos básicos.**
+
+| Tipo | Nome em Python | Exemplo | Para que serve |
+| --- | --- | --- | --- |
+| Inteiro | `int` | `200` | Contagens: ações, meses, tokens |
+| Decimal binário | `float` | `38.42` | Medidas, preços, taxas (aproximado) |
+| Texto | `str` (string) | `"PETR4"` | Nomes, datas em texto, tickers |
+| Lógico | `bool` | `True`, `False` | Resultado de comparações |
+| Nada | `NoneType` | `None` | "Ainda sem valor" |
+
+**Criar e ler uma variável.** `nome = valor` guarda o valor. `type(nome)` mostra o tipo. Os nomes usam letras, números e `_`, não começam por número e diferenciam maiúsculas de minúsculas (`Selic` e `selic` são nomes diferentes). Por convenção, `snake_case` para variáveis e `MAIUSCULAS` para constantes, como `PRECO_SAIDA` no 6.4.
+
+**Operadores aritméticos.**
+
+| Operador | Significa | `17` e `5` |
+| --- | --- | --- |
+| `+` `-` `*` | soma, subtração, produto | |
+| `/` | divisão (sempre `float`) | `17 / 5` dá `3.4` |
+| `//` | quociente inteiro | `17 // 5` dá `3` |
+| `%` | resto | `17 % 5` dá `2` |
+| `**` | potência | `1.01 ** 12` |
+
+**Por que `float` erra.** O computador guarda `float` em binário, e a fração `0,1` é uma dízima em base 2, como `1/3` é em base 10. O que fica guardado é o número mais próximo, e as pequenas diferenças aparecem nas contas. Para dinheiro com centavos exatos, use `Decimal` (módulo `decimal`, da biblioteca padrão), criado **a partir de um texto**: `Decimal("0.1")`. Para análises estatísticas e econométricas, `float` é o padrão e basta, porque o erro é da ordem de $`10^{-16}`$.
+
+**Comparar.** `==` (igual), `!=`, `<`, `<=`, `>`, `>=` devolvem `bool`. Combine com `and`, `or`, `not`. Atenção: `=` atribui, `==` compara.
+
+**Converter.** `int("42")`, `float("13.75")`, `str(5.35)`, `bool(0)`. `int(3.99)` **trunca** para 3 (não arredonda); `round(3.99)` dá 4. Todo texto que vem de arquivo ou API é `str` até você converter: o `"valor": "13.75"` do Banco Central é texto.
+
+**Mutável ou imutável.** Números, textos e tuplas não mudam depois de criados; listas e dicionários mudam no lugar. Se `b = a` e `a` é uma lista, as duas etiquetas apontam para a **mesma caixa**: mudar por `b` muda o que `a` vê. `a is b` pergunta se são a mesma caixa. O capítulo 10.4 mostra como copiar.
+
+**`None`.** Representa ausência. Teste com `is None`, nunca com `== None`.
+
+### Exemplo numérico
+
+R$ 1.000 a 1% ao mês, por 12 meses, com $`V`$ o valor final, $`P`$ o principal, $`i`$ a taxa e $`n`$ os meses:
+
+$$
+V = P (1 + i)^n = 1000 \times 1{,}01^{12} = 1000 \times 1{,}126825\ldots = 1.126{,}83
+$$
+
+Em Python: `1000 * (1 + 0.01) ** 12`, que dá `1126.825030131969`, e `round(..., 2)` mostra `1126.83`. Agora o problema do `float`: `0.1 + 0.2` dá `0.30000000000000004`. A diferença é de 0,00000000000000004, irrelevante num modelo de regressão, mas fatal em `if saldo == 0.3`. Com `Decimal("0.1") + Decimal("0.2")` o resultado é exatamente `0.3`.
+
+### Mão na massa
+
+1. Vá para a pasta do capítulo e rode o script:
+
+```powershell
+cd ~\cursos\curso-ia\exercicios\m10\10.2
+python tipos.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `cd ...\10.2`: entra na pasta (com o ambiente `venv-m10` ainda ativo, do 10.1).
+> - `python tipos.py`: roda o script abaixo.
+
+2. Leia o script por partes. A primeira cria variáveis de cada tipo e imprime nome, valor e tipo:
+
+```python
+from decimal import Decimal
+
+ticker = "PETR4"          # str
+preco = 38.42             # float
+quantidade = 200          # int
+em_alta = True            # bool
+dividendo = None          # NoneType: "ainda sem valor"
+
+for nome, valor in [("ticker", ticker), ("preco", preco), ("quantidade", quantidade),
+                    ("em_alta", em_alta), ("dividendo", dividendo)]:
+    print(f"{nome:12} {valor!r:10} {type(valor).__name__}")
+
+posicao = preco * quantidade
+print("Posição:", posicao)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from decimal import Decimal`: traz só a classe `Decimal` do módulo `decimal` (capítulo 10.9).
+> - `ticker = "PETR4"`: cria a variável `ticker` com um texto entre aspas.
+> - `for nome, valor in [...]`: repete o bloco recuado uma vez para cada par da lista (capítulo 10.5). É o mesmo `for ... in ...` do agente no 7.3.
+> - `f"{nome:12} {valor!r:10} ..."`: um f-string (capítulo 10.3). `:12` reserva 12 colunas; `!r` mostra a forma "de programador" do valor (texto com aspas); `type(valor).__name__` é o nome do tipo.
+> - `preco * quantidade`: multiplica um `float` por um `int`; o resultado é `float`.
+
+3. As contas e conversões:
+
+```python
+print(17 / 5, 17 // 5, 17 % 5)
+
+print(0.1 + 0.2)
+print(0.1 + 0.2 == 0.3)
+print(Decimal("0.1") + Decimal("0.2") == Decimal("0.3"))
+
+saldo = 1000 * (1 + 0.01) ** 12
+print(round(saldo, 2))
+
+print(int("42") + 1, float("13.75"), str(5.35) + "%")
+print(int(3.99), round(3.99), bool(0), bool("0"))
+
+a = [1, 2]
+b = a
+b.append(3)
+print(a, a is b)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `print(17 / 5, 17 // 5, 17 % 5)`: três resultados na mesma linha, separados por espaço.
+> - `0.1 + 0.2 == 0.3`: compara com `==` e dá `False` por causa do `float`.
+> - `Decimal("0.1")`: o texto garante que o valor seja exato. Nunca escreva `Decimal(0.1)`: o `0.1` já nasceu impreciso.
+> - `round(saldo, 2)`: arredonda para 2 casas.
+> - `int("42") + 1`: converte o texto em número antes de somar. `str(5.35) + "%"` concatena textos.
+> - `bool("0")` é `True`: qualquer texto não vazio é verdadeiro; só `0`, `""`, `None`, `[]` e `{}` são falsos.
+> - `b = a` cria uma segunda etiqueta para a mesma lista. `b.append(3)` muda a lista; `a` vê a mudança. `a is b` confirma.
+
+**O que você deve ver:**
+
+```text
+ticker       'PETR4'    str
+preco        38.42      float
+quantidade   200        int
+em_alta      True       bool
+dividendo    None       NoneType
+Posição: 7684.0
+3.4 3 2
+0.30000000000000004
+False
+True
+1126.83
+43 13.75 5.35%
+3 4 False True
+[1, 2, 3] True
+```
+
+4. Provoque dois erros de tipo no REPL (`python`):
+
+```python
+"13.75" + 1
+float("13,75")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"13.75" + 1`: soma um texto com um número; o Python recusa em vez de adivinhar.
+> - `float("13,75")`: o `float` só entende ponto decimal. Números no formato brasileiro precisam de `.replace(",", ".")` antes (capítulo 10.3).
+
+**O que você deve ver** (a última linha de cada erro):
+
+```text
+TypeError: can only concatenate str (not "int") to str
+ValueError: could not convert string to float: '13,75'
+```
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `TypeError: can only concatenate str (not "int") to str` | Somou texto com número | Converta: `int(texto) + 1` ou `texto + str(numero)` |
+| `ValueError: could not convert string to float: '13,75'` | Vírgula decimal | `float(texto.replace(",", "."))` |
+| `0.1 + 0.2 == 0.3` dá `False` | Representação binária do `float` | Use `math.isclose(a, b)` ou `Decimal` com texto |
+| `NameError: name 'preco' is not defined` | Nome errado, maiúscula diferente ou variável nunca criada | Confira a grafia; o Python diferencia `Preco` de `preco` |
+| `if x = 5:` dá `SyntaxError` | `=` atribui; para comparar é `==` | `if x == 5:` |
+| `int("3.5")` dá `ValueError` | `int` não lê texto com ponto decimal | `int(float("3.5"))` |
+
+### Exercícios
+
+1. **Básico.** `valor_futuro(principal, taxa, periodos)`, arredondado a 2 casas: `valor_futuro(1000, 0.01, 12)` deve dar 1126.83.
+2. **Intermediário.** `taxa_real(nominal_pct, inflacao_pct)` com a equação de Fisher (9,16 para 15 e 5,35) e `percentual_para_float("13,75%")`, que devolve 13.75.
+3. **Desafio.** `soma_exata(valores)`: recebe textos como `"0.10"` e devolve a soma como `Decimal`. Compare com a soma em `float` de 0,10 dez vezes.
+
+Arquivos iniciais em `exercicios/m10/10.2/` (`exercicios.py` para completar e `testar.py` para conferir: `python testar.py`). Soluções em `exercicios/m10/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 10.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m10.json`.
+
+### Resumo
+
+| Ideia | Em uma linha |
+| --- | --- |
+| `int`, `float`, `str`, `bool`, `None` | Os cinco tipos básicos |
+| Variável | Etiqueta que aponta para um valor; `=` atribui, `==` compara |
+| `/`, `//`, `%`, `**` | Divisão, quociente, resto, potência |
+| `float` | Aproximado em binário: nunca compare com `==` |
+| `Decimal("0.1")` | Exato, criado de texto; para centavos |
+| Conversão | `int()`, `float()`, `str()`; texto de API é `str` |
+| Mutável | Listas e dicionários mudam no lugar; duas etiquetas, uma caixa |
+
+### Para ir além
+
+- [Tutorial oficial: uma introdução informal ao Python](https://docs.python.org/3/tutorial/introduction.html), com números, textos e listas.
+- [Módulo `decimal`](https://docs.python.org/3/library/decimal.html): aritmética decimal exata.
