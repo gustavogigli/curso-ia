@@ -14688,3 +14688,215 @@ Faça o quiz do capítulo 6.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Preços](https://platform.claude.com/docs/en/about-claude/pricing)
 - [Central de ajuda: créditos da API](https://support.claude.com/en/articles/8977456-api-credits)
 - [Autenticação pela CLI `ant` (alternativa sem chave)](https://platform.claude.com/docs/en/api/sdks/cli)
+
+
+## 6.3 Segurança da chave: variáveis de ambiente, arquivo .env e o que fazer se vazar
+
+### Por que isso importa
+
+Chaves de API vazam todos os dias, quase sempre do mesmo jeito: alguém cola a chave no código, faz `git push` num repositório público e, minutos depois, robôs que varrem o GitHub já a estão usando. Você acabou de conectar seu repositório `curso-ia` à internet. Este capítulo dá a rotina que impede o acidente e o plano de resposta caso ele aconteça.
+
+### Analogia
+
+> [!TIP]
+> A chave é a chave do seu apartamento. Você não a cola na porta (código), não a deixa no tapete do prédio (repositório público) e não fotografa o chaveiro para postar (print). Você a guarda no bolso (variável de ambiente). Quando precisa de uma cópia dentro de um projeto específico, usa um **cofre local** que nunca sai de casa: o arquivo `.env`, protegido pelo `.gitignore`. E se perder a chave? Você **troca a fechadura** (revoga a chave no Console) e faz outra. Trocar a fechadura é a única resposta que funciona: esconder o erro não adianta.
+
+### Conceito
+
+**Três lugares onde a chave pode morar.**
+
+| Lugar | Segurança | Quando usar |
+| --- | --- | --- |
+| Dentro do código (`api_key="sk-ant-..."`) | Péssima | Nunca |
+| Variável de ambiente do usuário | Boa | Padrão do curso (capítulos 1.5 e 6.2) |
+| Arquivo `.env` ignorado pelo Git | Boa, se o `.gitignore` estiver certo | Projetos que outras pessoas vão rodar ou que precisam de várias chaves |
+
+**Como o SDK acha a chave.** Ao escrever `anthropic.Anthropic()` sem argumentos, o SDK lê a variável de ambiente `ANTHROPIC_API_KEY`. Por isso seu código nunca precisa conter a chave.
+
+**O arquivo `.env`.** É um arquivo de texto simples, na pasta do projeto, com uma linha `NOME=valor` por variável:
+
+```text
+ANTHROPIC_API_KEY=sk-ant-sua-chave-aqui
+GEMINI_API_KEY=outra-chave-aqui
+```
+
+Um programa não lê `.env` sozinho. A biblioteca **python-dotenv** (mantida pela comunidade, licença BSD, uma das bibliotecas mais baixadas do PyPI; versão 1.2.4 em 18/12/2026) faz isso: `load_dotenv()` lê o arquivo e coloca cada linha como variável de ambiente **daquele programa**. Detalhe útil: por padrão, se a variável já existe no Windows, ela **vence** o `.env`.
+
+**O `.gitignore`.** Lembra do 2.4? Uma linha `.env` no arquivo `.gitignore` faz o Git fingir que o arquivo não existe: ele não aparece no `git status`, não entra no `git add .` e não sobe no `git push`. A regra tem uma armadilha: o `.gitignore` só vale para arquivos que o Git **ainda não rastreia**. Se você já fez commit do `.env`, a linha no `.gitignore` não o tira do histórico.
+
+**Para quem clona o projeto: `.env.example`.** Um arquivo com os mesmos nomes e valores falsos (`ANTHROPIC_API_KEY=cole-sua-chave-aqui`), esse sim comitado. Quem clonar copia para `.env` e preenche.
+
+**O que fazer se a chave vazar.** Ordem importa:
+
+1. **Revogue primeiro.** Console > **API keys** > a chave > desativar ou apagar. A partir daí a chave não funciona mais, para ninguém.
+2. **Crie uma chave nova** e atualize a variável de ambiente (6.2, passo 7).
+3. **Confira o estrago** em **Usage** (`platform.claude.com/spending/api-usage`): há uso que não foi seu? O limite mensal de gastos (6.2) já limitou o prejuízo.
+4. **Só depois limpe o repositório.** Apagar a linha num commit novo não adianta, porque o commit antigo continua no histórico e em qualquer clone. Com a chave já revogada, o que está no histórico é inofensivo. Reescrever o histórico é opcional e avançado.
+
+> [!WARNING]
+> Mesmo repositório privado vaza (colaborador, fork, backup, ferramenta conectada). Trate o repositório como se fosse público.
+
+Outras rotas de vazamento: print de terminal com `$env:ANTHROPIC_API_KEY` impresso, vídeo de tela, chave colada em conversa com IA (o texto vai para servidores de terceiros), notebook Jupyter com a saída de uma célula que imprimiu a chave, e histórico do PowerShell (capítulo 1.8), que grava o que você digita. Por isso o curso nunca digita a chave no terminal.
+
+### Exemplo numérico
+
+Quanto uma chave vazada pode custar antes de o limite de gastos agir? Suponha que um atacante use o Haiku 5.5 no limite de velocidade de saída da sua conta. Com 400.000 tokens de saída por minuto (limite do nível "Start") e US$ 0,50 por milhão de tokens de saída:
+
+$$
+\text{custo por minuto} = \frac{400.000 \times 0{,}50}{1.000.000} = 0{,}20 \text{ dólar}
+$$
+
+Em uma hora: $`0{,}20 \times 60 = 12`$ dólares. Com o limite mensal em US$ 10, o dano máximo é US$ 10 (a API passa a recusar no 50º minuto). Sem limite, e com saldo ou cartão disponível, o prejuízo cresceria até você notar. O limite de gastos transforma "risco ilimitado" em "risco de US$ 10".
+
+### Mão na massa
+
+Você vai montar, numa pasta de treino com uma chave **falsa**, o conjunto `.env` + `.gitignore` + conferência.
+
+1. Crie a pasta de treino e inicie um repositório:
+
+```powershell
+mkdir ~\cursos\teste-segredo
+cd ~\cursos\teste-segredo
+git init
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `mkdir ~\cursos\teste-segredo`: cria a pasta (o `~` é a sua pasta de usuário).
+> - `cd`: entra nela.
+> - `git init`: transforma a pasta num repositório Git (capítulo 2.3).
+
+**O que você deve ver:** a mensagem do Git de que inicializou um repositório vazio (algo como `Initialized empty Git repository in C:/Users/gusta/cursos/teste-segredo/.git/`).
+
+2. Crie um `.env` com uma chave falsa:
+
+```powershell
+Set-Content -Path .env -Value "ANTHROPIC_API_KEY=sk-ant-FALSA-so-para-teste" -Encoding ascii
+git status --short
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Set-Content`: grava texto num arquivo (cria ou sobrescreve).
+> - `-Value "..."`: o conteúdo, uma linha `NOME=valor`.
+> - `-Encoding ascii`: grava sem BOM. O `-Encoding utf8` do PowerShell 5.1 acrescenta um marcador invisível no começo, que faz o python-dotenv ler o nome da variável errado.
+> - `git status --short`: lista, em formato curto, o que o Git vê de novo.
+
+**O que você deve ver:**
+
+```text
+?? .env
+```
+
+O `??` quer dizer "arquivo novo que o Git não rastreia". Se você desse `git add .` e `git commit` agora, a chave entraria no histórico.
+
+3. Proteja com o `.gitignore` e confira:
+
+```powershell
+Set-Content -Path .gitignore -Value ".env" -Encoding ascii
+git status --short
+git check-ignore -v .env
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - O primeiro comando cria o `.gitignore` com uma linha: `.env`.
+> - `git check-ignore -v .env`: pergunta ao Git "este arquivo está sendo ignorado? Por qual regra?" (`-v` é de verbose, detalhado).
+
+**O que você deve ver:**
+
+```text
+?? .gitignore
+.gitignore:1:.env	.env
+```
+
+O `.env` sumiu da lista. Na segunda linha: o arquivo `.gitignore`, a linha `1`, o padrão `.env`, e o arquivo ignorado.
+
+4. Crie o arquivo de exemplo, esse sim para comitar:
+
+```powershell
+Set-Content -Path .env.example -Value "ANTHROPIC_API_KEY=cole-sua-chave-aqui" -Encoding ascii
+git add .gitignore .env.example
+git status --short
+```
+
+**O que você deve ver:**
+
+```text
+A  .env.example
+A  .gitignore
+```
+
+(O `A` quer dizer "adicionado ao próximo commit". O `.env` continua de fora.)
+
+5. Prepare-se para o uso em Python. O código abaixo você roda no próximo capítulo, depois de criar o ambiente virtual e instalar a biblioteca com `pip install python-dotenv`. Leia agora:
+
+```python
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+chave = os.environ.get("ANTHROPIC_API_KEY")
+
+if chave is None:
+    print("Nenhuma chave encontrada nem na variável de ambiente nem no .env")
+else:
+    print("chave encontrada; começa com", chave[:7], "e tem", len(chave), "caracteres")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `import os`: traz o módulo `os`, que conversa com o sistema operacional (inclusive as variáveis de ambiente).
+> - `from dotenv import load_dotenv`: traz uma função da biblioteca python-dotenv.
+> - `load_dotenv()`: procura um arquivo `.env` na pasta do script (e nas pastas acima) e carrega as linhas.
+> - `os.environ.get("ANTHROPIC_API_KEY")`: lê a variável; devolve `None` (nada) se não existir.
+> - `if chave is None: ... else: ...`: se não achou, avisa; se achou, mostra só o começo (`chave[:7]` são os 7 primeiros caracteres) e o tamanho. Nunca imprima a chave inteira.
+> - O módulo 10 explica `import`, `if` e variáveis a fundo.
+
+O arquivo está em `exercicios/m06/6.3/exemplo_dotenv.py`. Para este curso, o padrão continua sendo a variável de ambiente do Windows; o `.env` é a segunda opção.
+
+6. Apague a pasta de treino quando terminar: `cd ~\cursos` e depois `Remove-Item teste-segredo -Recurse -Force`. (Cuidado: esse comando apaga a pasta sem perguntar. Confira o nome antes.)
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| O `.env` continua aparecendo no `git status` | Falta o `.gitignore`, ou ele tem erro de grafia, ou o `.env` já foi comitado antes | `git check-ignore -v .env`; se já foi comitado, `git rm --cached .env` e revogue a chave |
+| `load_dotenv()` não acha nada | O `.env` está em outra pasta, ou foi salvo como `.env.txt` | Deixe o `.env` na mesma pasta do script; ative "extensões de arquivo" no Explorador |
+| Chave com nome estranho (`\ufeffANTHROPIC_API_KEY`) | `.env` gravado em UTF-8 com BOM | Regrave com `-Encoding ascii` ou salve no VS Code como "UTF-8" (sem BOM) |
+| `ModuleNotFoundError: No module named 'dotenv'` | A biblioteca não está instalada neste ambiente virtual | Ative o `.venv` e rode `pip install python-dotenv` |
+| A chave do `.env` parece ignorada | A variável de ambiente do Windows tem prioridade sobre o `.env` | Apague uma das duas, ou use `load_dotenv(override=True)` |
+| Aviso do GitHub de "segredo detectado" ao fazer push | A chave está num commit | Revogue a chave no Console imediatamente; depois limpe |
+
+### Exercícios
+
+1. **Básico.** Na pasta de treino, crie um `.env` com duas chaves falsas e confirme com `git check-ignore -v` que ele é ignorado. Depois comente por que o `.env.example` pode ser comitado.
+2. **Intermediário.** Simule um erro: remova o `.gitignore`, faça `git add .env` e `git commit`, recrie o `.gitignore` e rode `git status`. O `.env` continua protegido? Explique por quê e rode `git rm --cached .env` para corrigir. Qual seria o passo 1 num caso real?
+3. **Desafio.** Escreva o plano de resposta a vazamento em 5 linhas, na ordem certa, como um "runbook" (roteiro) que você guarda no seu repositório, e calcule o dano máximo em dólares da sua conta usando o limite de gastos que você configurou e o limite de saída por minuto do Haiku 5.5 do seu nível.
+
+Soluções em `exercicios/m06/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 6.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m06.json`.
+
+### Resumo
+
+| Regra | Em uma linha |
+| --- | --- |
+| Nunca no código | O SDK lê `ANTHROPIC_API_KEY` sozinho |
+| Padrão do curso | Variável de ambiente do usuário |
+| Alternativa | `.env` + `python-dotenv` + `.gitignore` |
+| `.env.example` | Mesmos nomes, valores falsos, vai para o Git |
+| Vazou? | Revogar, recriar, conferir Usage, só então limpar |
+| Limite de gastos | Transforma risco ilimitado em risco de US$ 10 |
+| Nunca imprimir | Mostre só o começo e o tamanho |
+
+### Para ir além
+
+- [Obter e guardar uma chave de API (documentação oficial)](https://platform.claude.com/docs/en/get-api-key)
+- [python-dotenv no PyPI](https://pypi.org/project/python-dotenv/)
+- [Documentação do `.gitignore` (git-scm.com)](https://git-scm.com/docs/gitignore)
+- [Sobre varredura de segredos no GitHub](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)
