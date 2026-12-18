@@ -33877,3 +33877,407 @@ Faça o quiz do capítulo 11.12 no site (aba Quiz) ou leia as perguntas em `quiz
 
 - Documentação do scikit-learn: as seções "Clustering" e "Decomposing signals in components" do guia do usuário (links não conferidos; procure no menu lateral de https://scikit-learn.org/stable/modules/linear_model.html).
 - *An Introduction to Statistical Learning*, capítulo 12 (aprendizado não supervisionado): https://www.statlearning.com/
+
+
+## 11.13 Projeto: prever inadimplência de crédito
+
+### Por que isso importa
+
+Este é o projeto que amarra o módulo: um problema real de banco, da pergunta à decisão. Você vai separar o teste antes de tudo, montar uma linha de base, construir variáveis, comparar logit, floresta e XGBoost por validação cruzada, abrir o teste uma vez com intervalo de confiança, escolher o limiar de crédito pelo custo dos erros e conferir a calibração. É o fluxo de um analista de risco de crédito, e também o que um recrutador de fintech ou de banco espera ver num portfólio.
+
+### Analogia
+
+> [!TIP]
+> Você é o analista do **comitê de crédito** de um banco. O comitê não pergunta "qual algoritmo é mais moderno?". Pergunta: "se aprovarmos todo mundo com probabilidade de calote abaixo de X%, quanto vamos perder com calotes e quanto deixamos de ganhar com bons clientes recusados?". O modelo é só o termômetro; a decisão é o limiar, e o limiar é uma conta de dinheiro.
+
+### Conceito
+
+**A base.** O projeto usa "Default of Credit Card Clients" (Yeh, 2009), do repositório UCI Machine Learning. Conferido na página oficial em 18/12/2026:
+
+| Item | Valor |
+| --- | --- |
+| Conteúdo | Pagamentos de clientes de cartão de crédito em Taiwan, de abril a setembro de 2005 |
+| Linhas e colunas | 30.000 clientes, 23 variáveis explicativas e 1 alvo |
+| Valores faltantes | Nenhum, segundo a página |
+| Licença | Creative Commons Attribution 4.0 (CC BY 4.0): uso livre, com citação da fonte |
+| Arquivo | `default of credit card clients.xls` dentro de um `.zip` de 5,3 MB |
+| Alvo | Inadimplência no mês seguinte (1 = sim, 0 = não) |
+
+Citação: Yeh, I-C. (2009). *Default of Credit Card Clients* [dataset]. UCI Machine Learning Repository, licença CC BY 4.0.
+
+| Colunas | Significado |
+| --- | --- |
+| `LIMIT_BAL` | Limite de crédito, em dólares de Taiwan (NT dólares) |
+| `SEX` | 1 = masculino, 2 = feminino |
+| `EDUCATION` | 1 = pós-graduação, 2 = universidade, 3 = ensino médio, 4 = outros |
+| `MARRIAGE` | 1 = casado, 2 = solteiro, 3 = outros |
+| `AGE` | Idade em anos |
+| `PAY_0`, `PAY_2` a `PAY_6` | Situação de pagamento de setembro (`PAY_0`) a abril de 2005: $`-1`$ = pagou em dia, 1 = atraso de 1 mês, até 9 = atraso de 9 meses ou mais (a página não define o valor 0; a base também traz $`-2`$ e 0, que são níveis a tratar como categorias do atraso) |
+| `BILL_AMT1` a `BILL_AMT6` | Valor da fatura de setembro a abril |
+| `PAY_AMT1` a `PAY_AMT6` | Valor pago em setembro a abril |
+
+(O nome `PAY_1` não existe: a coluna de setembro chama-se `PAY_0` e a de agosto, `PAY_2`.)
+
+> [!WARNING]
+> **Dados sintéticos neste capítulo.** O ambiente onde estes códigos foram testados não alcança o site da UCI, então todas as saídas abaixo foram geradas com uma base **sintética no mesmo formato** (30.000 linhas, as mesmas 24 colunas, 22% de inadimplência). Os números da base real serão **diferentes**; o fluxo, o código e as lições valem igual. O código tenta baixar a base real primeiro e só usa a sintética se não conseguir.
+
+**Pontos de atenção da base real.**
+
+- **Atributos sensíveis.** `SEX` e `MARRIAGE` são atributos sensíveis. Usá-los em decisões de crédito pode ser discriminatório e, no Brasil, esbarra em princípios da LGPD (direito de revisão de decisões automatizadas; capítulo 9.6). Num projeto real, avalie o desempenho por grupo e considere excluí-los. Aqui mantemos `SEX` só para o fluxo ficar igual ao da base original.
+- **Códigos não documentados.** `EDUCATION` e `MARRIAGE` costumam trazer valores fora da descrição (0, 5, 6), e `PAY_0` traz $`-2`$ e 0. O `OneHotEncoder` dá conta de categorias extras; confira com `df["EDUCATION"].value_counts()`.
+- **Sem data.** A base é um corte transversal sem data por linha: não dá para usar `TimeSeriesSplit`, e a divisão aleatória estratificada é a escolha correta. Em produção, valide **no tempo** (treinar com safras antigas e testar nas recentes).
+- **Mesma pessoa duas vezes** não ocorre aqui (um registro por cliente), o que evita um vazamento clássico.
+
+**O fluxo do projeto.**
+
+1. **Definir a decisão e o custo.** Aprovar ou recusar; um calote não detectado custa $`c_{FN}`$ e um bom cliente recusado custa $`c_{FP}`$. Usaremos $`c_{FN} = 5`$ e $`c_{FP} = 1`$ (valores ilustrativos; num banco real vêm de perda esperada e margem).
+2. **Separar o teste** (20%, estratificado) e não olhar mais para ele.
+3. **Linha de base:** `DummyClassifier`, AUC de 0,5. Tudo precisa superá-la.
+4. **Variáveis construídas** (razões e agregados): maior atraso, meses em atraso, uso do limite (fatura/limite), pago sobre fatura. É a engenharia de variáveis do 11.11.
+5. **Comparar modelos por validação cruzada** estratificada no treino: logit (em pipeline com padronização e one-hot), floresta e XGBoost.
+6. **Abrir o teste uma vez**, com intervalo de confiança por bootstrap e **diferença pareada** entre modelos (o análogo do McNemar do 9.1).
+7. **Limiar por custo**, escolhido com previsões fora da amostra do treino (`cross_val_predict`), e só depois aplicado ao teste.
+8. **Calibração** e **importâncias por permutação**.
+9. **Relatar limites:** dados de 2005 de um único país, atributos sensíveis, ausência de validação temporal.
+
+### Exemplo numérico
+
+Resultados com a base sintética (24.000 clientes de treino e 6.000 de teste; 22,0% de inadimplência):
+
+| Modelo | AUC em CV (média ± desvio, 5 dobras) | AUC no teste |
+| --- | --- | --- |
+| Base (sempre a classe mais comum) | 0,500 ± 0,000 | 0,500 |
+| Regressão logística | 0,728 ± 0,008 | 0,715 |
+| Random forest | 0,729 ± 0,008 | 0,715 |
+| XGBoost | 0,731 ± 0,008 | 0,715 |
+
+- **O teste cai um pouco em relação à CV** (0,731 para 0,715), dentro da incerteza: o intervalo de 95% da AUC do XGBoost no teste é de 0,698 a 0,730, com 6.000 observações.
+- **Diferença pareada XGBoost menos logit:** $`+0{,}000`$, IC95% de $`-0{,}006`$ a $`+0{,}005`$. O intervalo contém zero: **não há ganho mensurável** do modelo complexo sobre o logit nesta base sintética. A decisão racional é ficar com o logit, mais simples, auditável e barato de manter. (Na base real, o resultado pode ser outro; é por isso que se compara com intervalo, e não por impressão.)
+- **Experimento com colunas originais.** Sem as quatro variáveis construídas, a AUC de teste cai a 0,707 (logit) e 0,709 (XGBoost): a engenharia de variáveis ajudou os dois modelos em cerca de 0,006 a 0,008.
+- **AUC-PR do XGBoost:** 0,492 (o piso é a prevalência, 0,220). **Brier:** 0,147, contra 0,172 do modelo que prevê sempre a taxa média ($`0{,}22 \times 0{,}78`$).
+
+**Decisão por custo ($`c_{FN} = 5`$, $`c_{FP} = 1`$).** O limiar escolhido com previsões fora da amostra do treino foi 0,17 (a teoria diz $`1/6 \approx 0{,}17`$). No teste:
+
+| Limiar | VP | FP | FN | VN | Custo ($`5 \times FN + FP`$) |
+| --- | --- | --- | --- | --- | --- |
+| 0,17 | 965 | 2.128 | 356 | 2.551 | $`5 \times 356 + 2128 = 3.908`$ |
+| 0,50 | n/d | n/d | n/d | n/d | 5.207 |
+
+O limiar por custo reduz o custo em $`(5207 - 3908)/5207 = 25\%`$ em relação ao limiar padrão. Preço da decisão: o banco recusa 3.093 clientes, dos quais 2.128 (69%) pagariam.
+
+**Calibração** (faixa de probabilidade prevista: média prevista contra frequência observada no teste):
+
+| Faixa | Clientes | Previsto | Observado |
+| --- | --- | --- | --- |
+| 0 a 0,1 | 1.206 | 0,073 | 0,083 |
+| 0,1 a 0,2 | 2.327 | 0,148 | 0,161 |
+| 0,2 a 0,3 | 1.302 | 0,243 | 0,221 |
+| 0,3 a 0,5 | 727 | 0,375 | 0,347 |
+| 0,5 a 1 | 438 | 0,686 | 0,699 |
+
+As probabilidades estão bem calibradas (diferenças de poucos pontos), o que justifica usar o limiar teórico $`c_{FP}/(c_{FP}+c_{FN})`$. **Importâncias por permutação** (queda de AUC no teste): `pago_sobre_fatura` 0,027; `PAY_0` 0,024; `uso_limite` 0,008; `atraso_max` 0,006; `meses_em_atraso` 0,005; `LIMIT_BAL` 0,005. Variáveis de comportamento de pagamento dominam, como esperado em crédito.
+
+### Mão na massa
+
+1. Na pasta `ml`, crie a subpasta `projeto_credito` e entre nela (o ambiente `.venv` já deve estar ativo):
+
+```powershell
+cd ~\cursos\ml
+mkdir projeto_credito
+cd projeto_credito
+```
+
+2. Crie o arquivo `dados_credito.py`:
+
+```python
+"""Carrega a base 'default of credit card clients' (UCI) ou, se não houver internet, uma base sintética no mesmo formato."""
+from pathlib import Path
+import urllib.request
+import zipfile
+import numpy as np
+import pandas as pd
+
+URL = "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
+PASTA = Path("dados")
+COLUNAS = (["LIMIT_BAL", "SEX", "EDUCATION", "MARRIAGE", "AGE", "PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]
+           + [f"BILL_AMT{i}" for i in range(1, 7)] + [f"PAY_AMT{i}" for i in range(1, 7)] + ["default"])
+
+
+def baixar_uci():
+    PASTA.mkdir(exist_ok=True)
+    zip_path = PASTA / "uci_credito.zip"
+    if not zip_path.exists():
+        urllib.request.urlretrieve(URL, zip_path)
+    with zipfile.ZipFile(zip_path) as z:
+        arq = [n for n in z.namelist() if n.lower().endswith((".xls", ".xlsx"))][0]
+        z.extract(arq, PASTA)
+    bruto = pd.read_excel(PASTA / arq, header=1)          # a linha 0 do arquivo traz X1..X23; os nomes estão na linha 1
+    bruto = bruto.iloc[:, 1:]                             # descarta a coluna ID
+    bruto.columns = COLUNAS                               # nomes padronizados pela posição
+    return bruto
+
+
+def sintetica(n=30000, seed=0):
+    rng = np.random.default_rng(seed)
+    risco = rng.normal(0, 1, n)                           # fator latente de risco
+    idade = np.clip(rng.gamma(9, 4, n) + 18, 21, 75).round()
+    limite = (np.exp(rng.normal(11.4, 0.9, n)) / 10000).round() * 10000
+    limite = np.clip(limite, 10000, 800000)
+    d = pd.DataFrame({
+        "LIMIT_BAL": limite,
+        "SEX": rng.choice([1, 2], n, p=[0.4, 0.6]),
+        "EDUCATION": rng.choice([1, 2, 3, 4], n, p=[0.35, 0.47, 0.16, 0.02]),
+        "MARRIAGE": rng.choice([1, 2, 3], n, p=[0.46, 0.53, 0.01]),
+        "AGE": idade,
+    })
+    base = np.clip(np.round(-0.6 + 0.9 * risco + rng.normal(0, 0.8, n)), -2, 8)
+    for i, col in enumerate(["PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]):
+        d[col] = np.clip(np.round(base * (0.9 ** i) + rng.normal(0, 0.6, n)), -2, 8)
+    uso = np.clip(rng.beta(2, 3, n) + 0.08 * risco, 0, 1.3)
+    for i in range(1, 7):
+        d[f"BILL_AMT{i}"] = (limite * np.clip(uso + rng.normal(0, 0.05, n), 0, 1.4)).round()
+        d[f"PAY_AMT{i}"] = (d[f"BILL_AMT{i}"].clip(lower=0) * rng.beta(1.2, 6, n) * np.exp(-0.3 * risco)).round()
+    z = (-1.65 + 0.9 * risco - 0.15 * (d["EDUCATION"] == 1) - 0.2 * np.log(limite / 140000)
+         + 1.4 * (d["PAY_0"] >= 2) + 1.0 * ((d["PAY_0"] >= 1) & (d["BILL_AMT1"] > 0.8 * limite)))
+    d["default"] = rng.binomial(1, 1 / (1 + np.exp(-z)))
+    return d
+
+
+def carregar():
+    """Devolve (DataFrame, origem)."""
+    try:
+        return baixar_uci(), "UCI (dados reais)"
+    except Exception as erro:                              # sem internet, sem xlrd, formato mudou...
+        print("Não consegui carregar a base real:", type(erro).__name__, erro)
+        return sintetica(), "sintética (mesmo formato)"
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `urllib.request.urlretrieve(URL, zip_path)`: baixa o arquivo da URL para o disco, com a biblioteca padrão do Python (sem instalar nada). O arquivo só é baixado se ainda não existir (`if not zip_path.exists()`).
+> - `zipfile.ZipFile(zip_path)`: abre o `.zip`; `z.namelist()` lista os arquivos dentro dele e `z.extract(...)` extrai um deles.
+> - `pd.read_excel(arquivo, header=1)`: lê a planilha usando a segunda linha como nomes das colunas. Para `.xls` o pandas precisa do pacote `xlrd` (instalado no 11.1).
+> - `bruto.iloc[:, 1:]`: todas as linhas, a partir da segunda coluna (descarta `ID`). `bruto.columns = COLUNAS` renomeia pela posição.
+> - `try ... except Exception as erro`: tenta o download e, se qualquer erro acontecer (sem internet, por exemplo), executa o bloco `except` em vez de quebrar o programa. O módulo 10 explica exceções.
+> - `sintetica(...)`: gera um `DataFrame` falso com as mesmas colunas, a partir de um fator de risco latente; serve para testar o fluxo sem internet. Não é a base real.
+
+3. Crie o arquivo `projeto_credito.py` (mesma pasta):
+
+```python
+import numpy as np
+import pandas as pd
+import xgboost as xgb
+from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (average_precision_score, brier_score_loss, confusion_matrix,
+                             roc_auc_score)
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from dados_credito import carregar
+
+df, origem = carregar()
+print("Origem dos dados:", origem, "| formato:", df.shape)
+print("Taxa de inadimplência:", round(df["default"].mean(), 4))
+
+# Features novas
+pay = ["PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]
+bill = [f"BILL_AMT{i}" for i in range(1, 7)]
+pagto = [f"PAY_AMT{i}" for i in range(1, 7)]
+df["atraso_max"] = df[pay].max(axis=1)
+df["meses_em_atraso"] = (df[pay] > 0).sum(axis=1)
+df["uso_limite"] = df["BILL_AMT1"] / df["LIMIT_BAL"]
+df["pago_sobre_fatura"] = df[pagto].sum(axis=1) / df[bill].clip(lower=1).sum(axis=1)
+
+y = df.pop("default")
+X_tr, X_te, y_tr, y_te = train_test_split(df, y, test_size=0.2, random_state=42, stratify=y)
+cats = ["SEX", "EDUCATION", "MARRIAGE"]
+nums = [c for c in df.columns if c not in cats]
+
+prep_linear = ColumnTransformer([("n", StandardScaler(), nums),
+                                 ("c", OneHotEncoder(handle_unknown="ignore"), cats)])
+modelos = {
+    "Base (sempre a classe mais comum)": DummyClassifier(strategy="prior"),
+    "Logit": Pipeline([("p", prep_linear), ("m", LogisticRegression(alpha=1.0, max_iter=2000))]),
+    "Random forest": RandomForestClassifier(n_estimators=200, min_samples_leaf=30, n_jobs=-1, random_state=0),
+    "XGBoost": xgb.XGBClassifier(n_estimators=400, learning_rate=0.03, max_depth=3, subsample=0.8,
+                                 colsample_bytree=0.8, n_jobs=-1, random_state=0),
+}
+
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+print("\nAUC em validação cruzada (treino):")
+for nome, m in modelos.items():
+    s = cross_val_score(m, X_tr, y_tr, cv=cv, scoring="roc_auc")
+    print(f"  {nome:36s} {s.mean():.3f} ± {s.std():.3f}")
+
+# Teste aberto uma vez: todos os modelos, mesma divisão
+yt = y_te.to_numpy()
+probs = {nome: m.fit(X_tr, y_tr).predict_proba(X_te)[:, 1] for nome, m in modelos.items()}
+print("\nAUC no teste:")
+for nome, p in probs.items():
+    print(f"  {nome:36s} {roc_auc_score(yt, p):.3f}")
+
+# IC por bootstrap do AUC do XGBoost e da diferença pareada XGBoost - logit
+prob = probs["XGBoost"]
+rng = np.random.default_rng(0)
+aucs, difs = [], []
+for _ in range(500):
+    i = rng.integers(0, len(yt), len(yt))
+    a = roc_auc_score(yt[i], prob[i])
+    aucs.append(a)
+    difs.append(a - roc_auc_score(yt[i], probs["Logit"][i]))
+print(f"\nXGBoost: AUC={roc_auc_score(yt, prob):.3f} IC95%=[{np.percentile(aucs, 2.5):.3f}, {np.percentile(aucs, 97.5):.3f}]"
+      f" | AUC-PR={average_precision_score(yt, prob):.3f} | Brier={brier_score_loss(yt, prob):.3f}")
+print(f"Diferença XGBoost - Logit: {np.mean(difs):+.4f} IC95%=[{np.percentile(difs, 2.5):+.4f}, {np.percentile(difs, 97.5):+.4f}]")
+final = modelos["XGBoost"]
+
+# Limiar por custo: calote não detectado custa 5x mais que recusar um bom pagador.
+# O limiar é escolhido com previsões fora da amostra DO TREINO e só então aplicado ao teste.
+C_FN, C_FP = 5.0, 1.0
+oof = cross_val_predict(modelos["XGBoost"], X_tr, y_tr, cv=cv, method="predict_proba")[:, 1]
+ytr = y_tr.to_numpy()
+def custo(p, yv, t):
+    return C_FN * ((p < t) & (yv == 1)).sum() + C_FP * ((p >= t) & (yv == 0)).sum()
+grade = np.linspace(0.05, 0.8, 76)
+t_otimo = grade[int(np.argmin([custo(oof, ytr, t) for t in grade]))]
+vn, fp, fn, vp = confusion_matrix(yt, prob >= t_otimo).ravel()
+print(f"limiar escolhido no treino (fora da amostra) = {t_otimo:.2f}")
+print(f"teste com esse limiar: VP={vp} FP={fp} FN={fn} VN={vn} | custo={custo(prob, yt, t_otimo):.0f}"
+      f" | custo com limiar 0,5={custo(prob, yt, 0.5):.0f}")
+
+# Calibração: previsto vs observado por faixa
+faixas = pd.cut(prob, [0, 0.1, 0.2, 0.3, 0.5, 1.0])
+print("\nCalibração (faixa de probabilidade: previsto médio vs observado):")
+print(pd.DataFrame({"p": prob, "y": yt}).groupby(faixas, observed=True).agg(n=("y", "size"), previsto=("p", "mean"), observado=("y", "mean")).round(3).to_string())
+
+pi = permutation_importance(final, X_te, y_te, scoring="roc_auc", n_repeats=5, random_state=0)
+top = pd.Series(pi.importances_mean, index=X_te.columns).sort_values(ascending=False).head(6)
+print("\nImportância por permutação (queda de AUC):\n", top.round(4).to_string())
+
+# Experimento: sem as variáveis construídas à mão, quem se vira melhor?
+brutas = [c for c in X_tr.columns if c not in ("atraso_max", "meses_em_atraso", "uso_limite", "pago_sobre_fatura")]
+nums_b = [c for c in brutas if c not in cats]
+prep_b = ColumnTransformer([("n", StandardScaler(), nums_b), ("c", OneHotEncoder(handle_unknown="ignore"), cats)])
+logit_b = Pipeline([("p", prep_b), ("m", LogisticRegression(alpha=1.0, max_iter=2000))]).fit(X_tr[brutas], y_tr)
+xgb_b = xgb.XGBClassifier(n_estimators=400, learning_rate=0.03, max_depth=3, subsample=0.8,
+                          colsample_bytree=0.8, n_jobs=-1, random_state=0).fit(X_tr[brutas], y_tr)
+print("\nSó com as 23 colunas originais (sem variáveis construídas):")
+print(f"  Logit   AUC teste = {roc_auc_score(yt, logit_b.predict_proba(X_te[brutas])[:, 1]):.3f}")
+print(f"  XGBoost AUC teste = {roc_auc_score(yt, xgb_b.predict_proba(X_te[brutas])[:, 1]):.3f}")
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `from dados_credito import carregar`: importa a função do arquivo `dados_credito.py` da mesma pasta; por isso o script precisa rodar dentro de `projeto_credito`.
+> - `df[pay].max(axis=1)`: o maior valor entre as colunas `PAY_*` de cada linha (`axis=1` opera ao longo das colunas); `(df[pay] > 0).sum(axis=1)` conta em quantos meses houve atraso.
+> - `df[bill].clip(lower=1)`: troca valores abaixo de 1 por 1, para a divisão `pago_sobre_fatura` nunca dividir por zero ou por fatura negativa.
+> - `y = df.pop("default")`: remove a coluna `default` do `df` e a devolve como `y`.
+> - `stratify=y`: mantém a mesma taxa de inadimplência no treino e no teste.
+> - `DummyClassifier(strategy="prior")`: modelo de base que prevê sempre a proporção de cada classe do treino.
+> - `{nome: m.fit(...).predict_proba(...)[:, 1] for nome, m in modelos.items()}`: uma *dict comprehension*, que treina cada modelo e guarda suas probabilidades em um dicionário.
+> - `i = rng.integers(0, len(yt), len(yt))`: índices sorteados com reposição (bootstrap); `yt[i]` e `prob[i]` formam a mesma reamostra para as duas métricas, o que dá a diferença **pareada**.
+> - `np.percentile(aucs, 2.5)` e `97.5`: os limites do intervalo de 95% por percentis.
+> - `cross_val_predict(..., method="predict_proba")`: previsões de cada observação do treino feitas por um modelo que não a viu (fora da amostra); é com elas que se escolhe o limiar.
+> - `pd.cut(prob, [0, 0.1, ...])` e `groupby(faixas, observed=True).agg(...)`: agrupa as probabilidades em faixas e calcula, em cada uma, o número de clientes, a média prevista e a frequência observada.
+
+4. Rode (leva de 1 a 3 minutos):
+
+```powershell
+python projeto_credito.py
+```
+
+**O que você deve ver** (com a base **sintética**; se o download da UCI funcionar, a primeira linha será `Origem dos dados: UCI (dados reais) | formato: (30000, 24)` e todos os números serão outros):
+
+```text
+Não consegui carregar a base real: URLError <urlopen error ...>
+Origem dos dados: sintética (mesmo formato) | formato: (30000, 24)
+Taxa de inadimplência: 0.2202
+
+AUC em validação cruzada (treino):
+  Base (sempre a classe mais comum)    0.500 ± 0.000
+  Logit                                0.728 ± 0.008
+  Random forest                        0.729 ± 0.008
+  XGBoost                              0.731 ± 0.008
+
+AUC no teste:
+  Base (sempre a classe mais comum)    0.500
+  Logit                                0.715
+  Random forest                        0.715
+  XGBoost                              0.715
+
+XGBoost: AUC=0.715 IC95%=[0.698, 0.730] | AUC-PR=0.492 | Brier=0.147
+Diferença XGBoost - Logit: +0.0000 IC95%=[-0.0060, +0.0048]
+limiar escolhido no treino (fora da amostra) = 0.17
+teste com esse limiar: VP=965 FP=2128 FN=356 VN=2551 | custo=3908 | custo com limiar 0,5=5207
+
+Calibração (faixa de probabilidade: previsto médio vs observado):
+               n  previsto  observado
+(0.0, 0.1]  1206     0.073      0.083
+(0.1, 0.2]  2327     0.148      0.161
+(0.2, 0.3]  1302     0.243      0.221
+(0.3, 0.5]   727     0.375      0.347
+(0.5, 1.0]   438     0.686      0.699
+
+Importância por permutação (queda de AUC):
+ pago_sobre_fatura    0.0271
+PAY_0                0.0236
+uso_limite           0.0081
+atraso_max           0.0059
+meses_em_atraso      0.0054
+LIMIT_BAL            0.0047
+
+Só com as 23 colunas originais (sem variáveis construídas):
+  Logit   AUC teste = 0.707
+  XGBoost AUC teste = 0.709
+```
+
+5. Se o download funcionar, confira a base real antes de interpretar: `python -c "from dados_credito import carregar; d, o = carregar(); print(o, d.shape, d['default'].mean().round(4)); print(d['EDUCATION'].value_counts().sort_index())"`. Se ele falhar por qualquer motivo, baixe o `.zip` pelo navegador na página `https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients`, salve como `dados\uci_credito.zip` (crie a pasta `dados`) e rode de novo: o código usa o arquivo local.
+
+6. Escreva o relatório do projeto em 1 página (`README.md` na pasta): pergunta, base e licença, linha de base, tabela de modelos com IC, decisão (limiar e custo), calibração, limites e riscos (atributos sensíveis, dados de 2005, falta de validação temporal). É o que aparece no portfólio.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `Não consegui carregar a base real: URLError` (ou `HTTPError`) | Sem internet, proxy ou bloqueio ao site da UCI | Baixe o `.zip` no navegador e salve em `dados\uci_credito.zip` |
+| `ImportError: Missing optional dependency 'xlrd'` | Falta o pacote para ler `.xls` | `python -m pip install xlrd` (já no 11.1) |
+| `ValueError: Length mismatch: Expected axis has 25 elements, new values have 24` | Formato do arquivo diferente do esperado (linhas de cabeçalho) | Inspecione `pd.read_excel(..., header=None).head()` e ajuste `header` e `iloc` |
+| `KeyError: 'default'` ou colunas deslocadas | Cabeçalho lido na linha errada | Confira `bruto.columns` antes de renomear |
+| `ModuleNotFoundError: No module named 'dados_credito'` | O script foi rodado fora da pasta `projeto_credito` | `cd` para a pasta onde os dois arquivos estão |
+| AUC de 0,99 ou mais de repente | Vazamento: variável construída com informação do alvo | Revise as variáveis; nenhuma pode usar o mês do alvo |
+| Resultado muito melhor com `train_test_split` sem `stratify` | Classe rara distribuída de forma desigual | Use `stratify=y` e `StratifiedKFold` |
+| Demora vários minutos | Floresta + XGBoost × 5 dobras × 30 mil linhas | Reduza `n_estimators` ou use `n_jobs=-1`; é normal levar alguns minutos |
+
+### Exercícios
+
+1. **Básico.** Rode o projeto com a base real (ou a sintética) e preencha uma tabela com AUC em CV e no teste de cada modelo. O XGBoost é melhor que o logit? Use o IC da diferença pareada para responder.
+2. **Intermediário.** Mude $`c_{FN}`$ para 3 e para 10 (com $`c_{FP} = 1`$). Como o limiar escolhido e o custo mudam? Confira se o limiar escolhido no treino fica perto do teórico $`1/(1 + c_{FN})`$.
+3. **Desafio.** Remova `SEX` e `MARRIAGE` do modelo (variáveis sensíveis) e meça a perda de AUC. Depois calcule a AUC e a taxa de aprovação separadamente para `SEX = 1` e `SEX = 2` com o limiar escolhido. Escreva três linhas sobre o que você faria num banco real.
+
+Soluções em `exercicios/m11/solucoes.md`; os arquivos de apoio estão em `exercicios/m11/11.13/`.
+
+### Quiz
+
+Faça o quiz do capítulo 11.13 no site (aba Quiz) ou leia as perguntas em `quizzes/m11.json`.
+
+### Resumo
+
+| Etapa | O que fazer | Armadilha evitada |
+| --- | --- | --- |
+| Teste | Separar primeiro, abrir uma vez | Data snooping |
+| Linha de base | `DummyClassifier`, AUC 0,5 | "AUC 0,72" sem referência |
+| Variáveis | Razões e agregados com sentido econômico | Informação do futuro |
+| Comparação | CV estratificada, depois IC e diferença pareada | Escolher por impressão |
+| Decisão | Limiar por custo, escolhido no treino | Limiar 0,5 por hábito |
+| Calibração | Previsto contra observado por faixa | Probabilidades enganosas |
+| Limites | Atributos sensíveis, dados antigos, validação temporal | Tratar o modelo como verdade |
+
+### Para ir além
+
+- Página oficial da base (descrição, licença, download): https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients
+- Documentação do scikit-learn, ajuste do limiar de decisão: https://scikit-learn.org/stable/modules/classification_threshold.html
+- Capítulo 9.1 deste curso, sobre intervalos de confiança e comparações pareadas, e o 9.6, sobre LGPD.
