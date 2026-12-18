@@ -34500,3 +34500,196 @@ Faça o quiz do capítulo 12.1 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PyTorch: `nn.GELU`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.GELU.html)
 - [Gaussian Error Linear Units (GELUs), Hendrycks e Gimpel, 2016](https://arxiv.org/abs/1606.08415)
 - [Dive into Deep Learning, capítulo de perceptrons multicamadas (gratuito)](https://d2l.ai/chapter_multilayer-perceptrons/mlp.html)
+
+
+## 12.2 Redes e o forward pass em notação matricial
+
+### Por que isso importa
+
+Uma rede com um milhão de neurônios não é um milhão de linhas de código: é uma sequência de multiplicações de matrizes. Escrever o forward pass (a passada para frente, do dado até a previsão) em notação matricial é o que torna o treino rápido nas GPUs e o que você vai ler em qualquer paper. Você já faz isso em álgebra linear e em $`\hat{\mathbf{y}} = \mathbf{X}\boldsymbol{\beta}`$ na econometria.
+
+### Analogia
+
+> [!TIP]
+> Imagine uma linha de montagem com três estações. Cada estação recebe uma planilha (as linhas são os clientes, as colunas são características), aplica uma receita fixa que mistura as colunas e passa uma planilha nova, possivelmente com outro número de colunas, para a estação seguinte. A rede é essa linha de montagem. A primeira estação mistura "dívida/renda, atraso, idade" em 32 características novas; a última transforma tudo em uma probabilidade. Quem dita o formato de cada receita são as matrizes de pesos.
+
+### Conceito
+
+**Uma camada em forma matricial.** Convenção do curso (a mesma do PyTorch): cada **linha** é um exemplo. Para um lote de $`m`$ exemplos com $`n`$ variáveis, a camada com $`h`$ neurônios calcula:
+
+$$
+\mathbf{Z} = \mathbf{X}\mathbf{W} + \mathbf{b}
+\qquad\qquad
+\mathbf{A} = \varphi(\mathbf{Z})
+$$
+
+| Símbolo | Dimensão | Significado |
+| --- | --- | --- |
+| $`\mathbf{X}`$ | $`m \times n`$ | $`m`$ exemplos, $`n`$ variáveis cada |
+| $`\mathbf{W}`$ | $`n \times h`$ | coluna $`j`$ são os pesos do neurônio $`j`$ |
+| $`\mathbf{b}`$ | $`h`$ (somado em cada linha) | um viés por neurônio |
+| $`\mathbf{Z}`$ | $`m \times h`$ | pré-ativações |
+| $`\mathbf{A}`$ | $`m \times h`$ | saídas da camada, entrada da próxima |
+
+A regra para nunca errar a conta de dimensões: no produto $`(m\times n)(n\times h)`$ os números do meio têm de coincidir e o resultado herda os das pontas. O viés $`\mathbf{b}`$ tem $`h`$ números e é somado a cada uma das $`m`$ linhas (o NumPy e o PyTorch chamam isso de *broadcasting*, "espalhamento").
+
+**Rede de $`L`$ camadas.** O forward pass é a repetição, com $`\mathbf{A}^{(0)}=\mathbf{X}`$:
+
+$$
+\mathbf{A}^{(\ell)} = \varphi^{(\ell)}\!\left(\mathbf{A}^{(\ell-1)}\mathbf{W}^{(\ell)} + \mathbf{b}^{(\ell)}\right),\qquad \ell = 1,\dots,L
+$$
+
+O número de linhas $`m`$ nunca muda; só o de colunas muda, de camada em camada. Camadas entre a entrada e a saída são **camadas ocultas** (hidden layers).
+
+**Parâmetros de uma camada:** $`n\cdot h + h`$ (pesos mais vieses). Uma rede 784-128-10 (imagem 28x28 até 10 classes) tem $`(784\cdot128+128) + (128\cdot10+10) = 100.480 + 1.290 = 101.770`$ parâmetros.
+
+**A camada de saída depende do problema.**
+
+| Problema | Saída | Ativação | Perda (12.3) |
+| --- | --- | --- | --- |
+| Regressão (prever a Selic, o IPCA) | 1 número | nenhuma (linear) | MSE |
+| Classificação binária (inadimplente?) | 1 probabilidade | sigmoid | entropia cruzada binária |
+| Classificação em $`K`$ classes | $`K`$ probabilidades | softmax | entropia cruzada |
+
+**Softmax.** Transforma $`K`$ pontuações (logits) $`z_1,\dots,z_K`$ em probabilidades:
+
+$$
+\text{softmax}(\mathbf{z})_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}
+$$
+
+Todas ficam entre 0 e 1 e somam 1. Para um economista: é exatamente a probabilidade do logit multinomial (modelo de escolha discreta), com $`z_k`$ fazendo o papel da utilidade determinística da alternativa $`k`$. Você vai ver o softmax de novo na atenção (12.9) e na escolha da próxima palavra de um LLM.
+
+**Estabilidade numérica.** $`e^{1000}`$ estoura. Como softmax não muda se você subtrair a mesma constante de todos os $`z_k`$ (o fator $`e^{-c}`$ aparece em cima e embaixo e cancela), as bibliotecas subtraem o máximo antes de exponenciar.
+
+**Por que "profundo" funciona.** O teorema da aproximação universal diz que uma rede com uma camada oculta suficientemente larga aproxima qualquer função contínua num conjunto compacto. Na prática, camadas empilhadas aprendem representações mais eficientes: as primeiras camadas combinam variáveis cruas, as seguintes combinam combinações.
+
+### Exemplo numérico
+
+Uma rede 3-2-1: 2 clientes, 3 variáveis, 2 neurônios ocultos com ReLU, 1 saída com sigmoid.
+
+$$
+\mathbf{X}=\begin{pmatrix}1&0&2\\0&1&1\end{pmatrix},\quad
+\mathbf{W}^{(1)}=\begin{pmatrix}1&-1\\0&2\\1&0{,}5\end{pmatrix},\quad
+\mathbf{b}^{(1)}=(0{,}5,\,-1)
+$$
+
+**Camada 1.** $`\mathbf{X}\mathbf{W}^{(1)}`$ tem forma $`(2\times3)(3\times2)=2\times2`$.
+
+1. Linha 1: $`1\cdot1+0\cdot0+2\cdot1 = 3`$ e $`1\cdot(-1)+0\cdot2+2\cdot0{,}5 = 0`$.
+2. Linha 2: $`0\cdot1+1\cdot0+1\cdot1 = 1`$ e $`0\cdot(-1)+1\cdot2+1\cdot0{,}5 = 2{,}5`$.
+3. Some o viés a cada linha: $`\mathbf{Z}^{(1)} = \begin{pmatrix}3{,}5&-1\\1{,}5&1{,}5\end{pmatrix}`$.
+4. ReLU zera o negativo: $`\mathbf{A}^{(1)} = \begin{pmatrix}3{,}5&0\\1{,}5&1{,}5\end{pmatrix}`$.
+
+**Camada 2.** Com $`\mathbf{W}^{(2)}=\begin{pmatrix}1\\2\end{pmatrix}`$ e $`b^{(2)}=-1`$, forma $`(2\times2)(2\times1)=2\times1`$:
+
+1. Cliente 1: $`3{,}5\cdot1 + 0\cdot2 - 1 = 2{,}5`$. Cliente 2: $`1{,}5\cdot1 + 1{,}5\cdot2 - 1 = 3{,}5`$.
+2. Sigmoid: $`\sigma(2{,}5) = 0{,}9241`$ e $`\sigma(3{,}5) = 0{,}9707`$.
+
+A rede previu 92,4% e 97,1% de probabilidade. Os pesos são números inventados, então a previsão não significa nada ainda: treiná-los é o assunto dos próximos capítulos.
+
+**Softmax com três classes.** Logits $`\mathbf{z}=(2{,}0;\ 1{,}0;\ 0{,}1)`$: $`e^{2}=7{,}389`$, $`e^{1}=2{,}718`$, $`e^{0{,}1}=1{,}105`$, soma $`11{,}212`$. Probabilidades: $`0{,}6590;\ 0{,}2424;\ 0{,}0986`$.
+
+### Mão na massa
+
+1. Entre na pasta do módulo e ative o ambiente (criados no 12.1):
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.2\forward.py .
+python forward.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Os três primeiros comandos são os de sempre: entrar na pasta, ativar o `.venv`, copiar o programa.
+
+**O que você deve ver:**
+
+```text
+Z1 =
+ [[ 3.5 -1. ]
+ [ 1.5  1.5]]
+A1 =
+ [[3.5 0. ]
+ [1.5 1.5]]
+Z2 =
+ [[2.5]
+ [3.5]]
+A2 =
+ [[0.9241]
+ [0.9707]]
+formas: (2, 3) (3, 2) (2, 2) (2, 1) (2, 1)
+parametros de 784-128-10: 101770
+softmax([2, 1, 0.1]) = [0.659  0.2424 0.0986] | soma = 1.0
+com z + 1000 (mesmo resultado): [0.659  0.2424 0.0986]
+```
+
+Os números batem com a conta à mão. O coração do programa são quatro linhas:
+
+```python
+Z1 = X @ W1 + b1
+A1 = np.maximum(0.0, Z1)
+Z2 = A1 @ W2 + b2
+A2 = 1 / (1 + np.exp(-Z2))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `X @ W1`: multiplicação de matrizes. Aqui `(2,3) @ (3,2)` dá `(2,2)`.
+> - `+ b1`: soma o vetor de 2 números a cada linha (broadcasting).
+> - `np.maximum(0.0, Z1)`: a ReLU. Compara cada elemento com 0 e fica com o maior.
+> - A última linha é a sigmoid, igual à do 12.1, aplicada à matriz inteira de uma vez.
+
+2. Mexa nos dados: troque `X` por três clientes (uma linha a mais). Rode de novo. As formas passam a ser `(3, ...)` e o código não muda. Esta é a vantagem da notação matricial: o lote pode ter 3 ou 3 milhões de linhas.
+
+3. A conta de parâmetros do final do programa:
+
+```python
+camadas = [784, 128, 10]
+total = sum(a * b + b for a, b in zip(camadas[:-1], camadas[1:]))
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `zip(camadas[:-1], camadas[1:])`: pareia cada tamanho com o seguinte: `(784, 128)` e `(128, 10)`.
+> - `a * b + b`: pesos mais vieses da camada. A soma de tudo dá 101.770.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `ValueError: matmul: Input operand 1 has a mismatch in its core dimension` | Os números do meio do produto não coincidem | Escreva as formas no papel: $`(m\times n)(n\times h)`$ |
+| Saída com forma `(m,)` em vez de `(m, 1)` | Camada de 1 neurônio sem a dimensão de coluna | Use `W` de forma `(h, 1)` ou `.reshape(-1, 1)` |
+| `RuntimeWarning: overflow in exp` no softmax | Logits grandes sem subtrair o máximo | Subtraia `z.max()` antes de `np.exp` |
+| Probabilidades que não somam 1 | Softmax calculado no eixo errado | Em matriz, some ao longo das classes (`axis=1`) |
+| Esquecer a ativação entre camadas | A rede vira uma regressão linear | Confira o código: toda camada oculta tem `φ` |
+
+### Exercícios
+
+1. **Básico.** Uma rede 5-8-4-1. Quais as formas de cada $`\mathbf{W}`$ e $`\mathbf{b}`$ e quantos parâmetros ela tem no total?
+2. **Intermediário.** Reescreva `forward.py` para uma rede 3-4-2-1 com pesos aleatórios (`np.random.default_rng(0).normal`) e um lote de 5 clientes. Imprima a forma de cada matriz intermediária.
+3. **Desafio.** Implemente `softmax` para uma matriz `(m, K)` linha a linha, estável, e mostre que `softmax(Z + 1000)` e `softmax(Z)` dão o mesmo resultado. Depois mostre que, com $`K=2`$, o softmax de $`(z, 0)`$ na primeira posição é a sigmoid de $`z`$.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.2 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Camada | $`\mathbf{A}=\varphi(\mathbf{X}\mathbf{W}+\mathbf{b})`$, uma linha por exemplo |
+| Dimensões | $`(m\times n)(n\times h)\to(m\times h)`$ |
+| Parâmetros | $`n\cdot h + h`$ por camada |
+| Forward pass | repetir a camada, da entrada até a saída |
+| Saída | linear (regressão), sigmoid (binária), softmax ($`K`$ classes) |
+| Softmax | é o logit multinomial; subtrai-se o máximo por estabilidade |
+
+### Para ir além
+
+- [PyTorch: `nn.Linear`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.Linear.html)
+- [Dive into Deep Learning, regressão softmax (gratuito)](https://d2l.ai/chapter_linear-classification/softmax-regression.html)
+- [3Blue1Brown: Neural Networks (série em vídeo, com legendas)](https://www.3blue1brown.com/topics/neural-networks)
