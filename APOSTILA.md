@@ -34281,3 +34281,10 @@ Faça o quiz do capítulo 11.13 no site (aba Quiz) ou leia as perguntas em `quiz
 - Página oficial da base (descrição, licença, download): https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients
 - Documentação do scikit-learn, ajuste do limiar de decisão: https://scikit-learn.org/stable/modules/classification_threshold.html
 - Capítulo 9.1 deste curso, sobre intervalos de confiança e comparações pareadas, e o 9.6, sobre LGPD.
+
+
+# Módulo 12. Deep learning e transformers
+
+<!-- bloco: D -->
+
+Este módulo abre a caixa-preta. Você começa por um único neurônio, monta uma rede, deriva o backpropagation com a regra da cadeia que já conhece do cálculo, escreve o seu próprio mini-autograd em Python puro e passa para o PyTorch. Depois sobe a escada da linguagem: bigramas, embeddings aprendidos, self-attention com a fórmula softmax(QKᵀ/√d)V calculada à mão, o bloco transformer completo e a tokenização BPE. No capítulo 12.12 você treina, no seu notebook, um mini-GPT do zero na obra de Machado de Assis e o faz escrever texto; no 12.13 vê o que muda quando o mesmo desenho cresce 500 mil vezes (leis de escala, GPUs, custo). Ao final você entende por que um LLM faz o que faz e consegue ler os números de um modelo, como parâmetros, tokens e FLOPs. Leva de 35 a 45 horas, mais alguns minutos de treino. Tudo roda em CPU; a GPU grátis do Colab é opcional. O custo de API é zero. Pré-requisitos: Python e NumPy (módulo 10) e machine learning clássico (módulo 11).
