@@ -24525,3 +24525,215 @@ Faça o quiz do capítulo 8.7 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Preços da Voyage AI (inclui os rerankers)](https://www.mongodb.com/docs/voyageai/management/billing/)
 - [Modelo BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3)
 - [Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
+
+
+## 8.8 Contextual Retrieval: dar a cada trecho o endereço de onde veio
+
+### Por que isso importa
+
+Quando você corta uma ata em parágrafos, cada parágrafo perde o contexto. "O Comitê decidiu manter a taxa em 13,75% a.a." não diz de qual reunião é. Se você tem 8 atas com frases parecidas, o vetor e o BM25 não sabem distinguir. O Contextual Retrieval (recuperação contextual), técnica publicada pela Anthropic, resolve isso de um jeito simples: antes de indexar, um modelo escreve uma ou duas frases situando cada trecho no documento, e essa frase é colada na frente do trecho. É barato com prompt caching e foi a melhoria que mais reduziu falhas no artigo.
+
+### Analogia
+
+> [!TIP]
+> Imagine que você arranca uma página de um livro e a joga numa pilha. Se a página diz "ele aumentou o preço em 3%", ninguém sabe quem é "ele". Agora imagine que, antes de arquivar, alguém escreva um post-it colado na página: "Capítulo 4, sobre o monopolista de uma cidade pequena; ele é o dono da única padaria". Com o post-it, a página pode ser achada e entendida sozinha. O post-it é o **contexto**, e o seu assistente que escreve post-its é o Haiku 5.5.
+
+### Conceito
+
+**A ideia.** O artigo "Introducing Contextual Retrieval" (Anthropic, 19/09/2024; a página registra atualização em 18/10/2026, lida em 18/12/2026) mostra um exemplo: o chunk "The company's revenue grew by 3% over the previous quarter." vira um chunk que começa dizendo que o trecho vem de um relatório da empresa ACME em um trimestre específico, e que a receita do trimestre anterior foi de US$ 314 milhões. Com isso, uma busca por "receita da ACME no segundo trimestre de 2023" encontra o trecho.
+
+**O processo.**
+
+1. Corte o documento em chunks (capítulo 8.4).
+2. Para cada chunk, envie ao modelo o **documento inteiro** e o chunk, pedindo "uma contextualização curta e sucinta para situar este trecho no documento".
+3. Cole o contexto (de 50 a 100 tokens) na frente do chunk.
+4. Gere o embedding do texto com contexto **e** indexe o mesmo texto no BM25. O artigo chama as duas versões de *Contextual Embeddings* e *Contextual BM25*.
+
+**Os números do artigo.** A métrica é a taxa de falha do top-20: 1 menos o recall@20 (a fração das perguntas em que o trecho certo **não** apareceu entre os 20 primeiros; capítulo 8.10). Testado em bases de código, ficção, artigos do ArXiv e artigos científicos:
+
+| Método | Taxa de falha (top-20) | Redução em relação à base |
+| --- | --- | --- |
+| Embeddings simples (base) | 5,7% | |
+| Contextual Embeddings | 3,7% | 35% |
+| Contextual Embeddings + Contextual BM25 | 2,9% | 49% |
+| Contextual Embeddings + Contextual BM25 + reranking | 1,9% | 67% |
+
+O reranking do artigo usa o desenho de dois estágios do capítulo 8.7: recupera os 150 melhores trechos, um reranker os reordena, e os 20 melhores vão ao modelo. O artigo também registra que passar 20 trechos funcionou melhor do que 5 ou 10, e que, entre os modelos de embeddings testados, "Voyage and Gemini have the best embeddings" (citação curta do artigo). Conclusão do autor: sempre rode avaliações com os seus dados.
+
+**Quando não precisa.** Também do artigo: se a sua base tem menos de 200 mil tokens (cerca de 500 páginas), pode ser melhor colocar tudo no prompt e usar prompt caching, sem RAG (capítulo 8.1). O Contextual Retrieval é para bases maiores.
+
+**Por que o prompt caching é essencial.** Para cada chunk, o modelo precisa ver o documento inteiro. Sem cache, uma ata de 10 mil tokens com 33 chunks seria enviada e cobrada 33 vezes. Com cache (capítulo 6.9), o documento é escrito no cache **uma vez** e depois lido a um décimo do preço. Regras do Haiku 5.5 (documentação de prompt caching, 18/12/2026):
+
+| Item | Valor |
+| --- | --- |
+| Entrada normal | US$ 0,10 por milhão de tokens |
+| Escrita no cache (5 minutos) | 1,25 vezes a entrada: US$ 0,125 |
+| Leitura do cache | 0,1 vez a entrada: US$ 0,01 |
+| Saída | US$ 0,50 |
+| Mínimo para cachear | 512 tokens (abaixo disso, não há cache nem erro) |
+| Validade | 5 minutos, renovada a cada uso |
+
+No SDK, você marca o bloco que será cacheado com `cache_control: {"type": "ephemeral"}`. Na resposta, `usage` traz `cache_creation_input_tokens` (escrito), `cache_read_input_tokens` (lido) e `input_tokens` (o que veio **depois** do ponto marcado e não foi cacheado). O documento tem de ficar **antes** do chunk no prompt, e igual em todas as chamadas, para o cache acertar.
+
+**O prompt.** O do artigo (em inglês) envolve o documento em `<document>` e o chunk em `<chunk>`, e pede só o contexto, sem mais nada. A versão do curso (em `contexto.py`) está em português e pede o nome do documento, a data e o assunto. Dica do artigo: adapte o prompt ao domínio, por exemplo incluindo um glossário.
+
+### Exemplo numérico
+
+**1. Contas da taxa de falha.** Para 1.000 perguntas, o que cada linha da tabela significa em falhas: 57 (base), 37, 29 e 19. A redução relativa do primeiro método é $`(5{,}7 - 3{,}7)/5{,}7 = 35{,}1\%`$; a do terceiro, $`(5{,}7 - 1{,}9)/5{,}7 = 66{,}7\%`$.
+
+**2. Custo com as premissas do artigo, no Haiku 5.5.** O artigo estima US$ 1,02 por milhão de tokens de documento, com um modelo antigo e premissas de chunks de 800 tokens, documentos de 8 mil tokens, 50 tokens de instrução e 100 de contexto por chunk. Refazendo com o Haiku 5.5: cada documento tem 10 chunks.
+
+| Parcela | Conta | Custo (US$ por milhão = unidade) |
+| --- | --- | --- |
+| Escrita do documento no cache (1 vez) | 8.000 × 0,125 | 1.000 |
+| Leitura do cache (9 vezes) | 9 × 8.000 × 0,01 | 720 |
+| Chunk + instrução, não cacheados (10 vezes) | 10 × 850 × 0,10 | 850 |
+| Saída (10 vezes) | 10 × 100 × 0,50 | 500 |
+| **Total por documento** | | **3.070** |
+
+Dividido por 1.000.000: US$ 0,00307 por documento de 8 mil tokens, ou 0,00307 / 8.000 × 1.000.000 ≈ **US$ 0,38 por milhão de tokens de documento**. (O artigo diz US$ 1,02 com o modelo e os preços da época; o Haiku 5.5 sai mais barato nessas premissas.)
+
+**3. Custo para as 8 atas do projeto.** Ata de 10 mil tokens, 33 chunks de 300 tokens, 80 tokens de instrução fixa, 60 tokens de contexto por chunk.
+
+| Parcela | Conta | Custo (unidade) |
+| --- | --- | --- |
+| Escrita no cache | 10.000 × 0,125 | 1.250 |
+| Leituras (32) | 32 × 10.000 × 0,01 | 3.200 |
+| Chunk + instrução (33) | 33 × 380 × 0,10 | 1.254 |
+| Saída (33) | 33 × 60 × 0,50 | 990 |
+| **Total por ata** | | **6.694** |
+
+Por ata: US$ 0,0067. Para 8 atas: **US$ 0,054**, cinco centavos de dólar. Sem o cache, cada chamada pagaria o documento inteiro a US$ 0,10: 33 × (10.000 + 380) × 0,10 + 990 = 35.244, ou US$ 0,0352 por ata e **US$ 0,28** para as 8. O cache economizou 81% do custo. Esse é um custo único: o contexto fica guardado e só se refaz se você mudar o texto.
+
+### Mão na massa
+
+1. Copie o arquivo e rode a parte local (sem chave, custo zero):
+
+```powershell
+cd ~\cursos\api-claude\rag
+..\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m08\8.8\contexto.py .
+python contexto.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Os três primeiros comandos entram na pasta, ativam o ambiente e copiam o arquivo.
+> - `python contexto.py`: sem `--api`, só imprime o prompt de instrução e as contas de custo.
+
+**O que você deve ver:**
+
+```text
+Aqui está o trecho que queremos situar dentro do documento inteiro:
+<chunk>
+O Comitê decidiu manter a taxa Selic em 15,00% a.a.
+</chunk>
+Escreva um contexto curto (uma ou duas frases) que situe este trecho no documento, para melhorar a busca. Inclua o nome do documento, a data e o assunto, se estiverem claros. Responda somente com o contexto, nada mais.
+
+1 ata, com cache: US$ 0.0067 | sem cache: US$ 0.0352
+8 atas, com cache: US$ 0.054 | sem cache: US$ 0.282
+premissas do artigo, Haiku 5.5: US$ 0.38 por milhão de tokens de documento
+```
+
+2. Leia a montagem da requisição, que é o coração do capítulo:
+
+```python
+def montar_mensagens(documento, chunk):
+    return [
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": f"<document>\n{documento}\n</document>",
+                    "cache_control": {"type": "ephemeral"},
+                },
+                {"type": "text", "text": INSTRUCAO.format(chunk=chunk)},
+            ],
+        }
+    ]
+
+
+def custo_resposta(u):
+    escrita = getattr(u, "cache_creation_input_tokens", 0) or 0
+    leitura = getattr(u, "cache_read_input_tokens", 0) or 0
+    return (
+        u.input_tokens * PRECO_ENTRADA
+        + escrita * PRECO_ESCRITA_CACHE
+        + leitura * PRECO_LEITURA_CACHE
+        + u.output_tokens * PRECO_SAIDA
+    ) / 1_000_000
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `"content": [ {...}, {...} ]`: em vez de um texto, o conteúdo da mensagem é uma **lista de blocos**. Isso permite marcar só o primeiro bloco para o cache.
+> - `"cache_control": {"type": "ephemeral"}`: marca o fim da parte cacheável. Tudo até este bloco (o documento) é cacheado; o segundo bloco (o chunk) muda a cada chamada e não é.
+> - `INSTRUCAO.format(chunk=chunk)`: coloca o chunk no texto da instrução, no lugar de `{chunk}`.
+> - `getattr(u, "cache_creation_input_tokens", 0) or 0`: lê o campo se ele existir; se não existir ou for `None`, usa 0. Evita erro quando não houve cache.
+> - `custo_resposta`: soma as quatro parcelas (entrada normal, escrita no cache, leitura do cache, saída) a seus preços e divide por 1.000.000.
+> - `PRECO_ESCRITA_CACHE = PRECO_ENTRADA * 1.25` e `PRECO_LEITURA_CACHE = PRECO_ENTRADA * 0.10`: os multiplicadores da tabela do Conceito.
+
+3. Teste o cache de verdade com duas chamadas. **Custo estimado:** o texto de teste tem uns 1.000 tokens. Chamada 1: escrita de 1.000 × 0,125 = 125, mais ~100 de entrada × 0,10 = 10, mais ~40 de saída × 0,50 = 20: cerca de US$ 0,00016. Chamada 2: leitura de 1.000 × 0,01 = 10, mais 10 e 20: US$ 0,00004. Total perto de **US$ 0,0002**.
+
+```powershell
+python contexto.py --api
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `for _ in range(2):`: repete a chamada 2 vezes; o `_` indica que não usamos o contador.
+> - `thinking={"type": "disabled"}`: desliga o raciocínio do Haiku 5.5, que seria cobrado como saída e não ajuda numa tarefa tão simples (capítulo 6.4).
+> - `u.cache_creation_input_tokens` e `u.cache_read_input_tokens`: os dois campos que provam o cache. Na primeira chamada o primeiro é grande e o segundo é 0; na segunda, o contrário.
+
+**O que você deve ver** (números aproximados):
+
+```text
+entrada 105 | escrita cache 960 | leitura cache 0 | saída 38 | US$ 0.000149
+entrada 105 | escrita cache 0 | leitura cache 960 | saída 41 | US$ 0.000041
+```
+
+Se `escrita cache` e `leitura cache` forem 0 nas duas linhas, o documento ficou abaixo do mínimo de 512 tokens, ou o texto mudou entre as chamadas.
+
+4. No capítulo 8.11 você gera os contextos das atas reais com `python indexar.py local --contexto`, e compara a busca com e sem contexto usando `avaliar.py`. O resultado fica guardado em `contextos.json`, então rodar de novo não cobra de novo.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `cache_creation_input_tokens` e `cache_read_input_tokens` sempre 0 | Documento com menos de 512 tokens, ou texto do bloco mudou | Use o documento inteiro; garanta que o bloco do documento é idêntico em todas as chamadas |
+| Custo muito acima do calculado | Cache falhou (passaram mais de 5 minutos entre chamadas, ou o documento mudou) | Processe os chunks de um mesmo documento em sequência, sem pausas |
+| O contexto vem com texto extra ("Claro! Aqui está...") | Instrução frouxa | Reforce "responda somente com o contexto"; o `.strip()` tira só espaços |
+| O contexto repete o chunk | O modelo parafraseou em vez de situar | Peça "não repita o trecho; diga onde ele se encaixa no documento" |
+| Contextos errados ("ata de 2024" numa ata de 2026) | O modelo inventou a data | Inclua no documento o cabeçalho com título e data (o `baixar_atas.py` já faz) |
+| Busca igual ou pior que antes | Contexto genérico, ou o BM25 não usou o texto contextualizado | Confira que o **mesmo** texto com contexto entra no embedding e no BM25; meça (8.10) |
+
+### Exercícios
+
+1. **Básico.** Calcule o custo do cache para um documento de 20.000 tokens, com 60 chunks de 300 tokens, instrução de 80 e saída de 60, no Haiku 5.5. Use a função `custo_documento(20000, 60)` e confira à mão.
+2. **Intermediário.** Quantos chunks são necessários para o cache "se pagar" em relação a não usar cache, num documento de 10.000 tokens? Dica: compare o custo da escrita (1,25 vez) mais $`n-1`$ leituras (0,1 vez cada) com $`n`$ leituras completas (1 vez cada). Resolva a desigualdade em $`n`$.
+3. **Desafio.** Escreva um prompt melhor para as atas do Copom, que peça o número da reunião, a data, e a seção (A, B, C ou D). Rode `contextualizar` com a ata de exemplo (`--api`, custo menor que US$ 0,001) e compare os contextos que ele gera. Qual prompt dá contextos mais úteis para a busca?
+
+Soluções em `exercicios/m08/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 8.8 no site (aba Quiz) ou leia as perguntas em `quizzes/m08.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Contextual Retrieval | Um modelo escreve o contexto de cada chunk, colado antes de indexar |
+| Resultados do artigo | Falha do top-20: 5,7% para 3,7% (contexto), 2,9% (com BM25), 1,9% (com reranking) |
+| Reduções | 35%, 49% e 67% |
+| Custo do artigo | US$ 1,02 por milhão de tokens de documento (premissas do artigo) |
+| Haiku 5.5 com cache | ~US$ 0,38 por milhão com as mesmas premissas; ~US$ 0,054 para as 8 atas |
+| Cache | Escrita 1,25×, leitura 0,1×, mínimo de 512 tokens, 5 minutos |
+| Quando pular | Base menor que ~200 mil tokens: tudo no prompt |
+
+### Para ir além
+
+- [Introducing Contextual Retrieval, da Anthropic](https://www.anthropic.com/news/contextual-retrieval)
+- [Prompt caching na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Embeddings na documentação da Anthropic](https://platform.claude.com/docs/en/build-with-claude/embeddings)
