@@ -26752,3 +26752,172 @@ Faça o quiz do capítulo 9.6 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Lei nº 13.709/2018 (LGPD), texto oficial no Planalto](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm): arts. 4º, 5º, 6º, 7º, 11, 18, 20, 33, 42, 48 e 52.
 - [Anthropic: API e retenção de dados](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention): prazos por recurso, ZDR e residência de dados.
 - [ANPD: portal da Autoridade Nacional de Proteção de Dados](https://www.gov.br/anpd/pt-br): guias orientativos e canais oficiais (a ser verificado: ver links.md).
+
+
+## 9.7 Controle de custo: escolha de modelo, cache, batch, limites
+
+### Por que isso importa
+
+Sua conta de API é uma função de quatro números: quanto texto você envia, quanto o modelo escreve, qual modelo você usa e quantas vezes repete. Quem entende essa função consegue cortar 70% a 90% do custo sem piorar o resultado, e quem não entende descobre pela fatura. Você já aprendeu cada alavanca isolada no módulo 6; aqui você as combina numa decisão.
+
+### Analogia
+
+> [!TIP]
+> Controlar custo de IA é como controlar o custo de uma frota de entregas. Você escolhe o veículo certo para cada carga (moto para envelope, caminhão para móveis: **escolha do modelo**), evita voltar à base para buscar a mesma caixa (**cache**), junta as entregas não urgentes para sair de madrugada com tarifa mais baixa (**lote**), e põe um limite de combustível no cartão da frota (**limites de gasto**). Ninguém compra o caminhão mais caro para entregar um envelope.
+
+### Conceito
+
+**A função de custo.** Para $`N`$ chamadas com $`t_e`$ tokens de entrada, $`t_s`$ de saída (raciocínio incluído) e preços $`P_e`$ e $`P_s`$ por milhão de tokens:
+
+$$
+C = N \cdot \frac{t_e P_e + t_s P_s}{1.000.000}
+$$
+
+Cada alavanca mexe em um termo:
+
+| Alavanca | Termo que muda | Economia típica | Custo da alavanca |
+| --- | --- | --- | --- |
+| Modelo menor | $`P_e`$ e $`P_s`$ | 20 vezes menos do Sonnet 5.5 para o Haiku 5.5 | Pode piorar a qualidade: **meça com eval** (9.1) |
+| Prompt mais curto, menos contexto | $`t_e`$ | Proporcional | Pode perder informação útil |
+| Menos raciocínio (`effort` baixo, ou `thinking` desligado) | $`t_s`$ | Grande em tarefas simples, porque saída custa 5 vezes a entrada | Pode piorar tarefas difíceis |
+| `max_tokens` e resposta enxuta | $`t_s`$ | Evita textos longos | Respostas cortadas se baixo demais |
+| Prompt caching | $`P_e`$ do prefixo repetido | Até 90% sobre o prefixo | Escrita custa 1,25 vez; validade de 5 minutos |
+| Batch API | $`P_e`$ e $`P_s`$ | 50% | Resposta em até 24 horas; não serve para chat |
+| Não chamar | $`N`$ | 100% | Guardar respostas repetidas (cache de aplicação), usar regras ou código quando bastar |
+
+**Preços (18/12/2026, por milhão de tokens).**
+
+| Modelo | Entrada | Saída | Lote (entrada / saída) | Leitura de cache |
+| --- | --- | --- | --- | --- |
+| Haiku 5.5 (até 100 mil tokens por prompt) | US$ 0,10 | US$ 0,50 | 0,05 / 0,25 | 0,10 vez a entrada |
+| Sonnet 5.5 | US$ 2 | US$ 10 | 1 / 5 | **0,05** vez a entrada |
+| Opus 5.5 | US$ 4 | US$ 20 | 2 / 10 | **0,05** vez a entrada |
+
+A escrita no cache custa 1,25 vez a entrada (validade de 5 minutos) ou 2 vezes (1 hora). Acima de 100 mil tokens por prompt, o Haiku 5.5 cobra 5 vezes mais (entrada US$ 0,50, saída US$ 2,50). A página de preços informa que os multiplicadores de cache acumulam com o desconto do lote e com a residência de dados; o uso do parâmetro `inference_geo` de residência nos EUA acrescenta 1,1 vez sobre todos os tokens, nos modelos novos. Nos modelos Sonnet e Opus 5.5 a leitura do cache é **mais barata ainda** (0,05) que no Haiku (0,10).
+
+**Qual modelo?** A regra do curso: comece no Haiku 5.5 e **suba só se o eval mostrar diferença que compensa o preço**. O argumento é estatístico (9.1) e financeiro: se o Sonnet acerta 3 pontos a mais e custa 20 vezes mais, a pergunta é quanto vale cada ponto. Duas estratégias intermediárias:
+
+- **Cascata** (cascade): o Haiku responde; se ele sinalizar baixa confiança ou o resultado falhar na validação, escalonar para o Sonnet. Se o Haiku resolve 85% dos casos, o custo médio por caso fica perto de $`P_{\text{Haiku}} + 0{,}15 \cdot P_{\text{Sonnet}}`$.
+- **Roteamento por tarefa**: classificação e extração no Haiku; análise longa no Sonnet.
+
+**Quando o cache vale.** Com prefixo de $`P`$ tokens e $`n`$ chamadas, sendo a primeira a escrita (1,25) e as outras leituras ($`m_r`$ = 0,10 no Haiku), o cache compensa quando $`1{,}25 + (n-1)\,m_r < n`$, ou seja, a partir da **segunda** chamada dentro da validade. A condição prática é o reuso dentro de 5 minutos e o prefixo acima do mínimo (512 tokens no Haiku 5.5, capítulo 6.9).
+
+**Quando o lote vale.** Para tarefas que não precisam de resposta imediata (classificar 10 mil manchetes, rodar um eval, resumir um arquivo de atas), o lote dá 50% e ainda acumula com o cache. Atenção às três exceções: o prazo é de até 24 horas, os dados ficam retidos por 29 dias e o lote não é elegível a ZDR (capítulo 9.6).
+
+**Limites de gasto no Console.** Você já configurou no capítulo 6.2: um limite mensal por workspace e outro da organização (sugestão: US$ 10). São a última barreira: quando o gasto do mês chega ao limite, a API recusa novas chamadas (erro 429 `enforced_spend_limit_reached`). Boas práticas: um workspace por projeto, uma chave por projeto (revogue só a que vazou) e a página **Usage** aberta uma vez por semana. O OWASP chama o risco de custo descontrolado de Unbounded Consumption (consumo ilimitado, LLM06 na edição 2026): num app público, um atacante pode forçar chamadas longas só para gastar o seu dinheiro. Defesas: limite de tamanho da entrada, limite de uso por sessão ou usuário (como no app do 9.8), `max_tokens` baixo e alerta de gasto.
+
+**Estimar antes de gastar.** O capítulo 6.11 deu a contagem de tokens e uma calculadora. Aqui, o `simulador_custo.py` compara estratégias para uma carga de trabalho inteira.
+
+### Exemplo numérico
+
+**Cenário.** Um assistente interno responde 3.000 perguntas por mês. Cada chamada leva um prefixo fixo de 6.000 tokens (regras e glossário), mais 300 tokens variáveis (a pergunta) e produz 250 tokens de saída. Em 10% das chamadas o cache já venceu e precisa ser regravado.
+
+**Haiku 5.5, sem cache.**
+
+$$
+C = 3.000 \times \frac{6.300 \times 0{,}10 + 250 \times 0{,}50}{1.000.000} = 3.000 \times \frac{630 + 125}{1.000.000} = 3.000 \times 0{,}000755 = \text{US\$ } 2{,}27
+$$
+
+**Haiku 5.5, com cache.** 300 chamadas escrevem o prefixo (6.000 × 1,25 = 7.500 tokens equivalentes), 2.700 leem (6.000 × 0,10 = 600), e todas pagam os 300 variáveis e a saída:
+
+$$
+C = \frac{300 \times 7.500 \times 0{,}10 + 2.700 \times 600 \times 0{,}10 + 3.000 \times 300 \times 0{,}10 + 3.000 \times 250 \times 0{,}50}{1.000.000} = \frac{225.000 + 162.000 + 90.000 + 375.000}{1.000.000} \approx \text{US\$ } 0{,}85
+$$
+
+Economia de 62%. A saída (US$ 0,375) vira a maior parcela: depois do cache, o próximo alvo é a resposta mais curta.
+
+**A tabela completa** (`python simulador_custo.py`, em US$ por mês):
+
+| Modelo | Normal | Cache | Lote | Cache e lote |
+| --- | --- | --- | --- | --- |
+| Haiku 5.5 | 2,27 | 0,85 | 1,13 | 0,43 |
+| Sonnet 5.5 | 45,30 | 15,42 | 22,65 | 7,71 |
+| Opus 5.5 | 90,60 | 30,84 | 45,30 | 15,42 |
+
+Do pior caso (Opus normal, US$ 90,60) ao melhor (Haiku com cache e lote, US$ 0,43), a razão é de **211 vezes**. O lote só serve se o assistente não for interativo; para um assistente que responde na hora, a linha relevante é "Cache". Com seu teto de US$ 20 por mês, o Sonnet normal (US$ 45) estouraria; o Sonnet com cache (US$ 15) caberia, mas gastaria 75% do teto numa única ferramenta.
+
+**Cascata.** Se o Haiku resolve 85% dos casos e os 15% restantes vão ao Sonnet (com cache): custo $`0{,}85 + 0{,}15 \times 15{,}42 \approx`$ US$ 3,16 por mês, contra US$ 15,42 só no Sonnet. É o ganho da cascata, desde que o **sinal de escalonamento** seja bom (meça com eval).
+
+### Mão na massa
+
+Este capítulo roda **sem chave**: custo **US$ 0**.
+
+1. Copie o simulador e rode com os valores padrão:
+
+```powershell
+cd ~\cursos\evals
+Copy-Item ~\cursos\curso-ia\exercicios\m09\9.7\* .
+python simulador_custo.py
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `python simulador_custo.py`: sem argumentos, usa os valores padrão (3.000 chamadas, prefixo de 6.000 tokens, 300 variáveis, 250 de saída, 10% de cache vencido).
+
+**O que você deve ver:**
+
+```text
+3000 chamadas; prefixo 6000 tokens; variável 300; saída 250; cache vence em 10%
+
+modelo      normal     cache      lote  cache+lote
+haiku         2.27      0.85      1.13        0.43
+sonnet       45.30     15.42     22.65        7.71
+opus         90.60     30.84     45.30       15.42
+```
+
+2. Mude a carga para o seu caso: um resumidor de atas do Copom, 200 atas por mês, sem prefixo repetido (cada ata é diferente), 13.500 tokens de entrada e 600 de saída:
+
+```powershell
+python simulador_custo.py --chamadas 200 --fixo 0 --variavel 13500 --saida 600
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `--chamadas`, `--fixo`, `--variavel`, `--saida`, `--expira`: opções que o `argparse` lê da linha de comando. `--fixo 0` diz que não há prefixo para o cache.
+> - Dentro de `custo_total`, `if cache:` separa as escritas e as leituras do prefixo; sem prefixo (`fixo = 0`), o cache não muda nada.
+
+**O que você deve ver:** a linha de cabeçalho com `200 chamadas; prefixo 0 tokens; variável 13500; saída 600; ...` e Haiku normal em US$ **0,33**, Sonnet em US$ **6,60**, Opus em US$ **13,20**. O cache não ajuda (nada se repete), o lote corta pela metade.
+
+3. Abra o painel de uso: no Console, página **Usage** (`platform.claude.com/spending/api-usage`), e compare o gasto real do mês com o que o simulador previu. Se você configurou os limites no capítulo 6.2, confira em **Spend limits** que eles continuam em US$ 10.
+
+4. Releia o seu `log_chamadas.jsonl` (capítulo 9.3) com `python resumir_log.py` e responda: qual tarefa é a mais cara por chamada e por mês?
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| Cache nunca é lido (`cache_read_input_tokens` igual a 0) | Prefixo abaixo do mínimo (512 tokens no Haiku 5.5) ou alterado a cada chamada | Prefixo fixo e maior que o mínimo; variáveis depois do marcador |
+| Cache só escreve e nunca lê | Intervalo entre chamadas maior que 5 minutos | Chamadas mais próximas, ou TTL de 1 hora se compensar |
+| Fatura maior que a conta do simulador | Raciocínio contado como saída; prompts acima de 100 mil tokens no Haiku (5 vezes mais caro); retries | Use `usage.output_tokens` real; some os retries (6.12) |
+| Lote "não termina" | Prazo de até 24 horas; o lote depende de capacidade | Não use lote para o que precisa de resposta imediata |
+| `429` com `enforced_spend_limit_reached` | Chegou ao limite mensal | Veja **Usage**; suba o limite só se fizer sentido (teto do curso: US$ 20) |
+| Troquei para o modelo menor e a qualidade caiu sem eu notar | Mudança sem eval | Rode o eval (9.1 e 9.2) antes e depois de trocar de modelo |
+| App público consumindo muito | Sem limite por usuário nem de tamanho de entrada | Limite de caracteres, de usos por sessão e `max_tokens` (capítulo 9.8) |
+
+### Exercícios
+
+1. **Básico.** Calcule à mão o custo de 1.000 classificações de manchetes (180 tokens de entrada e 25 de saída, mais ou menos 100 de raciocínio) no Haiku 5.5, normal e em lote. Confira com o simulador (`--fixo 0 --variavel 180 --saida 125`).
+2. **Intermediário.** Para o assistente do exemplo, ache o `--expira` a partir do qual o cache **deixa de compensar** no Haiku (custo do cache igual ao custo normal). Dica: varie `--expira` de 0,1 até 1 e observe a coluna `cache`. O que acontece em `--expira 1`? Explique por quê.
+3. **Desafio.** Projete uma cascata Haiku para Sonnet para classificar 5.000 comunicados por mês. Suponha 90% de resolução no Haiku. Calcule o custo mensal e compare com usar só o Sonnet. Depois escreva os critérios que você usaria para decidir "escalonar" e como mediria, com um eval, a taxa de erro da cascata (use o intervalo de Wilson do 9.1).
+
+### Quiz
+
+Faça o quiz do capítulo 9.7 no site (aba Quiz) ou leia as perguntas em `quizzes/m09.json`.
+
+### Resumo
+
+| Alavanca | Quando usar | Cuidado |
+| --- | --- | --- |
+| Modelo menor | Sempre como ponto de partida | Medir qualidade com eval |
+| Menos saída e menos raciocínio | Tarefas simples | Saída custa 5 vezes a entrada |
+| Cache | Prefixo grande e repetido, chamadas em menos de 5 minutos | Mínimo de 512 tokens (Haiku) |
+| Lote | Trabalho sem urgência | 24 horas, retenção de 29 dias |
+| Cascata | Maioria fácil, minoria difícil | Sinal de escalonamento confiável |
+| Limites no Console | Sempre | É a última barreira, não o plano |
+| Descontos | Cache e lote acumulam | Leitura de cache: 0,10 no Haiku, 0,05 no Sonnet e Opus |
+
+### Para ir além
+
+- [Anthropic: preços](https://platform.claude.com/docs/en/about-claude/pricing): tabela completa, lote, cache e residência de dados.
+- [Anthropic: limites de taxa e de gastos](https://platform.claude.com/docs/en/api/rate-limits): níveis e limites.
+- [OWASP LLM06:2026 Unbounded Consumption](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM06_UnboundedConsumption.md): o risco de consumo descontrolado em apps públicos.
