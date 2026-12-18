@@ -34693,3 +34693,209 @@ Faça o quiz do capítulo 12.2 no site (aba Quiz) ou leia as perguntas em `quizz
 - [PyTorch: `nn.Linear`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.Linear.html)
 - [Dive into Deep Learning, regressão softmax (gratuito)](https://d2l.ai/chapter_linear-classification/softmax-regression.html)
 - [3Blue1Brown: Neural Networks (série em vídeo, com legendas)](https://www.3blue1brown.com/topics/neural-networks)
+
+
+## 12.3 Função de perda e gradiente descendente
+
+### Por que isso importa
+
+Uma rede com pesos aleatórios só chuta. Treinar é achar os pesos que fazem as previsões ficarem boas, e "boas" precisa virar um número: a perda. Depois, o gradiente descendente usa o cálculo multivariável que você já domina para descer a perda, passo a passo. Todo modelo do curso, do mais simples ao GPT, é treinado com essa mesma receita.
+
+### Analogia
+
+> [!TIP]
+> Você está num morro com neblina e quer chegar ao vale (a perda mínima). Não enxerga o mapa, mas sente com o pé qual é a direção em que o chão mais desce. Dá um passo nessa direção, sente de novo, repete. O gradiente é a inclinação sentida pelo pé; a **taxa de aprendizado** é o tamanho do passo. Passo pequeno demais leva uma eternidade; passo grande demais faz você pular o vale e subir o outro lado.
+
+### Conceito
+
+**Perda (loss).** Uma função que recebe as previsões e os valores reais e devolve um número: quanto menor, melhor. Duas perdas resolvem quase tudo.
+
+**Erro quadrático médio (MSE)**, para regressão, com $`m`$ exemplos, previsão $`\hat{y}_i`$ e valor real $`y_i`$:
+
+$$
+L_{\text{MSE}} = \frac{1}{m}\sum_{i=1}^{m}\left(\hat{y}_i - y_i\right)^2
+$$
+
+É a soma dos quadrados dos resíduos da econometria dividida por $`m`$. Minimizá-la com um modelo linear é o MQO.
+
+**Entropia cruzada (cross-entropy)**, para classificação. No caso binário, com $`\hat{p}_i`$ a probabilidade prevista de $`y_i=1`$:
+
+$$
+L_{\text{CE}} = -\frac{1}{m}\sum_{i=1}^{m}\Big[\,y_i\ln\hat{p}_i + (1-y_i)\ln(1-\hat{p}_i)\Big]
+$$
+
+Com $`K`$ classes e softmax, a perda de um exemplo é só $`-\ln \hat{p}_{\text{classe certa}}`$. **Ponte com a econometria:** isso é o negativo da log-verossimilhança do logit. Minimizar a entropia cruzada é estimar por máxima verossimilhança. A perda pune a confiança errada de forma brutal: errar com 99% de certeza custa muito mais que errar com 60%.
+
+| Probabilidade dada à classe certa | Perda $`-\ln p`$ |
+| --- | --- |
+| 0,99 | 0,0101 |
+| 0,90 | 0,1054 |
+| 0,50 | 0,6931 |
+| 0,10 | 2,3026 |
+| 0,01 | 4,6052 |
+
+**Para modelos de linguagem.** O modelo prevê uma distribuição sobre o vocabulário; a perda é $`-\ln`$ da probabilidade que ele deu ao caractere ou token que veio de fato. Um chute uniforme em $`V`$ símbolos dá $`\ln V`$ (com 89 símbolos, 4,49). A **perplexidade** é $`e^{L}`$: uma perda de 2,35 equivale a hesitar entre cerca de 10,5 símbolos igualmente prováveis.
+
+**Gradiente descendente.** O gradiente $`\nabla_{\boldsymbol\theta}L`$ é o vetor das derivadas parciais da perda em relação a cada parâmetro. Ele aponta para onde a perda mais sobe, então andamos no sentido contrário:
+
+$$
+\boldsymbol\theta_{t+1} = \boldsymbol\theta_t - \eta\,\nabla_{\boldsymbol\theta}L(\boldsymbol\theta_t)
+$$
+
+| Símbolo | Nome |
+| --- | --- |
+| $`\boldsymbol\theta`$ | todos os parâmetros (pesos e vieses) |
+| $`\eta`$ | taxa de aprendizado (learning rate) |
+| $`t`$ | número do passo |
+
+**Gradiente da regressão linear** $`\hat{y}=wx+b`$ com MSE:
+
+$$
+\frac{\partial L}{\partial w} = \frac{2}{m}\sum_{i}(\hat{y}_i-y_i)\,x_i
+\qquad
+\frac{\partial L}{\partial b} = \frac{2}{m}\sum_{i}(\hat{y}_i-y_i)
+$$
+
+**Gradiente da entropia cruzada com sigmoid.** Para um exemplo, $`L = -[y\ln\sigma(z) + (1-y)\ln(1-\sigma(z))]`$. Pela regra da cadeia, usando $`\sigma'=\sigma(1-\sigma)`$ (12.1):
+
+1. $`\dfrac{\partial L}{\partial \sigma} = -\dfrac{y}{\sigma} + \dfrac{1-y}{1-\sigma}`$.
+2. Multiplique por $`\dfrac{\partial\sigma}{\partial z}=\sigma(1-\sigma)`$: $`-y(1-\sigma) + (1-y)\sigma`$.
+3. Simplifique: $`\sigma - y`$.
+
+Logo $`\dfrac{\partial L}{\partial z} = \hat{p}-y`$: o erro de previsão, puro. É por isso que sigmoid mais entropia cruzada é a dupla padrão: o gradiente nunca "achata" quando a rede erra feio. Com o softmax o resultado é o mesmo: $`\hat{p}_k - y_k`$.
+
+**Variantes que você vai ver.**
+
+| Variante | O que faz |
+| --- | --- |
+| Gradiente descendente em lote | usa os $`m`$ exemplos a cada passo; preciso, mas caro |
+| Estocástico (SGD) | usa 1 exemplo por passo; barato e ruidoso |
+| Mini-batch | usa 32, 64 ou 256 exemplos por passo; é o padrão |
+| Época (epoch) | uma passada completa pelos dados |
+| Adam | adapta o passo de cada parâmetro com médias móveis do gradiente e do gradiente ao quadrado |
+
+**Escolher $`\eta`$.** Para uma perda quadrática, o gradiente descendente converge se $`\eta < 2/\lambda_{\max}`$, em que $`\lambda_{\max}`$ é o maior autovalor da Hessiana (a matriz das derivadas segundas, que você conhece de otimização). Acima disso cada passo ultrapassa o vale por mais do que andou e o erro explode.
+
+### Exemplo numérico
+
+Dados: $`x=(1,2,3)`$ e $`y=(2,3,5)`$. Modelo $`\hat{y}=wx+b`$, partindo de $`w=0,\ b=0`$, com $`\eta=0{,}1`$.
+
+**Passo 0.**
+
+1. Previsões: $`\hat{y}=(0,0,0)`$. Erros $`\hat{y}-y = (-2,-3,-5)`$.
+2. Perda: $`(4+9+25)/3 = 12{,}667`$.
+3. $`\partial L/\partial w = \tfrac{2}{3}\,[(-2)(1)+(-3)(2)+(-5)(3)] = \tfrac{2}{3}(-23) = -15{,}333`$.
+4. $`\partial L/\partial b = \tfrac{2}{3}(-2-3-5) = -6{,}667`$.
+5. Atualize: $`w = 0 - 0{,}1\cdot(-15{,}333) = 1{,}5333`$ e $`b = 0 - 0{,}1\cdot(-6{,}667) = 0{,}6667`$.
+
+**Passo 1.** Previsões: $`(2{,}2;\ 3{,}733;\ 5{,}267)`$. Erros: $`(0{,}2;\ 0{,}733;\ 0{,}267)`$. Perda: $`(0{,}04+0{,}538+0{,}071)/3 = 0{,}2163`$. A perda caiu de 12,67 para 0,22 em um passo.
+
+**Onde termina.** A solução fechada do MQO é $`w = S_{xy}/S_{xx} = 3/2 = 1{,}5`$ e $`b = \bar{y}-w\bar{x} = 3{,}333-3 = 0{,}3333`$. O gradiente descendente tem de chegar lá.
+
+**A taxa de aprendizado, com a Hessiana.** A Hessiana de $`L`$ em $`(w,b)`$ é $`\tfrac{2}{3}\begin{pmatrix}14&6\\6&3\end{pmatrix}`$, com autovalores 11,09 e 0,24. O limite é $`\eta < 2/11{,}09 = 0{,}18`$. Então $`\eta=0{,}1`$ converge e $`\eta=0{,}3`$ diverge, como o programa vai mostrar.
+
+**Entropia cruzada, um exemplo.** O neurônio do 12.1 deu $`\hat{p}=0{,}6225`$. Se o cliente de fato foi inadimplente ($`y=1`$): perda $`-\ln 0{,}6225 = 0{,}4741`$ e $`\partial L/\partial z = 0{,}6225-1 = -0{,}3775`$ (o sinal negativo manda subir $`z`$). Se não foi ($`y=0`$): perda $`-\ln(0{,}3775) = 0{,}9741`$ e gradiente $`+0{,}6225`$.
+
+### Mão na massa
+
+1. Copie e rode o programa (só NumPy):
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.3\gradiente.py .
+python gradiente.py
+```
+
+**O que você deve ver:**
+
+```text
+--- 3 passos com lr = 0.1 ---
+passo 0: w=0.0000 b=0.0000 perda=12.6667
+passo 1: w=1.5333 b=0.6667 perda=0.2163
+passo 2: w=1.3689 b=0.5867 perda=0.0671
+passo 3: w=1.3899 b=0.5884 perda=0.0649
+apos 500 passos: w=1.5000 b=0.3333 perda=0.0556
+solucao fechada (MQO): [1.5    0.3333]
+--- efeito da taxa de aprendizado, 20 passos ---
+lr=0.01  perda final = 0.179551
+lr=0.1   perda final = 0.0596123
+lr=0.3   perda final = 6.00928e+15
+lr=0.45  perda final = 1.40357e+25
+passo    0: perda (entropia cruzada) = 0.6931
+passo  250: perda (entropia cruzada) = 0.3843
+passo  500: perda (entropia cruzada) = 0.3842
+passo  750: perda (entropia cruzada) = 0.3842
+passo 1000: perda (entropia cruzada) = 0.3842
+w estimado: [ 2.47 -1.24] b: 0.48 (verdadeiro: [2, -1] e 0.5)
+```
+
+Os passos 0 e 1 batem com a conta à mão. O gradiente descendente chega aos mesmos 1,5 e 0,3333 do MQO. Perceba que a perda mínima não é zero (0,0556): os pontos não estão numa reta. O último bloco é uma regressão logística treinada do zero; o $`\mathbf{w}`$ estimado (2,47 e -1,24) fica perto do verdadeiro porque a amostra é de 200 pontos, e a entropia cruzada inicial de 0,6931 é $`\ln 2`$, o chute 50/50.
+
+O núcleo do programa:
+
+```python
+erro = (w * x + b) - y
+gw = 2 / n * np.sum(erro * x)
+gb = 2 / n * np.sum(erro)
+w, b = w - lr * gw, b - lr * gb
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `erro = (w * x + b) - y`: o vetor de erros $`\hat{y}-y`$, um por exemplo.
+> - `gw`, `gb`: as duas derivadas parciais da fórmula, escritas como soma.
+> - `w, b = w - lr * gw, b - lr * gb`: a regra de atualização. As duas contas usam os valores antigos, porque o Python avalia o lado direito inteiro antes de atribuir.
+
+```python
+g = p_hat - yb
+w -= 0.5 * (X.T @ g) / n
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `g = p_hat - yb`: o gradiente $`\hat{p}-y`$ de cada exemplo, que acabamos de derivar.
+> - `X.T @ g`: soma, para cada variável, o erro vezes o valor da variável. É o gradiente em relação a $`\mathbf{w}`$ sem escrever laço.
+> - `w -= ...`: o mesmo que `w = w - ...`.
+
+2. Mude a taxa de aprendizado do bloco logístico de 0,5 para 5 e rode: a perda oscila e piora. Volte para 0,5.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| A perda vira `inf` ou `nan` | Taxa de aprendizado grande demais | Divida $`\eta`$ por 3 ou por 10 |
+| A perda cai muito devagar | $`\eta`$ pequeno demais | Aumente aos poucos; olhe a curva |
+| `RuntimeWarning: divide by zero in log` | $`\hat{p}`$ chegou a 0 ou 1 exatos | Use perdas estáveis (`BCEWithLogitsLoss` no PyTorch) |
+| A perda de treino cai, a de validação sobe | Overfitting (capítulo 11.3) | Regularize, pare mais cedo, tenha mais dados |
+| Gradiente com sinal trocado e a perda sobe | Esqueceu o menos na atualização | $`\theta \leftarrow \theta - \eta\nabla L`$ |
+
+### Exercícios
+
+1. **Básico.** Com os mesmos dados, faça à mão o passo 1 a partir de $`w=1{,}5333`$ e $`b=0{,}6667`$ e confirme os valores do passo 2 do programa ($`w=1{,}3689`$, $`b=0{,}5867`$).
+2. **Intermediário.** Calcule a perda MSE e a de entropia cruzada para as previsões $`\hat{p}=(0{,}9;\ 0{,}2;\ 0{,}6)`$ e $`y=(1,0,1)`$. Por que a entropia cruzada é a preferida em classificação?
+3. **Desafio.** Compare o gradiente descendente em lote, o mini-batch (tamanho 32) e o SGD puro na regressão logística do programa, com 5.000 exemplos. Registre quantas passadas pelos dados cada um precisa para chegar a uma perda abaixo de 0,45, e discuta o ruído de cada um.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Perda | um número que mede o erro; o treino o minimiza |
+| MSE | média dos resíduos ao quadrado (regressão) |
+| Entropia cruzada | $`-\ln p`$ da classe certa; é a log-verossimilhança negativa |
+| Gradiente descendente | $`\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta\nabla L`$ |
+| Sigmoid + CE | gradiente $`\hat{p}-y`$ |
+| Taxa de aprendizado | grande diverge, pequena demora; limite $`2/\lambda_{\max}`$ |
+| Mini-batch | o padrão: 32 a 256 exemplos por passo |
+
+### Para ir além
+
+- [PyTorch: `nn.CrossEntropyLoss`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.CrossEntropyLoss.html)
+- [Dive into Deep Learning: otimização (gratuito)](https://d2l.ai/chapter_optimization/gd.html)
+- [Adam: A Method for Stochastic Optimization, Kingma e Ba, 2014](https://arxiv.org/abs/1412.6980)
