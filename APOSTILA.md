@@ -36393,3 +36393,226 @@ Faça o quiz do capítulo 12.10 no site (aba Quiz) ou leia as perguntas em `quiz
 - [Attention Is All You Need, Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)
 - [Language Models are Unsupervised Multitask Learners (GPT-2), OpenAI, 2019](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)
 - [PyTorch: `nn.LayerNorm`](https://docs.pytorch.org/docs/2.16/generated/torch.nn.LayerNorm.html)
+
+
+## 12.11 Tokenização BPE
+
+### Por que isso importa
+
+O modelo não lê letras nem palavras: lê **tokens**, pedaços de texto transformados em números. Como o texto é cortado decide quanto você paga por prompt (capítulo 3.2), por que o português gasta mais tokens que o inglês e por que certos modelos erram contas de cabeça com números longos. O método usado por GPT, Llama e quase todos os LLMs se chama BPE, e é um algoritmo de poucas linhas que você vai escrever.
+
+### Analogia
+
+> [!TIP]
+> Pense em como a estenografia ou o WhatsApp encurtam o que é muito repetido: "vc", "tbm", "pq". Quanto mais frequente uma sequência, mais vale ganhar uma abreviatura própria. O BPE faz isso de forma automática: começa com os símbolos mais básicos, procura o par de símbolos que mais aparece junto e o funde numa "abreviatura" nova. Repete. No fim, "Selic" e " que" viram uma peça só, e uma palavra rara como "contrarrevolucionário" é montada com pedaços conhecidos.
+
+### Conceito
+
+**O dilema.** Três escolhas de "unidade" de texto:
+
+| Unidade | Vocabulário | Comprimento da sequência | Problema |
+| --- | --- | --- | --- |
+| Caractere (o que usamos até aqui) | ~90 | muito longo | a atenção custa $`T^2`$ (12.9); o modelo gasta capacidade para aprender a soletrar |
+| Palavra | centenas de milhares | curto | palavras novas ("pixar", "Copom-2027") não existem; tabela de embeddings enorme |
+| **Pedaço de palavra (subword)** | 30 mil a 200 mil | médio | meio-termo; nenhuma palavra é desconhecida |
+
+**BPE (byte pair encoding).** Criado como método de compressão de dados (Gage, 1994) e adaptado à tradução automática por Sennrich, Haddow e Birch (2016). Os modelos GPT usam a variante **no nível de bytes**: o vocabulário inicial são os 256 valores possíveis de um byte, então qualquer texto, em qualquer idioma ou emoji, é representável e nunca há "símbolo desconhecido".
+
+**Treino do tokenizador**, em passos:
+
+1. Corte o texto em "palavras" (pedaços entre espaços e pontuação) e conte quantas vezes cada uma aparece.
+2. Represente cada palavra como uma sequência de símbolos iniciais (bytes ou letras).
+3. Conte todos os **pares adjacentes** de símbolos em todas as palavras, ponderados pela frequência da palavra.
+4. Funda o par mais frequente num símbolo novo (por exemplo, `e` + `s` vira `es`) e registre essa **regra de fusão**.
+5. Repita os passos 3 e 4 até atingir o número de fusões desejado.
+
+O tamanho do vocabulário final é $`256+\text{número de fusões}`$ (mais tokens especiais, como o de fim de texto). O GPT-2 usou cerca de 50 mil.
+
+**Uso do tokenizador (codificar):** corte o texto novo em palavras, comece cada uma em símbolos básicos e aplique as regras **na ordem em que foram aprendidas**. **Decodificar** é concatenar os pedaços e converter bytes em texto.
+
+**O trade-off do tamanho do vocabulário.** Mais fusões geram sequências mais curtas (mais barato na atenção, mais texto na janela de contexto) mas exigem uma tabela de embeddings maior ($`V\times d`$ parâmetros, 12.8) e tokens raros que quase nunca são treinados.
+
+**Por que o português custa mais.** Os tokenizadores dos grandes modelos foram treinados em corpora dominados por inglês. As fusões mais frequentes são inglesas; palavras portuguesas, com acentos (cada "ã" ocupa 2 bytes em UTF-8) e flexões, precisam de mais pedaços. A mesma ideia em português costuma consumir mais tokens que em inglês, daí o capítulo 3.2.
+
+**Efeitos que você já viu.** Números como "1234567" costumam ser divididos em pedaços arbitrários (por isso a aritmética por LLM é frágil) e contar letras numa palavra ("quantos 'r' em 'morango'?") é difícil porque o modelo não vê letras: vê tokens.
+
+### Exemplo numérico
+
+**À mão**, com o exemplo clássico de Sennrich et al.: um texto com `low` (5 vezes), `lower` (2), `newest` (6) e `widest` (3). Marcamos o fim de palavra com `_`, para não confundir o `t` de dentro com o `t` do final.
+
+Estado inicial (símbolos separados por espaço):
+
+| Palavra | Frequência |
+| --- | --- |
+| `l o w _` | 5 |
+| `l o w e r _` | 2 |
+| `n e w e s t _` | 6 |
+| `w i d e s t _` | 3 |
+
+**Fusão 1.** Pares mais frequentes: `e s` aparece em `newest` (6) e `widest` (3): 9. Também `s t` (9) e `t _` (9) empatam. Em caso de empate, o programa fica com o primeiro encontrado: funde `e`+`s` em `es`. Agora: `n e w es t _` e `w i d es t _`.
+
+**Fusão 2.** `es t` tem 9: vira `est`.
+
+**Fusão 3.** `est _` tem 9: vira `est_`. As duas últimas palavras terminam em `est_`.
+
+**Fusão 4.** `l o` aparece em `low` (5) e `lower` (2): 7. Vira `lo`.
+
+**Fusão 5.** `lo w` tem 7: vira `low`. Agora `low _` (5), `low e r _` (2), `n e w est_` (6), `w i d est_` (3).
+
+**Fusão 6.** `n e` (6): vira `ne`.
+
+Observe o que o algoritmo achou sozinho: `est_` (a terminação "-est") e `low` (a raiz). **Codificar uma palavra nova**, `lowest`: `l o w e s t _` vira, aplicando as regras em ordem, `low est_`. A palavra nunca foi vista, mas é montada com duas peças conhecidas.
+
+**Em Machado.** Treinando com os 400 mil primeiros caracteres dos romances (411.633 bytes, porque cada acento ocupa 2):
+
+| Fusões | Vocabulário | Tokens no texto | Bytes por token |
+| --- | --- | --- | --- |
+| 0 | 256 | 411.633 | 1,00 |
+| 100 | 356 | 238.819 | 1,72 |
+| 500 | 756 | 163.195 | 2,52 |
+
+Com 500 fusões o texto encolhe 60%. A frase "Capitu era a minha companheira de infância." (44 bytes, por causa dos acentos) vira 20 tokens: `C`, `a`, `p`, `i`, `tu`, ` era`, ` a`, ` m`, `inha`, ` com`, `p`, `an`, `he`, `ira`, ` de`, ` in`, `f`, `ân`, `cia`, `.`. Note o espaço grudado no começo (` era`) e que "Capitu" ficou em pedaços, porque 400 mil caracteres são pouco para o BPE decidir que o nome merece uma peça.
+
+### Mão na massa
+
+1. Copie e rode o programa. Ele roda em segundos:
+
+```powershell
+cd ~\cursos\deep-learning
+.\.venv\Scripts\Activate.ps1
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.11\bpe.py .
+Copy-Item ~\cursos\curso-ia\exercicios\m12\12.11\machado_dados.py .
+python bpe.py
+```
+
+**O que você deve ver:**
+
+```text
+=== Exemplo de brinquedo: low x5, lower x2, newest x6, widest x3 (fim de palavra = _) ===
+fusao 1: e + s -> es (apareceu 9x)
+      l o w _   x5
+      l o w e r _   x2
+      n e w es t _   x6
+      w i d es t _   x3
+fusao 2: es + t -> est (apareceu 9x)
+      l o w _   x5
+      l o w e r _   x2
+      n e w est _   x6
+      w i d est _   x3
+fusao 3: est + _ -> est_ (apareceu 9x)
+      l o w _   x5
+      l o w e r _   x2
+      n e w est_   x6
+      w i d est_   x3
+fusao 4: l + o -> lo (apareceu 7x)
+      lo w _   x5
+      lo w e r _   x2
+      n e w est_   x6
+      w i d est_   x3
+fusao 5: lo + w -> low (apareceu 7x)
+      low _   x5
+      low e r _   x2
+      n e w est_   x6
+      w i d est_   x3
+fusao 6: n + e -> ne (apareceu 6x)
+      low _   x5
+      low e r _   x2
+      ne w est_   x6
+      w i d est_   x3
+
+=== BPE nos romances de Machado ===
+   0 fusoes | vocabulario  256 | 411,633 tokens | 1.00 bytes por token
+ 100 fusoes | vocabulario  356 | 238,819 tokens | 1.72 bytes por token
+ 500 fusoes | vocabulario  756 | 163,195 tokens | 2.52 bytes por token
+frase: Capitu era a minha companheira de infância.
+tokens: ['C', 'a', 'p', 'i', 'tu', ' era', ' a', ' m', 'inha', ' com', 'p', 'an', 'he', 'ira', ' de', ' in', 'f', 'ân', 'cia', '.']
+44 bytes -> 20 tokens | ida e volta ok: True
+```
+
+Na primeira execução, o programa baixa o corpus (a linha `Baixando o corpus (6 MB)...` aparece antes do bloco de Machado, a não ser que você já tenha rodado o 12.7 na mesma pasta). Cada fusão do brinquedo confere com a conta à mão.
+
+2. Entenda as duas funções centrais:
+
+```python
+def contar_pares(palavras):
+    pares = Counter()
+    for simbolos, freq in palavras.items():
+        for par in zip(simbolos, simbolos[1:]):
+            pares[par] += freq
+    return pares
+
+def fundir(simbolos, par, novo):
+    saida, i = [], 0
+    while i < len(simbolos):
+        if i < len(simbolos) - 1 and (simbolos[i], simbolos[i + 1]) == par:
+            saida.append(novo)
+            i += 2
+        else:
+            saida.append(simbolos[i])
+            i += 1
+    return tuple(saida)
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Counter()`: um dicionário que conta; `pares[par] += freq` soma a frequência da palavra inteira a cada par que ela contém. Uma palavra que aparece 6 vezes contribui com 6 para cada par dela.
+> - `zip(simbolos, simbolos[1:])`: forma os pares de vizinhos, `(s0, s1), (s1, s2)...`.
+> - `fundir`: percorre a palavra e, quando acha o par, escreve o símbolo novo no lugar dos dois (`i += 2` pula os dois). `tuple(saida)` devolve o resultado como tupla (que pode ser chave de dicionário).
+
+3. A codificação, que aplica as regras na ordem do treino:
+
+```python
+ordem = {par: i for i, (par, _) in enumerate(fusoes)}
+...
+candidatos = [(ordem[p], p) for p in zip(s, s[1:]) if p in ordem]
+_, par = min(candidatos)
+s = fundir(s, par, par[0] + par[1])
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `ordem`: guarda a posição de cada regra na lista de fusões (regra 0 foi a primeira aprendida).
+> - `min(candidatos)`: entre os pares aplicáveis agora, escolhe o de menor posição, isto é, a regra mais antiga. É assim que o resultado fica igual ao do treino.
+> - Os símbolos são `bytes` (`b"e"`); somá-los (`par[0] + par[1]`) concatena. `decodificar` junta os bytes e usa `.decode("utf-8")`.
+
+4. Experimente trocar `500` por `2000` e rode em mais texto (`[:2_000_000]`). O número de bytes por token sobe; o programa fica mais lento porque o código é didático e não otimizado (os tokenizadores de produção são escritos em Rust ou C++).
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `UnicodeDecodeError: 'utf-8' codec can't decode byte` ao decodificar | Uma fusão cortou um caractere multibyte ao meio (um acento tem 2 bytes) e o pedaço foi decodificado sozinho | Decodifique **todos** os tokens juntos, depois de concatenar os bytes |
+| Tokens diferentes para `"casa"` e `" casa"` | O espaço faz parte do token no BPE de bytes | É o comportamento esperado; trate o prompt com cuidado |
+| Resultado diferente a cada treino | Empates nas contagens resolvidos de forma diferente | Defina uma regra fixa de desempate (aqui, o primeiro encontrado) |
+| Treino muito lento em texto grande | Recontar todos os pares a cada fusão, sobre texto bruto | Agrupar por palavra única com frequência (como o programa faz) ou atualizar as contagens de forma incremental |
+| Texto em outro idioma gasta muito mais tokens | Corpus de treino do tokenizador dominado por um idioma | Meça com o contador do capítulo 6.11 antes de estimar custos |
+
+### Exercícios
+
+1. **Básico.** Refaça à mão as 3 primeiras fusões para o texto `abab ab aab` (palavras `abab`, `ab` e `aab` com fim de palavra `_`) e diga qual é o vocabulário depois da terceira.
+2. **Intermediário.** Rode o BPE com 50, 200 e 1.000 fusões nos primeiros 400 mil caracteres e trace "bytes por token" contra o tamanho do vocabulário. Há retornos decrescentes? Em que ponto cada fusão nova passa a economizar menos que 0,1% dos tokens?
+3. **Desafio.** Use o tokenizador para trocar o mini-GPT de caracteres por um de tokens (BPE de 500 fusões): codifique o corpus inteiro, mude o vocabulário e o tamanho do embedding e compare a perda por **byte** (perda por token dividida por bytes por token) com a do modelo de caracteres, que é justa porque os dois preveem o mesmo texto.
+
+Soluções em `exercicios/m12/solucoes.md`.
+
+### Quiz
+
+Faça o quiz do capítulo 12.11 no site (aba Quiz) ou leia as perguntas em `quizzes/m12.json`.
+
+### Resumo
+
+| Ideia | Ponto-chave |
+| --- | --- |
+| Token | pedaço de texto; é a unidade que o modelo lê e que a API cobra |
+| BPE | funde, de forma repetida, o par adjacente mais frequente |
+| Vocabulário | $`256`$ bytes mais o número de fusões |
+| Nível de bytes | nenhum texto é "desconhecido" |
+| Codificar | aplicar as regras na ordem em que foram aprendidas |
+| Trade-off | mais fusões: sequências curtas, embeddings grandes |
+| Português | custa mais tokens porque o tokenizador foi treinado em outra língua |
+
+### Para ir além
+
+- [Neural Machine Translation of Rare Words with Subword Units (BPE), Sennrich et al., 2016](https://arxiv.org/abs/1508.07909)
+- [Let's build the GPT Tokenizer, de Andrej Karpathy (vídeo gratuito)](https://www.youtube.com/watch?v=zduSFxRajkE)
+- [tiktoken, o tokenizador da OpenAI (código aberto)](https://github.com/openai/tiktoken)
