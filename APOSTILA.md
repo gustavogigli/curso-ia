@@ -516,3 +516,311 @@ Faça o quiz do capítulo 0.2 no site (aba Quiz) ou leia as perguntas em `quizze
 - [Instalar o PowerShell 7 no Windows (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows): para quando quiser experimentar o 7; o comando é `winget install --id Microsoft.PowerShell --source winget`.
 - [Guia de terminal para iniciantes do Claude Code (em inglês)](https://code.claude.com/docs/en/terminal-guide): como reconhecer PowerShell e CMD pelo prompt.
 
+
+## 0.3 Instalando Git, VS Code, Node.js e Python com o winget
+
+### Por que isso importa
+
+O curso usa quatro ferramentas o tempo todo: Git (histórico e GitHub), VS Code (editor), Node.js (necessário para várias ferramentas de IA e para o site) e Python (análise de dados e chamadas à API do Claude). Instalar tudo pelo terminal leva quatro comandos, deixa as versões conferíveis e evita baixar instalador de site falso.
+
+### Analogia
+
+> [!TIP]
+> O **winget** é a **loja de aplicativos do celular, só que por comando**. No celular você não procura o site do banco para baixar o app: abre a loja, busca pelo nome e toca em Instalar. A loja sabe de onde baixar, confere se o arquivo é o certo e avisa quando há atualização. Com o winget é igual, mas em vez de tocar num botão você escreve `winget install` e o nome do pacote.
+
+### Conceito
+
+**1. Gerenciador de pacotes.** Um gerenciador de pacotes (em inglês *package manager*) é um programa que instala, atualiza e remove outros programas a partir de um catálogo. Cada programa no catálogo é um **pacote** e tem um identificador único, o **ID**: `Git.Git`, `Microsoft.VisualStudioCode`. O winget é o gerenciador oficial do Windows e já vem no Windows 11 dentro do componente **Instalador de Aplicativo** (*App Installer*). Ele baixa o instalador do site oficial de cada programa e confere uma impressão digital do arquivo (o *hash*) antes de rodar.
+
+**2. Os pacotes do curso.**
+
+| Ferramenta | ID no winget | Para que serve no curso |
+| --- | --- | --- |
+| VS Code | `Microsoft.VisualStudioCode` | Editor de código, terminal integrado, notebooks |
+| Git | `Git.Git` | Controle de versões; traz o Git Bash, que o Claude Code usa |
+| Node.js LTS | `OpenJS.NodeJS.LTS` | Ambiente JavaScript; ferramentas de linha de comando |
+| Python 3.14 | `Python.Python.3.14` | Linguagem principal dos módulos de dados e IA |
+
+Duas escolhas de versão:
+
+- **Node.js LTS.** LTS significa *Long Term Support*, "suporte de longo prazo": versões estáveis, com correções por anos. Em dezembro de 2026, as linhas LTS são a v26 "Lithium" (a mais nova, v26.15.1), a v24 e a v22. O pacote `OpenJS.NodeJS.LTS` instala a LTS mais recente.
+- **Python 3.14, e não 3.15.** O 3.15 já existe, mas bibliotecas de IA e dados demoram alguns meses para suportar cada versão nova. A página da Microsoft sobre Python no Windows recomenda `Python.Python.3.14`.
+
+**3. O PATH, e por que fechar o terminal depois de instalar.** Quando você digita `git`, o shell não sabe onde o Git está. Ele consulta uma variável de ambiente chamada **PATH** (caminho): uma lista de pastas separadas por `;`. O shell procura `git.exe` em cada pasta, na ordem, e roda **o primeiro** que encontrar. Os instaladores acrescentam suas pastas ao PATH.
+
+O detalhe que pega todo mundo: cada janela de terminal **copia o PATH no momento em que abre**. Se você instala o Git às 14h05 numa janela aberta às 14h00, essa janela continua com a lista antiga e responde que `git` não existe. Feche a janela inteira do Windows Terminal (não só a aba) e abra de novo.
+
+**4. Termos e permissões.** Na primeira vez, o winget pede que você aceite os termos do catálogo e a licença de cada pacote; as opções `--accept-...` respondem "sim" de antemão (as quatro ferramentas são gratuitas). Git e Node.js instalam para todos os usuários e mostram a janela azul do Windows pedindo permissão: clique **Sim**. O terminal continua sem administrador (regra do 0.2).
+
+**5. E o Anaconda que já está instalado?** Você não precisa desinstalar nada. O Anaconda fica em `C:\Users\gusta\anaconda3`, com o próprio Python e o Jupyter, e continua servindo para as disciplinas. A própria Anaconda recomenda **não** colocá-lo no PATH, e por isso, num PowerShell comum, `python` normalmente não é o do Anaconda. Os casos possíveis:
+
+| Situação | O que `python` roda |
+| --- | --- |
+| Antes de instalar o Python 3.14, Anaconda fora do PATH | O **atalho da Microsoft Store**: um falso `python.exe` em `...\AppData\Local\Microsoft\WindowsApps` que só abre a loja |
+| Depois de instalar o Python 3.14 | O Python 3.14, porque o instalador coloca a pasta dele antes do atalho |
+| Anaconda marcado como "Add to PATH" na instalação | Depende da ordem no PATH; pode ser o do Anaconda |
+| Dentro do **Anaconda Prompt** | Sempre o do Anaconda |
+
+Para não depender da ordem do PATH, o Python oficial traz o **lançador `py`**: um programa pequeno que encontra as versões instaladas e roda a mais nova (ou a que você pedir, como `py -3.14`). O atalho da Store não tem `py`, então `py` é a saída segura quando houver dúvida.
+
+### Exemplo numérico
+
+Suponha que, depois das instalações, o seu PATH tenha 12 pastas. O Windows junta primeiro as pastas do sistema e depois as do usuário:
+
+| Posição | Pasta | Tem `python.exe`? |
+| --- | --- | --- |
+| 1 | `C:\WINDOWS\system32` | Não |
+| 2 | `C:\WINDOWS` | Não |
+| 3 | `C:\WINDOWS\System32\Wbem` | Não |
+| 4 | `C:\WINDOWS\System32\WindowsPowerShell\v1.0\` | Não |
+| 5 | `C:\Program Files\Git\cmd` | Não |
+| 6 | `C:\Program Files\nodejs\` | Não |
+| 7 | `C:\Users\gusta\AppData\Local\Programs\Python\Python314\Scripts\` | Não |
+| 8 | `C:\Users\gusta\AppData\Local\Programs\Python\Python314\` | **Sim (real)** |
+| 9 | `C:\Users\gusta\AppData\Local\Microsoft\WindowsApps` | **Sim (atalho da Store)** |
+| 10 | `C:\Users\gusta\AppData\Local\Programs\Microsoft VS Code\bin` | Não |
+| 11 | `C:\Users\gusta\.local\bin` | Não |
+| 12 | `C:\Users\gusta\AppData\Roaming\npm` | Não |
+
+Ao digitar `python`, o shell testa as pastas 1, 2, 3... e para na 8: o Python 3.14 ganha. Se o instalador não tivesse colocado a pasta 8 antes da 9, a busca pararia na 9 e você cairia no atalho da Store. Com o Anaconda no PATH na posição 5, por exemplo, ele ganharia de todos. Moral: **o primeiro da lista ganha**, e `Get-Command python -All` mostra exatamente essa lista, na ordem.
+
+### Mão na massa
+
+**1. Confira se o winget existe.** Abra o Terminal (menu Iniciar > `terminal`) e rode:
+
+```powershell
+winget --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `winget`: o gerenciador de pacotes.
+> - `--version`: opção (em inglês *flag*) que pede só a versão. Opções começam com `--` (nome longo) ou `-` (nome curto).
+
+**O que você deve ver:**
+
+```text
+v1.12.460
+```
+
+O número exato varia; importa começar com `v1.`. Se aparecer "não é reconhecido", veja Erros comuns.
+
+**2. Instale o VS Code.** Ele vem primeiro porque o instalador do Git pode oferecê-lo como editor (passo 3).
+
+```powershell
+winget install --id Microsoft.VisualStudioCode -e --source winget --accept-package-agreements --accept-source-agreements
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `winget install`: "instale".
+> - `--id Microsoft.VisualStudioCode`: procure pelo ID exato do pacote, e não por um nome parecido.
+> - `-e`: abreviação de `--exact`, "exato": diferencia maiúsculas e não aceita pedaços do nome.
+> - `--source winget`: use o catálogo comunitário do winget (e não a Microsoft Store).
+> - `--accept-package-agreements`: aceita a licença do programa.
+> - `--accept-source-agreements`: aceita os termos do catálogo. Sem as duas, o winget para e pergunta.
+
+**O que você deve ver:**
+
+```text
+Encontrado Microsoft Visual Studio Code [Microsoft.VisualStudioCode] Versão 1.1xx.x
+Este aplicativo é licenciado para você pelo proprietário.
+A Microsoft não é responsável por pacotes de terceiros e também não concede licenças a eles.
+Baixando https://...
+  ██████████████████████████████   110 MB /  110 MB
+Hash do instalador verificado com êxito
+Iniciando a instalação do pacote...
+Instalado com êxito
+```
+
+As frases podem variar entre versões do winget; o que importa é a última linha.
+
+**3. Instale o Git.** Você tem dois jeitos. O silencioso usa as escolhas padrão do instalador, que servem bem:
+
+```powershell
+winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - Mesma estrutura do passo 2; só mudou o ID para `Git.Git`.
+> - Repare: o pacote `Git.Git` do winget é mantido pela comunidade do winget, não pelo projeto Git for Windows, e às vezes fica alguns dias atrás da versão mais nova. Para o curso, tanto faz.
+
+**O que você deve ver:** as mesmas linhas do passo 2 com `Git [Git.Git]`, a janela azul do Windows pedindo permissão (clique **Sim**) e, no fim, `Instalado com êxito`.
+
+O jeito interativo mostra as telas do instalador, para você escolher. Acrescente `--interactive` ao comando acima (`winget install --id Git.Git -e --source winget --interactive`). As telas são em inglês; só estas importam:
+
+| Tela | Escolha recomendada | Por quê |
+| --- | --- | --- |
+| *Choosing the default editor used by Git* | **Use Visual Studio Code as Git's default editor** | O padrão é o Vim, um editor de terminal difícil para iniciantes |
+| *Adjusting the name of the initial branch in new repositories* | **Override the default branch name** e deixe `main` | É o nome que o GitHub usa |
+| *Adjusting your PATH environment* | A opção marcada como **Recommended** | Deixa `git` disponível no PowerShell e para outros programas, como o Claude Code |
+| *Configuring the line ending conversions* | O padrão (*Checkout Windows-style, commit Unix-style*) | Evita arquivos "todos alterados" entre Windows e Linux |
+| *Choose a credential helper* | O padrão (**Git Credential Manager**) | Faz o login no GitHub pelo navegador no módulo 2 |
+
+Em todas as outras telas, clique **Next**. Se você usou o jeito silencioso, o módulo 2 ajusta editor e nome do ramo com dois comandos `git config`.
+
+**4. Instale o Node.js LTS.**
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `OpenJS.NodeJS.LTS`: ID da versão LTS. Existe também `OpenJS.NodeJS` (sem LTS), que é a versão mais nova e menos testada. Não use essa.
+
+**O que você deve ver:** `Encontrado Node.js LTS [OpenJS.NodeJS.LTS] Versão 26.x.x`, a janela azul (clique **Sim**) e `Instalado com êxito`. O Node.js traz junto o **npm**, o gerenciador de pacotes do JavaScript.
+
+**5. Instale o Python 3.14.**
+
+```powershell
+winget install --id Python.Python.3.14 -e --source winget --accept-package-agreements --accept-source-agreements
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Python.Python.3.14`: o pacote é por versão "menor". Instala o 3.14 mais recente (3.14.11 em dezembro de 2026). Um `winget upgrade` futuro traz as correções do 3.14, mas nunca pula para o 3.15.
+
+**O que você deve ver:** `Encontrado Python 3.14 [Python.Python.3.14] Versão 3.14.x` e `Instalado com êxito`.
+
+**6. Feche e abra o terminal.** Feche **a janela inteira** do Windows Terminal e abra uma nova pelo menu Iniciar. Agora rode um teste rápido:
+
+```powershell
+git --version
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `git --version`: pergunta ao Git a versão dele. Se o shell encontrar o `git.exe` pelo PATH, a instalação deu certo.
+
+**O que você deve ver:**
+
+```text
+git version 2.56.1.windows.2
+```
+
+O número pode ser outro. A verificação completa das quatro ferramentas fica para o 0.6.
+
+**7. Descubra qual Python roda.**
+
+```powershell
+Get-Command python -All
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `Get-Command`: pergunta ao PowerShell o que ele rodaria para um nome.
+> - `python`: o nome procurado.
+> - `-All`: mostra **todos** os `python` encontrados no PATH, na ordem, e não só o primeiro.
+
+**O que você deve ver** (algo parecido):
+
+```text
+CommandType     Name           Version      Source
+-----------     ----           -------      ------
+Application     python.exe     3.14.11...   C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+Application     python.exe     0.0.0.0      C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\python.exe
+```
+
+A primeira linha é a que roda. A segunda, em `WindowsApps`, é o atalho da Store. Se aparecer uma linha com `anaconda3`, o Anaconda está no PATH.
+
+> [!TIP]
+> No seu computador, antes de instalar o Python, `python --version` não imprime **nada**: só existe o atalho da Store. Depois de instalar o Python 3.14, desligue esse atalho para ele nunca mais atrapalhar: abra **Configurações > Aplicativos > Configurações avançadas de aplicativos > Aliases de execução de aplicativo** e desative as duas chaves do **Instalador de aplicativo** que dizem `python.exe` e `python3.exe`. Feche e abra o terminal.
+
+Agora confirme com a ferramenta clássica do Windows:
+
+```powershell
+where.exe python
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `where.exe`: programa do Windows que lista onde um comando está, na ordem do PATH.
+> - O `.exe` é obrigatório no PowerShell: lá, `where` sozinho é apelido de outro comando (`Where-Object`, que filtra listas) e não faria o que você quer.
+
+**O que você deve ver:**
+
+```text
+C:\Users\gusta\AppData\Local\Programs\Python\Python314\python.exe
+C:\Users\gusta\AppData\Local\Microsoft\WindowsApps\python.exe
+```
+
+**8. Use o lançador `py`.**
+
+```powershell
+py --list
+```
+
+> [!NOTE]
+> **Lendo o código**
+> - `py`: o lançador do Python, instalado junto com o Python oficial.
+> - `--list`: lista as versões que ele encontrou. O `*` marca a que ele usa por padrão.
+
+**O que você deve ver** (a linha do Anaconda pode ou não aparecer, conforme a instalação dele):
+
+```text
+ -V:3.14 *        Python 3.14 (64-bit)
+ -V:ContinuumAnalytics/Anaconda313-64 Anaconda py3.13 (64-bit)
+```
+
+Para rodar o Python do Anaconda de propósito, use o caminho completo: `& "$env:USERPROFILE\anaconda3\python.exe" --version`. O `&` diz ao PowerShell "execute este caminho entre aspas".
+
+**9. Plano B: baixar pelos sites oficiais.** Se o winget falhar, baixe de cada site oficial e instale com duplo clique:
+
+| Ferramenta | Site oficial | Cuidado na instalação |
+| --- | --- | --- |
+| Git | git-scm.com/install/windows | Mesmas telas do passo 3 |
+| VS Code | code.visualstudio.com | Escolha o *User Installer*; deixe marcado **Add to PATH** |
+| Node.js | nodejs.org/en/download | Escolha a versão marcada **LTS** e o instalador `.msi` |
+| Python | python.org/downloads/windows | Baixe o 3.14.x *Windows installer (64-bit)*; na primeira tela, marque **Add python.exe to PATH** |
+
+Digite o endereço direto no navegador: anúncios de busca às vezes imitam esses sites.
+
+### Erros comuns
+
+| Mensagem ou sintoma | Causa | Como resolver |
+| --- | --- | --- |
+| `'winget' não é reconhecido...` | O Instalador de Aplicativo está desatualizado ou ausente | Abra a Microsoft Store, procure **Instalador de Aplicativo** (*App Installer*), atualize e abra um terminal novo |
+| `git` (ou `node`, `code`) "não é reconhecido" logo depois de instalar | O terminal ainda tem o PATH antigo | Feche a janela inteira do Terminal e abra outra |
+| `python --version` não imprime nada, abre a Microsoft Store ou diz que o Python não foi encontrado | Só existe o atalho da Store no PATH | Instale o Python 3.14 (passo 5) e abra um terminal novo; ou use `py` |
+| `Get-Command python -All` mostra `anaconda3` em primeiro | O Anaconda foi colocado no PATH | Para o curso, use `py` no lugar de `python`; o 1.x mostra como ajustar o PATH com calma |
+| `Nenhum pacote encontrado correspondente aos critérios de entrada` | ID digitado errado (maiúsculas contam com `-e`) | Copie o comando do texto; ou rode `winget search python` para ver os IDs |
+| `O instalador falhou com o código de saída: 1603` ou similar | Outro instalador rodando, ou falta de permissão | Espere terminar o outro, reinicie o computador e tente de novo; se persistir, use o Plano B |
+
+### Exercícios
+
+Soluções em [`exercicios/m00/solucoes.md`](exercicios/m00/solucoes.md).
+
+1. **Básico.** Instale as quatro ferramentas com o winget. Entregue: a última linha que o winget mostrou em cada instalação e a saída de `git --version` num terminal novo.
+2. **Intermediário.** Rode `Get-Command python -All`, `where.exe python` e `py --list`. Entregue: qual `python.exe` roda quando você digita `python`, em que posição da lista ele está, e se o Python do Anaconda aparece em algum dos três comandos.
+3. **Desafio.** Rode `winget list --id Git.Git` e `winget upgrade` (este segundo só lista; não aceite atualizar nada agora). Depois rode `($env:Path -split ';').Count` e `$env:Path -split ';'`. Entregue: quantas pastas o seu PATH tem, em que posição estão a pasta do Python 3.14 e a `WindowsApps`, e uma frase explicando qual `python` ganharia se as duas trocassem de lugar.
+
+### Quiz
+
+Faça o quiz do capítulo 0.3 no site (aba Quiz) ou leia as perguntas em `quizzes/m00.json`.
+
+### Resumo
+
+| Conceito | Em uma linha |
+| --- | --- |
+| winget | Loja de aplicativos por comando; já vem no Windows 11 |
+| `winget install --id X -e` | Instala o pacote de ID exatamente X |
+| IDs do curso | `Microsoft.VisualStudioCode`, `Git.Git`, `OpenJS.NodeJS.LTS`, `Python.Python.3.14` |
+| PATH | Lista de pastas onde o shell procura programas; o primeiro achado ganha |
+| Depois de instalar | Feche a janela inteira do Terminal e abra outra |
+| Atalho da Store | Falso `python.exe` em `WindowsApps` que só abre a loja |
+| Anaconda | Fica onde está; não precisa desinstalar |
+| `py` | Lançador que acha as versões instaladas; saída segura |
+
+### Para ir além
+
+- [Usar o winget (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/windows/package-manager/winget/): o que é o winget e os comandos `install`, `search`, `list` e `upgrade`.
+- [Opções do `winget install` (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/windows/package-manager/winget/install): o significado de `--id`, `-e`, `--source` e das opções de aceite.
+- [Python no Windows para iniciantes (Microsoft Learn, em inglês)](https://learn.microsoft.com/en-us/windows/python/beginners): a recomendação do `winget install Python.Python.3.14` e a explicação do atalho da Microsoft Store.
+- [Usando Python no Windows (documentação oficial do Python, em inglês)](https://docs.python.org/3/using/windows.html): o lançador `py`, os aliases de execução de aplicativo e o novo gerenciador de instalação do Python.
+- [Baixar o Git para Windows (git-scm.com, em inglês)](https://git-scm.com/install/windows): instalador oficial e o comando do winget.
+- [Instalar o VS Code no Windows (em inglês)](https://code.visualstudio.com/docs/setup/windows): instalador de usuário versus de sistema e a opção **Add to PATH**.
+- [Versões do Node.js (em inglês)](https://nodejs.org/en/about/previous-releases): quais linhas são LTS e até quando recebem correções.
+- [Instalação do Anaconda no Windows (em inglês)](https://www.anaconda.com/docs/getting-started/anaconda/install/windows-gui-install): por que a Anaconda não recomenda a opção "Add Anaconda3 to my PATH".
+
