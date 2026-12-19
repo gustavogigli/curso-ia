@@ -533,3 +533,13 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
 }
+
+/* App: seta de voltar no lugar da trilha de links; nada de azul nos toques e campos nativos */
+.voltar { display: grid; place-items: center; text-decoration: none !important; color: var(--text); }
+.voltar[hidden], .topbar .brand[hidden] { display: none; }
+.voltar svg { width: 22px; height: 22px; }
+.migalhas:empty { display: none; }
+.heroi-num { margin: var(--e2) 0 var(--e3); color: var(--text-2); font-size: 15px; }
+.heroi-num b { color: var(--text); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-right: 4px; }
+html { -webkit-tap-highlight-color: transparent; accent-color: var(--accent); }
+::selection { background: color-mix(in srgb, var(--text) 22%, transparent); }

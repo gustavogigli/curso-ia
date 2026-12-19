@@ -509,10 +509,24 @@
   /* ---------- Telas ---------- */
   let vivo = {}, restaurar = {};
   const conteudo = () => $("#conteudo");
-  function tela(html, larga) { vivo = {}; const c = conteudo(); c.classList.toggle("larga", !!larga); c.innerHTML = html; window.scrollTo(0, 0); return c; }
+  function tela(html, larga) {
+    vivo = {}; const c = conteudo(); c.classList.toggle("larga", !!larga); c.innerHTML = html; window.scrollTo(0, 0);
+    mostrarVoltar(paiDaTela); paiDaTela = null;
+    return c;
+  }
   // Caminho no topo: Início / Aulas / Bloco A / Módulo 0
+  // No app não há trilha de links no topo: a tela só guarda para onde a seta de voltar leva.
+  let paiDaTela = null;
   function migalhas(...partes) {
-    return `<nav class="migalhas" aria-label="Caminho">${[["Início", "#inicio"], ...partes].map(([t, h], i, l) => i < l.length - 1 || h ? `<a href="${h}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join('<span class="sep">/</span>')}</nav>`;
+    const l = [["Início", "#inicio"], ...partes];
+    paiDaTela = l[l.length - 2][1] || "#inicio";
+    return "";
+  }
+  function mostrarVoltar(pai) {
+    const v = $("#topo-voltar"), marca = $(".topbar .brand");
+    if (!v || !marca) return;
+    v.hidden = !pai; marca.hidden = !!pai;
+    if (pai) v.setAttribute("href", pai);
   }
   const mBloco = (b) => [b === "F" ? "Fim do curso" : "Bloco " + b, "#bloco-" + b.toLowerCase()];
   const mModulo = (m) => ["Módulo " + m.num, "#modulo-" + m.num];
@@ -544,8 +558,8 @@
   function telaTrilha() { telaInicio(); }
   function telaInicio() {
     const total = SEQ.length, nFeitos = SEQ.filter(feito).length, a = atual();
-    let html = `<section class="heroi"><div><h1>Trilha AI</h1>
-      <p class="muted">${nFeitos} de ${total} etapas concluídas</p>
+    let html = `<section class="heroi"><div>
+      <p class="heroi-num"><b>${nFeitos}</b> de ${total} etapas concluídas</p>
       <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div></div>`;
     if (a) {
       const q = a.tipo === "cap" ? melhorQuiz(a.id) : melhorProva(a.id);
