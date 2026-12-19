@@ -123,9 +123,133 @@
   "arq": "audio/cap-3-4.mp3",
   "min": 9
  },
+ "3.5": {
+  "arq": "audio/cap-3-5.mp3",
+  "min": 8
+ },
+ "3.6": {
+  "arq": "audio/cap-3-6.mp3",
+  "min": 8
+ },
+ "3.7": {
+  "arq": "audio/cap-3-7.mp3",
+  "min": 9
+ },
+ "3.8": {
+  "arq": "audio/cap-3-8.mp3",
+  "min": 7
+ },
+ "3.9": {
+  "arq": "audio/cap-3-9.mp3",
+  "min": 8
+ },
  "3.10": {
   "arq": "audio/cap-3-10.mp3",
   "min": 7
+ },
+ "4.1": {
+  "arq": "audio/cap-4-1.mp3",
+  "min": 8
+ },
+ "4.2": {
+  "arq": "audio/cap-4-2.mp3",
+  "min": 7
+ },
+ "4.3": {
+  "arq": "audio/cap-4-3.mp3",
+  "min": 8
+ },
+ "4.4": {
+  "arq": "audio/cap-4-4.mp3",
+  "min": 8
+ },
+ "4.5": {
+  "arq": "audio/cap-4-5.mp3",
+  "min": 8
+ },
+ "4.6": {
+  "arq": "audio/cap-4-6.mp3",
+  "min": 8
+ },
+ "4.7": {
+  "arq": "audio/cap-4-7.mp3",
+  "min": 8
+ },
+ "4.8": {
+  "arq": "audio/cap-4-8.mp3",
+  "min": 8
+ },
+ "4.9": {
+  "arq": "audio/cap-4-9.mp3",
+  "min": 7
+ },
+ "4.10": {
+  "arq": "audio/cap-4-10.mp3",
+  "min": 8
+ },
+ "4.11": {
+  "arq": "audio/cap-4-11.mp3",
+  "min": 8
+ },
+ "5.1": {
+  "arq": "audio/cap-5-1.mp3",
+  "min": 8
+ },
+ "5.2": {
+  "arq": "audio/cap-5-2.mp3",
+  "min": 8
+ },
+ "5.3": {
+  "arq": "audio/cap-5-3.mp3",
+  "min": 7
+ },
+ "5.4": {
+  "arq": "audio/cap-5-4.mp3",
+  "min": 7
+ },
+ "5.5": {
+  "arq": "audio/cap-5-5.mp3",
+  "min": 8
+ },
+ "5.6": {
+  "arq": "audio/cap-5-6.mp3",
+  "min": 7
+ },
+ "5.7": {
+  "arq": "audio/cap-5-7.mp3",
+  "min": 7
+ },
+ "5.8": {
+  "arq": "audio/cap-5-8.mp3",
+  "min": 8
+ },
+ "5.9": {
+  "arq": "audio/cap-5-9.mp3",
+  "min": 8
+ },
+ "5.10": {
+  "arq": "audio/cap-5-10.mp3",
+  "min": 8
+ },
+ "6.1": {
+  "arq": "audio/cap-6-1.mp3",
+  "min": 8
+ },
+ "6.10": {
+  "arq": "audio/cap-6-10.mp3",
+  "min": 7
+ },
+ "6.11": {
+  "arq": "audio/cap-6-11.mp3",
+  "min": 7
+ },
+ "6.12": {
+  "arq": "audio/cap-6-12.mp3",
+  "min": 8
+ },
+ "6.13": {
+  "arq": "audio/cap-6-13.mp3",
+  "min": 8
  },
  "10.1": {
   "arq": "audio/cap-10-1.mp3",
