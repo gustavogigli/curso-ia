@@ -1,0 +1,29 @@
+Capítulo 2.8: boas mensagens de commit. Ao fim deste áudio, você vai conhecer o padrão de mensagens que o curso inteiro usa, saber escrever um assunto curto e um corpo que explica o porquê, e entender por que commits pequenos valem ouro quando algo dá errado.
+
+Por que isso importa? O histórico é lido muito mais vezes do que é escrito. Por você, daqui a seis meses. Por colegas. Por recrutadores que abrem o seu GitHub. E pelo próprio Claude Code, quando você perguntar o que mudou nesta semana. Uma mensagem como atualizações não diz nada. Um padrão simples resolve isso.
+
+A analogia são as atas do Copom. Cada uma começa com a decisão em uma frase: o Comitê decidiu elevar a taxa Selic para tanto por cento. Depois explica o porquê: inflação, expectativas, cenário externo. Ninguém escreve reunião de hoje como título de ata. Quem lê anos depois entende a decisão pela primeira frase, e o raciocínio pelo resto. Uma mensagem de commit tem a mesma estrutura: um assunto curto, que diz o que foi feito, e um corpo opcional, que diz por quê.
+
+Vamos ao conceito, em quatro ideias.
+
+Primeira ideia: o formato dos commits convencionais, em inglês Conventional Commits. É uma especificação aberta, e o formato do assunto é: um tipo, depois, opcionalmente, um escopo entre parênteses, depois dois-pontos e uma descrição curta. O tipo diz a natureza da mudança. Feat, de feature, é conteúdo ou funcionalidade nova. Fix é correção de erro. Docs é só documentação ou texto. Chore é manutenção que não muda o produto, como mexer no gitignore. E refactor é reorganizar código sem mudar o comportamento. O escopo diz que parte do projeto foi afetada, como m01, para o módulo 1, ou dados. Um exemplo do curso: docs, entre parênteses m01, dois-pontos, capítulo 1.2 navegar entre pastas. Esse padrão ainda se liga ao versionamento de software, que você vai ver nas tags do capítulo 2.11.
+
+Segunda ideia: as regras do assunto. Curto, com até uns 50 caracteres. A ação no presente, completando a frase este commit: corrige, adiciona, remove. Nada de passado, como corrigido, e nada vago, como ajustes. Sem ponto final. E específico: corrige IPCA de julho é muito melhor que corrige dados.
+
+Terceira ideia: o corpo explica o porquê. Ele vem separado do assunto por uma linha em branco, que é como o Git sabe onde termina o assunto. E explica o motivo, não o como. O como já está no diff, linha por linha. O motivo só existe na sua cabeça, e se você não escrever, some. No PowerShell, o jeito simples é usar a opção m duas vezes: a primeira com o assunto, a segunda com o corpo. Para corpos longos, você roda o commit sem a opção m, e o Git abre o VS Code.
+
+Quarta ideia: commits pequenos. Um commit deve conter uma mudança lógica só. Corrigiu um número e reescreveu a introdução? São dois commits. Isso deixa você desfazer uma mudança sem desfazer a outra, facilita a revisão, e faz o histórico contar uma história legível. Lembra do palco, a área de preparação? Ele existe exatamente para isso. Você adiciona só os arquivos de uma mudança, faz o commit, e depois cuida da outra.
+
+Agora o exemplo numérico, sobre o valor dos commits pequenos. Você trabalhou uma tarde e fez 20 mudanças independentes. Uma delas introduziu um erro. Cenário um: tudo num commit gigante. Para desfazer o erro, você desfaz o commit inteiro, e perde as 20 mudanças. Vinte de vinte, 100 por cento do trabalho, e precisa refazer 19 à mão. Cenário dois: 20 commits pequenos. Você desfaz só o commit com erro. Perde 1 de 20, ou seja, 5 por cento, e mantém 95. A revisão também agradece: ler 20 diffs de 10 linhas, cada um com um assunto claro, é bem mais rápido do que um diff de 200 linhas sem explicação nenhuma.
+
+E um número sobre o tamanho do assunto. Docs, m01, capítulo 1.2 navegar entre pastas tem 44 caracteres. Bom. Agora imagine: feat, relatório, adiciona gráfico do IPCA mensal de 2024 com linha da meta e do teto da meta de inflação. São 104 caracteres. Longo demais. O detalhe vai para o corpo, e o assunto fica só com adiciona gráfico do IPCA mensal.
+
+Na prática, você vai acrescentar o IPCA de julho de 2024 ao CSV do projeto de treino, com um erro proposital: os dígitos trocados, 0,83 no lugar de 0,38. Faz o commit com o tipo feat. Depois corrige o valor e faz um commit fix, com assunto e corpo: o corpo explica que os dígitos estavam trocados e cita a fonte, o SIDRA do IBGE. Vai ver a mensagem completa com o log do último commit. Em seguida, vai acrescentar agosto, que teve deflação, e escrever a mensagem pelo editor, com assunto, linha em branco e corpo. Por fim, vai olhar os commits do próprio curso, contar quantos de cada tipo existem, e filtrar os do módulo 2.
+
+Agora, a armadilha. O sintoma: o PowerShell reclama de um caminho chamado adiciona, que não corresponde a nenhum arquivo. A causa: faltaram as aspas em volta da mensagem, e o PowerShell separou cada palavra como uma peça diferente do comando. Lembra do capítulo 1.1? O espaço separa as peças. A saída: mensagem sempre entre aspas. Outra armadilha: o corpo aparece grudado no assunto, numa linha só. Faltou a linha em branco no editor.
+
+Uma pergunta para pensar. Por que o corpo da mensagem deve explicar o porquê, e não o como? Pense um instante.
+
+Porque o como já está registrado. O diff mostra exatamente quais linhas mudaram, caractere por caractere. Repetir isso no corpo é redundante. Já o motivo, como os dígitos estavam trocados, conferi no IBGE, não aparece em lugar nenhum do código. Se você não escrever, daqui a seis meses ninguém vai saber, nem você.
+
+Para fechar: o assunto segue o formato tipo, escopo entre parênteses, dois-pontos e descrição, com os tipos feat, fix, docs e chore, em até uns 50 caracteres e com a ação no presente. O corpo, depois de uma linha em branco, explica o porquê, porque o como já está no diff. E faça commits pequenos, uma mudança lógica por vez, para poder desfazer só o que deu errado.

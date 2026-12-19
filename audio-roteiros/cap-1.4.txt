@@ -1,0 +1,31 @@
+Capítulo 1.4: ler arquivos. Ao fim deste áudio, você vai saber espiar o começo e o fim de um arquivo, procurar um texto dentro dele, contar as linhas, e abrir tudo no VS Code ou no Excel, sem sair do terminal.
+
+Por que isso importa? Antes de analisar uma base de dados no Python, você precisa saber o que tem nela. Quantas linhas, qual é o separador, se tem cabeçalho, se os acentos estão certos. E quando um programa falha, a explicação costuma estar nas últimas linhas de um arquivo de log, que é o diário de bordo do programa. Ler arquivos pelo terminal responde tudo isso em segundos, sem abrir o Excel.
+
+A analogia é um relatório de inflação de 80 páginas. Ninguém lê tudo para responder uma pergunta. Você olha a primeira página, que é o sumário. Pula para a última, que é a conclusão, ou, num log, o que aconteceu por último. Usa o Control F para achar a palavra IPCA. E olha o número de páginas para saber o tamanho da encrenca. Ler o relatório inteiro só vale a pena se ele for curto. Cada um desses gestos tem um comando no PowerShell.
+
+Vamos ao conceito, em quatro ideias.
+
+Primeira ideia: Get Content devolve uma lista de linhas. O comando para ler um arquivo é Get Content, com o apelido cat. E o detalhe é que ele não entrega o arquivo como um bloco de texto. Entrega uma linha de cada vez. Por isso dá para pedir só as primeiras linhas, com o parâmetro Head, e só as últimas, com o parâmetro Tail. Head é a cabeça, a primeira página. Tail é a cauda, a última. E por isso também dá para contar linhas.
+
+Segunda ideia: o pipe. É o símbolo de uma barra vertical, e o nome quer dizer cano. Ele pega o que sai do comando da esquerda e entrega como entrada para o da direita. Então você lê o arquivo com Get Content, e as linhas descem pelo cano até um comando chamado Measure Object, que conta. É o número de páginas do relatório. O capítulo 1.8 aprofunda o pipe. Por enquanto, guarde a imagem: as linhas descem pelo cano.
+
+Terceira ideia: Select String, o Control F do terminal. Quem vem do Linux conhece um comando chamado grep. No PowerShell, o equivalente é Select String. Você diz o arquivo e o texto procurado, e ele mostra cada linha que contém aquele texto, com o nome do arquivo e o número da linha. Ele ignora maiúsculas por padrão: procurar selic minúsculo acha Selic com S maiúsculo. E aceita curingas, então você procura em todos os arquivos de uma pasta de uma vez. Agora, o detalhe que pega muita gente: o texto procurado é tratado como uma expressão regular, uma mini-linguagem de padrões em que alguns símbolos têm significado especial. O ponto, por exemplo, quer dizer qualquer caractere. Se você procura um texto com ponto, parêntese ou cifrão, acrescente o switch SimpleMatch, que trata tudo como texto comum.
+
+Quarta ideia: abrir arquivos. O comando code, seguido de um arquivo, abre esse arquivo no VS Code. Code ponto abre a pasta inteira, que é o jeito padrão de abrir um projeto. E o comando ii, apelido de Invoke Item, faz o mesmo que um duplo clique. Ii ponto abre a pasta atual no Explorador. Ii com um CSV abre o CSV no Excel.
+
+E uma curiosidade útil, que vale para o resto do curso. Por que os arquivos do Banco Central usam ponto e vírgula como separador? Porque no Brasil a vírgula é a separadora decimal. Se as colunas fossem separadas por vírgula, o número dez vírgula cinquenta viraria duas colunas. Você confirma o separador olhando as primeiras linhas, antes de abrir no Python.
+
+Agora o exemplo numérico. Na pasta de treino, há um log de download com 1.200 linhas, com uma linha de erro a cada 100. Se você manda ler o arquivo inteiro, a tela rola 1.200 linhas, que é 100 por cento do arquivo. Se pede só as últimas 20 linhas, vê menos de 2 por cento. E se procura a palavra ERRO, recebe 12 linhas, que é 1 por cento, cada uma com o número da linha onde o erro aconteceu. Doze em vez de mil e duzentas.
+
+Agora o CSV da Selic. Contando as linhas, a resposta é 17. Isso é 1 linha de cabeçalho, mais 16 linhas de dados, uma por reunião do Copom, da 260 à 275. Procurando o texto quinze vírgula zero zero, aparecem 5 linhas, da reunião 271 à 275. E, só olhando o começo e o fim, você mede o ciclo de alta. A meta mais baixa no período foi 10,50 por cento, de maio a julho de 2024. A última foi 15 por cento. Quinze menos dez e meio dá quatro e meio. Um ciclo de alta de 4,5 pontos percentuais, sem abrir planilha nenhuma.
+
+Na prática, você vai entrar na pasta de treino organizada no capítulo anterior. Vai ler um arquivo curto inteiro, depois espiar as 3 primeiras e as 2 últimas linhas do CSV da Selic, e descobrir sozinho o separador e o formato das datas. Vai contar as linhas com o pipe, procurar as reuniões com Selic em 15 por cento, e investigar o log: ver o fim e contar os erros. Também vai achar o mês de deflação de 2024 no CSV do IPCA, procurando um ponto e vírgula seguido de um sinal de menos. E vai abrir a pasta no VS Code e no Explorador, e o CSV no Excel.
+
+Agora, a armadilha. O sintoma: você usa Select String, tem certeza de que o texto está no arquivo, e ele não acha nada. Ou acha coisa demais. A causa: o texto tem um símbolo especial de expressão regular, como um ponto ou um parêntese. A saída: acrescente o switch SimpleMatch. Outra armadilha, mais barulhenta: você manda ler um arquivo grande inteiro, e a tela rola sem parar. Aperte Control C para interromper, e use Head ou Tail da próxima vez.
+
+Uma pergunta para pensar. O CSV da Selic tem 17 linhas. Quantas reuniões do Copom estão nele? Pense um instante.
+
+São 16. A primeira linha é o cabeçalho, com os nomes das colunas: reunião, data e meta Selic. O contador de linhas conta tudo, inclusive o cabeçalho. Então, quando for contar registros de um CSV, lembre de tirar um.
+
+Para fechar: Get Content lê um arquivo como uma lista de linhas, e Head e Tail mostram só o começo ou o fim, como o sumário e a conclusão de um relatório. Select String é o Control F do terminal, com número da linha, e precisa de SimpleMatch quando o texto tem símbolos especiais. E o pipe leva as linhas de um comando para o próximo, por exemplo para contar com Measure Object. No próximo capítulo, você entende o PATH e as variáveis de ambiente.

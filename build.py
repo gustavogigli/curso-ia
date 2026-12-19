@@ -104,6 +104,14 @@ def ler_projetos():
     return projetos
 
 
+def ler_audios():
+    """site/audio/audios.json: {"1.5": {"arq": "audio/cap-1-5.mp3", "min": 7}}. Só entra o que tem MP3 de verdade."""
+    lista = SITE / "audio" / "audios.json"
+    if not lista.exists():
+        return {}
+    return {cap: a for cap, a in ler_json(lista).items() if (SITE / a["arq"]).exists()}
+
+
 def ler_gabaritos():
     return {p.stem: p.read_text(encoding="utf-8") for p in sorted((RAIZ / "provas" / "gabaritos").glob("*.md"))}
 
@@ -200,6 +208,7 @@ def main():
         "gabaritos": ler_gabaritos(),
         "arquivos": ler_arquivos(),
         "repo": REPO,
+        "audios": ler_audios(),
     }
     html = (SITE / "src" / "template.html").read_text(encoding="utf-8")
     pecas = {

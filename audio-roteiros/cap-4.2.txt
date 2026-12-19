@@ -1,0 +1,29 @@
+Capítulo 4.2: primeira sessão com o Claude Code. Ao fim, você vai saber o ciclo de pedir, ler o diff, decidir e guardar, e vai saber voltar atrás de dois jeitos: com checkpoints e com o Git.
+
+Por que isso importa. O hábito que separa quem usa bem um agente de código de quem só gera confusão é simples de dizer: ler o que mudou antes de aceitar. Você não precisa escrever o código. Mas precisa ler a mudança. E precisa saber desfazer quando ele erra, porque ele vai errar.
+
+A analogia. Pense no Google Docs. O histórico de versões deixa você voltar a qualquer momento recente. É rápido, automático, mas curto. Esse é o checkpoint. Agora pense em salvar uma cópia com data numa pasta chamada Entregas. Você escolhe quando, ela dura para sempre e outras pessoas enxergam. Esse é o Git. Para trabalho sério, você usa os dois: o histórico para tentativas rápidas, a cópia datada quando algo está bom.
+
+Vamos ao conceito, em quatro ideias.
+
+Primeira ideia: o diff, que quer dizer diferença. Ele mostra o que mudou num arquivo. Linhas removidas aparecem com um sinal de menos, em vermelho. Linhas adicionadas, com um sinal de mais, em verde. Você já viu isso no git diff do módulo 2. O Claude Code mostra o diff antes de gravar uma edição, quando o modo de permissão pede aprovação. E você pode rever tudo depois com o comando barra diff.
+
+Agora, o detalhe que pega muita gente. Nas versões recentes, a sessão começa num modo chamado Auto. Nele, um classificador decide o que é arriscado e bloqueia, em vez de perguntar a você sobre cada edição. Ou seja: arquivos podem ser editados sem você ver o diff. O modo atual aparece no rodapé da tela, e o atalho Shift mais Tab troca de modo. Neste capítulo, você quer o modo manual, o que pede aprovação.
+
+Segunda ideia: checkpoints, os pontos de restauração. Toda mensagem sua que inicia um turno cria um checkpoint dos arquivos que o Claude editou com as ferramentas de edição. Para abrir o menu, aperte Esc duas vezes com a caixa de entrada vazia, ou digite barra rewind. Você escolhe uma mensagem antiga e decide: restaurar o código e a conversa, só a conversa, ou só o código. Restaurar só o código desfaz as mudanças nos arquivos e mantém a conversa.
+
+Terceira ideia: os limites do checkpoint. E esta é a parte mais importante. Arquivo criado só por comando de shell não é rastreado, então o rewind não desfaz. Edições de subagentes, em geral, também não entram. Mudanças que você fez na mão depois do checkpoint podem se perder. Só os 100 checkpoints mais recentes ficam guardados, e eles são limpos depois de uns 30 dias. E nada que aconteceu fora do computador, como mexer num banco de dados ou publicar um site, volta com checkpoint. Daí a regra de ouro: faça commit antes de pedir algo grande. O Git guarda o que está bom. O checkpoint cobre as tentativas dentro da sessão.
+
+Quarta ideia: pedir bem. Um bom pedido tem três partes: objetivo, arquivo e critério de pronto. Por exemplo: crie o arquivo selic ponto html, com uma tabela de 4 linhas, sem JavaScript. Um pedido vago, como melhore isso, faz o agente vasculhar a pasta inteira e gastar contexto à toa.
+
+Agora o exemplo numérico, para ver as duas camadas lado a lado. Você começa com a pasta limpa: zero checkpoints e um commit, criado pelo script do módulo. Primeiro pedido: uma página com uma tabela de 4 reuniões do Copom. O diff vem com 28 linhas adicionadas e nenhuma removida, porque o arquivo é novo. Agora você tem um checkpoint e continua com um commit. Segundo pedido: trocar a cor do cabeçalho. O diff mostra uma linha removida e uma adicionada. Dois checkpoints, um commit. O saldo do arquivo é 28 mais 1 menos 1, que dá 28 linhas. Você gosta e faz o commit: dois checkpoints, dois commits. Terceiro pedido, ruim: ele reescreve 200 linhas e estraga a página. Você usa o rewind e restaura só o código. O arquivo volta para as 28 linhas. E como você fez o commit antes, o Git também te levaria de volta ao mesmo ponto, mesmo que você tivesse fechado o Claude Code. Essa é a vantagem: o Git sobrevive a tudo.
+
+Na prática, você vai rodar um script que cria uma pasta de treino com Git. Vai abrir o Claude Code nela, trocar para o modo manual e pedir a página da Selic com dados de exemplo. Vai ler o diff, aceitar e fazer o commit. Depois vai provocar um erro de propósito, pedindo uma página toda vermelha, e desfazer com o rewind. Por fim, vai pedir que ele crie um arquivo com um comando de shell, e ver que o rewind não apaga esse arquivo.
+
+A armadilha. O sintoma: você usa o rewind e o arquivo continua lá. A causa: ele foi criado por um comando de shell, e o checkpoint só rastreia as ferramentas de edição. A saída é o Git. O comando git status mostra o arquivo novo como não rastreado, e você apaga ou restaura por lá. Uma segunda armadilha, menor: você aperta Esc duas vezes e só apaga o texto que tinha digitado. É porque a caixa não estava vazia. A seta para cima recupera o texto.
+
+Uma pergunta para pensar. Você pediu ao Claude para rodar um script que apagou três arquivos da pasta. Você não tinha feito commit desde ontem. O rewind traz esses arquivos de volta? Pense um instante.
+
+Não traz. Quem apagou foi um comando de shell, e o checkpoint não rastreia comandos de shell. Só o Git poderia salvar você, e mesmo assim só até o último commit. Tudo o que você fez desde ontem nesses arquivos estaria perdido. É exatamente por isso que se faz commit antes de pedir algo grande.
+
+Para fechar: o ciclo é pedir com objetivo e critério de pronto, ler o diff, aceitar ou recusar, e commitar o que está bom. O checkpoint desfaz rápido dentro da sessão, mas não pega comandos de shell nem subagentes. E o Git é a sua rede de segurança permanente, então confira o modo no rodapé e faça commit antes de qualquer pedido grande.

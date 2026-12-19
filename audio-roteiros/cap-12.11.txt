@@ -1,0 +1,39 @@
+Capítulo 12.11: tokenização BPE. Ao final deste áudio, você vai saber o que é um token, por que os modelos não leem nem letras nem palavras inteiras, como o algoritmo BPE aprende os pedaços de texto fundindo pares frequentes, e por que o português costuma gastar mais tokens que o inglês.
+
+Por que isso importa? O modelo de linguagem não lê letras nem palavras. Ele lê tokens, pedaços de texto transformados em números. O jeito como o texto é cortado decide quanto você paga por prompt, por que o português gasta mais que o inglês e por que certos modelos erram contas com números longos. O método usado pelo GPT, pelo Llama e por quase todos os grandes modelos de linguagem se chama BPE, sigla em inglês para codificação por pares de bytes. E é um algoritmo de poucas linhas.
+
+Uma analogia. Pense em como a estenografia ou o WhatsApp encurtam o que se repete muito: vc, tbm, pq. Quanto mais frequente uma sequência, mais vale ganhar uma abreviatura própria. O BPE faz isso automaticamente. Começa com os símbolos mais básicos, procura o par de símbolos que mais aparece junto e funde esse par numa abreviatura nova. Depois repete. No fim, sequências comuns viram uma peça só, e uma palavra rara, como contrarrevolucionário, é montada com pedaços conhecidos.
+
+Agora o conceito, em quatro ideias.
+
+Primeira ideia. O dilema da unidade. Se a unidade for o caractere, o vocabulário é pequeno, umas noventa letras e sinais, mas as sequências ficam longas, e a atenção custa o quadrado do comprimento. Além disso, o modelo gasta capacidade aprendendo a soletrar. Se a unidade for a palavra inteira, as sequências ficam curtas, mas o vocabulário explode para centenas de milhares, e qualquer palavra nova simplesmente não existe. O meio termo são pedaços de palavra, com vocabulários entre trinta mil e duzentos mil. Nenhuma palavra fica desconhecida, porque sempre dá para montá-la com pedaços menores.
+
+Segunda ideia. Como o tokenizador é treinado. Primeiro, você corta o texto em palavras e conta quantas vezes cada uma aparece. Depois, escreve cada palavra como uma sequência de símbolos básicos. Então conta todos os pares de símbolos vizinhos, pesando pela frequência da palavra. Funde o par mais frequente num símbolo novo e anota essa regra de fusão. E repete até atingir o número de fusões desejado. Os modelos GPT usam uma versão no nível de bytes: o vocabulário inicial são os duzentos e cinquenta e seis valores possíveis de um byte. Assim, qualquer texto, em qualquer idioma, até emoji, pode ser representado. O vocabulário final tem duzentos e cinquenta e seis mais o número de fusões. O GPT dois usou cerca de cinquenta mil.
+
+Terceira ideia. Como usar o tokenizador. Para codificar um texto novo, você corta em palavras, começa cada uma em símbolos básicos e aplica as regras na mesma ordem em que foram aprendidas. Para decodificar, basta juntar os pedaços e converter os bytes de volta em texto.
+
+Quarta ideia. Os efeitos práticos. Mais fusões deixam as sequências mais curtas, o que barateia a atenção e cabe mais texto na janela de contexto, mas aumentam a tabela de embeddings e criam tokens raros que quase nunca são treinados. Como os tokenizadores dos grandes modelos foram treinados em textos dominados pelo inglês, as fusões mais frequentes são inglesas. Palavras portuguesas, com acentos que ocupam dois bytes cada e com muitas flexões, precisam de mais pedaços. E como o modelo não vê letras, só tokens, contar quantas letras r existem em morango é surpreendentemente difícil, e números longos são cortados em pedaços arbitrários, o que deixa a aritmética frágil.
+
+Agora um exemplo numérico, devagar, com o caso clássico do artigo de Sennrich e colegas. Um texto com quatro palavras em inglês: low, que aparece cinco vezes; lower, duas vezes; newest, seis vezes; e widest, três vezes. Cada palavra ganha um marcador de fim, para separar o t do meio do t do final.
+
+Fusão um. Quais pares aparecem mais? O par e, s aparece em newest, seis vezes, e em widest, três vezes. Total, nove. Os pares s, t e t, fim também dão nove, mas no empate o programa fica com o primeiro encontrado. Então e e s viram um símbolo só, es.
+
+Fusão dois. Agora o par es, t aparece nove vezes. Vira est.
+
+Fusão três. O par est, fim de palavra, também nove vezes. Vira est com fim. Agora newest e widest terminam na mesma peça.
+
+Fusão quatro. O par l, o aparece em low, cinco vezes, e em lower, duas vezes. Total, sete. Vira lo.
+
+Fusão cinco. O par lo, w, sete vezes. Vira low.
+
+Repare no que o algoritmo descobriu sozinho: a terminação est, de superlativo, e a raiz low. Agora codifique uma palavra que nunca apareceu: lowest. Aplicando as regras em ordem, ela vira só duas peças, low e est. Palavra nova, montada com pedaços conhecidos.
+
+Com dados reais: nos primeiros quatrocentos mil caracteres dos romances de Machado de Assis, que dão cerca de quatrocentos e doze mil bytes por causa dos acentos, sem nenhuma fusão o texto tem quatrocentos e doze mil tokens, um byte por token. Com quinhentas fusões, o vocabulário vai para setecentos e cinquenta e seis, e o texto cai para cento e sessenta e três mil tokens, cerca de dois vírgula cinco bytes por token. O texto encolheu sessenta por cento. A frase Capitu era a minha companheira de infância vira vinte tokens. O espaço fica grudado no começo da palavra, como em espaço era, e o nome Capitu fica em pedaços, porque quatrocentos mil caracteres é pouco para o algoritmo decidir que o nome merece uma peça própria.
+
+Na prática, o programa do capítulo tem duas funções centrais: uma que conta os pares vizinhos, somando a frequência de cada palavra, e outra que percorre a palavra e substitui o par escolhido pelo símbolo novo. A codificação escolhe, entre os pares aplicáveis, a regra mais antiga. Os tokenizadores de produção fazem exatamente isso, só que escritos em linguagens mais rápidas.
+
+A armadilha. Ao decodificar, um erro comum é transformar cada token em texto separadamente. Como um caractere acentuado ocupa dois bytes, uma fusão pode cortá-lo ao meio, e o pedaço sozinho não é um texto válido. O Python reclama de erro de decodificação. O conserto é juntar os bytes de todos os tokens primeiro e só então converter para texto. Outra surpresa: casa e espaço casa são tokens diferentes, porque o espaço faz parte do token. É o comportamento esperado.
+
+Uma pergunta para pensar. Por que o mesmo prompt em português costuma custar mais caro do que a tradução em inglês? Pense um instante. Porque o tokenizador aprendeu as fusões num texto majoritariamente em inglês. As sequências inglesas frequentes viraram peças inteiras, enquanto as portuguesas, com acentos de dois bytes e muitas flexões, precisam de mais pedaços. Mais pedaços significam mais tokens, e a cobrança é por token.
+
+Para fechar: o modelo lê tokens, pedaços de texto que ficam no meio do caminho entre letras e palavras. O BPE aprende esses pedaços fundindo, repetidamente, o par vizinho mais frequente, e codifica aplicando as regras na ordem em que foram aprendidas. Esse processo explica o custo maior do português e alguns tropeços dos modelos com letras e números.

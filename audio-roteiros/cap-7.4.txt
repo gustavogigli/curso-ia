@@ -1,0 +1,31 @@
+Capítulo 7.4: padrões de workflow. Encadeamento, roteamento, paralelização, orquestrador e avaliador. Ao fim, você vai conhecer os cinco desenhos de fluxo que resolvem a maior parte das tarefas de negócio sem precisar de um agente, e vai saber quando usar cada um.
+
+Por que isso importa. Na maioria das tarefas reais, você não precisa de um agente. Precisa de um workflow, um fluxo de trabalho com caminho fixo no código. Ele é mais barato, mais rápido e, principalmente, mais previsível. Conhecer os cinco padrões evita dois erros opostos: usar um agente onde duas chamadas encadeadas resolvem, e empilhar chamadas sem critério nenhum.
+
+A analogia. Pense na mesa de análise de um banco. No workflow, o gestor desenhou o processo: o estagiário extrai os números, o júnior escreve o resumo, o sênior revisa. Cada um sabe sua etapa, e a ordem nunca muda. No agente, você entrega o problema a um analista experiente, e ele decide sozinho o que fazer e em que ordem. O processo desenhado é previsível e barato. O analista livre é flexível e caro. Os cinco padrões são cinco desenhos de processo que aparecem o tempo todo.
+
+Agora, os padrões, um de cada vez.
+
+Primeiro padrão: encadeamento. A saída de uma chamada vira a entrada da próxima. Por exemplo: primeiro extraia os números do release, depois escreva um resumo com esses números. Entre as duas chamadas fica um portão, que é código comum, não modelo. Ele confere, por exemplo, se a extração trouxe a palavra receita. Se não trouxe, o fluxo para ali, antes de contaminar o passo seguinte. O portão é barato, instantâneo e não alucina.
+
+Segundo padrão: roteamento. Uma chamada classifica a entrada e manda para um prompt especializado. É um release de resultados? Vai para um prompt. É um fato relevante sobre emissão de dívida? Vai para outro. Funciona quando as categorias são distintas e a classificação é confiável. E sempre tenha um caminho padrão para o que não se encaixa.
+
+Terceiro padrão: paralelização. Várias chamadas ao mesmo tempo, depois uma junção. Tem duas variações. No seccionamento, cada chamada cuida de uma parte independente: uma analisa crescimento, outra endividamento, outra riscos. Na votação, a mesma tarefa é feita várias vezes, e vence a maioria. Como as chamadas rodam juntas, o tempo total é o da mais lenta, não a soma.
+
+Quarto padrão: orquestrador e trabalhadores. Aqui, um modelo decide na hora quais subtarefas fazer, outros executam, e um sintetiza. A diferença para a paralelização é quem escolhe as partes. Na paralelização, você escolheu no código. No orquestrador, o modelo escolhe, a cada entrada. É um passo em direção ao agente, mas o fluxo geral ainda é seu.
+
+Quinto padrão: avaliador e otimizador. Um modelo gera, outro critica, o primeiro melhora, em ciclo. Duas regras. O critério precisa ser verificável, como: todo número do resumo existe no release? Critério vago, do tipo melhore o texto, produz mudanças que não melhoram nada. E precisa de um teto de rodadas, senão dois modelos educados podem criticar um ao outro para sempre.
+
+Vamos ao exemplo numérico, sobre a votação. Suponha que uma classificação acerte 80 por cento das vezes, e que as tentativas sejam independentes. Com três votos e decisão por maioria, quando a maioria acerta? Quando exatamente dois acertam, ou quando os três acertam. Exatamente dois acertam de três jeitos diferentes. Cada jeito tem chance de 0,8 vezes 0,8 vezes 0,2, que dá 0,128. Três jeitos: 0,384. Os três acertarem: 0,8 ao cubo, que dá 0,512. Somando, 0,384 mais 0,512 dá 0,896. Você subiu de 80 para quase 90 por cento, pagando o triplo. Mas atenção: a independência é uma suposição forte. O mesmo modelo, com o mesmo prompt, tende a errar nos mesmos casos. Então o ganho real costuma ser menor. Variar o prompt entre os votos ajuda a aproximar da independência.
+
+E o custo geral? Cada chamada do exercício tem uns 600 tokens de entrada e 300 de saída no Haiku, o que dá cerca de dois centésimos de centavo de dólar. Os cinco padrões juntos custam menos de meio centavo. O ponto não é que workflow seja sempre mais barato. É que ele é previsível: o encadeamento gasta sempre duas chamadas, o agente pode gastar duas ou oito.
+
+Na prática, você primeiro roda um teste com cliente falso, que confere quantas chamadas cada padrão faz: duas no encadeamento, duas no roteamento, três na paralelização, quatro no orquestrador e no avaliador. Depois roda cada padrão de verdade sobre um release fictício. No roteamento, vê a rota escolhida aparecer na primeira linha. Na paralelização, vê três análises chegarem juntas. No avaliador, vê as rodadas de crítica até aparecer a palavra aprovado.
+
+A armadilha. O sintoma é o encadeamento parar com a mensagem extração falhou, sem receita, mesmo com o release certo. A causa é o portão rígido demais: o modelo escreveu faturamento, ou receita com letra minúscula. A saída é afrouxar o portão, comparando em minúsculas, ou pedir no prompt o formato exato. Uma armadilha parecida aparece no orquestrador: ele pede ao modelo uma lista em JSON, e às vezes o modelo escreve fora do formato. Por isso o código tem um plano B com subtarefas padrão. Sempre tenha um plano B para a saída do modelo.
+
+Uma pergunta para pensar. Você precisa, para cada um de três releases, extrair receita e lucro e calcular a margem. Agente ou encadeamento? Pense um instante.
+
+Encadeamento, num laço que passa por cada arquivo. Você conhece os passos de antemão, então não há decisão para o modelo tomar. O encadeamento faz sempre o mesmo número de chamadas, custa sempre parecido e é fácil de conferir. O agente faria o mesmo trabalho com mais variação e mais custo.
+
+Para fechar: workflow é um caminho decidido no código, e deve ser a primeira opção antes de um agente. Os cinco padrões são encadeamento com portão, roteamento com caminho padrão, paralelização por partes ou por votação, orquestrador que escolhe as subtarefas, e avaliador com critério verificável e teto de rodadas. A grande vantagem do workflow é a previsibilidade de custo e de comportamento.

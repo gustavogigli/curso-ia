@@ -1,0 +1,29 @@
+Capítulo 7.6: como desenhar boas ferramentas. Ao fim, você vai saber os princípios que separam uma ferramenta que o agente usa bem de uma que o faz tropeçar, e por que uma boa mensagem de erro vale tanto quanto um bom prompt.
+
+Por que isso importa. Quando um agente erra, a causa mais comum não é o modelo. É uma ferramenta com nome genérico, descrição vaga, parâmetros ambíguos, ou uma mensagem de erro que não ajuda. Lembre: o modelo só enxerga o que você escreveu na definição e o que a ferramenta devolve. Nada mais. Então a qualidade das ferramentas é, na prática, parte do prompt.
+
+A analogia. Imagine dar a um estagiário novo dois sistemas internos. No primeiro, há um menu chamado buscar e outro chamado pegar dados, sem manual nenhum. E quando ele erra, aparece: KeyError zero. No segundo, há listar empresas e consultar indicador, que pede o ticker, o indicador e o período. A lista de indicadores válidos está escrita na tela. E se ele erra, aparece: o ticker XPTO3 não existe, os válidos são estes três. O estagiário é o mesmo. Só o segundo sistema deixa ele aprender sozinho a se corrigir. Com o modelo é igual.
+
+Agora, os princípios, em cinco ideias.
+
+Primeira ideia: poucas ferramentas, e boas. Não embrulhe cada endpoint de uma API numa ferramenta. Crie ferramentas para tarefas reais, e junte passos que sempre andam juntos. Em vez de listar balanços, abrir balanço e ler linha, uma ferramenta só: consultar indicador. E dê nomes claros, com verbo e objeto.
+
+Segunda ideia: a descrição é um mini-prompt. Ela deve dizer o que a ferramenta faz, quando usar, quando não usar, o formato dos valores e, se possível, um exemplo. A descrição boa do exercício diz: devolve um indicador de uma empresa em um trimestre, em milhões de reais, e para comparar, chame uma vez por combinação. Ela ensina o uso.
+
+Terceira ideia: parâmetros sem ambiguidade. Nada de parâmetros chamados q ou x. Use nomes específicos, como ticker. E para listas fechadas, use enum, que é uma lista de valores permitidos. O enum transforma o modelo adivinhar a grafia em o modelo escolher entre opções. Ele não consegue mais pedir lucro, ou Lucro Líquido com maiúscula. Só os valores certos passam.
+
+Quarta ideia, a mais subestimada: o retorno e o erro. O retorno deve ser legível, com unidade, e enxuto. MODL3, lucro líquido, terceiro trimestre de 2026, 612 milhões de reais. E não a base inteira despejada em JSON. Já a mensagem de erro é parte do prompt, porque o modelo lê o resultado como instrução. KeyError zero não diz nada. O ticker não existe, os válidos são estes, diz o próximo passo.
+
+Quinta ideia: o custo e a segurança. Ferramentas boas costumam ter definições um pouco mais longas, e isso entra em toda chamada. Mas 400 tokens de definição custam, no Haiku, quatro milésimos de centavo por chamada. O que sai caro é o modelo errar e gastar passos extras. E separe ferramentas que só leem das que escrevem, como enviar e-mail ou fazer uma ordem de compra. As de escrita precisam de confirmação humana e limites.
+
+Vamos ao exemplo numérico. A base tem três empresas fictícias. Lucro líquido do terceiro trimestre de 2025 para o de 2026. MODL3 foi de 540 para 612 milhões. EXEM4 foi de 150 para 129. TESTE3 foi de 60 para 110. A pergunta: qual teve o maior crescimento percentual? A conta é o lucro novo dividido pelo antigo, menos um. MODL3: 612 dividido por 540 dá cerca de 1,133. Menos um, 13,3 por cento. EXEM4: 129 dividido por 150 dá 0,86. Menos um, queda de 14 por cento. TESTE3: 110 dividido por 60 dá cerca de 1,833. Menos um, 83,3 por cento. A resposta é TESTE3. Com as ferramentas boas, o agente pede as seis consultas em paralelo, depois as três contas, e termina em uns três passos. Com as ruins, ele tenta buscar, depois pegar dados, erra o formato, recebe a base inteira ou um erro mudo, e vai adivinhando. E cada passo extra custa mais, porque o histórico acumula.
+
+Na prática, você roda um teste sem API que mostra uma coisa curiosa: as definições boas são maiores, cerca de 1.400 caracteres contra 850 das ruins. Depois roda o experimento com seis perguntas, duas repetições e os dois conjuntos, por cerca de um centavo e meio de dólar. O padrão esperado: o conjunto bom acerta igual ou mais, com menos passos e menos tokens, mesmo com definições maiores. Uma das perguntas é sobre uma empresa que não existe, e mede se o agente admite que não sabe em vez de inventar. Por fim, você lê passo a passo a trajetória de uma pergunta no conjunto ruim para ver onde o modelo se perdeu.
+
+A armadilha. O sintoma é o agente repetir a mesma chamada que falha, várias vezes, até bater no teto de passos. A causa é uma mensagem de erro sem orientação. O modelo não sabe o que fez de errado, então tenta de novo do mesmo jeito, ou chuta. A saída é fazer cada erro dizer o que houve e quais são as opções válidas. Outra armadilha parecida: o modelo inventa um valor de parâmetro, como um período escrito num formato que não existe. A saída é enum, ou uma descrição com o formato e um exemplo.
+
+Uma pergunta para pensar. Se as definições boas são maiores e entram em toda chamada, como o conjunto bom pode sair mais barato no total? Pense um instante.
+
+Porque o custo extra das definições é pequeno e fixo por chamada, enquanto o custo de errar é grande e cresce. Cada passo a mais reenvia o histórico inteiro, e o conjunto ruim ainda despeja dados demais no contexto. Menos passos e retornos curtos economizam muito mais do que as definições maiores custam.
+
+Para fechar: crie poucas ferramentas, por tarefa, com nomes claros e descrições que funcionam como mini-prompts. Use parâmetros específicos com enum, retornos curtos com unidade, e erros que dizem como corrigir. Definições melhores custam centésimos de centavo, enquanto passos extras custam muito mais, e o jeito de saber é testar com tarefas reais e ler as trajetórias.

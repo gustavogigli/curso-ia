@@ -1,0 +1,27 @@
+Capítulo 7.8: engenharia de contexto para agentes. Ao fim, você vai saber o que ocupa a janela de contexto de um agente a cada passo, e quatro técnicas para reduzir esse peso sem quebrar a resposta.
+
+Por que isso importa. Você já viu a entrada de cada passo crescer: 850, depois 1.050, depois 1.200 tokens. Num agente que lê arquivos grandes, essa curva vira uma rampa, porque cada passo reenvia tudo o que veio antes. Isso custa dinheiro, aumenta a demora e, pior, piora as respostas, porque o modelo tem mais ruído para filtrar. Engenharia de contexto é a disciplina de decidir, a cada passo, o que entra na janela.
+
+A analogia. Pense na mesa de um analista que está estudando três balanços. Se ele deixa os três relatórios de 100 páginas abertos e empilhados até o fim, a mesa vira um caos, e ele demora mais para achar cada número. O analista experiente anota num papel: empresa A, receita 4.820, lucro 612. Fecha o relatório A, e só então abre o B. A janela de contexto é a mesa. O espaço é limitado, e tudo o que está nela compete pela atenção.
+
+Agora, o conceito, em quatro ideias.
+
+Primeira ideia: contexto é um recurso finito, com retorno decrescente. Existe um nome para isso: context rot, a deterioração do contexto. Quanto mais tokens na janela, pior o modelo acha uma informação específica lá dentro. Não basta caber. Os modelos atuais aceitam centenas de milhares de tokens. O que importa é o menor conjunto de tokens com o máximo de informação útil. E, de tudo o que entra a cada passo, o maior vilão são os resultados das ferramentas, porque crescem sem parar.
+
+Segunda ideia: cortar na fonte. Em vez de a ferramenta devolver o arquivo inteiro, ela devolve só o que foi pedido: as linhas que contêm um termo, os últimos valores de uma série. O agente guarda referências leves, como o nome do arquivo, e busca o conteúdo quando precisa. É o que o Claude Code faz quando procura um trecho em vez de abrir o arquivo todo. Essa costuma ser a técnica que mais economiza.
+
+Terceira ideia: limpar resultados antigos e resumir. Depois que o agente usou um resultado grande e anotou o que importava, o código troca aquele conteúdo por um aviso curto: resultado antigo removido. É leve e segura, mas tem um risco: se o agente precisar do dado de novo, terá de buscar outra vez. Por isso o prompt manda anotar em uma linha o que viu antes de seguir. Resumir, que você viu no capítulo anterior, é a versão mais agressiva, e perde detalhes.
+
+Quarta ideia, e é a que mais confunde: o cache de prompt. Ele não reduz o tamanho do contexto. Reduz o preço da parte repetida. Ler do cache custa um décimo da entrada normal. Escrever no cache custa um quarto a mais. Com o cache automático, você liga uma opção na requisição e a API decide onde guardar. O cache não muda nada do que o modelo vê, só a conta. E há uma quinta técnica, que aparece mais adiante: delegar uma subtarefa a um subagente com contexto limpo, que devolve só um resumo.
+
+Vamos ao exemplo numérico. A tarefa: ler três releases e somar a receita, 4.820 mais 2.310 mais 1.250, que dá 8.380, e o lucro, 612 mais 129 mais 110, que dá 851. Cada arquivo tem uns 2.100 tokens. O agente faz cinco passos. Na versão base, a entrada vai crescendo: 900, depois 3.150, depois 5.400, depois 7.650, depois 7.950. Somando tudo, cerca de 25 mil tokens. Com a limpeza, depois de usar cada release o código o apaga, e a soma cai para uns 14 mil e 600, perto de 58 por cento da base. Com a busca, cada leitura traz só algumas linhas, e a soma cai para uns 6 mil e 600, cerca de um quarto. Em dinheiro, somando a saída, a base custa perto de três décimos de centavo de dólar. A busca custa pouco mais de um terço disso. E o cache, sem mudar nada do que o modelo vê, derruba o custo para pouco mais da metade. São estimativas. O script mostra os seus números.
+
+Na prática, você primeiro roda um teste com cliente falso que imprime o tamanho do histórico a cada passo. Na base, ele sobe uns 7.700 caracteres por leitura. Com a limpeza, a rampa some depois da segunda leitura. Depois roda a medição de verdade com quatro variantes: base, buscar, limpar e cache. No fim aparece um resumo com a entrada por passo, a soma, o custo e uma coluna chamada certo, que diz se a resposta ainda trouxe 8.380 e 851.
+
+A armadilha. O sintoma é a variante de limpeza economizar bastante, mas aparecer certo igual a falso. A causa é o modelo ter esquecido um número que estava num resultado removido. Economia que quebra a resposta não é economia. A saída é reforçar no prompt que ele anote o que viu antes de passar adiante, ou manter mais resultados recentes. Outra armadilha: achar que o cache não funcionou porque o log mostra uma entrada minúscula. É que a contagem principal só inclui os tokens fora do cache. Some os escritos e os lidos do cache para ver o total.
+
+Uma pergunta para pensar. Você combina a busca com o cache. A economia das duas se soma? Pense um instante.
+
+Não totalmente. A busca já deixa o contexto pequeno. Sobra pouca coisa repetida para o cache baratear. Além disso, o Haiku só cacheia a partir de 512 tokens. As técnicas disputam a mesma gordura, então a economia combinada é menor do que a soma das duas.
+
+Para fechar: contexto é um recurso finito, e mais tokens na janela significam mais custo e respostas piores. Cortar na fonte, limpar resultados antigos e resumir reduzem o que o modelo vê, enquanto o cache só reduz o preço da parte repetida. E toda economia precisa ser conferida contra a resposta certa, porque cortar demais quebra a tarefa.

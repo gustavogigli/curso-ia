@@ -657,6 +657,7 @@
     const prox = SEQ[it.i + 1], ant = SEQ[it.i - 1];
     const perguntas = (QUIZ[id] || []).length, q = melhorQuiz(id), f = feito(it);
     let html = migalhas(mAulas, mBloco(c.mod.bloco), mModulo(c.mod), [c.id, ""]) + `<h2>${esc(c.id)} ${esc(c.titulo)}</h2>`;
+    html += playerAudio(id);
     if (c === c.mod.caps[0] && c.mod.intro) html += renderMd(c.mod.intro);
     html += renderMd(c.md);
     html += `<div class="fim-cap ${f ? "ok" : ""}">`;
@@ -668,8 +669,51 @@
     html += ant ? `<a href="${rotaItem(ant)}"><small>Anterior</small>${esc(tituloItem(ant))}</a>` : "<span></span>";
     html += prox ? `<a class="prox${liberado(prox) ? "" : " fechado"}" href="${rotaItem(prox)}"><small>${liberado(prox) ? "Próximo" : "Próximo (abre com o quiz)"}</small>${esc(tituloItem(prox))}</a>` : "<span></span>";
     html += `</div>`;
-    enfeitar(tela(html), "APOSTILA.md");
+    const el = tela(html);
+    enfeitar(el, "APOSTILA.md");
+    ligarAudio(el, c);
   }
+
+  // Aula em áudio: um MP3 por capítulo em site/audio/ (lista em DADOS.audios, gerada pelo build.py).
+  // No app (GitHub Pages) o caminho é relativo; no hub do Claude o arquivo vem do mesmo endereço do Pages.
+  const PAGES = "https://gustavogigli.github.io/curso-ia/";
+  const AUDIOS = DADOS.audios || {};
+  const VELOCIDADES = [1, 1.25, 1.5, 1.75, 2];
+
+  function lerAudio(k, pad) { try { const v = localStorage.getItem("curso-ia-audio-" + k); return v === null ? pad : v; } catch (e) { return pad; } }
+  function gravarAudio(k, v) { try { localStorage.setItem("curso-ia-audio-" + k, v); } catch (e) { /* modo privado */ } }
+  function playerAudio(id) {
+    const a = AUDIOS[id];
+    if (!a) return "";
+    // No hub do Claude não há site/audio: o cartão leva para a mesma aula no app.
+    if (window.__ehApp !== true) return `<a class="aula-audio card aa-link" href="${PAGES}#cap-${rotaDe(id)}" target="_blank" rel="noopener"><span class="aa-ic">${IC_FONE}</span><div><b>Ouvir a aula em áudio</b><div class="muted small">${a.min} min · abre no app do curso</div></div></a>`;
+    const vel = +lerAudio("vel", 1);
+    return `<div class="aula-audio card"><div class="aa-topo"><span class="aa-ic">${IC_FONE}</span><div><b>Aula em áudio</b><div class="muted small">${a.min} min · ouça no carro ou andando; a tela pode ficar bloqueada</div></div></div>`
+      + `<audio controls preload="none" src="${esc(a.arq)}"></audio>`
+      + `<div class="aa-vel" role="group" aria-label="Velocidade">${VELOCIDADES.map((v) => `<button type="button" class="chip${v === vel ? " ativo" : ""}" data-vel="${v}">${String(v).replace(".", ",")}x</button>`).join("")}</div></div>`;
+  }
+  function ligarAudio(el, c) {
+    const au = $("audio", el);
+    if (!au) return;
+    const chave = "pos-" + c.id;
+    au.playbackRate = +lerAudio("vel", 1);
+    au.addEventListener("loadedmetadata", () => {
+      const pos = +lerAudio(chave, 0);
+      if (pos > 5 && pos < au.duration - 10) au.currentTime = pos;
+      au.playbackRate = +lerAudio("vel", 1);
+    });
+    au.addEventListener("play", () => {
+      if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: c.id + " " + c.titulo, artist: "Curso de IA", album: "Módulo " + c.mod.num, artwork: [{ src: PAGES + "app/icone-512.png", sizes: "512x512", type: "image/png" }] });
+    });
+    let ultimo = 0;
+    au.addEventListener("timeupdate", () => { if (Math.abs(au.currentTime - ultimo) > 5) { ultimo = au.currentTime; gravarAudio(chave, Math.floor(ultimo)); } });
+    au.addEventListener("ended", () => gravarAudio(chave, 0));
+    for (const b of $$(".aa-vel button", el)) b.addEventListener("click", () => {
+      au.playbackRate = +b.dataset.vel; gravarAudio("vel", b.dataset.vel);
+      for (const o of $$(".aa-vel button", el)) o.classList.toggle("ativo", o === b);
+    });
+  }
+  const IC_FONE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
 
   function telaQuiz(id) {
     const perguntas = QUIZ[id] || [], c = CAP[id], it = ITEM_CAP[id];

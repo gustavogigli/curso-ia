@@ -1,0 +1,27 @@
+Capítulo 10.5: controle de fluxo, com if, for e while. Ao fim desta aula, você vai saber fazer um programa decidir e repetir, e vai conseguir ler, linha por linha, o laço do agente que você montou no módulo 7.
+
+Por que isso importa. O agente do capítulo 7.3 é, no fundo, uma repetição: chame o modelo, execute a ferramenta, devolva o resultado, e repita até o modelo dizer que terminou. Decidir e repetir são as duas ideias que transformam uma lista de contas num programa. Sem elas, o código só vai de cima para baixo, uma vez.
+
+A analogia tem três cenas. O if é uma bifurcação na estrada com placas: se o juro real estiver acima de oito, vire à esquerda. O for é a esteira do caixa do supermercado: cada item passa pelo leitor, um por vez, até a esteira acabar. Você sabe que vai acabar, porque os itens são contados. E o while é esperar o semáforo: você repete olhar para o sinal enquanto ele estiver vermelho, sem saber de antemão quantas vezes vai olhar.
+
+Primeira ideia: no Python, o recuo é a sintaxe. Não tem chave, não tem palavra end. Uma linha termina em dois-pontos, e tudo o que vem depois recuado em quatro espaços pertence àquele bloco. Quando o recuo volta, o bloco acabou. Isso deixa o código limpo, mas significa que um espaço a mais ou a menos muda o programa, ou quebra.
+
+Segunda ideia: if, elif e else. O Python testa as condições de cima para baixo, e a primeira verdadeira vence. As outras nem são olhadas. Então a ordem importa. Se você testa primeiro se o juro real é maior que quatro e depois se é maior que oito, nunca chega no segundo caso, porque nove também é maior que quatro. Outro detalhe: valores vazios contam como falso. Zero, texto vazio, lista vazia, None. Por isso, se lista, dois-pontos, quer dizer: se a lista não está vazia.
+
+Terceira ideia: o for e seus ajudantes. O for percorre qualquer coleção, um item por volta. O range gera números, e, como nas fatias, o fim não entra: range de um a quatro dá um, dois e três. O enumerate entrega a posição e o item juntos. O zip anda por duas listas em paralelo. E dois comandos controlam a esteira: continue pula para o próximo item, break para tudo e sai do laço.
+
+Quarta ideia: o while e o acumulador. O while repete enquanto a condição for verdadeira. O perigo é óbvio: se nada dentro do bloco muda a condição, ele nunca termina. É o laço infinito, e o terminal parece travado. Control C interrompe. Já o acumulador é o padrão mais comum de todos: uma variável começa neutra, zero para soma, um para produto, e é atualizada a cada volta.
+
+Agora, ler o agente. O laço principal diz: para cada passo de um até o máximo de passos, chame o modelo. Se o motivo de parada não for pedido de ferramenta, devolva o texto e saia. Senão, para cada bloco da resposta, se o bloco não for pedido de ferramenta, continue, ou seja, pule. Se for, execute a ferramenta. Repare no limite máximo de passos. Ele existe para evitar um laço sem fim, que no caso de um agente quer dizer custo sem fim.
+
+Vamos ao exemplo numérico. Quantos meses leva para dobrar mil reais a um por cento ao mês? Você quer o menor n tal que um vírgula zero um elevado a n seja pelo menos dois. Com logaritmo: n é o logaritmo natural de dois, dividido pelo logaritmo natural de um vírgula zero um. O primeiro é zero vírgula seis nove três. O segundo, quase zero vírgula zero um, mais exatamente zero vírgula zero zero nove nove cinco. A divisão dá sessenta e nove vírgula sessenta e seis. Como mês é inteiro, arredonda para cima: setenta. O while chega no mesmo lugar sem logaritmo nenhum. Começa com mil, multiplica por um vírgula zero um, soma um no contador, e repete enquanto o saldo for menor que dois mil. Na volta setenta, o saldo passa de dois mil, com dois mil e seis reais e setenta e seis centavos, e o laço para. A regra dos setenta e dois, que divide setenta e dois pela taxa, estimaria setenta e dois. Boa aproximação, mas o exato é setenta.
+
+Na prática, você roda um script que classifica o juro real de nove vírgula dezesseis como muito restritivo, aplica quatro retornos mensais a mil reais com um acumulador e chega a mil e cinquenta reais e trinta e três centavos. Depois acha o primeiro saldo negativo de uma lista com continue e break, descobre os setenta meses com o while, e vê um for com else, em que o else só roda se o laço terminou sem break.
+
+A armadilha. O erro de indentação. A mensagem diz que esperava um bloco recuado depois do if, ou que o recuo não bate com nenhum nível de fora. A causa é esquecer de recuar, ou misturar espaços com tabulação. A saída é usar só espaços, quatro por nível, e deixar o VS Code converter. A armadilha irmã: esquecer os dois-pontos no fim da linha do if, do for ou do while. A mensagem é de erro de sintaxe, esperando dois-pontos.
+
+Uma pergunta para pensar. Você escreve range de um a dez para gerar os meses de um ano de dez meses de contrato. Quantos números saem? Pense um instante.
+
+Saem nove: de um a nove. O fim não entra. Para pegar de um a dez, você precisa escrever range de um a onze. É a mesma regra das fatias, e a vantagem é que o tamanho é sempre o fim menos o começo.
+
+Para fechar: o recuo define o bloco, e no if a primeira condição verdadeira vence. O for passa por cada item de uma coleção, o while repete enquanto a condição valer, e você sempre garante que essa condição muda. E o acumulador, que começa neutro e se atualiza a cada volta, é o padrão que calcula juros compostos, inflação acumulada e quase tudo o mais. No próximo capítulo, você aprende a empacotar código em funções.
