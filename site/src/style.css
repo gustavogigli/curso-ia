@@ -310,7 +310,7 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   .barra-baixo a:hover { text-decoration: none; }
   .barra-baixo a.ativo { color: var(--text); background: var(--barra-ativo); }
   .barra-baixo svg { width: 22px; height: 22px; }
-  .content { padding-bottom: 120px; }
+  .content { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
   .heroi { grid-template-columns: 1fr; }
 }
 @media print {
@@ -398,7 +398,7 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   .proximo { padding: 18px 20px; }
 }
 @media (max-width: 900px) {
-  .topo-prova .cronometro { top: auto; right: 14px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .topo-prova .cronometro { top: auto; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Visual app-design: respiro, cartões sem contorno, zoom leve com faixa de dados, fileiras deslizáveis */
