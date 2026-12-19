@@ -8,8 +8,10 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
-  const r = e.request;
-  if (r.method !== "GET" || new URL(r.url).origin !== self.location.origin) return;
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== "GET" || u.origin !== self.location.origin) return;
+  // Áudio e vídeo vão direto para a rede: não enchem o celular e o avanço/retrocesso do player continua funcionando.
+  if (r.headers.has("range") || r.destination === "audio" || r.destination === "video" || u.pathname.includes("/audio/")) return;
   e.respondWith(caches.match(r, { ignoreSearch: true }).then((salvo) => {
     const rede = fetch(r).then((resp) => {
       if (resp.ok) { const copia = resp.clone(); caches.open(VERSAO).then((c) => c.put(r, copia)); }
