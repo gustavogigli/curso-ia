@@ -1,5 +1,5 @@
 /* Guarda o hub no celular para abrir sem internet. Gerado pelo build.py: a versão muda a cada build. */
-const VERSAO = "curso-ia-38c646bd52cb";
+const VERSAO = "curso-ia-45f3a61f10c7";
 const ARQUIVOS = ["./", "./index.html", "./app/icone-192.png", "./app/icone-512.png", "./app/icone-maskable-512.png", "./app/apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
