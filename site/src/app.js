@@ -292,6 +292,12 @@
   const ROTULOS = { note: "Nota", tip: "Dica", warning: "Atenção", caution: "Cuidado", important: "Importante" };
   function enfeitar(el, base) {
     base = base || "APOSTILA.md";
+    // Fórmula no meio do texto mais larga que a tela vira uma linha própria, que desliza para o lado.
+    for (const k of $$(".katex", el)) {
+      if (k.closest(".katex-display")) continue;
+      const larg = k.parentElement && k.parentElement.clientWidth;
+      if (larg && k.getBoundingClientRect().width > larg) k.classList.add("mat-larga");
+    }
     for (const bq of $$("blockquote", el)) {
       const p = bq.firstElementChild;
       if (!p) continue;

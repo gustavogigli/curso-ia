@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Curso de IA</title>
-<meta name="claude:search" content="Hub de estudo de um curso de inteligência artificial em português, do zero ao avançado. A pessoa segue uma trilha em que cada capítulo abre o seguinte depois de um quiz, e cada bloco termina com uma prova cronometrada que abre o próximo. Tem apostila, quizzes, provas com gabarito, soluções dos exercícios, arquivos para baixar, projetos de portfólio, glossário e flashcards. Parece uma plataforma de curso online, com barra lateral e progresso salvo.">
+<meta name="claude:search" content="Hub de estudo de um curso de inteligência artificial em português, do zero ao avançado. A pessoa segue uma trilha em que cada capítulo abre o seguinte depois de um quiz, e cada bloco termina com uma prova cronometrada que abre o próximo. Tem apostila, quizzes, provas com gabarito, soluções dos exercícios, arquivos para baixar, projetos de portfólio, glossário e flashcards. Parece um app de curso online, com tela inicial em cartões, cores neutras e progresso salvo.">
 <meta name="description" content="Curso completo de Inteligência Artificial, do zero ao avançado.">
 <script>
 /* Tema antes de desenhar: a escolha salva (claro ou escuro) vale; sem escolha, segue o app ou o sistema. */
@@ -16,6 +16,8 @@
     var v = d.getAttribute("data-theme");
     var escuro = p === "escuro" || (p !== "claro" && (v === "dark" || (v !== "light" && m.matches)));
     d.setAttribute("data-tema", escuro ? "escuro" : "claro");
+    var c = document.querySelector('meta[name="theme-color"]');
+    if (c) c.setAttribute("content", escuro ? "#141414" : "#f2f2f2");
   }
   aplicar();
   window.__aplicarTema = aplicar;
@@ -36,8 +38,7 @@
   add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
   add("meta", { name: "mobile-web-app-capable", content: "yes" });
   add("meta", { name: "apple-mobile-web-app-title", content: "Curso de IA" });
-  add("meta", { name: "theme-color", content: "#f7f6f3", media: "(prefers-color-scheme: light)" });
-  add("meta", { name: "theme-color", content: "#151619", media: "(prefers-color-scheme: dark)" });
+  add("meta", { name: "theme-color", content: document.documentElement.getAttribute("data-tema") === "claro" ? "#f2f2f2" : "#141414" });
   if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__pedidoInstalar = e; });
 })();

@@ -163,7 +163,7 @@ def escrever_app(html):
         "name": "Curso de IA", "short_name": "Curso de IA", "lang": "pt-BR",
         "description": "Curso completo de IA, do zero ao avançado.",
         "start_url": "./", "scope": "./", "display": "standalone",
-        "background_color": "#f7f6f3", "theme_color": "#4a5fd0",
+        "background_color": "#141414", "theme_color": "#141414",
         "icons": [
             {"src": "app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
             {"src": "app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},

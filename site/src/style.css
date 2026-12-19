@@ -2,30 +2,30 @@
    Todos os valores de cor, raio, sombra, espaço e fonte ficam nestes tokens: ajustar o visual é trocar um valor aqui. */
 :root {
   color-scheme: light;
-  /* cores: tema claro, fundo off-white quente */
-  --bg: #f7f6f3;
-  --bg-lateral: #f0efea;
+  /* cores: tema claro, cinzas neutros (sem azul). O destaque é quase preto, como o botão principal de sites como a Netflix */
+  --bg: #f2f2f2;
+  --bg-lateral: #ebebeb;
   --surface: #ffffff;
-  --surface-2: #f2f1ed;
-  --surface-3: #e6e4de;
-  --text: #1f1e1b;
-  --text-2: #5f5d57;
-  --text-3: #6f6d66;
-  --line: rgba(40, 32, 16, 0.08);
-  --accent: #4a5fd0;
+  --surface-2: #efefef;
+  --surface-3: #e2e2e2;
+  --text: #141414;
+  --text-2: #4f4f4f;
+  --text-3: #6b6b6b;
+  --line: rgba(0, 0, 0, 0.08);
+  --accent: #1c1c1c;
   --on-accent: #ffffff;
-  --accent-soft: rgba(74, 95, 208, 0.1);
+  --accent-soft: rgba(0, 0, 0, 0.06);
   --good: #2f7a48;
   --good-soft: rgba(47, 122, 72, 0.1);
   --bad: #b23a3a;
   --bad-soft: rgba(178, 58, 58, 0.09);
   --warn: #935600;
   --warn-soft: rgba(196, 124, 20, 0.12);
-  --note-soft: rgba(74, 95, 208, 0.07);
+  --note-soft: rgba(0, 0, 0, 0.035);
   --tip-soft: rgba(47, 122, 72, 0.08);
-  --code-bg: #f3f2ee;
-  --shadow: 0 1px 2px rgba(40, 32, 16, 0.04), 0 6px 20px rgba(40, 32, 16, 0.05);
-  --shadow-alta: 0 4px 10px rgba(40, 32, 16, 0.06), 0 16px 36px rgba(40, 32, 16, 0.09);
+  --code-bg: #f0f0f0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
+  --shadow-alta: 0 4px 10px rgba(0, 0, 0, 0.06), 0 16px 36px rgba(0, 0, 0, 0.09);
   /* forma e espaço */
   --radius: 20px;          /* cartão */
   --radius-sm: 14px;       /* botão, campo, bloco interno */
@@ -37,32 +37,32 @@
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, "Cascadia Mono", monospace;
 }
-/* tema escuro: cinza muito escuro, cartões um tom acima, sem sombra pesada */
+/* tema escuro: o cinza da Netflix (#141414), cartões um tom acima, destaque quase branco, sem sombra pesada */
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  --bg: #151619;
-  --bg-lateral: #191a1e;
-  --surface: #1f2024;
-  --surface-2: #27282d;
-  --surface-3: #313238;
-  --text: #e6e6e9;
-  --text-2: #b0b0b8;
-  --text-3: #8f8f98;
-  --line: rgba(255, 255, 255, 0.07);
-  --accent: #8f9ff0;
-  --on-accent: #12152b;
-  --accent-soft: rgba(143, 159, 240, 0.14);
+  --bg: #141414;
+  --bg-lateral: #181818;
+  --surface: #1e1e1e;
+  --surface-2: #262626;
+  --surface-3: #303030;
+  --text: #ededed;
+  --text-2: #b3b3b3;
+  --text-3: #8c8c8c;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #ededed;
+  --on-accent: #141414;
+  --accent-soft: rgba(255, 255, 255, 0.09);
   --good: #72cf93;
   --good-soft: rgba(114, 207, 147, 0.12);
   --bad: #f08c8c;
   --bad-soft: rgba(240, 140, 140, 0.12);
   --warn: #e6b56c;
   --warn-soft: rgba(230, 181, 108, 0.12);
-  --note-soft: rgba(143, 159, 240, 0.08);
+  --note-soft: rgba(255, 255, 255, 0.045);
   --tip-soft: rgba(114, 207, 147, 0.08);
-  --code-bg: #1a1b1f;
+  --code-bg: #191919;
   --shadow: none;
-  --shadow-alta: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-alta: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
 * { box-sizing: border-box; }
@@ -235,6 +235,7 @@ blockquote p:last-child, blockquote ul:last-child { margin-bottom: 0; }
   text-align: left; border: 0; background: var(--surface-2); border-radius: var(--radius-sm); padding: 13px 16px; cursor: pointer; font-size: 15px; line-height: 1.5;
   display: flex; gap: 12px;
 }
+.opcao > * { min-width: 0; overflow-wrap: anywhere; }
 .opcao:hover:not(:disabled) { background: var(--surface-3); }
 .opcao .letra { font-weight: 600; color: var(--text-3); }
 .opcao.certa { background: var(--good-soft); }
@@ -315,12 +316,12 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
 .heroi h1 { font-size: clamp(34px, 6vw, 48px); line-height: 1.05; margin: 6px 0 10px; letter-spacing: -0.025em; }
 .barra.grossa { height: 12px; }
 .proximo {
-  display: grid; gap: 6px; background: var(--accent); color: var(--on-accent); border-radius: var(--radius); padding: 22px 24px;
+  display: grid; gap: 6px; background: var(--surface); color: var(--text); border-radius: var(--radius); padding: 22px 24px;
   box-shadow: var(--shadow); text-decoration: none !important;
 }
-.proximo .muted { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
+.proximo .muted { color: var(--text-2); }
 .proximo-titulo { font-size: 21px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-.proximo .btn.primario { background: var(--on-accent); color: var(--accent); justify-self: start; margin-top: 8px; }
+.proximo .btn.primario { justify-self: start; margin-top: 8px; }
 .etapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 22px; }
 .etapas div { display: flex; gap: 10px; align-items: center; background: var(--surface); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 14px; line-height: 1.35; box-shadow: var(--shadow); }
 .etapas b { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; font-size: 13px; }
@@ -379,7 +380,7 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
 .interruptor span { width: 46px; height: 28px; border-radius: var(--r-pilula); background: var(--surface-3); position: relative; transition: background 0.15s; }
 .interruptor span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.15s; }
 .interruptor[aria-checked="true"] span { background: var(--accent); }
-.interruptor[aria-checked="true"] span::after { transform: translateX(18px); }
+.interruptor[aria-checked="true"] span::after { transform: translateX(18px); background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 @media (max-width: 900px) {
   .heroi { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 0; }
@@ -511,3 +512,14 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
 .aula-audio .aa-vel button { border: 0; cursor: pointer; font: inherit; font-size: 13px; padding: 5px 12px; }
 .aula-audio .aa-vel button.ativo { background: var(--accent); color: var(--on-accent); }
 .aula-audio.aa-link { display: flex; align-items: center; gap: var(--e3); text-decoration: none; color: inherit; }
+
+/* Celular: nada passa da largura da tela (texto longo quebra, fórmula larga desliza) */
+.main { overflow-x: clip; }
+.content { overflow-wrap: break-word; }
+.katex.mat-larga { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+
+/* Links no meio do texto: sublinhado fino, porque o destaque agora é neutro */
+.md a:not(.btn), .content p a:not(.btn), .content li a:not(.btn), .content td a:not(.btn) {
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
