@@ -492,3 +492,12 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   .secao-card .mod-titulo { font-size: 17px; }
   .topbar .brand { margin-right: 0; }
 }
+
+/* Campo do código de progresso */
+.campo {
+  display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: var(--radius-sm);
+  padding: var(--e3) var(--e4); margin: var(--e4) 0 0; background: var(--surface-2); color: var(--text);
+  font: 13px/1.45 var(--mono); resize: vertical; outline: none; word-break: break-all;
+}
+.campo:focus { box-shadow: 0 0 0 2px var(--accent-soft); }
+.campo::placeholder { color: var(--text-3); font-family: var(--font); }

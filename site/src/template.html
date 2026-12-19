@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Curso de IA</title>
 <meta name="claude:search" content="Hub de estudo de um curso de inteligência artificial em português, do zero ao avançado. A pessoa segue uma trilha em que cada capítulo abre o seguinte depois de um quiz, e cada bloco termina com uma prova cronometrada que abre o próximo. Tem apostila, quizzes, provas com gabarito, soluções dos exercícios, arquivos para baixar, projetos de portfólio, glossário e flashcards. Parece uma plataforma de curso online, com barra lateral e progresso salvo.">
 <meta name="description" content="Curso completo de Inteligência Artificial, do zero ao avançado.">
@@ -21,6 +21,25 @@
   window.__aplicarTema = aplicar;
   if (m.addEventListener) m.addEventListener("change", aplicar);
   new MutationObserver(aplicar).observe(d, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
+<script>
+/* Fora do Claude (no GitHub Pages), o hub vira app instalável: manifesto, ícone e funcionamento sem internet. */
+(function () {
+  var h = location.hostname;
+  if (!/\.github\.io$/.test(h) && h !== "localhost" && h !== "127.0.0.1") return;
+  window.__ehApp = true;
+  function add(tag, attrs) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); document.head.appendChild(e); }
+  add("link", { rel: "manifest", href: "manifest.webmanifest" });
+  add("link", { rel: "apple-touch-icon", href: "app/apple-touch-icon.png" });
+  add("link", { rel: "icon", href: "app/icone-192.png", type: "image/png" });
+  add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+  add("meta", { name: "mobile-web-app-capable", content: "yes" });
+  add("meta", { name: "apple-mobile-web-app-title", content: "Curso de IA" });
+  add("meta", { name: "theme-color", content: "#f7f6f3", media: "(prefers-color-scheme: light)" });
+  add("meta", { name: "theme-color", content: "#151619", media: "(prefers-color-scheme: dark)" });
+  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__pedidoInstalar = e; });
 })();
 </script>
 <style>

@@ -1019,20 +1019,97 @@
     b.title = "Tema: " + TEMAS[t];
   }
 
+  /* Código de progresso: leva o avanço de um aparelho para outro */
+  const b64 = {
+    de(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); },
+    para(t) { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; },
+  };
+  async function passar(bytes, Classe) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Classe("gzip"))).arrayBuffer());
+  }
+  async function gerarCodigo() {
+    const bytes = new TextEncoder().encode(JSON.stringify(estado));
+    if (typeof CompressionStream === "function") {
+      try { return "CIA2:" + b64.de(await passar(bytes, CompressionStream)); } catch (e) { /* vai sem compactar */ }
+    }
+    return "CIA1:" + b64.de(bytes);
+  }
+  async function lerCodigo(texto) {
+    const m = String(texto).replace(/\s+/g, "").match(/^CIA([12]):([A-Za-z0-9+/]+=*)$/);
+    if (!m) throw new Error("formato");
+    let bytes = b64.para(m[2]);
+    if (m[1] === "2") bytes = await passar(bytes, DecompressionStream);
+    const o = JSON.parse(new TextDecoder().decode(bytes));
+    if (!ehObj(o)) throw new Error("formato");
+    return normal(o);
+  }
+  function copiarTexto(texto) {
+    return new Promise((ok) => {
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(() => ok(true), () => ok(copiarVelho(texto)));
+      else ok(copiarVelho(texto));
+    });
+  }
+  const ehInstalado = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", () => { if (rotaAtual === "ajustes") setTimeout(telaAjustes, 0); });
+  window.addEventListener("appinstalled", () => { window.__pedidoInstalar = null; if (rotaAtual === "ajustes") telaAjustes(); });
+
   /* Ajustes */
+  let avisoAjustes = "";
   function telaAjustes() {
     const nCaps = CAPS.filter(capFeito).length, nProvas = PROVAS.filter((p) => feito(ITEM_PROVA[p.id])).length;
-    const t = temaPref();
-    const el = tela(migalhas(["Ajustes", ""]) + `<h2>Ajustes</h2>
+    const t = temaPref(), app = window.__ehApp === true;
+    let instalar = "";
+    if (app && !ehInstalado()) {
+      instalar = window.__pedidoInstalar
+        ? `<div class="card"><h3>Instalar como app</h3><p class="muted">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</p><div class="acoes"><button class="btn primario" id="instalar" type="button">Instalar</button></div></div>`
+        : `<div class="card"><h3>Instalar como app</h3><p class="muted">${ehIphone() ? "No Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>." : "No Chrome, toque no menu <b>⋮</b> e depois em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>)."}</p></div>`;
+    }
+    const aviso = avisoAjustes; avisoAjustes = "";
+    const el = tela(migalhas(["Ajustes", ""]) + `<h2>Ajustes</h2>${instalar}
       <div class="card"><h3>Tema</h3><div class="temas" role="group" aria-label="Tema">${Object.entries(TEMAS).map(([k, v]) => `<button type="button" data-tema="${k}" aria-pressed="${k === t}">${v}</button>`).join("")}</div></div>
       <div class="card"><h3>Modo livre</h3><p class="muted">Abre tudo para consulta. O progresso continua contando.</p>
         <button class="interruptor" id="livre" type="button" role="switch" aria-checked="${estado.livre}"><span></span>${estado.livre ? "Modo livre ligado" : "Modo livre desligado"}</button></div>
       <div class="card"><h3>Seu progresso</h3><p>${nCaps} de ${CAPS.length} capítulos concluídos · ${nProvas} de ${PROVAS.length} provas aprovadas.</p><p class="muted small salvo-txt">${STATUS[nuvem.status]}</p></div>
-      <div class="card"><h3>No celular</h3><p class="muted">Abra o mesmo link, com a mesma conta. O código roda no computador; no celular, leia, faça quizzes e revise.</p></div>`);
+      <div class="card"><h3>Levar o progresso</h3><p class="muted">${app ? "No app, o progresso fica neste aparelho." : "Para juntar com o app do celular ou outro navegador."} Copie o código aqui e cole no outro aparelho. O que foi feito nos dois se soma.</p>
+        <div class="acoes"><button class="btn primario" id="cod-copiar" type="button">Copiar meu código</button></div>
+        <textarea id="cod-colar" class="campo" rows="3" placeholder="Cole aqui o código do outro aparelho" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Código do outro aparelho"></textarea>
+        <div class="acoes"><button class="btn" id="cod-juntar" type="button">Juntar ao meu progresso</button></div>
+        <p class="muted small" id="cod-msg" role="status">${esc(aviso)}</p></div>
+      ${app ? "" : `<div class="card"><h3>No celular</h3><p class="muted">Abra o mesmo link, com a mesma conta. O código roda no computador; no celular, leia, faça quizzes e revise.</p></div>`}`);
     for (const b of $$(".temas button", el)) b.addEventListener("click", () => definirTema(b.dataset.tema));
     $("#livre", el).addEventListener("click", () => {
       estado.livre = !estado.livre; estado.livreT = Date.now(); salvar();
       montarSidebar(); atualizarAtalhos(); telaAjustes();
+    });
+    const bi = $("#instalar", el);
+    if (bi) bi.addEventListener("click", async () => {
+      const pedido = window.__pedidoInstalar; if (!pedido) return;
+      window.__pedidoInstalar = null;
+      try { pedido.prompt(); await pedido.userChoice; } catch (e) { /* fica como está */ }
+      telaAjustes();
+    });
+    // O código fica pronto antes do toque, porque alguns celulares só deixam copiar logo depois dele.
+    let codigo = null; const pronto = gerarCodigo().then((c) => (codigo = c));
+    const msg = $("#cod-msg", el), campo = $("#cod-colar", el), bc = $("#cod-copiar", el);
+    bc.addEventListener("click", async () => {
+      const c = codigo || (await pronto);
+      if (await copiarTexto(c)) { msg.textContent = "Código copiado. Agora cole no outro aparelho, nesta mesma tela."; return; }
+      campo.value = c; campo.focus(); campo.select();
+      msg.textContent = "Não deu para copiar sozinho: o código está no campo acima. Selecione tudo e copie.";
+    });
+    $("#cod-juntar", el).addEventListener("click", async () => {
+      const texto = campo.value.trim();
+      if (!texto) { msg.textContent = "Cole primeiro o código do outro aparelho."; campo.focus(); return; }
+      let outro;
+      try { outro = await lerCodigo(texto); } catch (e) { msg.textContent = "Esse código não está completo. Copie de novo no outro aparelho e cole aqui."; return; }
+      const antes = canon(estado);
+      estado = juntar(estado, outro);
+      if (canon(estado) === antes) { msg.textContent = "Nada novo: este aparelho já tinha tudo desse código."; campo.value = ""; return; }
+      salvar();
+      avisoAjustes = `Progresso juntado: ${CAPS.filter(capFeito).length} de ${CAPS.length} capítulos concluídos.`;
+      aoMudarProgresso();
+      if (rotaAtual !== "ajustes") telaAjustes();
     });
   }
 

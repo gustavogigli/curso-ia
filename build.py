@@ -148,6 +148,46 @@ def json_seguro(obj):
     return texto.replace("<", "\\u003c").replace("\ufffd", "\\ufffd")
 
 
+def escrever_app(html):
+    """Arquivos para o hub virar app no celular quando servido pelo GitHub Pages (manifesto e service worker)."""
+    import hashlib
+    manifesto = {
+        "name": "Curso de IA", "short_name": "Curso de IA", "lang": "pt-BR",
+        "description": "Curso completo de IA, do zero ao avançado.",
+        "start_url": "./", "scope": "./", "display": "standalone",
+        "background_color": "#f7f6f3", "theme_color": "#4a5fd0",
+        "icons": [
+            {"src": "app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "app/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    (SITE / "manifest.webmanifest").write_text(json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    versao = hashlib.sha256(html.encode("utf-8")).hexdigest()[:12]
+    sw = f"""/* Guarda o hub no celular para abrir sem internet. Gerado pelo build.py: a versão muda a cada build. */
+const VERSAO = "curso-ia-{versao}";
+const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./app/icone-192.png", "./app/icone-512.png", "./app/icone-maskable-512.png", "./app/apple-touch-icon.png"];
+self.addEventListener("install", (e) => {{
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+}});
+self.addEventListener("activate", (e) => {{
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+}});
+self.addEventListener("fetch", (e) => {{
+  const r = e.request;
+  if (r.method !== "GET" || new URL(r.url).origin !== self.location.origin) return;
+  e.respondWith(caches.match(r, {{ ignoreSearch: true }}).then((salvo) => {{
+    const rede = fetch(r).then((resp) => {{
+      if (resp.ok) {{ const copia = resp.clone(); caches.open(VERSAO).then((c) => c.put(r, copia)); }}
+      return resp;
+    }}).catch(() => salvo);
+    return salvo || rede;
+  }}));
+}});
+"""
+    (SITE / "sw.js").write_text(sw, encoding="utf-8", newline="\n")
+
+
 def main():
     dados = {
         "apostila": ler("APOSTILA.md"),
@@ -177,6 +217,7 @@ def main():
     html = padrao.sub(lambda m: pecas[m.group(0)], html)
     saida = SITE / "index.html"
     saida.write_text(html, encoding="utf-8", newline="\n")
+    escrever_app(html)
     n_caps, cerca = 0, None
     for linha in dados["apostila"].split("\n"):
         f = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", linha)
