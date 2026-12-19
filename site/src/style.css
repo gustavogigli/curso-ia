@@ -26,6 +26,9 @@
   --code-bg: #f0f0f0;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
   --shadow-alta: 0 4px 10px rgba(0, 0, 0, 0.06), 0 16px 36px rgba(0, 0, 0, 0.09);
+  --barra: rgba(255, 255, 255, 0.9);
+  --barra-ativo: rgba(0, 0, 0, 0.07);
+  --barra-sombra: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.14);
   /* forma e espaço */
   --radius: 20px;          /* cartão */
   --radius-sm: 14px;       /* botão, campo, bloco interno */
@@ -63,6 +66,9 @@
   --code-bg: #191919;
   --shadow: none;
   --shadow-alta: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --barra: rgba(40, 40, 40, 0.88);
+  --barra-ativo: rgba(255, 255, 255, 0.1);
+  --barra-sombra: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 * { box-sizing: border-box; }
@@ -99,7 +105,8 @@ button { font: inherit; color: inherit; }
 
 /* Sidebar */
 .brand { color: var(--text); text-decoration: none !important; display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; font-weight: 700; font-size: 17px; }
-.brand-dot { width: 28px; height: 28px; border-radius: var(--r-mini); background: var(--accent); display: grid; place-items: center; color: var(--on-accent); font-size: 13px; }
+.brand-dot { width: 30px; height: 30px; border-radius: var(--r-mini); background: var(--accent); display: grid; place-items: center; color: var(--on-accent); font-size: 13px; }
+.brand-dot svg { width: 19px; height: 19px; display: block; }
 .nav-main a {
   display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm);
   color: var(--text-2); font-size: 14.5px;
@@ -287,19 +294,22 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   .busca-wrap { max-width: none; }
   .esconde-cel { display: none; }
   .nav-cap { flex-direction: column; }
+  /* barra de baixo flutuante, em cápsula, como a da Netflix */
   .barra-baixo {
-    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 12;
-    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 -1px 0 var(--line); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    display: flex; position: fixed; z-index: 12; gap: 4px;
+    left: var(--e4); right: var(--e4); bottom: calc(var(--e3) + env(safe-area-inset-bottom, 0px));
+    max-width: 520px; margin: 0 auto; padding: 6px; border-radius: var(--r-pilula);
+    background: var(--barra); box-shadow: var(--barra-sombra);
+    backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
   }
   .barra-baixo a, .barra-baixo button {
-    flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    font-size: 11.5px; font-weight: 600; color: var(--text-2); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+    flex: 1; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 11.5px; font-weight: 600; color: var(--text-3); background: none; border: 0; border-radius: var(--r-pilula); cursor: pointer;
+    transition: background var(--anim), color var(--anim);
   }
   .barra-baixo a:hover { text-decoration: none; }
-  .barra-baixo a.ativo { color: var(--accent); }
+  .barra-baixo a.ativo { color: var(--text); background: var(--barra-ativo); }
   .barra-baixo svg { width: 22px; height: 22px; }
-  #bb-continuar { color: var(--accent); }
   .content { padding-bottom: 120px; }
   .heroi { grid-template-columns: 1fr; }
 }
@@ -388,7 +398,7 @@ mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding
   .proximo { padding: 18px 20px; }
 }
 @media (max-width: 900px) {
-  .topo-prova .cronometro { top: auto; right: 14px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .topo-prova .cronometro { top: auto; right: 14px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Visual app-design: respiro, cartões sem contorno, zoom leve com faixa de dados, fileiras deslizáveis */
