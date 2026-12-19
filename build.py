@@ -160,8 +160,8 @@ def escrever_app(html):
     """Arquivos para o hub virar app no celular quando servido pelo GitHub Pages (manifesto e service worker)."""
     import hashlib
     manifesto = {
-        "name": "Curso de IA", "short_name": "Curso de IA", "lang": "pt-BR",
-        "description": "Curso completo de IA, do zero ao avançado.",
+        "name": "Trilha AI", "short_name": "Trilha AI", "lang": "pt-BR",
+        "description": "Trilha AI: curso completo de IA, do zero ao avançado.",
         "start_url": "./", "scope": "./", "display": "standalone",
         "background_color": "#141414", "theme_color": "#141414",
         "icons": [

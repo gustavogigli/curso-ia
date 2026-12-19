@@ -1,8 +1,8 @@
 {
-  "name": "Curso de IA",
-  "short_name": "Curso de IA",
+  "name": "Trilha AI",
+  "short_name": "Trilha AI",
   "lang": "pt-BR",
-  "description": "Curso completo de IA, do zero ao avançado.",
+  "description": "Trilha AI: curso completo de IA, do zero ao avançado.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

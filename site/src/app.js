@@ -544,7 +544,7 @@
   function telaTrilha() { telaInicio(); }
   function telaInicio() {
     const total = SEQ.length, nFeitos = SEQ.filter(feito).length, a = atual();
-    let html = `<section class="heroi"><div><h1>Curso de IA</h1>
+    let html = `<section class="heroi"><div><h1>Trilha AI</h1>
       <p class="muted">${nFeitos} de ${total} etapas concluídas</p>
       <div class="barra grossa"><i style="width:${pct(nFeitos, total)}%"></i></div></div>`;
     if (a) {
@@ -709,7 +709,7 @@
       au.playbackRate = +lerAudio("vel", 1);
     });
     au.addEventListener("play", () => {
-      if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: c.id + " " + c.titulo, artist: "Curso de IA", album: "Módulo " + c.mod.num, artwork: [{ src: PAGES + "app/icone-512.png", sizes: "512x512", type: "image/png" }] });
+      if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: c.id + " " + c.titulo, artist: "Trilha AI", album: "Módulo " + c.mod.num, artwork: [{ src: PAGES + "app/icone-512.png", sizes: "512x512", type: "image/png" }] });
     });
     let ultimo = 0;
     au.addEventListener("timeupdate", () => { if (Math.abs(au.currentTime - ultimo) > 5) { ultimo = au.currentTime; gravarAudio(chave, Math.floor(ultimo)); } });
@@ -1197,7 +1197,7 @@
     else telaTrilha();
     marcarSidebar(h || "inicio");
     const c = (m = h.match(/^cap-(\d+)-(\d+)$/)) && CAP[m[1] + "." + m[2]];
-    document.title = c ? `${c.id} ${c.titulo} · Curso de IA` : "Curso de IA";
+    document.title = c ? `${c.id} ${c.titulo} · Trilha AI` : "Trilha AI";
   }
 
   /* ---------- Início ---------- */
