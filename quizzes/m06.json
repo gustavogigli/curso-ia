@@ -37,7 +37,7 @@
         "explicacao": "As aspas fazem de \"0.14\" um texto. Somar sem converter concatena os textos (0.140.36) em vez de somar os números. Por isso a conversão com [double] no PowerShell ou float no Python."
       },
       {
-        "pergunta": "Por que o IPCA acumulado de três meses (0,82%, 0,14% e 0,36%) é cerca de 2,33% e não 1,32%?",
+        "pergunta": "Por que o IPCA acumulado de três meses (0,82%, 0,14% e 0,36%) é 1,3246%, e não a soma simples de 1,32%?",
         "opcoes": [
           "Porque a inflação compõe: multiplica (1+i1)(1+i2)(1+i3) e subtrai 1",
           "Porque a soma simples é a fórmula oficial do IBGE e do Banco Central",
@@ -45,7 +45,7 @@
           "Porque o último mês pesa o dobro na conta do acumulado do trimestre"
         ],
         "correta": 0,
-        "explicacao": "Cada mês incide sobre o nível de preços já elevado pelos meses anteriores, então os efeitos se multiplicam. A soma simples (1,32%) subestima o acumulado, como juros compostos versus simples."
+        "explicacao": "Cada mês incide sobre o nível de preços já elevado pelos meses anteriores, então os efeitos se multiplicam. A soma simples (1,32%) subestima o acumulado, como juros compostos versus simples. Aqui a diferença é pequena, mas com taxas maiores ou mais meses ela cresce."
       },
       {
         "pergunta": "O que significa dizer que a Messages API 'não tem memória'?",

@@ -14400,10 +14400,10 @@ I = (1 + i_1)(1 + i_2)(1 + i_3) - 1
 $$
 
 $$
-I = 1{,}0082 \times 1{,}0014 \times 1{,}0036 - 1 \approx 0{,}0233 = 2{,}33\%
+I = 1{,}0082 \times 1{,}0014 \times 1{,}0036 - 1 \approx 0{,}013246 = 1{,}3246\%
 $$
 
-A soma simples daria 1,32%, que está errada. Repare: o valor chegou como texto (`"0.82"`) e foi preciso convertê-lo antes da conta. Esse tipo de cuidado com o formato do JSON é 80% do trabalho com APIs.
+A soma simples daria 1,32%, um pouco abaixo. Com taxas pequenas e poucos meses a diferença é mínima, mas ela cresce com o tempo: somar 12 meses de 1% dá 12%, e compor dá 12,68%. Repare: o valor chegou como texto (`"0.82"`) e foi preciso convertê-lo antes da conta. Esse tipo de cuidado com o formato do JSON é 80% do trabalho com APIs.
 
 ### Mão na massa
 
@@ -14484,7 +14484,7 @@ foreach ($item in $dados) {
 **O que você deve ver:**
 
 ```text
-IPCA acumulado em 3 meses: 2,33%
+IPCA acumulado em 3 meses: 1,32%
 ```
 
 (Com os três valores do exemplo acima. Os seus podem ser outros.)
